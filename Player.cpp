@@ -26,6 +26,7 @@
 
 #include "TileMap.h"
 #include "OreData.h"
+#include "CraftData.h"
 
 #include <random>
 
@@ -43,7 +44,7 @@ void Player::Init()
     m_AttackArc = cls.arc;
     m_InvincibleTime = cls.invincibility;
     m_Crit = cls.crit;
-    m_MiningXpScale = cls.miningXpScale;
+    m_ExtraOre = cls.extraOre;
 
     m_Bag.Clear();
     m_Bag.Add(MatId::Potion, 1);        // every run starts with one potion
@@ -422,11 +423,11 @@ void Player::DoAttack()
         const float angle = AimAngle(7.0f);
         if (projectiles)
         {
-            projectiles->FireBolt(m_Position.x, m_Position.z, angle, RollDamage(m_Attack), m_MinePower);
+            projectiles->FireBolt(m_Position.x, m_Position.z, angle, RollDamage(m_Attack), GetMinePower());
             if (m_SplitBolt)
             {
-                projectiles->FireBolt(m_Position.x, m_Position.z, angle - 0.28f, RollDamage(m_Attack), m_MinePower);
-                projectiles->FireBolt(m_Position.x, m_Position.z, angle + 0.28f, RollDamage(m_Attack), m_MinePower);
+                projectiles->FireBolt(m_Position.x, m_Position.z, angle - 0.28f, RollDamage(m_Attack), GetMinePower());
+                projectiles->FireBolt(m_Position.x, m_Position.z, angle + 0.28f, RollDamage(m_Attack), GetMinePower());
             }
         }
         return;
@@ -440,7 +441,7 @@ void Player::DoAttack()
 
     if (m_SwordWave && projectiles)
         projectiles->FireWave(m_Position.x, m_Position.z, facing,
-            RollDamage(ceilf(m_Attack * 0.7f)), m_MinePower * 0.5f);
+            RollDamage(ceilf(m_Attack * 0.7f)), GetMinePower() * 0.5f);
 
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)
@@ -448,7 +449,7 @@ void Player::DoAttack()
     int hits[16];
     const int count = map->BlocksInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), hits, 16);
     for (int k = 0; k < count; k++)
-        MineTile(hits[k] % TileMap::W, hits[k] / TileMap::W, m_MinePower);
+        MineTile(hits[k] % TileMap::W, hits[k] / TileMap::W, GetMinePower());
 }
 
 // K / Shift: the class skill, then its cooldown.
@@ -476,7 +477,7 @@ void Player::UseSkill()
             int hits[32];
             const int count = map->BlocksInArc(x, z, 0.0f, 1.9f * m_Area, XM_2PI, hits, 32);
             for (int k = 0; k < count; k++)
-                MineTile(hits[k] % TileMap::W, hits[k] / TileMap::W, m_MinePower * 2.0f);
+                MineTile(hits[k] % TileMap::W, hits[k] / TileMap::W, GetMinePower() * 2.0f);
         }
         if (projectiles)
             projectiles->AddRing(x, z, 1.9f * m_Area, 0xfff3b0, 0.3f);
@@ -490,7 +491,7 @@ void Player::UseSkill()
         const float angle = AimAngle(5.0f);
         if (projectiles)
             projectiles->ThrowBomb(x, z, x + cosf(angle) * 3.4f, z + sinf(angle) * 3.4f,
-                1.9f * m_Blast, RollDamage(m_Attack * 3.0f), m_MinePower * 3.0f);   // Big Bomb: x1.4 radius
+                1.9f * m_Blast, RollDamage(m_Attack * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
         DebugUI::Log("Dynamite!");
         break;
     }
@@ -503,7 +504,7 @@ void Player::UseSkill()
             {
                 const float dx = tx + 0.5f - x, dz = tz + 0.5f - z;
                 if (dx * dx + dz * dz <= 9.0f)
-                    MineTile(tx, tz, m_MinePower);
+                    MineTile(tx, tz, GetMinePower());
             }
         if (projectiles)
             projectiles->AddRing(x, z, 3.5f, 0x6fdcea, 0.45f);
@@ -525,97 +526,68 @@ void Player::UseSkill()
 }
 
 // Mine one tile (does nothing if it is not a block). Used by swings, bolts, bombs and skills.
+// C2: a pickaxe below the ore's tier does nothing; a broken block drops its metal and stone.
 void Player::MineTile(int x, int z, float power)
 {
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)
         return;
-    const MineResult result = map->MineBlock(x, z, power, m_MineLevel);
+    const MineResult result = map->MineBlock(x, z, power, m_PickTier);
     if (!result.hit)
         return;
 
-    const OreDef& ore = kOre[result.grade];
-    const uint32_t oreRgb = ((uint32_t)(ore.r * 255.0f) << 16) | ((uint32_t)(ore.g * 255.0f) << 8) | (uint32_t)(ore.b * 255.0f);
-
-    if (result.tooHard)
+    const uint32_t oreRgb = OreRgb(result.grade);
+    if (result.locked)
     {
-        DebugUI::Log("Too hard! %s needs mining Lv%d",
-            Tr(kOre[result.grade].name), kOre[result.grade].requiredLevel);
-        Juice::TooHard(x, z, ore.requiredLevel);
+        Juice::NeedPick(x, z, kPickTier[result.grade].name);     // e.g. silver ore needs the Copper Pick
+        return;
     }
     if (!result.broken)
+    {
         Juice::BlockHit(x, z, oreRgb);
-    if (result.broken)
-    {
-        Juice::BlockBreak(x, z, oreRgb, result.grade, (int)roundf(ore.xp * m_MiningXpScale));
-        DebugUI::Log("You dug out %s. (%d blocks left)",
-            Tr(kOre[result.grade].name), map->GetBlocksLeft());
-        m_BlocksBroken++;
-        GainMiningXp(kOre[result.grade].xp * m_MiningXpScale, result.grade);  // Miner: 1.5x
-
-        const float bx = x + 0.5f, bz = z + 0.5f;
-        Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
-        if (m_Aftershock > 0.0f)            // Aftershock: hurt monsters around the broken block
-        {
-            Monsters* monsters = Manager::GetGameObj<Monsters>();
-            if (monsters)
-                monsters->HitInRadius(bx, bz, 2.0f, m_Aftershock, 4.0f, 0.0f, false);
-            if (projectiles)
-                projectiles->AddRing(bx, bz, 2.2f, 0xffb35a);
-        }
-        if (m_ChainBlast && projectiles)    // Chain Blast: the block explodes 0.18 s later
-            projectiles->QueueExplosion(bx, bz, 0.18f, 1.7f, m_Attack * 2.0f, m_MinePower * 1.5f);
+        return;
     }
+
+    Juice::BlockBreak(x, z, oreRgb, result.grade);
+    DebugUI::Log("You dug out %s. (%d blocks left)", Tr(kOre[result.grade].name), map->GetBlocksLeft());
+    m_BlocksBroken++;
+
+    const float bx = x + 0.5f, bz = z + 0.5f;
+
+    // Drops: the ore's metal (+1 for the Miner) and 1-2 stone, popping out as pickups
+    Pickups* pickups = Manager::GetGameObj<Pickups>();
+    if (pickups)
+    {
+        static std::mt19937 rng(std::random_device{}());
+        const OreDef& ore = kOre[result.grade];
+        const int metal = std::uniform_int_distribution<int>(ore.dropMin, ore.dropMax)(rng) + m_ExtraOre;
+        const int stone = std::uniform_int_distribution<int>(kStoneDropMin, kStoneDropMax)(rng);
+        pickups->Spawn(kOreMaterial[result.grade], metal, bx, bz);
+        pickups->Spawn(MatId::Stone, stone, bx, bz);
+    }
+
+    Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+    if (m_Aftershock > 0.0f)            // Aftershock: hurt monsters around the broken block
+    {
+        Monsters* monsters = Manager::GetGameObj<Monsters>();
+        if (monsters)
+            monsters->HitInRadius(bx, bz, 2.0f, m_Aftershock, 4.0f, 0.0f, false);
+        if (projectiles)
+            projectiles->AddRing(bx, bz, 2.2f, 0xffb35a);
+    }
+    if (m_ChainBlast && projectiles)    // Chain Blast: the block explodes 0.18 s later
+        projectiles->QueueExplosion(bx, bz, 0.18f, 1.7f, m_Attack * 2.0f, GetMinePower() * 1.5f);
 }
 
-// Mining XP: each level needs 8 + 7 per level and gives +1 mining power.
-void Player::GainMiningXp(float xp, int oreGrade)
+// C2: mining power = the class's mining + the pickaxe tier's bonus (0 / 2 / 4 / 7 / 11)
+float Player::GetMinePower() const
 {
-    Cards* cards = Manager::GetGameObj<Cards>();
-    m_MineXp += xp;
-    while (m_MineXp >= (float)MiningXpToNext(m_MineLevel))
-    {
-        m_MineXp -= (float)MiningXpToNext(m_MineLevel);
-        m_MineLevel++;
-        m_MinePower += 1.0f;
-
-        DebugUI::Log("Mining Lv%d! (power %.0f)", m_MineLevel, m_MinePower);
-        Juice::LevelUp(m_Position.x, m_Position.z, m_MineLevel);
-        if (cards)
-            cards->QueueLevelUp(oreGrade, m_MineLevel);     // card pick, odds from this ore
-    }
-
+    return m_MinePower + kPickTier[std::min(std::max(m_PickTier, 0), kPickTierCount - 1)].value;
 }
 
-// Contact damage from a monster: armor, minimum 1, 0.6 s invincibility, knockback away.
-bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source)
+void Player::SetPickTier(int tier)
 {
-    if (m_Invincible > 0.0f || IsDead() || m_GodMode)
-        return false;
-
-    const int damage = std::max(1, amount - m_Armor);
-    m_Hp -= damage;
-    m_Invincible = m_InvincibleTime;   // Warrior: 1 s
-
-    const float dx = m_Position.x - fromX, dz = m_Position.z - fromZ;
-    const float len = sqrtf(dx * dx + dz * dz);
-    if (len > 0.0001f)
-    {
-        m_Velocity.x += dx / len * 6.0f;
-        m_Velocity.z += dz / len * 6.0f;
-    }
-
-    Camera* camera = Manager::GetGameObj<Camera>();
-    if (camera)
-        Juice::PlayerHurt(m_Position.x, m_Position.z, damage);   // red number, debris, shake
-
-    DebugUI::Log("The %s hits you for %d. (HP %d/%d)", Tr(source), damage, std::max(0, m_Hp), m_MaxHp);
-    if (IsDead())
-    {
-        m_KilledBy = source;
-        DebugUI::Log("Slain by the %s...", Tr(source));
-    }
-    return true;
+    m_PickTier = std::min(std::max(tier, 0), kPickTierCount - 1);
 }
 
 // C4: combat XP from kills. Level-ups queue up; each gives +2 max HP and a card pick.
@@ -659,7 +631,6 @@ void Player::ApplyCard(CardId id)
     switch (id)
     {
     case CardId::HeavyArm:    m_Attack += 1.0f; break;
-    case CardId::SharpPick:   m_MinePower += 2.0f; break;
     case CardId::ToughHide:   m_MaxHp += 6; m_Hp = std::min(m_MaxHp, m_Hp + 6); break;
     case CardId::FleetFoot:   m_Speed *= 1.12f; break;
     case CardId::QuickHands:  m_AttackSpeed += 0.15f; break;

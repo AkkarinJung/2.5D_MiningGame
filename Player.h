@@ -47,11 +47,10 @@ private:
     bool m_HitStop = false;
 
     // Mining (M3). Fixed Miner values until classes arrive in M5.
-    int   m_MineLevel = 1;
-    float m_MineXp = 0.0f;
+    int   m_PickTier = 0;           // C2: 0 Stone Pick .. 4 Crystal Drill (CraftData.h)
     int   m_Level = 1;              // C4: combat level from monster kills
     int   m_Xp = 0;
-    float m_MinePower = 5.0f;
+    float m_MinePower = 5.0f;       // the class's own mining; GetMinePower() adds the pickaxe bonus
     float m_AttackCooldown = 0.0f;
     Vector3 m_Facing{ 0.0f, 0.0f, 1.0f };
 
@@ -74,7 +73,7 @@ private:
     float m_AttackArc = 1.3f;
     float m_InvincibleTime = 0.6f;
     float m_Crit = 0.0f;
-    float m_MiningXpScale = 1.0f;
+    int   m_ExtraOre = 0;           // C2: Miner trait, +1 ore from every block
 
     // Skills (M5 step 2)
     float m_SkillTimer = 0.0f;      // > 0: skill on cooldown
@@ -126,15 +125,15 @@ public:
     void UpdateAttack();
 
     void SetAnimation(const char* AnimationName);
-    void GainMiningXp(float xp, int oreGrade = 0);  // level-ups queue a card pick for this grade
-    int GetMineLevel() const { return m_MineLevel; }
-    float GetMineXp() const { return m_MineXp; }
+    // C2: the pickaxe. Its tier decides which ore can be mined and adds mining power.
+    int  GetPickTier() const { return m_PickTier; }
+    void SetPickTier(int tier);
     // C4: kills give XP; each level-up gives +2 max HP and queues a card pick
     // (rarity from the monster that caused it).
     void GainXp(int xp, MonsterType killer);
     int  GetLevel() const { return m_Level; }
     int  GetXp() const { return m_Xp; }
-    float GetMinePower() const { return m_MinePower; }
+    float GetMinePower() const;     // class mining + pickaxe bonus
     float GetAttack() const { return m_Attack; }
 
     bool TakeDamage(int amount, float fromX, float fromZ, const char* source);// true if it hurt

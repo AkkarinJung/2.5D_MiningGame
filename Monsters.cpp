@@ -595,9 +595,24 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         Juice::Number(m.x, def.height + 0.3f, m.z, text, 0xbbe07a);
         player->GainXp(xp, m.type);
     }
+    // Drops: the monster's material table (each line rolled on its own, capped at 70%)
+    // plus the 6% potion every monster has. They pop out and bounce like ore drops.
     Pickups* pickups = Manager::GetGameObj<Pickups>();
-    if (pickups && std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.06f)
-        pickups->Spawn(MatId::Potion, 1, m.x, m.z);     // 6% potion drop (C1), pops out and bounces
+    if (pickups)
+    {
+        std::uniform_real_distribution<float> roll(0.0f, 1.0f);
+        const MonsterDrops& table = kMonsterDrops[(int)m.type];
+        for (int k = 0; k < table.count; k++)
+        {
+            const DropDef& d = table.drop[k];
+            if (roll(m_Rng) >= std::min(d.chance, kMaxDropChance))
+                continue;
+            const int n = std::uniform_int_distribution<int>(d.min, d.max)(m_Rng);
+            pickups->Spawn(d.id, n, m.x, m.z);
+        }
+        if (roll(m_Rng) < kPotionDropChance)
+            pickups->Spawn(MatId::Potion, 1, m.x, m.z);
+    }
     return true;
 }
 
@@ -652,6 +667,28 @@ bool Monsters::HitAtPoint(float x, float z, float extra, float damage, float fro
         }
     }
     return false;
+}
+
+int Monsters::HitPierce(float x, float z, float extra, float damage, int hitId, float fromX, float fromZ, int maxHits)
+{
+    int hits = 0;
+    for (Monster& m : m_List)
+    {
+        if (hits >= maxHits)
+            break;
+        if (m.lastHitId == hitId || m.hp <= 0.0f)
+            continue;                   // already pierced by this bolt
+        const float dx = m.x - x, dz = m.z - z;
+        const float r = extra + kMonster[(int)m.type].radius;
+        if (dx * dx + dz * dz < r * r)
+        {
+            m.lastHitId = hitId;
+            Damage(m, damage, fromX, fromZ, 3.0f);
+            hits++;
+        }
+    }
+    RemoveDead();
+    return hits;
 }
 
 int Monsters::HitOnce(float x, float z, float extra, float damage, int hitId, float knock)

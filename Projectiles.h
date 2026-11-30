@@ -1,7 +1,8 @@
 #pragma once
 // Projectiles: things the player's attacks and skills put into the world -
-// Mage bolts, Miner dynamite, and the expanding rings that show explosions,
-// Frost Nova and Whirlwind. Plain structs in vectors, removed with swap-and-pop.
+// bolts from bolt weapons (C5: speed, pierce, burst and colour come from the weapon),
+// Miner dynamite, and the expanding rings that show explosions, Frost Nova and Whirlwind.
+// Plain structs in vectors, removed with swap-and-pop.
 
 #include "GameObject.h"
 #include "renderer.h"
@@ -13,6 +14,10 @@ struct Bolt
     float x, z, vx, vz;
     float life;         // seconds left
     float damage, mine;
+    int   hitsLeft;     // monsters it can still hit (1 + pierce)
+    int   hitId;        // piercing bolts hit each monster once
+    float burst;        // > 0: soft explosion of this radius where it stops (70% damage)
+    float r, g, b;      // tint (the weapon's element colour)
 };
 
 struct Wave             // Sword Wave: pierces monsters, stops at walls and blocks
@@ -59,14 +64,20 @@ private:
     ID3D11PixelShader* m_PixelShader = nullptr;
 
     void Explode(float x, float z, float radius, float damage, float mine);
+    void EndBolt(const Bolt& b);    // burst, if the bolt has one
 public:
     void Init() override;
     void Uninit() override;
     void Update() override;
     void Draw() override;
 
-    // Mage bolt: 11 tiles/s for 1.1 s, mines the first block, hurts the first monster.
-    void FireBolt(float x, float z, float angle, float damage, float mine);
+    // Bolt (C5): flies at speed tiles/s for 12 / speed seconds (about 12 tiles), mines the first
+    // block, hits 1 + pierce monsters; burst > 0 makes a soft explosion where it stops.
+    void FireBolt(float x, float z, float angle, float damage, float mine,
+                  float speed, int pierce, float burst, uint32_t rgb);
+    // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
+    // small flash and shake, few debris.
+    void SoftBlast(float x, float z, float radius, float damage, uint32_t rgb);
     // Miner dynamite: lands on the target after 0.65 s (stops short at walls) and explodes.
     void ThrowBomb(float x, float z, float targetX, float targetZ, float radius, float damage, float mine);
     // Visual only: a ring that grows to radius and fades out.

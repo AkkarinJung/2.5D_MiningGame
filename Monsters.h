@@ -90,6 +90,9 @@ public:
     int HitInRadius(float x, float z, float radius, float damage, float knock, float freeze = 0.0f, bool attack = true);
     // Bolt: the first monster within (its radius + extra) of the point. True if one was hit.
     bool HitAtPoint(float x, float z, float extra, float damage, float fromX, float fromZ);
+    // Piercing bolt (C5): up to maxHits monsters within (their radius + extra) not yet hit by
+    // hitId. Returns how many were hit.
+    int HitPierce(float x, float z, float extra, float damage, int hitId, float fromX, float fromZ, int maxHits);
     // Dash / slash wave: monsters within (their radius + extra), each hit once per hitId.
     int HitOnce(float x, float z, float extra, float damage, int hitId, float knock);
     int HitAlongDash(float x, float z, float damage, int dashId) { return HitOnce(x, z, 0.8f, damage, dashId, 4.0f); }

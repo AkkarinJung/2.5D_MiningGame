@@ -2,7 +2,7 @@
 // WeaponData.h (C0): the 15 weapons and their weapon skills (Crafting Update, C5 + C7).
 // The weapon decides attack shape, reach, speed, mining strength, element and the Z skill.
 // The class still decides HP, speed, class skill and trait. Each class can only craft and
-// hold its own class weapon plus weapons of its two families. Nothing uses this yet.
+// hold its own class weapon plus weapons of its two families. C5 uses the weapons; skills come in C7.
 
 #include "MaterialData.h"
 #include "ElementData.h"
@@ -80,6 +80,15 @@ static const WFam kClassFamilies[4][2] =
     { WFam::Magic, WFam::Shot },
     { WFam::Knife, WFam::Shot },
 };
+
+// The weapon each class starts with (its class weapon)
+inline WeaponId StarterWeapon(int classIndex)
+{
+    for (int i = 0; i < kWeaponCount; i++)
+        if (kWeapon[i].fam == WFam::Class && kWeapon[i].classLock == classIndex)
+            return (WeaponId)i;
+    return WeaponId::WarriorSword;
+}
 
 // True if a class (ClassData.h index) may craft and hold this weapon.
 inline bool ClassCanUse(int classIndex, WeaponId id)

@@ -15,6 +15,8 @@
 #include "DebugUI.h"
 #include "Text.h"
 #include "OreData.h"
+#include "WeaponData.h"
+#include "ElementData.h"
 #include <cstdio>
 
 #include "imgui/imgui.h"
@@ -29,11 +31,12 @@ namespace
     const ImVec4 kOk(0.73f, 0.88f, 0.48f, 1.0f);
     const Cost kNoCost = { {}, 0 };         // maxed rows show no cost chips
 
-    ImVec4 MatColor(MatId id)
+    ImVec4 Rgb(uint32_t c)
     {
-        const uint32_t c = kMat[(int)id].color;
         return ImVec4(((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f, 1.0f);
     }
+
+    ImVec4 MatColor(MatId id) { return Rgb(kMat[(int)id].color); }
 }
 
 Crafting::Settings& Crafting::GetSettings() { return g_Settings; }
@@ -108,7 +111,7 @@ void Crafting::Crafted(Player& player, const char* name)
 // ---------------------------------------------------------------- window
 
 bool Crafting::Row(Player& player, const char* id, const char* name, const char* description,
-                   const Cost& cost, const char* blocked)
+                   const Cost& cost, const char* blocked, const char* action)
 {
     const Inventory& bag = player.GetBag();
     ImGui::PushID(id);
@@ -130,7 +133,7 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
 
     // The button: Craft, or why not
     const bool affordable = CanAfford(player, cost);
-    const char* label = blocked ? blocked : (affordable ? Tr("Craft") : Tr("Need more"));
+    const char* label = blocked ? blocked : (affordable ? (action ? action : Tr("Craft")) : Tr("Need more"));
     const bool enabled = !blocked && affordable;
     ImGui::SameLine();
     const float avail = ImGui::GetContentRegionAvail().x;
@@ -196,7 +199,11 @@ void Crafting::Draw(Player& player)
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextColored(kDim, "%s", Tr("Equipped"));
-    ImGui::Text("%s", Tr(kClass[(int)player.GetClass()].name));    // weapons arrive in C5
+    ImGui::Text("%s", Tr(kClass[(int)player.GetClass()].name));
+    {
+        const WeaponDef& w = player.GetWeaponDef();
+        ImGui::TextColored(Rgb(kElem[(int)w.elem].color), "%s", Tr(w.name));
+    }
     ImGui::Text("%s", Tr(kPickTier[player.GetPickTier()].name));
     ImGui::Text("%s", Tr(kArmorTier[player.GetArmorTier()].name));
     ImGui::Text("%s", Tr(kLampTier[player.GetLampTier()].name));
@@ -253,6 +260,8 @@ void Crafting::Draw(Player& player)
         }
     }
 
+    WeaponRows(player);
+
     // Items: go into the bag; refused when the bag has no room for the result
     ImGui::Spacing();
     ImGui::TextColored(kDim, "%s", Tr("Items"));
@@ -294,4 +303,46 @@ void Crafting::Draw(Player& player)
     ImGui::EndChild();
     ImGui::PopFont();
     ImGui::End();
+}
+
+// C5: every weapon this class may hold (other classes' weapons are hidden). Not owned: Craft
+// (it is equipped right away). Owned: Equip, or Equipped for the one in hand.
+void Crafting::WeaponRows(Player& player)
+{
+    ImGui::Spacing();
+    ImGui::TextColored(kDim, "%s", Tr("Weapons"));
+    ImGui::Separator();
+    for (int i = 0; i < kWeaponCount; i++)
+    {
+        const WeaponId id = (WeaponId)i;
+        if (!player.CanUseWeapon(id))
+            continue;
+        const WeaponDef& w = kWeapon[i];
+
+        char desc[128];
+        char shape[48];
+        if (w.bolt)
+            snprintf(shape, sizeof(shape), Tr("bolt, speed %.0f"), w.boltSpeed);
+        else
+            snprintf(shape, sizeof(shape), Tr("reach %.2f"), w.range);
+        snprintf(desc, sizeof(desc), Tr("%s, Atk +%d, %s, %.2fs, Mining x%.1f"),
+            Tr(kElem[(int)w.elem].name), w.atk, shape, w.cooldown, w.mine);
+
+        char rowId[16];
+        snprintf(rowId, sizeof(rowId), "wpn%d", i);
+        if (player.OwnsWeapon(id))
+        {
+            const bool held = player.GetWeapon() == id;
+            if (Row(player, rowId, w.name, desc, kNoCost, held ? Tr("Equipped") : nullptr, Tr("Equip")))
+                player.EquipWeapon(id);
+        }
+        else if (Row(player, rowId, w.name, desc, w.cost, nullptr))
+        {
+            Pay(player, w.cost);
+            player.GiveWeapon(id);
+            player.EquipWeapon(id);
+            Crafted(player, w.name);
+            CurrentRun().weaponsCrafted++;
+        }
+    }
 }

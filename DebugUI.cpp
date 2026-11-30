@@ -435,6 +435,40 @@ void DebugUI::Draw()
                     ImGui::Text("%s  %d / %d", kUpgrade[i].name, player->GetUpgradeCount((UpgradeId)i), kUpgrade[i].max);
             }
 
+            // ---- Weapons (C5)
+            if (player && ImGui::CollapsingHeader("Weapons"))
+            {
+                Crafting::Settings& cs = Crafting::GetSettings();
+                ImGui::Checkbox("Ignore class lock (debug only)", &cs.ignoreClassLock);
+                const WeaponDef& held = player->GetWeaponDef();
+                ImGui::Text("Held: %s (%s)   Atk %.0f = base %.0f + %d   Mine %.1f",
+                    held.name, kElem[(int)held.elem].name, player->GetAttack(), player->GetBaseAttack(), held.atk,
+                    player->GetMinePower());
+                if (ImGui::Button("Give all class weapons"))
+                {
+                    for (int i = 0; i < kWeaponCount; i++)
+                        if (player->CanUseWeapon((WeaponId)i))
+                            player->GiveWeapon((WeaponId)i);
+                    Log("[debug] gave every weapon this class can hold");
+                }
+                for (int i = 0; i < kWeaponCount; i++)
+                {
+                    const WeaponId id = (WeaponId)i;
+                    if (!player->CanUseWeapon(id))
+                        continue;
+                    ImGui::PushID(i);
+                    const bool isHeld = player->GetWeapon() == id;
+                    if (ImGui::Button(isHeld ? "Held" : "Equip"))
+                    {
+                        player->GiveWeapon(id);         // equip from here even when not crafted
+                        player->EquipWeapon(id);
+                    }
+                    ImGui::SameLine();
+                    ImGui::Text("%s%s", kWeapon[i].name, player->OwnsWeapon(id) ? "" : "  (not owned)");
+                    ImGui::PopID();
+                }
+            }
+
             // ---- Cards
             Cards* cards = Manager::GetGameObj<Cards>();
             if (cards && player && ImGui::CollapsingHeader("Cards"))

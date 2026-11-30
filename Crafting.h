@@ -3,7 +3,8 @@
 // pauses the game; C or Esc closes it. Three groups: Gear (pickaxe, armor and lamp, one tier
 // at a time), Items (potion, bomb, torch, which go into the bag) and Upgrades. A row is enabled
 // only when the bag holds the cost and, for items, has room for the result.
-// The Weapons group arrives with C5. Drawn with Dear ImGui until the pixel-art UI.
+// C5: a Weapons group lists the weapons the class may hold (Craft, then Equip).
+// Drawn with Dear ImGui until the pixel-art UI.
 
 #include "GameObject.h"
 #include "MaterialData.h"
@@ -16,6 +17,7 @@ public:
     struct Settings
     {
         bool freeCrafting = false;          // debug: ignore costs (F1 -> Crafting)
+        bool ignoreClassLock = false;       // debug: any class may craft and hold any weapon (F1 -> Weapons, never saved)
     };
 
 private:
@@ -27,9 +29,11 @@ private:
     void Crafted(Player& player, const char* name);
     void Draw(Player& player);
 
-    // One recipe row: name, description, cost chips, a button. Returns true when crafted.
+    // One recipe row: name, description, cost chips, a button. Returns true when pressed.
+    // action is the button text when the row is enabled (default "Craft").
     bool Row(Player& player, const char* id, const char* name, const char* description,
-             const Cost& cost, const char* blocked);
+             const Cost& cost, const char* blocked, const char* action = nullptr);
+    void WeaponRows(Player& player);
 
 public:
     void Init() override;

@@ -228,3 +228,31 @@ Swift Boots	俊足ブーツ
 +10% move speed.	移動速度 +10%。
 You throw a bomb. (%d left)	爆弾を投げた。（残り%d）
 You place a torch. (%d/%d on this floor)	たいまつを置いた。（この階 %d/%d）
+# --- C5: weapons
+Weapons	武器
+Equip	装備する
+Equipped %s.	%sを装備した。
+bolt, speed %.0f	魔法弾・速さ%.0f
+reach %.2f	射程%.2f
+%s, Atk +%d, %s, %.2fs, Mining x%.1f	%s・攻撃+%d・%s・%.2f秒・採掘x%.1f
+None	無属性
+Fire	炎
+Frost	氷
+Shock	雷
+Venom	毒
+Earth	土
+Warrior's Sword	戦士の剣
+Miner's Mattock	鉱夫のマトック
+Mage's Staff	魔法使いの杖
+Rogue's Daggers	盗賊の短剣
+Ember Sword	残り火の剣
+Crystal Blade	クリスタルブレード
+Quarry Axe	採石斧
+Thunder Hammer	雷鳴のハンマー
+Barbed Spear	トゲの槍
+Rockbreaker Maul	岩砕きの大槌
+Fire Staff	炎の杖
+Frost Wand	氷のワンド
+Spark Crossbow	スパーククロスボウ
+Venom Blowgun	毒の吹き矢
+Frostfang Daggers	氷牙の短剣

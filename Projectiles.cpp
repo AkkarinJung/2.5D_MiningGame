@@ -23,7 +23,7 @@ namespace
     const SpriteDef kBoltSprite =
     {
         { "........", "...ww...", "..wppw..", ".wppppw.", ".wppppw.", "..wppw..", "...ww...", "........" },
-        { { 'w', 0xf0e8ff },{ 'p', 0x8f6be0 },{ 0, 0 },{ 0, 0 } }
+        { { 'w', 0xffffff },{ 'p', 0xb8b8b8 },{ 0, 0 },{ 0, 0 } }      // white: tinted by the bolt's colour
     };
     const SpriteDef kBombSprite =
     {
@@ -122,17 +122,47 @@ void Projectiles::Uninit()
     GameObject::Uninit();
 }
 
-void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine)
+void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
+                           float speed, int pierce, float burst, uint32_t rgb)
 {
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    speed = std::max(speed, 1.0f);
     Bolt b;
     b.x = x + cosf(angle) * 0.3f;
     b.z = z + sinf(angle) * 0.3f;
-    b.vx = cosf(angle) * 11.0f;
-    b.vz = sinf(angle) * 11.0f;
-    b.life = 1.1f;
+    b.vx = cosf(angle) * speed;
+    b.vz = sinf(angle) * speed;
+    b.life = 12.0f / speed;             // about 12 tiles whatever the speed
     b.damage = damage;
     b.mine = mine;
+    b.hitsLeft = 1 + std::max(pierce, 0);
+    b.hitId = (pierce > 0 && monsters) ? monsters->NewHitId() : -1;
+    b.burst = burst;
+    b.r = ((rgb >> 16) & 0xFF) / 255.0f;
+    b.g = ((rgb >> 8) & 0xFF) / 255.0f;
+    b.b = (rgb & 0xFF) / 255.0f;
     m_Bolts.push_back(b);
+}
+
+void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32_t rgb)
+{
+    AddRing(x, z, radius, rgb, 0.3f);
+    Lighting::Flash(x, 1.0f, z, radius * 3.0f, rgb, 2.0f);
+    Juice::Debris(x, 0.3f, z, rgb, 8, 1.0f);
+    Juice::Shake(0.1f);
+
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    if (monsters)
+        monsters->HitInRadius(x, z, radius, damage, 3.0f);
+}
+
+void Projectiles::EndBolt(const Bolt& b)
+{
+    if (b.burst > 0.0f)
+    {
+        const uint32_t rgb = ((uint32_t)(b.r * 255.0f) << 16) | ((uint32_t)(b.g * 255.0f) << 8) | (uint32_t)(b.b * 255.0f);
+        SoftBlast(b.x, b.z, b.burst, ceilf(b.damage * 0.7f), rgb);
+    }
 }
 
 void Projectiles::ThrowBomb(float x, float z, float targetX, float targetZ, float radius, float damage, float mine)
@@ -233,6 +263,7 @@ void Projectiles::Update()
         Bolt& b = m_Bolts[i];
         b.life -= dt;
         bool dead = b.life <= 0.0f;
+        bool hit = false;               // stopped by a wall, block or monster (not by running out)
         for (int s = 0; s < 3 && !dead; s++)
         {
             const float nx = b.x + b.vx * dt / 3.0f, nz = b.z + b.vz * dt / 3.0f;
@@ -240,22 +271,40 @@ void Projectiles::Update()
             const Tile t = map->Get(tx, tz);
             if (t == Tile::Wall)
             {
-                dead = true; break;
+                dead = hit = true; break;
             }
             if (t == Tile::Block)
             {
                 if (player)
                     player->MineTile(tx, tz, b.mine);
-                dead = true;
+                dead = hit = true;
                 break;
             }
             b.x = nx;
             b.z = nz;
-            if (monsters && monsters->HitAtPoint(b.x, b.z, 0.2f, b.damage, b.x - b.vx * 0.05f, b.z - b.vz * 0.05f))
-                dead = true;
+            if (!monsters)
+                continue;
+            const float fromX = b.x - b.vx * 0.05f, fromZ = b.z - b.vz * 0.05f;
+            if (b.hitId < 0)
+            {
+                if (monsters->HitAtPoint(b.x, b.z, 0.2f, b.damage, fromX, fromZ))
+                    dead = hit = true;
+            }
+            else
+            {
+                // Piercing: each monster once, until the bolt has no hits left
+                b.hitsLeft -= monsters->HitPierce(b.x, b.z, 0.2f, b.damage, b.hitId, fromX, fromZ, b.hitsLeft);
+                if (b.hitsLeft <= 0)
+                    dead = hit = true;
+            }
         }
         if (dead)
+        {
+            const Bolt ended = b;           // copy: EndBolt may add rings, and we remove b
             SwapRemove(m_Bolts, i);
+            if (hit)
+                EndBolt(ended);
+        }
         else
             i++;
     }
@@ -369,6 +418,8 @@ void Projectiles::Draw()
     {
         if (hidden(b.x, b.z))
             continue;
+        material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
+        Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.4f, 0.4f, 1.0f) * invView *
             XMMatrixTranslation(b.x, 0.35f, b.z));
         ctx->Draw(4, 0);

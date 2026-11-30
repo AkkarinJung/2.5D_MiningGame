@@ -3,6 +3,7 @@
 // from the Deepvein prototype). Behaviour lives in Monsters.cpp; numbers live here.
 
 #include <cstdint>
+#include "MaterialData.h"    // DropDef, MatId (monster drop tables)
 
 enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, Count };
 
@@ -70,3 +71,22 @@ inline int KillXp(int baseXp, int floor)
     const float scale = 1.0f + 0.15f * (float)((floor > 1 ? floor : 1) - 1);
     return (int)(baseXp * scale + 0.5f);
 }
+
+// Monster drops: materials for crafting, rolled separately on every kill and spawned as
+// pickups. No chance is higher than 70% (design rule), so even common drops can miss.
+static const float kMaxDropChance = 0.70f;
+static const float kPotionDropChance = 0.06f;      // every monster, on top of its own table
+
+struct MonsterDrops
+{
+    DropDef drop[3];
+    int     count;
+};
+
+static const MonsterDrops kMonsterDrops[kMonsterTypeCount] =
+{
+    { { { MatId::Gel,  1, 2, 0.70f } }, 1 },                                // Cave Slime
+    { { { MatId::Fang, 1, 1, 0.70f } }, 1 },                                // Gloom Bat
+    { { { MatId::Fang, 1, 2, 0.70f }, { MatId::Gel,   1, 1, 0.30f } }, 2 }, // Goblin
+    { { { MatId::Core, 1, 1, 0.70f }, { MatId::Stone, 2, 3, 0.70f } }, 2 }, // Stone Brute
+};

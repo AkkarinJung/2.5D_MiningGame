@@ -7,6 +7,7 @@
 #include "Inventory.h"
 #include "MonsterData.h"
 #include "CraftData.h"
+#include "WeaponData.h"
 
 class Player : public GameObject
 {
@@ -62,7 +63,7 @@ private:
     int   m_Hp = 24;
     int   m_MaxHp = 24;
     int   m_Armor = 0;
-    float m_Attack = 3.0f;
+    float m_Attack = 3.0f;          // base attack: class + Heavy Arm cards (AttackNow adds the weapon)
     float m_Invincible = 0.0f;
     bool  m_GodMode = false;
     Inventory m_Bag;            // C1: materials, potions, bombs, torches (starts with 1 potion)
@@ -72,7 +73,11 @@ private:
     // Class (M5): filled from kClass in Init
     PlayerClass m_Class = PlayerClass::Miner;
     float m_Speed = 4.0f;
-    float m_AttackRate = 0.4f;      // seconds between swings
+
+    // Weapon (C5): the held weapon decides attack speed, reach, arc, bolts and mining multiplier
+    WeaponId m_Weapon = WeaponId::MinerMattock;
+    bool  m_OwnedWeapons[kWeaponCount] = {};
+    float m_AttackRate = 0.4f;      // seconds between swings (the weapon's cooldown)
     float m_AttackRange = 1.15f;
     float m_AttackArc = 1.3f;
     float m_InvincibleTime = 0.6f;
@@ -116,6 +121,7 @@ private:
     float Reach() const { return m_AttackRange * m_Area; }
     float Arc() const;
     float RollDamage(float base);   // crit: double damage
+    float AttackNow() const { return m_Attack + kWeapon[(int)m_Weapon].atk; }   // C5: base + weapon
 
 
 public:
@@ -147,8 +153,18 @@ public:
     void GainXp(int xp, MonsterType killer);
     int  GetLevel() const { return m_Level; }
     int  GetXp() const { return m_Xp; }
-    float GetMinePower() const;     // class mining + pickaxe bonus
-    float GetAttack() const { return m_Attack; }
+    float GetMinePower() const;     // (class mining + pickaxe bonus) x weapon mining
+    float GetAttack() const { return AttackNow(); }         // what attacks deal right now
+    float GetBaseAttack() const { return m_Attack; }
+
+    // C5: weapons. Each class starts owning and holding its class weapon; crafted weapons stay
+    // owned for the run. Equip in the craft menu picks which one is held.
+    WeaponId GetWeapon() const { return m_Weapon; }
+    const WeaponDef& GetWeaponDef() const { return kWeapon[(int)m_Weapon]; }
+    bool CanUseWeapon(WeaponId id) const;   // class lock (F1 can ignore it)
+    bool OwnsWeapon(WeaponId id) const { return m_OwnedWeapons[(int)id]; }
+    void GiveWeapon(WeaponId id) { m_OwnedWeapons[(int)id] = true; }
+    bool EquipWeapon(WeaponId id);          // must be owned and usable; restarts the attack timer
 
     bool TakeDamage(int amount, float fromX, float fromZ, const char* source);// true if it hurt
     void HealFull() { m_Hp = m_MaxHp; }
@@ -182,7 +198,7 @@ public:
     float GetLuck() const { return m_Luck; }
     int  GetThorns() const { return m_Thorns; }
     int  GetArmor() const;          // C3: armor tier + Iron Skin cards
-    float GetCrit() const { return m_Crit; }
+    float GetCrit() const { return m_Crit + kWeapon[(int)m_Weapon].crit; }     // C5: + weapon crit
     bool IsExecutioner() const { return m_Executioner; }
     bool HasVenom() const { return m_Venom; }
 

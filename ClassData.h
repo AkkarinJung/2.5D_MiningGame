@@ -1,5 +1,7 @@
 #pragma once
 // ClassData.h: the four playable classes as a data table (values from the Deepvein prototype) plus the class chosen for the current run.
+// C5: attack speed, reach, arc and bolts moved to the weapon (WeaponData.h). Each class starts
+// holding its class weapon; the class still decides HP, speed, base attack, skill and trait.
 
 #include <cstdint>
 
@@ -12,11 +14,7 @@ struct ClassDef
     int   hp;
     float speed;            // tiles per second
     float attack;
-    float mining;           // starting mining power
-    float cooldown;         // seconds between attacks
-    float range;            // melee reach in tiles (Mage: bolts, added in the next step)
-    float arc;              // melee swing width in radians
-    bool  ranged;
+    float mining;           // starting mining power (C5: the held weapon multiplies it)
     const char* skillName;
     const char* skillDescription;
     float skillCooldown;    // seconds (skills arrive in the next step)
@@ -32,22 +30,22 @@ static const int kClassCount = (int)PlayerClass::Count;
 static const ClassDef kClass[kClassCount] =
 {
     { "Warrior", "Sweeps a wide arc with a sword. Tough enough to fight head-on.",
-      30, 4.2f, 4.0f, 2.0f, 0.45f, 1.40f, 1.9f, false,
+      30, 4.2f, 4.0f, 2.0f,
       "Whirlwind", "Spin and slash everything around you, blocks included.", 4.0f,
       "Longer invincibility after a hit", 1.0f, 0.0f, 3, 0 },
 
     { "Miner", "A pickaxe pro. Blocks crumble in a couple of swings.",
-      24, 4.0f, 3.0f, 5.0f, 0.40f, 1.15f, 1.3f, false,
+      24, 4.0f, 3.0f, 5.0f,
       "Dynamite", "Throw a bomb that blasts monsters and blocks alike.", 5.0f,
       "+1 ore from every block", 0.6f, 0.0f, 3, 1 },
 
     { "Mage", "Fires magic bolts from range. Fragile, but rarely in reach.",
-      16, 4.2f, 4.0f, 2.0f, 0.50f, 1.15f, 1.3f, true,
+      16, 4.2f, 4.0f, 2.0f,
       "Frost Nova", "Damage nearby monsters and freeze them to a crawl.", 6.0f,
       "Ranged attacks", 0.6f, 0.0f, 3, 0 },
 
     { "Rogue", "Rapid dagger strikes. Fast on foot and crits often.",
-      18, 5.6f, 2.0f, 2.0f, 0.20f, 1.05f, 1.4f, false,
+      18, 5.6f, 2.0f, 2.0f,
       "Shadow Dash", "Dash while invincible, cutting everything in your path.", 2.5f,
       "+15% crit chance", 0.6f, 0.15f, 3, 0 },
 };

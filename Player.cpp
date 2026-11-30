@@ -27,6 +27,8 @@
 #include "TileMap.h"
 #include "OreData.h"
 #include "CraftData.h"
+#include "Crafting.h"
+#include "ElementData.h"
 
 #include <random>
 
@@ -39,12 +41,19 @@ void Player::Init()
     m_Speed = cls.speed;
     m_Attack = cls.attack;
     m_MinePower = cls.mining;
-    m_AttackRate = cls.cooldown;
-    m_AttackRange = cls.range;
-    m_AttackArc = cls.arc;
     m_InvincibleTime = cls.invincibility;
     m_Crit = cls.crit;
     m_ExtraOre = cls.extraOre;
+
+    // C5: start owning and holding the class weapon
+    for (bool& owned : m_OwnedWeapons)
+        owned = false;
+    const WeaponId starter = StarterWeapon((int)m_Class);
+    GiveWeapon(starter);
+    m_Weapon = starter;
+    m_AttackRate = kWeapon[(int)starter].cooldown;
+    m_AttackRange = kWeapon[(int)starter].range;
+    m_AttackArc = kWeapon[(int)starter].arc;
 
     m_Bag.Clear();
     m_Bag.Add(MatId::Potion, 1);        // every run starts with one potion
@@ -381,7 +390,7 @@ void Player::SetAnimation(const char* AnimationName)
 float Player::RollDamage(float base)
 {
     static std::mt19937 rng(std::random_device{}());
-    m_LastCrit = std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < m_Crit;
+    m_LastCrit = std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < GetCrit();     // C5: includes the weapon crit
     if (m_LastCrit)
     {
         DebugUI::Log("Critical!");
@@ -415,24 +424,25 @@ void Player::Attack()
         m_TwinTimer = 0.1f;
 }
 
-// The Mage fires a bolt (three with Split Bolt); everyone else swings at monsters and
-// blocks in the arc (and launches a slash wave with Sword Wave).
+// C5: bolt weapons fire a bolt (three with Split Bolt); melee weapons swing at monsters and
+// blocks in the arc (plus a slash wave with Sword Wave or the Crystal Blade, and the Thunder
+// Hammer's shockwave 1.1 tiles ahead).
 void Player::DoAttack()
 {
-    const ClassDef& cls = kClass[(int)m_Class];
+    const WeaponDef& w = GetWeaponDef();
+    const uint32_t rgb = w.elem == Elem::None ? 0xb090ff : kElem[(int)w.elem].color;   // no element: violet
     Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
 
-    if (cls.ranged)
+    if (w.bolt)
     {
         const float angle = AimAngle(7.0f);
         if (projectiles)
         {
-            projectiles->FireBolt(m_Position.x, m_Position.z, angle, RollDamage(m_Attack), GetMinePower());
-            if (m_SplitBolt)
-            {
-                projectiles->FireBolt(m_Position.x, m_Position.z, angle - 0.28f, RollDamage(m_Attack), GetMinePower());
-                projectiles->FireBolt(m_Position.x, m_Position.z, angle + 0.28f, RollDamage(m_Attack), GetMinePower());
-            }
+            const int shots = m_SplitBolt ? 3 : 1;          // Split Bolt fans any bolt weapon into 3
+            const float spread[3] = { 0.0f, -0.28f, 0.28f };
+            for (int k = 0; k < shots; k++)
+                projectiles->FireBolt(m_Position.x, m_Position.z, angle + spread[k], RollDamage(AttackNow()),
+                    GetMinePower(), w.boltSpeed, w.pierce, w.burst, rgb);
         }
         return;
     }
@@ -441,11 +451,15 @@ void Player::DoAttack()
 
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (monsters)
-        monsters->HitInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), RollDamage(m_Attack));
+        monsters->HitInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), RollDamage(AttackNow()));
 
-    if (m_SwordWave && projectiles)
+    if ((m_SwordWave || w.wave) && projectiles)
         projectiles->FireWave(m_Position.x, m_Position.z, facing,
-            RollDamage(ceilf(m_Attack * 0.7f)), GetMinePower() * 0.5f);
+            RollDamage(ceilf(AttackNow() * 0.7f)), GetMinePower() * 0.5f);
+
+    if (w.shock > 0.0f && projectiles)      // Thunder Hammer: shockwave 1.1 tiles ahead, 50% damage
+        projectiles->SoftBlast(m_Position.x + cosf(facing) * 1.1f, m_Position.z + sinf(facing) * 1.1f,
+            w.shock, RollDamage(ceilf(AttackNow() * 0.5f)), rgb);
 
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)
@@ -475,7 +489,7 @@ void Player::UseSkill()
     case PlayerClass::Warrior:      // Whirlwind: full circle, radius 1.9, 2x attack and mining
     {
         if (monsters)
-            monsters->HitInArc(x, z, 0.0f, 1.9f * m_Area, XM_2PI, RollDamage(m_Attack * 2.0f));
+            monsters->HitInArc(x, z, 0.0f, 1.9f * m_Area, XM_2PI, RollDamage(AttackNow() * 2.0f));
         if (map)
         {
             int hits[32];
@@ -495,14 +509,14 @@ void Player::UseSkill()
         const float angle = AimAngle(5.0f);
         if (projectiles)
             projectiles->ThrowBomb(x, z, x + cosf(angle) * 3.4f, z + sinf(angle) * 3.4f,
-                1.9f * m_Blast, RollDamage(m_Attack * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
+                1.9f * m_Blast, RollDamage(AttackNow() * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
         DebugUI::Log("Dynamite!");
         break;
     }
     case PlayerClass::Mage:         // Frost Nova: radius 3.5, 1x attack, freeze 2.5 s, mines blocks within 3
     {
         if (monsters)
-            monsters->HitInRadius(x, z, 3.5f, RollDamage(m_Attack), 5.0f, 2.5f);
+            monsters->HitInRadius(x, z, 3.5f, RollDamage(AttackNow()), 5.0f, 2.5f);
         for (int tz = (int)floorf(z - 3.0f); tz <= (int)floorf(z + 3.0f); tz++)
             for (int tx = (int)floorf(x - 3.0f); tx <= (int)floorf(x + 3.0f); tx++)
             {
@@ -521,7 +535,7 @@ void Player::UseSkill()
         m_DashAngle = AimAngle(4.0f);
         m_DashTime = 0.17f;
         m_DashId = monsters ? monsters->NewHitId() : m_DashId + 1;   // ids shared with Sword Wave
-        m_DashDamage = RollDamage(m_Attack * 1.5f);     // one crit roll per dash
+        m_DashDamage = RollDamage(AttackNow() * 1.5f);     // one crit roll per dash
         m_Invincible = std::max(m_Invincible, 0.4f);
         DebugUI::Log("Shadow Dash!");
         break;
@@ -580,14 +594,40 @@ void Player::MineTile(int x, int z, float power)
             projectiles->AddRing(bx, bz, 2.2f, 0xffb35a);
     }
     if (m_ChainBlast && projectiles)    // Chain Blast: the block explodes 0.18 s later
-        projectiles->QueueExplosion(bx, bz, 0.18f, 1.7f, m_Attack * 2.0f, GetMinePower() * 1.5f);
+        projectiles->QueueExplosion(bx, bz, 0.18f, 1.7f, AttackNow() * 2.0f, GetMinePower() * 1.5f);
 }
 
 // C2: mining power = the class's mining + the pickaxe tier's bonus (0 / 2 / 4 / 7 / 11)
+// C5: times the held weapon's mining multiplier (Thunder Hammer x2.0 ... Venom Blowgun x0.4)
 float Player::GetMinePower() const
 {
-    return m_MinePower + kPickTier[std::min(std::max(m_PickTier, 0), kPickTierCount - 1)].value;
+    const float base = m_MinePower + kPickTier[std::min(std::max(m_PickTier, 0), kPickTierCount - 1)].value;
+    return base * kWeapon[(int)m_Weapon].mine;
 }
+
+// ---------------------------------------------------------------- C5: weapons
+
+bool Player::CanUseWeapon(WeaponId id) const
+{
+    return Crafting::GetSettings().ignoreClassLock || ClassCanUse((int)m_Class, id);
+}
+
+bool Player::EquipWeapon(WeaponId id)
+{
+    if (!OwnsWeapon(id) || !CanUseWeapon(id))
+        return false;
+    const WeaponDef& w = kWeapon[(int)id];
+    m_Weapon = id;
+    m_AttackRate = w.cooldown;
+    m_AttackRange = w.range;
+    m_AttackArc = w.arc;
+    m_AttackCooldown = w.cooldown / m_AttackSpeed;     // equipping restarts the attack timer
+    m_TwinTimer = 0.0f;                                 // no Twin Strike from the old weapon
+    m_State = STATE_GROUND;
+    DebugUI::Log("Equipped %s.", Tr(w.name));
+    return true;
+}
+
 
 void Player::SetPickTier(int tier)
 {
@@ -644,7 +684,7 @@ void Player::ThrowBombItem()
     const float angle = AimAngle(5.0f);
     const float x = m_Position.x, z = m_Position.z;
     projectiles->ThrowBomb(x, z, x + cosf(angle) * kBombThrowRange, z + sinf(angle) * kBombThrowRange,
-        kBombRadius * m_Blast, RollDamage(m_Attack * kBombDamageScale), GetMinePower() * kBombMiningScale);
+        kBombRadius * m_Blast, RollDamage(AttackNow() * kBombDamageScale), GetMinePower() * kBombMiningScale);
     DebugUI::Log("You throw a bomb. (%d left)", m_Bag.Count(MatId::Bomb));
 }
 

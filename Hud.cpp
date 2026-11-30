@@ -127,6 +127,17 @@ void Hud::Update()
         ImGui::TextColored(pickColor, "%s", Tr(kPickTier[tier].name));
     }
     ImGui::SameLine();
+    {
+        // C5: the held weapon, "Name · Element" in the element colour
+        const WeaponDef& w = player->GetWeaponDef();
+        const uint32_t c = kElem[(int)w.elem].color;
+        const ImVec4 col(((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f, 1.0f);
+        if (w.elem == Elem::None)
+            ImGui::TextColored(col, "%s", Tr(w.name));
+        else
+            ImGui::TextColored(col, "%s \xC2\xB7 %s", Tr(w.name), Tr(kElem[(int)w.elem].name));
+    }
+    ImGui::SameLine();
     ImGui::TextColored(kDim, "%s", Tr("Atk"));
     ImGui::SameLine();
     ImGui::Text("%.0f", player->GetAttack());

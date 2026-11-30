@@ -57,6 +57,7 @@ void Polygon2D::Init(float x, float y, float Width, float Height, const WCHAR* T
 
 void Polygon2D::Uninit()
 {
+    if (m_Texture) { m_Texture->Release(); m_Texture = nullptr; }   // was leaked
     m_VertexBuffer->Release();
 
     m_VertexLayout->Release();

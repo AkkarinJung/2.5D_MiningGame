@@ -230,6 +230,18 @@ void TileMap::Init()
     m_BlockDamage.reserve(W * H);
 
     Generate(std::random_device{}(), 0);    // every run starts in the town (C8)
+    BindFog();      // a new scene draws once before its first Update: have t3 / s2 bound already
+}
+
+void TileMap::BindFog()
+{
+    UploadFog();
+    if (!m_FogSRV)
+        return;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->PSSetShaderResources(3, 1, &m_FogSRV);
+    ctx->PSSetSamplers(2, 1, &m_FogSampler);
+    Lighting::SetFogMap(W, H);
 }
 
 void TileMap::Uninit()
@@ -264,14 +276,7 @@ void TileMap::Update()
             s -= dt;
 
     // Fog of war: upload the visibility worked out last frame and bind it (t3, s2) for pointLitPS
-    UploadFog();
-    if (m_FogSRV)
-    {
-        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
-        ctx->PSSetShaderResources(3, 1, &m_FogSRV);
-        ctx->PSSetSamplers(2, 1, &m_FogSampler);
-        Lighting::SetFogMap(W, H);
-    }
+    BindFog();
 
     if (IsTown())
     {

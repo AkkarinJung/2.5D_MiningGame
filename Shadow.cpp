@@ -57,6 +57,7 @@ void Shadow::Init()
 }
 void Shadow::Uninit()
 {
+    if (m_Texture) { m_Texture->Release(); m_Texture = nullptr; }   // was leaked (one per run)
     m_VertexBuffer->Release();
 
     m_VertexLayout->Release();

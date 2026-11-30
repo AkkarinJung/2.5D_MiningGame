@@ -8,7 +8,7 @@ private:
 	ID3D11VertexShader* m_VertexShader;
 	ID3D11PixelShader* m_PixelShader;
 
-	ID3D11ShaderResourceView* m_Texture;
+	ID3D11ShaderResourceView* m_Texture = nullptr;
 public:
 	void Init() override {}
 	void Init(float x, float y, float Width, float Height, const WCHAR* TextureName);

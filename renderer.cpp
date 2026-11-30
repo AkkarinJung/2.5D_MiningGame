@@ -18,6 +18,10 @@ ID3D11Buffer*			Renderer::m_MaterialBuffer{};
 ID3D11Buffer*			Renderer::m_LightBuffer{};
 ID3D11Buffer*			Renderer::m_CameraBuffer{};
 
+// Kept so Uninit can release them (the template created them as locals and leaked them)
+static ID3D11RasterizerState* g_DefaultRasterizer = nullptr;
+static ID3D11SamplerState*    g_DefaultSampler = nullptr;
+
 ID3D11DepthStencilState* Renderer::m_DepthStateEnable{};
 ID3D11DepthStencilState* Renderer::m_DepthStateDisable{};
 
@@ -127,6 +131,7 @@ void Renderer::Init()
 	m_Device->CreateRasterizerState( &rasterizerDesc, &rs );
 
 	m_DeviceContext->RSSetState( rs );
+	g_DefaultRasterizer = rs;
 
 
 
@@ -191,6 +196,7 @@ void Renderer::Init()
 	m_Device->CreateSamplerState( &samplerDesc, &samplerState );
 
 	m_DeviceContext->PSSetSamplers( 0, 1, &samplerState );
+	g_DefaultSampler = samplerState;
 
 
 
@@ -265,12 +271,34 @@ void Renderer::Uninit()
 	m_ProjectionBuffer->Release();
 	m_LightBuffer->Release();
 	m_MaterialBuffer->Release();
+	if (m_CameraBuffer) m_CameraBuffer->Release();
 
+	// Everything else Init created (the D3D debug layer listed them as live objects at exit)
+	if (m_BlendState) m_BlendState->Release();
+	if (m_BlendStateAdd) m_BlendStateAdd->Release();
+	if (m_BlendStateATC) m_BlendStateATC->Release();
+	if (m_DepthStateEnable) m_DepthStateEnable->Release();
+	if (m_DepthStateDisable) m_DepthStateDisable->Release();
+	if (g_DefaultRasterizer) { g_DefaultRasterizer->Release(); g_DefaultRasterizer = nullptr; }
+	if (g_DefaultSampler) { g_DefaultSampler->Release(); g_DefaultSampler = nullptr; }
 
 	m_DeviceContext->ClearState();
+	m_DeviceContext->Flush();
+	if (m_DepthStencilView) m_DepthStencilView->Release();
 	m_RenderTargetView->Release();
 	m_SwapChain->Release();
 	m_DeviceContext->Release();
+
+#ifdef _DEBUG
+	// Debug builds: list anything still alive, with its type (Texture2D, Buffer, ...), in the
+	// Output window. Only the device itself (and its internal objects) should be left here.
+	ID3D11Debug* debug = nullptr;
+	if (SUCCEEDED(m_Device->QueryInterface(__uuidof(ID3D11Debug), (void**)&debug)))
+	{
+		debug->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
+		debug->Release();
+	}
+#endif
 	m_Device->Release();
 
 }

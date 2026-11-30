@@ -590,6 +590,37 @@ void Player::SetPickTier(int tier)
     m_PickTier = std::min(std::max(tier, 0), kPickTierCount - 1);
 }
 
+// Contact damage from a monster: armor, minimum 1, 0.6 s invincibility, knockback away.
+bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source)
+{
+    if (m_Invincible > 0.0f || IsDead() || m_GodMode)
+        return false;
+
+    const int damage = std::max(1, amount - m_Armor);
+    m_Hp -= damage;
+    m_Invincible = m_InvincibleTime;   // Warrior: 1 s
+
+    const float dx = m_Position.x - fromX, dz = m_Position.z - fromZ;
+    const float len = sqrtf(dx * dx + dz * dz);
+    if (len > 0.0001f)
+    {
+        m_Velocity.x += dx / len * 6.0f;
+        m_Velocity.z += dz / len * 6.0f;
+    }
+
+    Camera* camera = Manager::GetGameObj<Camera>();
+    if (camera)
+        Juice::PlayerHurt(m_Position.x, m_Position.z, damage);   // red number, debris, shake
+
+    DebugUI::Log("The %s hits you for %d. (HP %d/%d)", Tr(source), damage, std::max(0, m_Hp), m_MaxHp);
+    if (IsDead())
+    {
+        m_KilledBy = source;
+        DebugUI::Log("Slain by the %s...", Tr(source));
+    }
+    return true;
+}
+
 // C4: combat XP from kills. Level-ups queue up; each gives +2 max HP and a card pick.
 void Player::GainXp(int xp, MonsterType killer)
 {

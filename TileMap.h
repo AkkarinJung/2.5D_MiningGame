@@ -89,6 +89,7 @@ private:
     void BuildWallMesh();
     bool CanSee(float ax, float az, int tx, int tz) const;
     void UploadFog();
+    void BindFog();                     // upload if needed and bind t3 / s2 for pointLitPS
     float WobbleOffset(int i) const;    // sideways shake of a block that was just hit
 
 public:

@@ -65,6 +65,7 @@ void Explosion::Init()
 }
 void Explosion::Uninit()
 {
+    if (m_Texture) { m_Texture->Release(); m_Texture = nullptr; }   // was leaked
     m_VertexBuffer->Release();
 
     m_VertexLayout->Release();

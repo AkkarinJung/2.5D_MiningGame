@@ -1,9 +1,8 @@
 #pragma once
 // Cards: the level-up card pick and the player's deck.
-// Each level-up queues a pick tagged with what caused it: a monster kill (C4, odds from the
-// monster's card tier) or, until C2 removes mining XP, a mining level-up (odds from the ore).
-// While a pick is open the game is paused and 3 cards (Miner 4) are offered, shifted rarer
-// by level and Prospector.
+// Each level-up (from monster kills, C4) queues a pick tagged with the monster that caused it;
+// its card tier sets the rarity odds. While a pick is open the game is paused and 3 cards are
+// offered, shifted rarer by level and Prospector. (C2: mining no longer gives level-ups.)
 
 #include "GameObject.h"
 #include "CardData.h"
@@ -13,10 +12,9 @@
 
 struct PendingPick
 {
-    bool fromKill;          // true: combat level-up (C4); false: mining level-up
-    int  grade;             // rarity row: the ore grade, or the monster's card tier
+    int  grade;             // rarity row: the monster's card tier
     int  level;             // the level just reached
-    MonsterType killer;     // the monster that caused it (fromKill only)
+    MonsterType killer;     // the monster that caused it
 };
 
 class Cards : public GameObject
@@ -38,10 +36,9 @@ public:
     void Init() override;
     void Update() override;
 
-    void QueueLevelUp(int oreGrade, int level) { m_Pending.push_back({ false, oreGrade, level, MonsterType::Slime }); }
     void QueueKillLevelUp(MonsterType killer, int level)
     {
-        m_Pending.push_back({ true, kMonster[(int)killer].cardTier, level, killer });
+        m_Pending.push_back({ kMonster[(int)killer].cardTier, level, killer });
     }
     void Grant(CardId id);              // apply a card and add it to the deck (also used by the debug panel)
 
@@ -55,8 +52,8 @@ public:
     }
     bool IsPicking() const { return !m_Pending.empty(); }
 
-    // Rarity odds (common, rare, epic) for rarity row `grade` (ore grade or monster card tier,
-    // same rows), shifted rarer by 0.03 per level above 1 and by Prospector.
+    // Rarity odds (common, rare, epic) for rarity row `grade` (a monster card tier; the rows live
+    // in OreData.h), shifted rarer by 0.03 per level above 1 and by Prospector.
     void OddsFor(int grade, int level, float out[3]) const;
 };
 

@@ -9,6 +9,7 @@
 #include "Player.h"
 #include "TileMap.h"
 #include "OreData.h"
+#include "CraftData.h"
 #include "Monsters.h"
 #include "ClassData.h"
 #include "Cards.h"
@@ -219,26 +220,12 @@ void DebugUI::Draw()
             // ---- Mining
             if (player && ImGui::CollapsingHeader("Mining", ImGuiTreeNodeFlags_DefaultOpen))
             {
-                const int level = player->GetMineLevel();
-                const float xp = player->GetMineXp();
-                const int need = MiningXpToNext(level);
-
-                ImGui::Text("Mining Lv %d    power %.0f", level, player->GetMinePower());
-                char overlay[32];
-                snprintf(overlay, sizeof(overlay), "%.0f / %d XP", xp, need);
-                ImGui::ProgressBar(xp / (float)need, ImVec2(-1.0f, 0.0f), overlay);
-
-                if (ImGui::Button("Give 10 XP"))
-                {
-                    player->GainMiningXp(10.0f);
-                    Log("[debug] gave 10 mining XP");
-                }
-                ImGui::SameLine();
-                if (ImGui::Button("Level up"))
-                {
-                    player->GainMiningXp((float)need - xp);
-                    Log("[debug] forced a mining level-up");
-                }
+                // C2: the pickaxe tier decides which ore can be mined (until crafting arrives in C3)
+                int tier = player->GetPickTier();
+                if (ImGui::SliderInt("Pickaxe tier", &tier, 0, kPickTierCount - 1, kPickTier[tier].name))
+                    player->SetPickTier(tier);
+                ImGui::Text("Mining power %.0f  (class %.0f + pick %.0f)", player->GetMinePower(),
+                    player->GetMinePower() - kPickTier[player->GetPickTier()].value, kPickTier[player->GetPickTier()].value);
 
                 if (map)
                     ImGui::Text("Blocks left on this floor: %d", map->GetBlocksLeft());
@@ -246,8 +233,8 @@ void DebugUI::Draw()
                 if (ImGui::BeginTable("ore", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
                 {
                     ImGui::TableSetupColumn("Ore");
-                    ImGui::TableSetupColumn("Need Lv");
-                    ImGui::TableSetupColumn("XP");
+                    ImGui::TableSetupColumn("Needs");
+                    ImGui::TableSetupColumn("Drops");
                     ImGui::TableSetupColumn("Base HP");
                     ImGui::TableHeadersRow();
                     for (int g = 0; g < kOreCount; g++)
@@ -257,9 +244,13 @@ void DebugUI::Draw()
                         ImGui::TableNextColumn();
                         ImGui::TextColored(ImVec4(ore.r, ore.g, ore.b, 1.0f), "%s", ore.name);
                         ImGui::TableNextColumn();
-                        ImGui::Text("%d", ore.requiredLevel);
+                        if (PickCanMine(player->GetPickTier(), g))
+                            ImGui::Text("%s", kPickTier[g].name);
+                        else
+                            ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.45f, 1.0f), "%s", kPickTier[g].name);
                         ImGui::TableNextColumn();
-                        ImGui::Text("%d", ore.xp);
+                        ImGui::Text("%d-%d %s + %d-%d stone", ore.dropMin, ore.dropMax, kMat[(int)kOreMaterial[g]].name,
+                            kStoneDropMin, kStoneDropMax);
                         ImGui::TableNextColumn();
                         ImGui::Text("%.0f", ore.baseHp);
                     }
@@ -437,7 +428,7 @@ void DebugUI::Draw()
                     any = true;
                 }
                 if (!any)
-                    ImGui::TextDisabled("No cards yet. Each mining level-up lets you pick one.");
+                    ImGui::TextDisabled("No cards yet. Each level-up (from kills) lets you pick one.");
 
                 static int addIndex = 0;
                 ImGui::SetNextItemWidth(180.0f);
@@ -456,8 +447,8 @@ void DebugUI::Draw()
                 }
                 if (ImGui::Button("Force a level-up pick"))
                 {
-                    player->GainMiningXp((float)MiningXpToNext(player->GetMineLevel()) - player->GetMineXp(), 3);
-                    Log("[debug] forced a level-up (crystal odds)");
+                    player->GainXp(XpToNextLevel(player->GetLevel()) - player->GetXp(), MonsterType::Brute);
+                    Log("[debug] forced a level-up (brute odds)");
                 }
             }
 

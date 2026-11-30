@@ -2,13 +2,14 @@
 // CardData.h: every level-up card from the Deepvein prototype as a data table.
 // The effect of each card is one case in Player::ApplyCard; the numbers and text live here.
 // Bright Lamp makes the M7 lamp (light and lamp shadows) reach further.
+// C2: Sharp Pick was removed (pickaxe tiers replace it); 23 cards remain.
 
 #include "ClassData.h"
 #include <cstdint>
 
 enum class CardId : uint8_t
 {
-    HeavyArm, SharpPick, ToughHide, FleetFoot, QuickHands, BrightLamp, PotionPouch, SecondWind,
+    HeavyArm, ToughHide, FleetFoot, QuickHands, BrightLamp, PotionPouch, SecondWind,
     IronSkin, Leech, KeenEdge, Thorns, BroadBlade, Focus, Prospector, BigBomb,
     TwinStrike, Aftershock, Executioner, Motherlode, SwordWave, ChainBlast, SplitBolt, VenomBlade,
     Count
@@ -32,7 +33,6 @@ static const int kCardCount = (int)CardId::Count;
 static const CardDef kCard[kCardCount] =
 {
     { CardId::HeavyArm,    "Heavy Arm",     "+1 attack.",                                             Rarity::Common, 0, false, -1 },
-    { CardId::SharpPick,   "Sharp Pick",    "+2 mining. Blocks break faster.",                        Rarity::Common, 0, false, -1 },
     { CardId::ToughHide,   "Tough Hide",    "+6 max HP and heal 6.",                                  Rarity::Common, 0, false, -1 },
     { CardId::FleetFoot,   "Fleet Foot",    "+12% move speed.",                                       Rarity::Common, 3, false, -1 },
     { CardId::QuickHands,  "Quick Hands",   "+15% attack speed.",                                     Rarity::Common, 3, false, -1 },

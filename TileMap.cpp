@@ -10,6 +10,7 @@
 #include "manager.h"
 #include "TileMap.h"
 #include "OreData.h"
+#include "CraftData.h"
 #include "Lighting.h"
 #include "Juice.h"
 #include <random>
@@ -604,7 +605,8 @@ void TileMap::PlaceOre(uint32_t seed, int floorNo)
     const int veins = 12 + std::min(6, floorNo);
     for (int v = 0; v < veins && !open.empty(); v++)
     {
-        // Pick a grade by weight
+        // Pick a grade by weight; the first 3 veins are always copper, so the first
+        // pickaxe craft is reachable on every floor (C2)
         float roll = std::uniform_real_distribution<float>(0.0f, total)(rng);
         int grade = 0;
         for (int g = 0; g < kOreCount; g++)
@@ -612,6 +614,8 @@ void TileMap::PlaceOre(uint32_t seed, int floorNo)
             if (roll < weights[g]) { grade = g; break; }
             roll -= weights[g];
         }
+        if (v < 3)
+            grade = 0;
 
         // 65% single block, 35% grows to 2-3 blocks into free neighbours
         const int size = chance(0.35f) ? 2 + randInt(2) : 1;
@@ -669,7 +673,7 @@ int TileMap::BlocksInArc(float ox, float oz, float facing, float range, float ar
     return count;
 }
 
-MineResult TileMap::MineBlock(int x, int z, float power, int mineLevel)
+MineResult TileMap::MineBlock(int x, int z, float power, int pickTier)
 {
     MineResult result;
     if (Get(x, z) != Tile::Block)
@@ -679,10 +683,12 @@ MineResult TileMap::MineBlock(int x, int z, float power, int mineLevel)
     result.hit = true;
     result.grade = m_OreGrade[i];
 
-    if (mineLevel < kOre[result.grade].requiredLevel)
+    // C2: the pickaxe gate. Too weak a pick does no damage; the block only shudders a little.
+    if (!PickCanMine(pickTier, result.grade))
     {
-        power *= 0.25f;
-        result.tooHard = true;
+        result.locked = true;
+        m_BlockShake[i] = 0.08f;
+        return result;
     }
 
     m_BlockDamage[i] += power;
@@ -700,6 +706,13 @@ MineResult TileMap::MineBlock(int x, int z, float power, int mineLevel)
         Lighting::Flash(x + 0.5f, 1.0f, z + 0.5f, 5.0f, rgb, 1.0f + result.grade * 0.6f);
     }
     return result;
+}
+
+int TileMap::GetOreGrade(int x, int z) const
+{
+    if (Get(x, z) != Tile::Block)
+        return -1;
+    return m_OreGrade[z * W + x];
 }
 
 // ---------------------------------------------------------------- collision

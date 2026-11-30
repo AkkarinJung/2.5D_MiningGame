@@ -14,7 +14,7 @@ enum class Tile : uint8_t { Floor, Wall, Block, Stairs };
 struct MineResult
 {
     bool hit = false;       // there was a block on that tile
-    bool tooHard = false;   // mining level below the ore's requirement (25% damage)
+    bool locked = false;    // C2: the pickaxe is below the ore's tier: no damage at all
     bool broken = false;    // the block broke this hit
     int  grade = 0;         // ore grade index into kOre
 };
@@ -111,8 +111,9 @@ public:
     // first wall or block. Writes up to maxOut tile indices (z * W + x), returns the count.
     int BlocksInArc(float ox, float oz, float facing, float range, float arc, int* out, int maxOut) const;
 
-    // Apply one mining hit to the block on tile (x, z).
-    MineResult MineBlock(int x, int z, float power, int mineLevel);
+    // Apply one mining hit to the block on tile (x, z). A pickaxe below the ore's tier does nothing.
+    MineResult MineBlock(int x, int z, float power, int pickTier);
+    int GetOreGrade(int x, int z) const;    // ore grade of the block on (x, z), -1 if there is none
 
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }

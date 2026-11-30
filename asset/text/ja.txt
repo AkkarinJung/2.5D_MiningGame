@@ -177,3 +177,16 @@ Level	Lv
 Your run (%s, floor %d, Level %d, %d kills, %d cards) will be lost.	いまの進行（%s・B%dF・Lv%d・撃破%d・カード%d枚）は失われる。
 Everything in your bag will be lost.	カバンの中身もすべて失われる。
 %s  -  floor %d  -  Level %d  -  Mining Lv%d	%s・到達 B%dF・Lv%d・採掘Lv%d
+Need a %s	%sが必要
+Stone Pick	石のツルハシ
+Copper Pick	銅のツルハシ
+Silver Pick	銀のツルハシ
+Gold Pick	金のツルハシ
+Crystal Drill	クリスタルドリル
++1 ore from every block	ブロックごとに鉱石+1
+%d ore blocks still here. Those materials stay behind if you go. Monsters below hit harder.	まだ鉱石が%d個残っている。降りると素材は置いていくことになる。下の階の敵はもっと強い。
+1 ore block still here. Its materials stay behind if you go. Monsters below hit harder.	まだ鉱石が1個残っている。降りると素材は置いていくことになる。下の階の敵はもっと強い。
+%s  -  floor %d  -  Level %d	%s・到達 B%dF・Lv%d
+No cards yet. Defeat monsters to level up and pick one.	まだカードがない。敵を倒してレベルを上げ、カードを選ぼう。
+Mine ore for materials. Defeat monsters to level up.	鉱石を掘って素材を集め、敵を倒してレベルを上げよう。
+Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go.	クラスを選んで地下へ。鉱石を掘って素材を集め、敵を倒してレベルを上げ、カードを集めて、どこまで深く行けるか挑もう。

@@ -36,8 +36,8 @@ public:
     static void Debris(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
 
     static void BlockHit(int tileX, int tileZ, uint32_t oreRgb);           // chips
-    static void TooHard(int tileX, int tileZ, int requiredLevel);          // red popup, at most every 0.9 s
-    static void BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade, int xp);
+    static void NeedPick(int tileX, int tileZ, const char* pickName);      // C2: locked ore: grey chips, "Need a X" at most every 0.9 s
+    static void BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade);
     static void MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct);
     static void MonsterKilled(float x, float z);
     static void PlayerHurt(float x, float z, int damage);

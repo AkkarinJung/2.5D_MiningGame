@@ -147,7 +147,6 @@ void Cards::Update()
 
     // ---- the pick window
     const PendingPick& pick = m_Pending.front();
-    const OreDef& ore = kOre[std::min(std::max(pick.grade, 0), kOreCount - 1)];
     const ImVec2 size(240.0f * m_HandSize + 40.0f, 360.0f);
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
     ImGui::SetNextWindowSize(size);
@@ -155,23 +154,12 @@ void Cards::Update()
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
 
     ImGui::PushFont(NULL, 26.0f);
-    if (pick.fromKill)
-        ImGui::TextColored(ImVec4(0.73f, 0.88f, 0.48f, 1.0f), Tr("Level %d! Choose a card"), pick.level);
-    else
-        ImGui::TextColored(ImVec4(0.73f, 0.88f, 0.48f, 1.0f), Tr("Mining Lv%d! Choose a card"), pick.level);
+    ImGui::TextColored(ImVec4(0.73f, 0.88f, 0.48f, 1.0f), Tr("Level %d! Choose a card"), pick.level);
     ImGui::PopFont();
     ImGui::PushFont(NULL, 18.0f);
-    if (pick.fromKill)
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.92f, 0.80f, 0.62f, 1.0f));
-        ImGui::TextWrapped(Tr("You levelled up by slaying a %s. Tougher monsters mean rarer cards."),
-            Tr(kMonster[(int)pick.killer].name));
-    }
-    else
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(ore.r, ore.g, ore.b, 1.0f));
-        ImGui::TextWrapped(Tr("You levelled up on %s. Better ore means rarer cards. Keep one."), Tr(ore.name));
-    }
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.92f, 0.80f, 0.62f, 1.0f));
+    ImGui::TextWrapped(Tr("You levelled up by slaying a %s. Tougher monsters mean rarer cards."),
+        Tr(kMonster[(int)pick.killer].name));
     ImGui::PopStyleColor();
     for (int r = 0; r < 3; r++)
     {

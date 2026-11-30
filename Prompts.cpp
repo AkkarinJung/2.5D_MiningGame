@@ -197,9 +197,9 @@ void Prompts::DrawStairs()
 
         const int left = map->GetBlocksLeft();
         if (left > 1)
-            ImGui::TextWrapped(Tr("%d blocks still unbroken here. That's mining XP you'd leave behind. Monsters below hit harder."), left);
+            ImGui::TextWrapped(Tr("%d ore blocks still here. Those materials stay behind if you go. Monsters below hit harder."), left);
         else if (left == 1)
-            ImGui::TextWrapped("%s", Tr("1 block still unbroken here. That's mining XP you'd leave behind. Monsters below hit harder."));
+            ImGui::TextWrapped("%s", Tr("1 ore block still here. Its materials stay behind if you go. Monsters below hit harder."));
         else
             ImGui::TextWrapped("%s", Tr("This floor is mined out. Monsters below hit harder."));
         ImGui::Spacing();
@@ -257,8 +257,8 @@ void Prompts::DrawDeath()
         snprintf(title, sizeof(title), Tr("Slain by the %s"), Tr(player->GetKilledBy()));
         Title(title, ImVec4(0.82f, 0.33f, 0.31f, 1.0f));
 
-        ImGui::Text(Tr("%s  -  floor %d  -  Level %d  -  Mining Lv%d"), Tr(kClass[(int)player->GetClass()].name),
-            map->GetFloor(), player->GetLevel(), player->GetMineLevel());
+        ImGui::Text(Tr("%s  -  floor %d  -  Level %d"), Tr(kClass[(int)player->GetClass()].name),
+            map->GetFloor(), player->GetLevel());
         ImGui::Text(Tr("%d kills   %d blocks   %d cards"), player->GetKills(), player->GetBlocksBroken(),
             cards ? cards->TotalOwned() : 0);
         const SaveData::RecordsData& records = SaveData::Records();

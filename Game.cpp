@@ -34,7 +34,7 @@ void Game::Init()
     Manager::AddGameObj<Cards>();      // after Player, so a level-up opens its pick the same frame
     Manager::AddGameObj<Prompts>();    // stairs, restart (R) and death screen
 
-    Manager::AddGameObj<Hud>();        // HP, floor, mining level, skill, potions, cards, log
+    Manager::AddGameObj<Hud>();        // HP, floor, pickaxe, level, skill, potions, bag, cards, log
 
     Manager::AddGameObj<Fade>()->Init(false, nullptr);
 }

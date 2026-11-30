@@ -1,7 +1,7 @@
 // Projectiles.cpp
 // Bolt flight (3 substeps per tick against the grid, then monster circles), bomb arcs
 // and explosions (monsters and blocks in the radius), and the effect rings.
-// Mining goes through Player::MineTile so XP and level-ups work the same as swings.
+// Mining goes through Player::MineTile so the pickaxe gate and drops work the same as swings.
 
 #include "main.h"
 #include "renderer.h"

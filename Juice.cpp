@@ -54,7 +54,7 @@ namespace
     int g_NumberNext = 0;
 
     float g_Time = 0.0f;
-    float g_TooHardTime = -10.0f;   // "Too hard" popups at most every 0.9 s
+    float g_NeedPickTime = -10.0f;  // "Need a ... Pick" popups at most every 0.9 s
 
     std::mt19937 g_Rng(1234);       // cosmetic only: never affects gameplay
 
@@ -212,17 +212,21 @@ void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
     Shake(0.03f);
 }
 
-void Juice::TooHard(int tileX, int tileZ, int requiredLevel)
+// C2: hitting ore the pickaxe cannot mine: a small shake, grey chips, and which pick is needed
+void Juice::NeedPick(int tileX, int tileZ, const char* pickName)
 {
-    if (g_Time - g_TooHardTime < 0.9f)
+    const float x = tileX + 0.5f, z = tileZ + 0.5f;
+    Debris(x, 0.6f, z, 0x8a8a90, 3, 0.5f);
+    Shake(0.02f);
+    if (g_Time - g_NeedPickTime < 0.9f)
         return;
-    g_TooHardTime = g_Time;
-    char text[40];
-    snprintf(text, sizeof(text), Tr("Too hard! Lv%d"), requiredLevel);
-    Number(tileX + 0.5f, 1.1f, tileZ + 0.5f, text, 0xff8a7a);
+    g_NeedPickTime = g_Time;
+    char text[48];
+    snprintf(text, sizeof(text), Tr("Need a %s"), Tr(pickName));
+    Number(x, 1.1f, z, text, 0xff8a7a);
 }
 
-void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade, int xp)
+void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade)
 {
     const float x = tileX + 0.5f, z = tileZ + 0.5f;
     Debris(x, 0.4f, z, oreRgb, 18 + grade * 8, 1.1f);
@@ -237,9 +241,6 @@ void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade, int xp)
         if (projectiles)
             projectiles->AddRing(x, z, 0.9f, 0x9b8b7a, 0.35f);
     }
-    char text[24];
-    snprintf(text, sizeof(text), Tr("+%d XP"), xp);
-    Number(x, 0.9f, z, text, 0xb9e07a);
 }
 
 void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct)

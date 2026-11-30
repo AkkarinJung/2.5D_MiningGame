@@ -52,7 +52,7 @@ void ClassSelect::Update()
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
 
     ImGui::PushFont(NULL, 20.0f);
-    ImGui::TextWrapped("%s", Tr("Pick a class and head down. Mine ore to level up, collect cards, and see how deep you can go."));
+    ImGui::TextWrapped("%s", Tr("Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go."));
     ImGui::SameLine(size.x - 120.0f);
     if (ImGui::Button(LanguageButtonLabel(), ImVec2(100.0f, 0.0f)))
         ToggleLanguage();

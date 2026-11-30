@@ -1,5 +1,6 @@
 // Hud.cpp
-// Top-left panel: class, HP bar, potions / floor, mining level + XP bar, attack, mining,
+// Top-left panel: class, HP bar, potions, bag / floor, pickaxe, attack, mining, armor /
+// level + XP bar,
 // armor / skill cooldown bar / owned cards as coloured chips.
 // Bottom-left: the last 4 log lines, newest on top, older ones fading.
 // Bottom-right: key help.
@@ -15,7 +16,9 @@
 #include "DebugUI.h"
 #include "Text.h"
 #include "Camera.h"
+#include "CraftData.h"
 #include <cfloat>
+#include <cmath>
 #include <cstring>
 
 #include "imgui/imgui.h"
@@ -106,18 +109,23 @@ void Hud::Update()
         ImGui::PopFont();
     }
 
-    // Row 2: floor, mining level + XP, stats
+    // Row 2: floor, pickaxe (C2), stats
     if (map->IsTown())
         ImGui::TextUnformatted(Tr("Town"));
     else
         ImGui::Text(Tr("Floor %d"), map->GetFloor());      // Japanese: B%dF
     ImGui::SameLine(90.0f);
-    ImGui::TextColored(kDim, "%s", Tr("Mine Lv"));
-    ImGui::SameLine();
-    ImGui::TextColored(kXp, "%d", player->GetMineLevel());
-    ImGui::SameLine();
-    const int need = MiningXpToNext(player->GetMineLevel());
-    Bar(player->GetMineXp() / need, kXp, 70.0f, "");
+    {
+        // The pickaxe name in its tier's colour (stone grey, then copper, silver, gold, crystal)
+        const int tier = player->GetPickTier();
+        ImVec4 pickColor(0.62f, 0.62f, 0.66f, 1.0f);
+        if (tier > 0)
+        {
+            const OreDef& o = kOre[std::min(tier - 1, kOreCount - 1)];
+            pickColor = ImVec4(o.r, o.g, o.b, 1.0f);
+        }
+        ImGui::TextColored(pickColor, "%s", Tr(kPickTier[tier].name));
+    }
     ImGui::SameLine();
     ImGui::TextColored(kDim, "%s", Tr("Atk"));
     ImGui::SameLine();
@@ -182,7 +190,7 @@ void Hud::Update()
         ImGui::PopFont();
     }
     else
-        ImGui::TextColored(kDim, "%s", Tr("No cards yet. Each mining level-up lets you pick one."));
+        ImGui::TextColored(kDim, "%s", Tr("No cards yet. Defeat monsters to level up and pick one."));
 
     ImGui::PopFont();
     ImGui::End();
@@ -203,7 +211,7 @@ void Hud::Update()
         shown++;
     }
     if (shown == 0)
-        ImGui::TextColored(kDim, "%s", Tr("Mine ore to raise your mining level."));
+        ImGui::TextColored(kDim, "%s", Tr("Mine ore for materials. Defeat monsters to level up."));
     ImGui::PopFont();
     ImGui::End();
 
@@ -227,6 +235,39 @@ void Hud::Update()
             draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + 1.5f, pos.y + 1.5f), IM_COL32(0, 0, 0, 180), label);
             draw->AddText(ImGui::GetFont(), size, pos, IM_COL32(240, 200, 120, 255), label);
         }
+    }
+
+    // ---- C2: locked ore within 6 tiles shows the pickaxe it needs, in the ore's colour
+    if (camera && !map->IsTown())
+    {
+        const Vector3 pp = player->GetPosition();
+        const int px = (int)floorf(pp.x), pz = (int)floorf(pp.z);
+        const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
+        ImDrawList* draw = ImGui::GetBackgroundDrawList();
+        const float size = 15.0f;
+        for (int z = pz - 6; z <= pz + 6; z++)
+            for (int x = px - 6; x <= px + 6; x++)
+            {
+                const int grade = map->GetOreGrade(x, z);
+                if (grade < 0 || grade <= player->GetPickTier() || !map->IsVisible(x, z))
+                    continue;
+                const float dx = x + 0.5f - pp.x, dz = z + 0.5f - pp.z;
+                if (dx * dx + dz * dz > 36.0f)
+                    continue;
+                const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(x + 0.5f, 1.0f, z + 0.5f, 1.0f), viewProj);
+                const float cz = XMVectorGetZ(clip);
+                if (cz < 0.0f || cz > 1.0f)
+                    continue;
+                const float sx = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
+                const float sy = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
+                const char* label = Tr(kPickTier[grade].name);
+                const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, label);
+                const ImVec2 pos(sx - ts.x * 0.5f, sy - ts.y * 0.5f);
+                const OreDef& o = kOre[grade];
+                draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 0, 0, 170), label);
+                draw->AddText(ImGui::GetFont(), size, pos,
+                    IM_COL32((int)(o.r * 255), (int)(o.g * 255), (int)(o.b * 255), 255), label);
+            }
     }
 
     // ---- bottom-right key help

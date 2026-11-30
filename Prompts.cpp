@@ -104,7 +104,7 @@ void Prompts::Update()
             else
                 m_StairLock = false;
 
-            if (m_State == State::None && Input::GetKeyTrigger('R'))
+            if (m_State == State::None && !CraftMenuOpen() && Input::GetKeyTrigger('R'))
                 m_State = State::Restart;
         }
     }

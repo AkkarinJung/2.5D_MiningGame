@@ -6,6 +6,7 @@
 #include "CardData.h"
 #include "Inventory.h"
 #include "MonsterData.h"
+#include "CraftData.h"
 
 class Player : public GameObject
 {
@@ -48,6 +49,9 @@ private:
 
     // Mining (M3). Fixed Miner values until classes arrive in M5.
     int   m_PickTier = 0;           // C2: 0 Stone Pick .. 4 Crystal Drill (CraftData.h)
+    int   m_ArmorTier = 0;          // C3: 0 No Armor .. 4 Crystal Mail
+    int   m_LampTier = 0;           // C3: 0 Old Lantern .. 3 Crystal Lantern
+    int   m_Upgrades[(int)UpgradeId::Count] = {};     // C3: Bigger Bag / Heart Charm / Swift Boots bought
     int   m_Level = 1;              // C4: combat level from monster kills
     int   m_Xp = 0;
     float m_MinePower = 5.0f;       // the class's own mining; GetMinePower() adds the pickaxe bonus
@@ -62,7 +66,7 @@ private:
     float m_Invincible = 0.0f;
     bool  m_GodMode = false;
     Inventory m_Bag;            // C1: materials, potions, bombs, torches (starts with 1 potion)
-    float m_LampBonus = 0.0f;   // Bright Lamp card: extra lamp radius
+    float m_LampBonus = 0.0f;   // C3: extra lamp radius from the lamp tier
     bool  m_LastCrit = false;   // the last RollDamage was a crit (for yellow damage numbers)
 
     // Class (M5): filled from kClass in Init
@@ -128,6 +132,16 @@ public:
     // C2: the pickaxe. Its tier decides which ore can be mined and adds mining power.
     int  GetPickTier() const { return m_PickTier; }
     void SetPickTier(int tier);
+
+    // C3: crafted gear, upgrades and items
+    int  GetArmorTier() const { return m_ArmorTier; }
+    void SetArmorTier(int tier);    // raising it adds the max-HP difference to max HP and HP
+    int  GetLampTier() const { return m_LampTier; }
+    void SetLampTier(int tier);
+    int  GetUpgradeCount(UpgradeId id) const { return m_Upgrades[(int)id]; }
+    void ApplyUpgrade(UpgradeId id);
+    void ThrowBombItem();           // E: throw a bomb from the bag toward the aim
+    void PlaceTorch();              // F: place a torch from the bag at your feet
     // C4: kills give XP; each level-up gives +2 max HP and queues a card pick
     // (rarity from the monster that caused it).
     void GainXp(int xp, MonsterType killer);
@@ -167,7 +181,7 @@ public:
     void OnKill();                  // Leech
     float GetLuck() const { return m_Luck; }
     int  GetThorns() const { return m_Thorns; }
-    int  GetArmor() const { return m_Armor; }
+    int  GetArmor() const;          // C3: armor tier + Iron Skin cards
     float GetCrit() const { return m_Crit; }
     bool IsExecutioner() const { return m_Executioner; }
     bool HasVenom() const { return m_Venom; }

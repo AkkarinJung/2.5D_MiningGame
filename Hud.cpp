@@ -277,6 +277,7 @@ void Hud::Update()
     ImGui::PushFont(NULL, 15.0f);
     ImGui::TextColored(kDim, "%s", Tr("WASD move   J / Space attack & mine (hold)"));
     ImGui::TextColored(kDim, "%s", Tr("K / Shift skill   Q potion   R restart   F1 debug"));
+    ImGui::TextColored(kDim, "%s", Tr("C craft   E bomb   F torch"));
     ImGui::PopFont();
     ImGui::End();
 }

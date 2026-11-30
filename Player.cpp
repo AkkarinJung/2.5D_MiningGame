@@ -300,6 +300,10 @@ void Player::UpdateGround()
 
     if (Input::GetKeyTrigger('Q'))
         DrinkPotion();
+    if (Input::GetKeyTrigger('E'))
+        ThrowBombItem();                // C3: crafted bombs
+    if (Input::GetKeyTrigger('F'))
+        PlaceTorch();                   // C3: crafted torches
 
     // Hold J or Space to attack; the cooldown sets the pace
     if ((Input::GetKeyPress('J') || Input::GetKeyPress(VK_SPACE)) && m_AttackCooldown <= 0.0f && m_DashTime <= 0.0f)
@@ -590,13 +594,91 @@ void Player::SetPickTier(int tier)
     m_PickTier = std::min(std::max(tier, 0), kPickTierCount - 1);
 }
 
+// ---------------------------------------------------------------- C3: gear, upgrades, items
+
+int Player::GetArmor() const
+{
+    return m_Armor + (int)kArmorTier[m_ArmorTier].value;      // Iron Skin cards + crafted armor
+}
+
+void Player::SetArmorTier(int tier)
+{
+    tier = std::min(std::max(tier, 0), kArmorTierCount - 1);
+    const int hpChange = kArmorTier[tier].maxHp - kArmorTier[m_ArmorTier].maxHp;
+    m_ArmorTier = tier;
+    m_MaxHp = std::max(1, m_MaxHp + hpChange);
+    m_Hp = std::min(m_MaxHp, std::max(1, m_Hp + hpChange));
+}
+
+void Player::SetLampTier(int tier)
+{
+    m_LampTier = std::min(std::max(tier, 0), kLampTierCount - 1);
+    m_LampBonus = kLampTier[m_LampTier].value;              // +0 / 1 / 2 / 3 tiles of lamp radius
+}
+
+void Player::ApplyUpgrade(UpgradeId id)
+{
+    const int i = (int)id;
+    if (m_Upgrades[i] >= kUpgrade[i].max)
+        return;
+    m_Upgrades[i]++;
+    switch (id)
+    {
+    case UpgradeId::BiggerBag:  m_Bag.SetSlotCount(m_Bag.SlotCount() + 4); break;
+    case UpgradeId::HeartCharm: m_MaxHp += 8; m_Hp = std::min(m_MaxHp, m_Hp + 8); break;
+    case UpgradeId::SwiftBoots: m_Speed *= 1.1f; break;
+    default: break;
+    }
+}
+
+// E: a crafted bomb, thrown 3.4 tiles toward the aim. Shares Dynamite's projectile:
+// radius 1.5 x Big Bomb, damage 2x attack, mining 2x.
+void Player::ThrowBombItem()
+{
+    if (IsDead() || m_Bag.Count(MatId::Bomb) <= 0)
+        return;
+    Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+    if (!projectiles)
+        return;
+    m_Bag.Take(MatId::Bomb, 1);
+    const float angle = AimAngle(5.0f);
+    const float x = m_Position.x, z = m_Position.z;
+    projectiles->ThrowBomb(x, z, x + cosf(angle) * kBombThrowRange, z + sinf(angle) * kBombThrowRange,
+        kBombRadius * m_Blast, RollDamage(m_Attack * kBombDamageScale), GetMinePower() * kBombMiningScale);
+    DebugUI::Log("You throw a bomb. (%d left)", m_Bag.Count(MatId::Bomb));
+}
+
+// F: a crafted torch at your feet. It lights the floor until you leave it (max 6, not in the town).
+void Player::PlaceTorch()
+{
+    if (IsDead() || m_Bag.Count(MatId::Torch) <= 0)
+        return;
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!map)
+        return;
+    if (map->IsTown())
+    {
+        Juice::Number(m_Position.x, 1.6f, m_Position.z, Tr("It's bright out here."), 0xffd090);
+        return;
+    }
+    if (map->TorchCount() >= kTorchMaxPerFloor)
+    {
+        Juice::Number(m_Position.x, 1.6f, m_Position.z, Tr("No more torches on this floor."), 0xff8a7a);
+        return;
+    }
+    if (!map->AddTorch(m_Position.x, m_Position.z))
+        return;
+    m_Bag.Take(MatId::Torch, 1);
+    DebugUI::Log("You place a torch. (%d/%d on this floor)", map->TorchCount(), kTorchMaxPerFloor);
+}
+
 // Contact damage from a monster: armor, minimum 1, 0.6 s invincibility, knockback away.
 bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source)
 {
     if (m_Invincible > 0.0f || IsDead() || m_GodMode)
         return false;
 
-    const int damage = std::max(1, amount - m_Armor);
+    const int damage = std::max(1, amount - GetArmor());
     m_Hp -= damage;
     m_Invincible = m_InvincibleTime;   // Warrior: 1 s
 
@@ -665,7 +747,6 @@ void Player::ApplyCard(CardId id)
     case CardId::ToughHide:   m_MaxHp += 6; m_Hp = std::min(m_MaxHp, m_Hp + 6); break;
     case CardId::FleetFoot:   m_Speed *= 1.12f; break;
     case CardId::QuickHands:  m_AttackSpeed += 0.15f; break;
-    case CardId::BrightLamp:  m_LampBonus += 1.8f; break;     // the prototype's +1.8 lamp reach per copy
     case CardId::PotionPouch: AddToBagOrDrop(MatId::Potion, 2); break;     // overflow drops at your feet
     case CardId::SecondWind:  m_Hp = m_MaxHp; break;
     case CardId::IronSkin:    m_Armor += 1; break;

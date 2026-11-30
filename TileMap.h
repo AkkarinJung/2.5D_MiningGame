@@ -69,6 +69,10 @@ private:
     ID3D11ShaderResourceView* m_WallTexture = nullptr;
     ID3D11ShaderResourceView* m_FloorTexture = nullptr;
 
+    // C3: torches the player placed on this floor (cleared on every new floor)
+    struct TorchInstance { float x, z; };
+    std::vector<TorchInstance> m_Torches;
+
     // Floor 0, the town (C8): grass and hedge textures made in code, trees, the dungeon gate
     struct TreeInstance { float x, z, scale; };
     std::vector<TreeInstance> m_Trees;
@@ -119,6 +123,10 @@ public:
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }
     bool IsTown() const { return m_FloorNo == 0; }  // floor 0: the green field with the dungeon gate
+
+    // C3: placed torches light the floor until you leave it (max kTorchMaxPerFloor, not in the town)
+    bool AddTorch(float x, float z);    // false if not allowed (town, limit, or not an open tile)
+    int  TorchCount() const { return (int)m_Torches.size(); }
     uint32_t GetSeed() const { return m_Seed; }
     int GetFloor() const { return m_FloorNo; }
     int GetDrawnWalls() const { return m_DrawnWalls; }

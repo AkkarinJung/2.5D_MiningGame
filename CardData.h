@@ -1,15 +1,15 @@
 #pragma once
 // CardData.h: every level-up card from the Deepvein prototype as a data table.
 // The effect of each card is one case in Player::ApplyCard; the numbers and text live here.
-// Bright Lamp makes the M7 lamp (light and lamp shadows) reach further.
-// C2: Sharp Pick was removed (pickaxe tiers replace it); 23 cards remain.
+// C2: Sharp Pick was removed (pickaxe tiers replace it); C3: Bright Lamp was removed (lamp tiers
+// replace it). 22 cards remain.
 
 #include "ClassData.h"
 #include <cstdint>
 
 enum class CardId : uint8_t
 {
-    HeavyArm, ToughHide, FleetFoot, QuickHands, BrightLamp, PotionPouch, SecondWind,
+    HeavyArm, ToughHide, FleetFoot, QuickHands, PotionPouch, SecondWind,
     IronSkin, Leech, KeenEdge, Thorns, BroadBlade, Focus, Prospector, BigBomb,
     TwinStrike, Aftershock, Executioner, Motherlode, SwordWave, ChainBlast, SplitBolt, VenomBlade,
     Count
@@ -36,7 +36,6 @@ static const CardDef kCard[kCardCount] =
     { CardId::ToughHide,   "Tough Hide",    "+6 max HP and heal 6.",                                  Rarity::Common, 0, false, -1 },
     { CardId::FleetFoot,   "Fleet Foot",    "+12% move speed.",                                       Rarity::Common, 3, false, -1 },
     { CardId::QuickHands,  "Quick Hands",   "+15% attack speed.",                                     Rarity::Common, 3, false, -1 },
-    { CardId::BrightLamp,  "Bright Lamp",   "Your lamp reaches further.",                         Rarity::Common, 3, false, -1 },
     { CardId::PotionPouch, "Potion Pouch",  "+2 potions. Each heals 40% of max HP.",                  Rarity::Common, 0, false, -1 },
     { CardId::SecondWind,  "Second Wind",   "Heal to full right now.",                                Rarity::Common, 0, true,  -1 },
 

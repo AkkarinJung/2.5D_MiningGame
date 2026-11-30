@@ -26,6 +26,7 @@
     <ClCompile Include="Cards.cpp" />
     <ClCompile Include="ClassSelect.cpp" />
     <ClCompile Include="Collision.cpp" />
+    <ClCompile Include="Crafting.cpp" />
     <ClCompile Include="DebugUI.cpp" />
     <ClCompile Include="Explosion.cpp" />
     <ClCompile Include="Fade.cpp" />
@@ -75,6 +76,7 @@
     <ClInclude Include="Collision.h" />
     <ClInclude Include="component.h" />
     <ClInclude Include="CraftData.h" />
+    <ClInclude Include="Crafting.h" />
     <ClInclude Include="DebugUI.h" />
     <ClInclude Include="DirectXTex\DirectXTex.h" />
     <ClInclude Include="ElementData.h" />

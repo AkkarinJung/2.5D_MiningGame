@@ -293,6 +293,11 @@ void TileMap::Update()
                 Lighting::AddLight(i % W + 0.5f, 0.8f, i / W + 0.5f, 4.5f, 0x6fdcea,
                                    1.1f * Lighting::Flicker((float)i));
         Lighting::AddLight(m_StairsX + 0.5f, 0.6f, m_StairsZ + 0.5f, 3.0f, 0xe0a83a, 0.8f);
+
+        // C3: placed torches
+        for (size_t t = 0; t < m_Torches.size(); t++)
+            Lighting::AddLight(m_Torches[t].x, 1.1f, m_Torches[t].z, kTorchRadius, kTorchColor,
+                               1.4f * Lighting::Flicker(10.0f + t * 2.3f));
     }
 
     GameObject::Update();
@@ -330,6 +335,7 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     m_FloorNo = floorNo;
     Lighting::ApplyFloorPreset(floorNo);    // town daylight or dungeon dark (C8)
 
+    m_Torches.clear();                      // torches stay behind on the old floor (C3)
     if (floorNo <= 0)
     {
         m_FloorNo = 0;
@@ -713,6 +719,17 @@ MineResult TileMap::MineBlock(int x, int z, float power, int pickTier)
     return result;
 }
 
+bool TileMap::AddTorch(float x, float z)
+{
+    if (IsTown() || (int)m_Torches.size() >= kTorchMaxPerFloor)
+        return false;
+    const Tile t = Get((int)floorf(x), (int)floorf(z));
+    if (t == Tile::Wall || t == Tile::Block)
+        return false;
+    m_Torches.push_back({ x, z });
+    return true;
+}
+
 int TileMap::GetOreGrade(int x, int z) const
 {
     if (Get(x, z) != Tile::Block)
@@ -813,6 +830,28 @@ void TileMap::Draw()
     {
         DrawTown(material);                 // the gate replaces the stairs marker
         return;
+    }
+
+    // C3: placed torches, a thin stick and a small glowing flame (hidden out of sight like monsters)
+    material.TextureEnable = FALSE;
+    ctx->IASetVertexBuffers(0, 1, &m_CubeVB, &stride, &offset);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    for (size_t t = 0; t < m_Torches.size(); t++)
+    {
+        const TorchInstance& torch = m_Torches[t];
+        if (!IsVisible((int)floorf(torch.x), (int)floorf(torch.z)))
+            continue;
+        material.Diffuse = XMFLOAT4(0.40f, 0.26f, 0.14f, 1.0f);
+        material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+        Renderer::SetMaterial(material);
+        Renderer::SetWorldMatrix(XMMatrixScaling(0.06f, 0.8f, 0.06f) * XMMatrixTranslation(torch.x, 0.4f, torch.z));
+        ctx->Draw(m_CubeVertexCount, 0);
+        const float flicker = Lighting::Flicker(10.0f + t * 2.3f);
+        material.Diffuse = XMFLOAT4(1.0f, 0.6f, 0.25f, 1.0f);
+        material.Emission = XMFLOAT4(0.9f * flicker, 0.5f * flicker, 0.15f, 0.0f);
+        Renderer::SetMaterial(material);
+        Renderer::SetWorldMatrix(XMMatrixScaling(0.12f, 0.16f, 0.12f) * XMMatrixTranslation(torch.x, 0.88f, torch.z));
+        ctx->Draw(m_CubeVertexCount, 0);
     }
 
     // Stairs marker: a flat gold square

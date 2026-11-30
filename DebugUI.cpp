@@ -19,6 +19,7 @@
 #include "ShadowMap.h"
 #include "Juice.h"
 #include "Pickups.h"
+#include "Crafting.h"
 #include <shellapi.h>
 
 #include "imgui/imgui.h"
@@ -409,6 +410,30 @@ void DebugUI::Draw()
                 ImGui::SliderFloat("Retry delay (bag full)", &ps.retryDelay, 0.2f, 3.0f, "%.1f s");
             }
 
+
+            // ---- Crafting (C3)
+            if (player && ImGui::CollapsingHeader("Crafting"))
+            {
+                Crafting::Settings& cs = Crafting::GetSettings();
+                ImGui::Checkbox("Free crafting (ignore costs)", &cs.freeCrafting);
+                int armor = player->GetArmorTier();
+                if (ImGui::SliderInt("Armor tier", &armor, 0, kArmorTierCount - 1, kArmorTier[armor].name))
+                    player->SetArmorTier(armor);
+                int lamp = player->GetLampTier();
+                if (ImGui::SliderInt("Lamp tier", &lamp, 0, kLampTierCount - 1, kLampTier[lamp].name))
+                    player->SetLampTier(lamp);
+                ImGui::Text("Armor %d    max HP %d    torches on floor %d / %d", player->GetArmor(), player->GetMaxHp(),
+                    map ? map->TorchCount() : 0, kTorchMaxPerFloor);
+                if (ImGui::Button("Give one of each item"))
+                {
+                    player->AddToBagOrDrop(MatId::Potion, 1);
+                    player->AddToBagOrDrop(MatId::Bomb, 1);
+                    player->AddToBagOrDrop(MatId::Torch, 1);
+                    Log("[debug] gave a potion, a bomb and a torch");
+                }
+                for (int i = 0; i < kUpgradeCount; i++)
+                    ImGui::Text("%s  %d / %d", kUpgrade[i].name, player->GetUpgradeCount((UpgradeId)i), kUpgrade[i].max);
+            }
 
             // ---- Cards
             Cards* cards = Manager::GetGameObj<Cards>();

@@ -190,3 +190,41 @@ Crystal Drill	クリスタルドリル
 No cards yet. Defeat monsters to level up and pick one.	まだカードがない。敵を倒してレベルを上げ、カードを選ぼう。
 Mine ore for materials. Defeat monsters to level up.	鉱石を掘って素材を集め、敵を倒してレベルを上げよう。
 Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go.	クラスを選んで地下へ。鉱石を掘って素材を集め、敵を倒してレベルを上げ、カードを集めて、どこまで深く行けるか挑もう。
+Craft	クラフト
+Crafted %s!	%sを作った!
+Crafted %s.	%sを作った。
+C or Esc to close	C / Escで閉じる
+Bag %d / %d	カバン %d / %d
+Equipped	装備中
+Gear	装備
+Items	アイテム
+Upgrades	強化
+Need more	素材不足
+Maxed	最大
+Mining +%.0f, mines %s	採掘力 +%.0f、%sを掘れる
+Mining +%.0f	採掘力 +%.0f
+Armor %.0f, max HP +%d	防御 %.0f、最大HP +%d
+Lamp radius +%.0f	ランプの範囲 +%.0f
+It's bright out here.	ここは明るい。
+No more torches on this floor.	この階にはもうたいまつを置けない。
+C craft   E bomb   F torch	C クラフト   E 爆弾   F たいまつ
+No Armor	防具なし
+Copper Mail	銅の鎧
+Silver Mail	銀の鎧
+Gold Mail	金の鎧
+Crystal Mail	クリスタルの鎧
+Old Lantern	古いランタン
+Copper Lantern	銅のランタン
+Gold Lantern	金のランタン
+Crystal Lantern	クリスタルのランタン
+Q: heal 40% of max HP.	Q: 最大HPの40%回復。
+E: throw a bomb that blasts monsters and blocks.	E: 敵もブロックも吹き飛ばす爆弾を投げる。
+F: place a torch that lights the floor.	F: 床を照らすたいまつを置く。
+Bigger Bag	大きなカバン
++4 bag slots.	カバンの枠 +4。
+Heart Charm	ハートのお守り
++8 max HP and heal 8.	最大HP +8、HPを8回復。
+Swift Boots	俊足ブーツ
++10% move speed.	移動速度 +10%。
+You throw a bomb. (%d left)	爆弾を投げた。（残り%d）
+You place a torch. (%d/%d on this floor)	たいまつを置いた。（この階 %d/%d）

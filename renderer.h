@@ -64,8 +64,13 @@ private:
 
 	static float m_ClearColor[4];
 
+	static void CreateTargets(int width, int height);   // back buffer view, depth buffer, viewport
+
 public:
 	static void Init();
+	// Screen: the window's client size changed. Rebuilds the back buffer, depth buffer and
+	// viewport at the new size (call between frames, never while drawing).
+	static void Resize(int width, int height);
 	static void Uninit();
 	static void Begin();
 	static void End();

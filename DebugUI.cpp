@@ -697,6 +697,46 @@ void DebugUI::EndFrame()
             }
 
             // ---- Frame rate (FrameRate.h): the game logic stays at 60 updates a second
+            // ---- Screen: resolution and window mode (saved in settings.json)
+            if (ImGui::CollapsingHeader("Screen", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                Screen::Settings& sc = Screen::GetSettings();
+                static const char* kModes[] = { "Windowed", "Borderless fullscreen" };
+                int mode = (int)sc.mode;
+                if (ImGui::Combo("Mode", &mode, kModes, 2))
+                {
+                    sc.mode = (Screen::Mode)mode;
+                    Screen::RequestApply();
+                    SaveData::SaveSettings();
+                }
+                // Windowed resolutions that fit this monitor (borderless always uses the monitor's size)
+                const int count = Screen::ResolutionCount();
+                char preview[32];
+                snprintf(preview, sizeof(preview), "%d x %d", sc.width, sc.height);
+                ImGui::BeginDisabled(sc.mode == Screen::Mode::Borderless);
+                if (ImGui::BeginCombo("Resolution", preview))
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        int w, h;
+                        Screen::GetResolution(i, w, h);
+                        char item[32];
+                        snprintf(item, sizeof(item), i == count - 1 ? "%d x %d (monitor)" : "%d x %d", w, h);
+                        const bool selected = w == sc.width && h == sc.height;
+                        if (ImGui::Selectable(item, selected))
+                        {
+                            sc.width = w;
+                            sc.height = h;
+                            Screen::RequestApply();
+                            SaveData::SaveSettings();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::EndDisabled();
+                ImGui::Text("Drawing at %d x %d", SCREEN_WIDTH, SCREEN_HEIGHT);
+            }
+
             if (ImGui::CollapsingHeader("Frame rate", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 FrameRate::Settings& fr = FrameRate::GetSettings();

@@ -32,8 +32,10 @@ using namespace DirectX;
 #pragma comment (lib, "winmm.lib")
 
 
-#define SCREEN_WIDTH	(1280)
-#define SCREEN_HEIGHT	(720)
+// The size being drawn right now: follows the window (Screen.h: resolution and window mode)
+#include "Screen.h"
+#define SCREEN_WIDTH	(Screen::Width())
+#define SCREEN_HEIGHT	(Screen::Height())
 
 
 HWND GetWindow();

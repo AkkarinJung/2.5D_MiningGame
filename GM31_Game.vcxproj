@@ -59,6 +59,7 @@
     <ClCompile Include="Prompts.cpp" />
     <ClCompile Include="renderer.cpp" />
     <ClCompile Include="SaveData.cpp" />
+    <ClCompile Include="Screen.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="Shadow.cpp" />
     <ClCompile Include="ShadowMap.cpp" />
@@ -122,6 +123,7 @@
     <ClInclude Include="Prompts.h" />
     <ClInclude Include="renderer.h" />
     <ClInclude Include="SaveData.h" />
+    <ClInclude Include="Screen.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="Shadow.h" />
     <ClInclude Include="ShadowMap.h" />

@@ -14,8 +14,8 @@ void Fade::Init(bool FadeOut, Scene* NextScence)
 
     float x = 0.0f;
     float y = 0.0f;
-    float Width = SCREEN_WIDTH;
-    float Height = SCREEN_HEIGHT;
+    float Width = 1.0f;             // a unit quad: Draw scales it to the current screen size
+    float Height = 1.0f;
 
     VERTEX_3D vertex[4];
 
@@ -97,7 +97,7 @@ void Fade::Draw()
 
     // マトリクス設定
     XMMATRIX world, scale, rot, trans;
-    scale = XMMatrixScaling(1.0f, 1.0f, 1.0f);
+    scale = XMMatrixScaling((float)SCREEN_WIDTH, (float)SCREEN_HEIGHT, 1.0f);   // follows resolution changes
     rot = XMMatrixRotationRollPitchYaw(0.0f, 0.0f, 0.0f);
     trans = XMMatrixTranslation(0.0f, 0.0f, 0.0f);
     world = scale * rot * trans;

@@ -5,6 +5,7 @@
 #include "main.h"
 #include "SaveData.h"
 #include "FrameRate.h"
+#include "Screen.h"
 #include <shlobj.h>
 #include <string>
 #include <fstream>
@@ -154,6 +155,18 @@ namespace SaveData
                     frameRate.limit = limit;
                 if (ReadInt(text, "vsync", vsync))
                     frameRate.vsync = vsync != 0;
+
+                // Screen (optional too): windowed resolution and window mode
+                Screen::Settings& screen = Screen::GetSettings();
+                int w = 0, h = 0, mode = 0;
+                if (ReadInt(text, "screenWidth", w) && ReadInt(text, "screenHeight", h) &&
+                    w >= 640 && h >= 360 && w <= 7680 && h <= 4320)
+                {
+                    screen.width = w;
+                    screen.height = h;
+                }
+                if (ReadInt(text, "screenMode", mode))
+                    screen.mode = mode == 1 ? Screen::Mode::Borderless : Screen::Mode::Windowed;
             }
             else
                 KeepBadFile(settingsPath);
@@ -207,6 +220,10 @@ namespace SaveData
         text += g_Settings.language == Language::Japanese ? "ja" : "en";
         text += "\",\n  \"fpsLimit\": " + std::to_string(frameRate.limit);     // 0 = unlimited
         text += ",\n  \"vsync\": " + std::string(frameRate.vsync ? "1" : "0");
+        const Screen::Settings& screen = Screen::GetSettings();
+        text += ",\n  \"screenWidth\": " + std::to_string(screen.width);
+        text += ",\n  \"screenHeight\": " + std::to_string(screen.height);
+        text += ",\n  \"screenMode\": " + std::to_string((int)screen.mode);    // 0 windowed, 1 borderless
         text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");

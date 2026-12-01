@@ -43,10 +43,12 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 		RegisterClassEx(&wcex);
 
 
+		// Created at the default size; Screen::Apply below moves it to the saved resolution and mode
+		const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 		RECT rc = { 0, 0, (LONG)SCREEN_WIDTH, (LONG)SCREEN_HEIGHT };
-		AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+		AdjustWindowRect(&rc, style, FALSE);
 
-		g_Window = CreateWindowEx(0, CLASS_NAME, WINDOW_NAME, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+		g_Window = CreateWindowEx(0, CLASS_NAME, WINDOW_NAME, style, CW_USEDEFAULT, CW_USEDEFAULT,
 			rc.right - rc.left, rc.bottom - rc.top, nullptr, nullptr, hInstance, nullptr);
 	}
 
@@ -54,6 +56,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 
 	Manager::Init();
+	Screen::Apply();            // resolution and window mode from settings.json
 
 
 
@@ -127,6 +130,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 				nextDraw = now;   // fell behind: don't try to catch up
 		}
 
+		Screen::ApplyIfRequested();     // a resolution / mode change from the UI, never mid-draw
 		Manager::Draw((float)(accumulator / tick));
 		FrameRate::FrameDrawn(Now());
 	}
@@ -154,6 +158,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
 	case WM_DESTROY:
 		PostQuitMessage(0);
+		break;
+
+	case WM_SIZE:               // the back buffer follows the window's client size
+		if (wParam != SIZE_MINIMIZED)
+			Screen::OnResize((int)LOWORD(lParam), (int)HIWORD(lParam));
 		break;
 
 	case WM_KEYDOWN:

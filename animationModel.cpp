@@ -2,6 +2,39 @@
 	#include "renderer.h"
 	#include "animationModel.h"
 
+	// Some exported models (Idle1.fbx) come out of the importer with every normal pointing
+	// inward: the model then faces away from every light and shows only ambient light.
+	// Compare each mesh's normals with its triangle winding and flip them if most disagree.
+	static void FixInwardNormals(aiMesh* mesh)
+	{
+		if (!mesh->mNormals)
+			return;
+
+		unsigned int agree = 0, disagree = 0;
+		for (unsigned int f = 0; f < mesh->mNumFaces; f++)
+		{
+			const aiFace& face = mesh->mFaces[f];
+			if (face.mNumIndices != 3)
+				continue;
+
+			const unsigned int i0 = face.mIndices[0], i1 = face.mIndices[1], i2 = face.mIndices[2];
+			const aiVector3D faceNormal = (mesh->mVertices[i1] - mesh->mVertices[i0]) ^
+										  (mesh->mVertices[i2] - mesh->mVertices[i0]);   // ^ = cross
+			const aiVector3D vertexNormal = mesh->mNormals[i0] + mesh->mNormals[i1] + mesh->mNormals[i2];
+
+			if (faceNormal * vertexNormal >= 0.0f)   // * = dot
+				agree++;
+			else
+				disagree++;
+		}
+
+		if (disagree > agree)
+		{
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				mesh->mNormals[v] = -mesh->mNormals[v];
+		}
+	}
+
 	void AnimationModel::Draw()
 	{
 		// プリミティブトポロジ設定
@@ -65,6 +98,8 @@
 
 		m_AiScene = aiImportFile(FileName, aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded);
 		assert(m_AiScene);
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+			FixInwardNormals(m_AiScene->mMeshes[m]);
 
 		m_VertexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];
 		m_IndexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];

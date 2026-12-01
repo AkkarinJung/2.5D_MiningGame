@@ -840,7 +840,8 @@ int Monsters::HitInArc(float ox, float oz, float facing, float range, float arc,
     return kills;
 }
 
-int Monsters::HitInRadius(float x, float z, float radius, float damage, float knock, float slow, bool attack)
+int Monsters::HitInRadius(float x, float z, float radius, float damage, float knock, float slow, bool attack,
+                          Elem elem)
 {
     int kills = 0;
     for (Monster& m : m_List)
@@ -851,11 +852,59 @@ int Monsters::HitInRadius(float x, float z, float radius, float damage, float kn
             continue;
         if (slow > 0.0f)
             m.slow = slow;
-        if (Damage(m, damage, x, z, knock, attack))
+        if (Damage(m, damage, x, z, knock, attack, elem))
             kills++;
     }
     RemoveDead();
     return kills;
+}
+
+void Monsters::StunInRadius(float x, float z, float radius, float seconds)
+{
+    for (Monster& m : m_List)
+    {
+        const float dx = m.x - x, dz = m.z - z;
+        const float r = radius + kMonster[(int)m.type].radius;
+        if (m.hp > 0.0f && dx * dx + dz * dz <= r * r)
+        {
+            m.stun = std::max(m.stun, seconds);
+            m.awake = true;
+        }
+    }
+}
+
+void Monsters::FreezeInRadius(float x, float z, float radius, float seconds)
+{
+    for (Monster& m : m_List)
+    {
+        const float dx = m.x - x, dz = m.z - z;
+        const float r = radius + kMonster[(int)m.type].radius;
+        if (m.hp > 0.0f && dx * dx + dz * dz <= r * r)
+        {
+            m.frozen = std::max(m.frozen, seconds);
+            m.chill = 0;
+            m.awake = true;
+        }
+    }
+}
+
+void Monsters::FreezeOnce(float x, float z, float extra, int hitId, float seconds)
+{
+    for (Monster& m : m_List)
+    {
+        if (m.lastHitId == hitId || m.hp <= 0.0f)
+            continue;
+        const float dx = m.x - x, dz = m.z - z;
+        const float r = extra + kMonster[(int)m.type].radius;
+        if (dx * dx + dz * dz < r * r)
+        {
+            m.lastHitId = hitId;
+            m.frozen = std::max(m.frozen, seconds);
+            m.chill = 0;
+            m.awake = true;
+            Juice::Number(m.x, kMonster[(int)m.type].height + 0.4f, m.z, Tr("Frozen!"), Elements::Color(Elem::Frost));
+        }
+    }
 }
 
 bool Monsters::HitAtPoint(float x, float z, float extra, float damage, float fromX, float fromZ)

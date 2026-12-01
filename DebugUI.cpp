@@ -22,6 +22,7 @@
 #include "Pickups.h"
 #include "Crafting.h"
 #include "Elements.h"
+#include "WeaponSkills.h"
 #include "FrameRate.h"
 #include <shellapi.h>
 
@@ -507,6 +508,16 @@ void DebugUI::EndFrame()
                 ImGui::Text("Held: %s (%s)   Atk %.0f = base %.0f + %d   Mine %.1f",
                     held.name, kElem[(int)held.elem].name, player->GetAttack(), player->GetBaseAttack(), held.atk,
                     player->GetMinePower());
+                WeaponSkills* skills = Manager::GetGameObj<WeaponSkills>();
+                if (skills)
+                {
+                    ImGui::Checkbox("No weapon-skill cooldown", &WeaponSkills::GetSettings().noCooldown);
+                    ImGui::SameLine();
+                    if (ImGui::Button("Reset skill cooldown"))
+                        skills->ResetCooldown();
+                    ImGui::Text("Skill: %s   %.1f / %.1f s", kWeaponSkill[(int)player->GetWeapon()].name,
+                        skills->GetTimer(), skills->GetCooldown(*player));
+                }
                 if (ImGui::Button("Give all class weapons"))
                 {
                     for (int i = 0; i < kWeaponCount; i++)

@@ -261,3 +261,34 @@ Ember Slime	残り火スライム
 Frost Bat	氷コウモリ
 Frozen!	凍結!
 Shatter!	粉砕!
+# --- C7: weapon skills
+Lunge	突進
+Ground Slam	グラウンドスラム
+Blink	ブリンク
+Fan of Knives	ナイフの扇
+Flame Arc	炎の弧
+Crystal Storm	クリスタルストーム
+Earthsplitter	大地割り
+Thunderclap	雷鳴
+Javelin	投げ槍
+Quake	地震
+Meteor	メテオ
+Ice Nova	アイスノヴァ
+Volley	一斉射撃
+Toxic Cloud	毒の霧
+Blizzard Step	吹雪の歩み
+Dash forward, hitting each monster you pass for 150% damage.	前方に突進し、通り抜けた敵に150%のダメージ。
+Blast around you for 120% damage that also smashes blocks.	周囲を爆破して120%のダメージ。ブロックも砕く。
+Teleport a short way toward your aim, briefly invincible.	狙った方向へ短く瞬間移動し、少しの間無敵になる。
+Throw 10 knives in a circle for 80% damage.	周囲に10本のナイフを投げ、80%のダメージ。
+A huge burning swing for 180% damage.	燃える大振りで180%のダメージ。
+Send slash waves out in all 8 directions.	8方向に斬撃波を飛ばす。
+A line of four blasts that rips through rock.	岩を砕く4連続の爆発を一直線に起こす。
+A thunder blast for 160% damage that stuns nearby monsters.	雷の爆発で160%のダメージ。周囲の敵を気絶させる。
+Throw a spear that pierces everything for 200% damage.	全てを貫く槍を投げ、200%のダメージ。
+Break every ore around you and stun nearby monsters.	周囲の鉱石をすべて砕き、近くの敵を気絶させる。
+Call a meteor ahead for 250% damage.	前方に隕石を落とし、250%のダメージ。
+Freeze every monster around you.	周囲の敵をすべて凍らせる。
+Fire 5 bolts in a spread.	5発の矢を扇状に放つ。
+Leave a poison cloud ahead of you.	前方に毒の霧を残す。
+Dash and freeze every monster you pass.	突進し、通り抜けた敵をすべて凍らせる。

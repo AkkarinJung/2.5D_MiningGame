@@ -13,6 +13,7 @@
 #include "Pickups.h"
 #include "Crafting.h"
 #include "Elements.h"
+#include "WeaponSkills.h"
 #include "Cards.h"
 #include "Prompts.h"
 #include "Hud.h"
@@ -36,6 +37,7 @@ void Game::Init()
     Manager::AddGameObj<Elements>();   // C6: chain-lightning lines and weakness markers
     Manager::AddGameObj<Cards>();      // after Player, so a level-up opens its pick the same frame
     Manager::AddGameObj<Crafting>();   // C3: the craft menu (C)
+    Manager::AddGameObj<WeaponSkills>(); // C7: weapon skill on Z / middle click / the skill button
     Manager::AddGameObj<Prompts>();    // stairs, restart (R) and death screen
 
     Manager::AddGameObj<Hud>();        // HP, floor, pickaxe, level, skill, potions, bag, cards, log

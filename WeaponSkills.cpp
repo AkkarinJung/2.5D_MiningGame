@@ -1,0 +1,371 @@
+// WeaponSkills.cpp
+// One case per weapon skill (numbers from the Crafting Update weapon-skill table), the shared
+// cooldown, the delayed-event queue, and the skill button (ImGui, bottom centre, with a
+// cooldown fill). Damage is the player's attack x the skill's percentage, one crit roll per cast.
+
+#include "main.h"
+#include "renderer.h"
+#include "manager.h"
+#include "input.h"
+#include "Player.h"
+#include "Monsters.h"
+#include "Projectiles.h"
+#include "TileMap.h"
+#include "GameState.h"
+#include "Juice.h"
+#include "Lighting.h"
+#include "DebugUI.h"
+#include "Text.h"
+#include "Elements.h"
+#include "WeaponSkills.h"
+#include <cmath>
+#include <cstdio>
+#include <algorithm>
+
+#include "imgui/imgui.h"
+
+namespace
+{
+    WeaponSkills::Settings g_Settings;
+
+    uint32_t ElemColor(Elem e, uint32_t none)
+    {
+        return e == Elem::None ? none : kElem[(int)e].color;
+    }
+}
+
+WeaponSkills::Settings& WeaponSkills::GetSettings() { return g_Settings; }
+
+void WeaponSkills::Init()
+{
+    m_Layer = 4;
+    m_Timer = 0.0f;
+    m_Events.clear();
+    m_Events.reserve(64);
+}
+
+void WeaponSkills::Uninit()
+{
+    m_Events.clear();
+    GameObject::Uninit();
+}
+
+float WeaponSkills::GetCooldown(const Player& player) const
+{
+    return kWeaponSkill[(int)player.GetWeapon()].cooldown * player.GetCooldownScale();
+}
+
+void WeaponSkills::Update()
+{
+    Player* player = Manager::GetGameObj<Player>();
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!player || !map)
+        return;
+
+    // A new floor drops whatever was still queued (it belonged to the old map)
+    if (map->GetSeed() != m_Seed)
+    {
+        m_Seed = map->GetSeed();
+        m_Events.clear();
+    }
+
+    bool clicked = false;
+    if (!GamePaused() && !player->IsDead())
+        DrawButton(*player, clicked);
+
+    if (GamePaused())
+        return;
+    const float dt = 1.0f / 60.0f;
+    m_Timer -= dt;
+    UpdateEvents(*player, dt);
+
+    const bool pressed = Input::GetKeyTrigger('Z') || Input::GetKeyTrigger(VK_MBUTTON) || clicked;
+    if (pressed && (m_Timer <= 0.0f || g_Settings.noCooldown) && !player->IsDead() && !player->IsDashing())
+        Use(*player);
+}
+
+// ---------------------------------------------------------------- the skills
+
+void WeaponSkills::Use(Player& player)
+{
+    const WeaponId id = player.GetWeapon();
+    const WeaponDef& w = kWeapon[(int)id];
+    const WeaponSkillDef& skill = kWeaponSkill[(int)id];
+    m_Timer = GetCooldown(player);
+
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    const Vector3 p = player.GetPosition();
+    const float x = p.x, z = p.z;
+    const uint32_t rgb = ElemColor(w.elem, 0xb090ff);
+    DebugUI::Log("%s!", Tr(skill.name));
+
+    switch (id)
+    {
+    case WeaponId::WarriorSword:        // Lunge: dash 0.10 s at 24 tiles/s, 150% to each monster passed
+        player.StartDash(player.AimAt(4.0f), 0.10f, 24.0f, player.RollSkillDamage(1.5f), 0.0f, 0.15f);
+        break;
+
+    case WeaponId::MinerMattock:        // Ground Slam: explosion at the player, r 1.7, 120%, mining x3
+        if (projectiles)
+            projectiles->QueueExplosion(x, z, 0.01f, 1.7f, player.RollSkillDamage(1.2f), player.GetMinePower() * 3.0f);
+        break;
+
+    case WeaponId::MageStaff:           // Blink: up to 3.2 tiles toward the aim, 0.3 s invincible
+        player.Blink(player.AimAt(6.0f), 3.2f, 0.3f);
+        break;
+
+    case WeaponId::RogueDaggers:        // Fan of Knives: 10 bolts in a circle, speed 12, life 0.35 s, 80%
+        if (projectiles)
+        {
+            const float dmg = player.RollSkillDamage(0.8f);
+            for (int k = 0; k < 10; k++)
+                projectiles->FireBolt(x, z, k * XM_2PI / 10.0f, dmg, player.GetMinePower() * 0.5f,
+                    12.0f, 0, 0.0f, 0xe8e0d0, 0.35f);
+        }
+        break;
+
+    case WeaponId::EmberSword:          // Flame Arc: arc 4.2 rad, reach 1.9 x Broad Blade, 180%
+    {
+        const float reach = 1.9f * player.GetArea();
+        const float facing = player.AimAt(reach + 1.3f);
+        if (monsters)
+            monsters->HitInArc(x, z, facing, reach, 4.2f, player.RollSkillDamage(1.8f));
+        if (map)
+        {
+            int hits[32];
+            const int count = map->BlocksInArc(x, z, facing, reach, 4.2f, hits, 32);
+            for (int k = 0; k < count; k++)
+                player.MineTile(hits[k] % TileMap::W, hits[k] / TileMap::W, player.GetMinePower());
+        }
+        if (projectiles)
+            projectiles->AddRing(x, z, reach, rgb, 0.3f);
+        Lighting::Flash(x, 1.0f, z, 5.0f, rgb, 3.0f);
+        Juice::Shake(0.12f);
+        break;
+    }
+
+    case WeaponId::CrystalBlade:        // Crystal Storm: 8 slash waves in all directions
+        if (projectiles)
+        {
+            const float dmg = player.RollSkillDamage(1.0f);
+            for (int k = 0; k < 8; k++)
+                projectiles->FireWave(x, z, k * XM_2PI / 8.0f, dmg, player.GetMinePower() * 0.5f);
+        }
+        break;
+
+    case WeaponId::QuarryAxe:           // Earthsplitter: 4 soft blasts in a line, 0.95 apart, 0.08 s apart
+    {
+        const float a = player.AimAt(4.5f);
+        const float dmg = player.RollSkillDamage(1.0f);
+        for (int k = 0; k < 4; k++)
+        {
+            Event e{};
+            e.kind = EventKind::SoftBlast;
+            e.timer = 0.08f * k;
+            e.x = x + cosf(a) * 0.95f * (k + 1);
+            e.z = z + sinf(a) * 0.95f * (k + 1);
+            e.radius = 0.85f;
+            e.damage = dmg;
+            e.mine = player.GetMinePower() * 1.5f;
+            e.rgb = rgb;
+            m_Events.push_back(e);
+        }
+        break;
+    }
+
+    case WeaponId::ThunderHammer:       // Thunderclap: blast r 2.5, 160%; monsters within 2.8 stunned 1.2 s
+        if (projectiles)
+            projectiles->SoftBlast(x, z, 2.5f, player.RollSkillDamage(1.6f), rgb);
+        if (monsters)
+            monsters->StunInRadius(x, z, 2.8f, 1.2f);
+        Lighting::Flash(x, 1.5f, z, 8.0f, rgb, 4.0f);
+        Juice::Shake(0.25f);
+        break;
+
+    case WeaponId::BarbedSpear:         // Javelin: speed 16, pierces everything, life 0.7 s, 200%
+        if (projectiles)
+            projectiles->FireBolt(x, z, player.AimAt(9.0f), player.RollSkillDamage(2.0f), player.GetMinePower(),
+                16.0f, -1, 0.0f, rgb, 0.7f);
+        break;
+
+    case WeaponId::RockbreakerMaul:     // Quake: breaks ore within 2.8 the pick allows; hits and stuns 1.4 s
+    {
+        if (monsters)
+        {
+            monsters->HitInRadius(x, z, 2.8f, player.RollSkillDamage(1.0f), 4.0f);
+            monsters->StunInRadius(x, z, 2.8f, 1.4f);
+        }
+        if (map)
+            for (int tz = (int)floorf(z - 2.8f); tz <= (int)floorf(z + 2.8f); tz++)
+                for (int tx = (int)floorf(x - 2.8f); tx <= (int)floorf(x + 2.8f); tx++)
+                {
+                    const int grade = map->GetOreGrade(tx, tz);
+                    if (grade < 0 || grade > player.GetPickTier())
+                        continue;               // no ore, or the pick cannot mine it
+                    const float dx = tx + 0.5f - x, dz = tz + 0.5f - z;
+                    const float d = sqrtf(dx * dx + dz * dz);
+                    if (d > 2.8f)
+                        continue;
+                    Event e{};
+                    e.kind = EventKind::Mine;
+                    e.timer = 0.07f * d;        // staggered: nearer ore breaks first
+                    e.tileX = tx;
+                    e.tileZ = tz;
+                    m_Events.push_back(e);
+                }
+        if (projectiles)
+            projectiles->AddRing(x, z, 2.8f, rgb, 0.5f);
+        Juice::Shake(0.3f);
+        break;
+    }
+
+    case WeaponId::FireStaff:           // Meteor: warning ring 4 tiles ahead, 0.45 s later r 2, 250%, mining x2
+    {
+        const float a = player.AimAt(6.0f);
+        const float mx = x + cosf(a) * 4.0f, mz = z + sinf(a) * 4.0f;
+        if (projectiles)
+        {
+            projectiles->AddRing(mx, mz, 2.0f, rgb, 0.45f);
+            projectiles->QueueExplosion(mx, mz, 0.45f, 2.0f, player.RollSkillDamage(2.5f), player.GetMinePower() * 2.0f);
+        }
+        break;
+    }
+
+    case WeaponId::FrostWand:           // Ice Nova: 80% to all within 3.2, then frozen 2.2 s
+        if (monsters)
+        {
+            monsters->HitInRadius(x, z, 3.2f, player.RollSkillDamage(0.8f), 3.0f);
+            monsters->FreezeInRadius(x, z, 3.2f, 2.2f);
+        }
+        if (projectiles)
+            projectiles->AddRing(x, z, 3.2f, rgb, 0.45f);
+        Lighting::Flash(x, 1.2f, z, 6.0f, rgb, 4.0f);
+        break;
+
+    case WeaponId::SparkCrossbow:       // Volley: 5 bolts, 0.2 rad apart
+        if (projectiles)
+        {
+            const float a = player.AimAt(7.0f);
+            const float dmg = player.RollSkillDamage(1.0f);
+            for (int k = -2; k <= 2; k++)
+                projectiles->FireBolt(x, z, a + 0.2f * k, dmg, player.GetMinePower(),
+                    w.boltSpeed, w.pierce, w.burst, rgb);
+        }
+        break;
+
+    case WeaponId::VenomBlowgun:        // Toxic Cloud: r 1.7, 3 tiles ahead, 6 ticks every 0.5 s, 35% + poison
+    {
+        const float a = player.AimAt(5.0f);
+        Event e{};
+        e.kind = EventKind::CloudTick;
+        e.timer = 0.0f;                 // first tick right away
+        e.x = x + cosf(a) * 3.0f;
+        e.z = z + sinf(a) * 3.0f;
+        e.radius = 1.7f;
+        e.damage = player.RollSkillDamage(0.35f);
+        e.ticksLeft = 5;
+        e.rgb = kElem[(int)Elem::Venom].color;
+        m_Events.push_back(e);
+        break;
+    }
+
+    case WeaponId::FrostfangDaggers:    // Blizzard Step: dash 0.15 s, freezes every monster passed 1.6 s
+        player.StartDash(player.AimAt(4.0f), 0.15f, 24.0f, 0.0f, 1.6f, 0.2f);
+        break;
+
+    default:
+        break;
+    }
+}
+
+// ---------------------------------------------------------------- delayed parts
+
+void WeaponSkills::UpdateEvents(Player& player, float dt)
+{
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+    for (size_t i = 0; i < m_Events.size();)
+    {
+        m_Events[i].timer -= dt;
+        if (m_Events[i].timer > 0.0f)
+        {
+            i++;
+            continue;
+        }
+        Event e = m_Events[i];
+        m_Events[i] = m_Events.back();      // swap-and-pop before anything can add more
+        m_Events.pop_back();
+
+        switch (e.kind)
+        {
+        case EventKind::SoftBlast:
+            if (projectiles)
+                projectiles->SoftBlast(e.x, e.z, e.radius, e.damage, e.rgb, e.mine);
+            break;
+        case EventKind::Mine:
+            player.MineTile(e.tileX, e.tileZ, 1.0e6f);     // breaks it outright (the pick was checked)
+            break;
+        case EventKind::CloudTick:
+            if (monsters)
+                monsters->HitInRadius(e.x, e.z, e.radius, e.damage, 0.0f, 0.0f, true, Elem::Venom);
+            if (projectiles)
+                projectiles->AddRing(e.x, e.z, e.radius, e.rgb, 0.5f);
+            Juice::Debris(e.x, 0.3f, e.z, e.rgb, 6, 0.5f);
+            if (e.ticksLeft > 0)
+            {
+                e.ticksLeft--;
+                e.timer = 0.5f;
+                m_Events.push_back(e);
+            }
+            break;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the button
+
+// Bottom centre: "Z  Skill name" with the cooldown as a fill behind the text. Clicking it casts.
+void WeaponSkills::DrawButton(Player& player, bool& clicked)
+{
+    const WeaponSkillDef& skill = kWeaponSkill[(int)player.GetWeapon()];
+    const float cd = std::max(0.01f, GetCooldown(player));
+    const float left = GetTimer();
+    const bool ready = left <= 0.0f || g_Settings.noCooldown;
+
+    const ImVec2 size(230.0f, 44.0f);
+    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 14.0f));
+    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::Begin("##weaponskill", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+        ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
+    ImGui::SetCursorPos(ImVec2(0.0f, 0.0f));
+
+    char label[96];
+    if (ready)
+        snprintf(label, sizeof(label), "Z  %s", Tr(skill.name));
+    else
+        snprintf(label, sizeof(label), "Z  %s  %.1fs", Tr(skill.name), left);
+
+    // Cooldown fill under the button: grows from left to right as the skill comes back
+    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+    const float fill = ready ? 1.0f : 1.0f - left / cd;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(p0, ImVec2(p0.x + size.x, p0.y + size.y), IM_COL32(20, 16, 14, 200), 6.0f);
+    draw->AddRectFilled(p0, ImVec2(p0.x + size.x * fill, p0.y + size.y),
+        ready ? IM_COL32(112, 220, 234, 120) : IM_COL32(150, 130, 110, 90), 6.0f);
+
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(255, 255, 255, 30));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(255, 255, 255, 60));
+    ImGui::PushStyleColor(ImGuiCol_Text, ready ? IM_COL32(240, 232, 220, 255) : IM_COL32(160, 150, 140, 255));
+    ImGui::PushFont(NULL, 18.0f);
+    clicked = ImGui::Button(label, size);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", Tr(skill.description));
+    ImGui::PopFont();
+    ImGui::PopStyleColor(4);
+    ImGui::End();
+}

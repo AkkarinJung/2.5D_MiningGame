@@ -109,7 +109,14 @@ public:
     // Melee swing: damages every monster in the arc. Returns how many died.
     int HitInArc(float ox, float oz, float facing, float range, float arc, float damage);
     // Explosion / nova: every monster touching the circle; optional Frost Nova slow in seconds.
-    int HitInRadius(float x, float z, float radius, float damage, float knock, float slow = 0.0f, bool attack = true);
+    // C7: elem picks the element (Elem::Count = the held weapon's), e.g. Toxic Cloud is always Venom.
+    int HitInRadius(float x, float z, float radius, float damage, float knock, float slow = 0.0f, bool attack = true,
+                    Elem elem = Elem::Count);
+    // C7 weapon skills: stun or freeze every monster touching the circle for some seconds
+    void StunInRadius(float x, float z, float radius, float seconds);
+    void FreezeInRadius(float x, float z, float radius, float seconds);
+    // C7 Blizzard Step: freeze monsters within (their radius + extra), each once per hitId
+    void FreezeOnce(float x, float z, float extra, int hitId, float seconds);
     // Bolt: the first monster within (its radius + extra) of the point. True if one was hit.
     bool HitAtPoint(float x, float z, float extra, float damage, float fromX, float fromZ);
     // Piercing bolt (C5): up to maxHits monsters within (their radius + extra) not yet hit by

@@ -92,6 +92,8 @@ private:
     float m_DashAngle = 0.0f;
     int   m_DashId = 0;
     float m_DashDamage = 0.0f;
+    float m_DashSpeed = 24.0f;      // C7: tiles per second (Shadow Dash, Lunge, Blizzard Step)
+    float m_DashFreeze = 0.0f;      // C7: > 0 = Blizzard Step: freezes each monster passed this long
 
     // Card modifiers (M5 step 3), changed only by ApplyCard
     float m_AttackSpeed = 1.0f;     // Quick Hands
@@ -201,6 +203,19 @@ public:
     void MineTile(int x, int z, float power);
     float GetSkillTimer() const { return m_SkillTimer; }
     float GetSkillCooldown() const { return kClass[(int)m_Class].skillCooldown * m_CooldownScale; }
+
+    // C7: helpers for weapon skills (WeaponSkills.cpp)
+    float RollSkillDamage(float scale) { return RollDamage(AttackNow() * scale); }    // one crit roll
+    float AimAt(float reach) { return AimAngle(reach); }        // nearest visible monster, else facing
+    float GetArea() const { return m_Area; }                    // Broad Blade
+    float GetBlastScale() const { return m_Blast; }             // Big Bomb
+    float GetCooldownScale() const { return m_CooldownScale; }  // Focus
+    bool  IsDashing() const { return m_DashTime > 0.0f; }
+    // One dash routine for Shadow Dash and the dash skills: freezeSeconds > 0 freezes the
+    // monsters passed instead of cutting them (Blizzard Step).
+    void StartDash(float angle, float time, float speed, float damage, float freezeSeconds, float invincible);
+    // Blink: jump up to distance tiles along angle, to the last free spot before a wall or block.
+    void Blink(float angle, float distance, float invincible);
 
     // Cards
     void ApplyCard(CardId id);

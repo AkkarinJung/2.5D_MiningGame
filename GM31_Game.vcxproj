@@ -66,6 +66,7 @@
     <ClCompile Include="TileMap.cpp" />
     <ClCompile Include="Title.cpp" />
     <ClCompile Include="Tree.cpp" />
+    <ClCompile Include="WeaponSkills.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="animationModel.h" />
@@ -131,6 +132,7 @@
     <ClInclude Include="Tree.h" />
     <ClInclude Include="Vector3.h" />
     <ClInclude Include="WeaponData.h" />
+    <ClInclude Include="WeaponSkills.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\common.hlsl">

@@ -77,11 +77,13 @@ public:
 
     // Bolt (C5): flies at speed tiles/s for 12 / speed seconds (about 12 tiles), mines the first
     // block, hits 1 + pierce monsters; burst > 0 makes a soft explosion where it stops.
+    // C7: life > 0 overrides the flight time; pierce < 0 = pierces every monster (Javelin).
     void FireBolt(float x, float z, float angle, float damage, float mine,
-                  float speed, int pierce, float burst, uint32_t rgb);
+                  float speed, int pierce, float burst, uint32_t rgb, float life = 0.0f);
     // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
     // small flash and shake, few debris.
-    void SoftBlast(float x, float z, float radius, float damage, uint32_t rgb);
+    // C7: mine > 0 also mines the blocks in the radius (Earthsplitter).
+    void SoftBlast(float x, float z, float radius, float damage, uint32_t rgb, float mine = 0.0f);
     // Miner dynamite: lands on the target after 0.65 s (stops short at walls) and explodes.
     void ThrowBomb(float x, float z, float targetX, float targetZ, float radius, float damage, float mine);
     // Visual only: a ring that grows to radius and fades out.

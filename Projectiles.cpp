@@ -123,7 +123,7 @@ void Projectiles::Uninit()
 }
 
 void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
-                           float speed, int pierce, float burst, uint32_t rgb)
+                           float speed, int pierce, float burst, uint32_t rgb, float life)
 {
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     speed = std::max(speed, 1.0f);
@@ -132,11 +132,11 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.z = z + sinf(angle) * 0.3f;
     b.vx = cosf(angle) * speed;
     b.vz = sinf(angle) * speed;
-    b.life = 12.0f / speed;             // about 12 tiles whatever the speed
+    b.life = life > 0.0f ? life : 12.0f / speed;   // about 12 tiles whatever the speed
     b.damage = damage;
     b.mine = mine;
-    b.hitsLeft = 1 + std::max(pierce, 0);
-    b.hitId = (pierce > 0 && monsters) ? monsters->NewHitId() : -1;
+    b.hitsLeft = pierce < 0 ? 100000 : 1 + pierce;     // pierce < 0: through everything
+    b.hitId = (pierce != 0 && monsters) ? monsters->NewHitId() : -1;
     b.burst = burst;
     b.r = ((rgb >> 16) & 0xFF) / 255.0f;
     b.g = ((rgb >> 8) & 0xFF) / 255.0f;
@@ -144,7 +144,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     m_Bolts.push_back(b);
 }
 
-void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32_t rgb)
+void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32_t rgb, float mine)
 {
     AddRing(x, z, radius, rgb, 0.3f);
     Lighting::Flash(x, 1.0f, z, radius * 3.0f, rgb, 2.0f);
@@ -154,6 +154,19 @@ void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (monsters)
         monsters->HitInRadius(x, z, radius, damage, 3.0f);
+
+    Player* player = Manager::GetGameObj<Player>();
+    if (mine <= 0.0f || !player)
+        return;
+    for (int tz = (int)floorf(z - radius); tz <= (int)floorf(z + radius); tz++)
+        for (int tx = (int)floorf(x - radius); tx <= (int)floorf(x + radius); tx++)
+        {
+            if (tx < 1 || tz < 1 || tx >= TileMap::W - 1 || tz >= TileMap::H - 1)
+                continue;
+            const float dx = tx + 0.5f - x, dz = tz + 0.5f - z;
+            if (sqrtf(dx * dx + dz * dz) <= radius + 0.3f)
+                player->MineTile(tx, tz, mine);
+        }
 }
 
 void Projectiles::EndBolt(const Bolt& b)

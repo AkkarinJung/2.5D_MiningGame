@@ -181,15 +181,20 @@ void Player::Update()
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (m_DashTime > 0.0f && map)
     {
-        // Shadow Dash: 24 tiles/s in 4 substeps, cutting every monster passed once
+        // Dashes (Shadow Dash, Lunge, Blizzard Step): m_DashSpeed tiles/s in 4 substeps,
+        // cutting (or, for Blizzard Step, freezing) every monster passed once
         m_DashTime -= dt;
         Monsters* monsters = Manager::GetGameObj<Monsters>();
-        const float step = 24.0f * dt / 4.0f;
+        const float step = m_DashSpeed * dt / 4.0f;
         for (int s = 0; s < 4; s++)
         {
             Vector3 move(cosf(m_DashAngle) * step, 0.0f, sinf(m_DashAngle) * step);
             map->MoveAndSlide(m_Position, move, 1.0f, 0.3f);
-            if (monsters)
+            if (!monsters)
+                continue;
+            if (m_DashFreeze > 0.0f)
+                monsters->FreezeOnce(m_Position.x, m_Position.z, 0.8f, m_DashId, m_DashFreeze);
+            else
                 monsters->HitAlongDash(m_Position.x, m_Position.z, m_DashDamage, m_DashId);
         }
         m_Velocity.x = m_Velocity.z = 0.0f;
@@ -544,11 +549,7 @@ void Player::UseSkill()
     }
     default:                        // Rogue - Shadow Dash: 24 tiles/s for 0.17 s, invincible
     {
-        m_DashAngle = AimAngle(4.0f);
-        m_DashTime = 0.17f;
-        m_DashId = monsters ? monsters->NewHitId() : m_DashId + 1;   // ids shared with Sword Wave
-        m_DashDamage = RollDamage(AttackNow() * 1.5f);     // one crit roll per dash
-        m_Invincible = std::max(m_Invincible, 0.4f);
+        StartDash(AimAngle(4.0f), 0.17f, 24.0f, RollDamage(AttackNow() * 1.5f), 0.0f, 0.4f);   // one crit roll
         DebugUI::Log("Shadow Dash!");
         break;
     }
@@ -619,6 +620,51 @@ float Player::GetMinePower() const
     const WeaponDef& w = kWeapon[(int)m_Weapon];
     const float earth = w.elem == Elem::Earth ? Elements::GetSettings().miningMultiplier : 1.0f;   // C6
     return base * w.mine * earth;
+}
+
+// ---------------------------------------------------------------- C7: dash and blink
+
+void Player::StartDash(float angle, float time, float speed, float damage, float freezeSeconds, float invincible)
+{
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    m_DashAngle = angle;
+    m_DashTime = time;
+    m_DashSpeed = speed;
+    m_DashDamage = damage;
+    m_DashFreeze = freezeSeconds;
+    m_DashId = monsters ? monsters->NewHitId() : m_DashId + 1;   // ids shared with waves and bolts
+    m_Invincible = std::max(m_Invincible, invincible);
+}
+
+void Player::Blink(float angle, float distance, float invincible)
+{
+    const TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!map)
+        return;
+    // Walk forward in small steps; stop at the first step that would touch a wall or block
+    const float dx = cosf(angle), dz = sinf(angle);
+    float x = m_Position.x, z = m_Position.z;
+    for (float d = 0.1f; d <= distance + 0.001f; d += 0.1f)
+    {
+        const float nx = m_Position.x + dx * d, nz = m_Position.z + dz * d;
+        // the player's 0.3 half-width box against walls and blocks (same test as TileMap's sliding)
+        const float half = 0.3f, eps = 0.001f;
+        bool hit = false;
+        for (int tz = (int)floorf(nz - half); tz <= (int)floorf(nz + half - eps) && !hit; tz++)
+            for (int tx = (int)floorf(nx - half); tx <= (int)floorf(nx + half - eps) && !hit; tx++)
+                hit = map->Blocks(tx, tz);
+        if (hit)
+            break;
+        x = nx;
+        z = nz;
+    }
+    Juice::Debris(m_Position.x, 0.5f, m_Position.z, 0xb090ff, 10, 0.8f);
+    m_Position.x = x;
+    m_Position.z = z;
+    m_Velocity.x = m_Velocity.z = 0.0f;
+    SnapInterpolation();                // a teleport: no smooth drawing from the old spot
+    m_Invincible = std::max(m_Invincible, invincible);
+    Juice::Debris(x, 0.5f, z, 0xb090ff, 10, 0.8f);
 }
 
 // ---------------------------------------------------------------- C6: Earth veins

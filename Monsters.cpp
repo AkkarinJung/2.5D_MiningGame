@@ -321,6 +321,10 @@ void Monsters::Steer(const Monster& m, const TileMap& map, float px, float pz, f
 
 void Monsters::Update()
 {
+    // Where everything was before this update, for smooth drawing (Blend.h). First, every update.
+    for (Monster& m : m_List)
+        m.blend.Save(m.x, 0.0f, m.z);
+
     TileMap* map = Manager::GetGameObj<TileMap>();
     Player* player = Manager::GetGameObj<Player>();
     if (!map || !player)
@@ -1005,10 +1009,13 @@ void Monsters::Draw()
     material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f);      // w = 1: camera-facing sprite (upward normal)
     const TileMap* map = Manager::GetGameObj<TileMap>();
 
+    const float alpha = Manager::GetRenderAlpha();
     for (const Monster& m : m_List)
     {
         if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
             continue;                   // fog of war: monsters out of sight are not drawn
+        float bx, by, bz;               // where to draw it this frame (Blend.h)
+        m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
         float y = 0.0f, squash = 1.0f;
         if (IsBatLike(m.type))
@@ -1053,7 +1060,7 @@ void Monsters::Draw()
         }
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height * squash, 1.0f) *
-            invView * XMMatrixTranslation(m.x + shakeX, y, m.z));
+            invView * XMMatrixTranslation(bx + shakeX, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
         ctx->Draw(4, 0);
     }
@@ -1070,6 +1077,8 @@ void Monsters::Draw()
             continue;
         if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
             continue;                   // no HP bars for monsters out of sight
+        float bx, by, bz;
+        m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
         const float barY = def.height + 0.15f + (IsBatLike(m.type) ? 0.45f : 0.0f);
         const float w = 0.6f, h = 0.07f;
@@ -1079,14 +1088,14 @@ void Monsters::Draw()
         material.Diffuse = XMFLOAT4(0.05f, 0.03f, 0.03f, 1.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w, h, 1.0f) *
-            invView * XMMatrixTranslation(m.x, barY, m.z));
+            invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
 
         material.Diffuse = XMFLOAT4(0.82f, 0.33f, 0.31f, 1.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w * f, h, 1.0f) *
             XMMatrixTranslation(-(1.0f - f) * w * 0.5f, 0.0f, -0.01f) *
-            invView * XMMatrixTranslation(m.x, barY, m.z));
+            invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
     }
 
@@ -1125,10 +1134,12 @@ void Monsters::DrawShadow()
     {
         if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
             continue;                   // hidden monsters must not give themselves away by their shadow
+        float bx, by, bz;
+        m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
         const float y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height, 1.0f) *
-            invView * XMMatrixTranslation(m.x, y, m.z));
+            invView * XMMatrixTranslation(bx, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
         ctx->Draw(4, 0);
     }

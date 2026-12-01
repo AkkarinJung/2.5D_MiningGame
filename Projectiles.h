@@ -8,6 +8,7 @@
 #include "renderer.h"
 #include <vector>
 #include <cstdint>
+#include "Blend.h"
 
 struct Bolt
 {
@@ -18,6 +19,7 @@ struct Bolt
     int   hitId;        // piercing bolts hit each monster once
     float burst;        // > 0: soft explosion of this radius where it stops (70% damage)
     float r, g, b;      // tint (the weapon's element colour)
+    BlendPos blend;     // smooth drawing between updates
 };
 
 struct Wave             // Sword Wave: pierces monsters, stops at walls and blocks
@@ -26,6 +28,7 @@ struct Wave             // Sword Wave: pierces monsters, stops at walls and bloc
     float life;
     float damage, mine;
     int   hitId;
+    BlendPos blend;
 };
 
 struct Bomb
@@ -35,6 +38,7 @@ struct Bomb
     float t, duration;
     float radius, damage, mine;
     bool  visible;      // false: a delayed explosion (Chain Blast), nothing is drawn
+    BlendPos blend;
 };
 
 struct Ring

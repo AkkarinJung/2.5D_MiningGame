@@ -7,6 +7,7 @@
 #include "GameObject.h"
 #include "renderer.h"
 #include "MaterialData.h"
+#include "Blend.h"
 #include <array>
 #include <random>
 
@@ -33,6 +34,7 @@ private:
         float retry = 0.0f;                 // seconds until it may be picked up again
         bool  waitAway = false;             // dropped by the player: not until they step away
         float dropX = 0.0f, dropZ = 0.0f;
+        BlendPos blend;                     // smooth drawing between updates
     };
 
     static const int kPoolSize = 128;

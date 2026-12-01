@@ -246,6 +246,14 @@ void Projectiles::Explode(float x, float z, float radius, float damage, float mi
 // ---------------------------------------------------------------- update
 void Projectiles::Update()
 {
+    // Where everything was before this update, for smooth drawing (Blend.h). First, every update.
+    for (Bolt& b : m_Bolts)
+        b.blend.Save(b.x, 0.0f, b.z);
+    for (Wave& w : m_Waves)
+        w.blend.Save(w.x, 0.0f, w.z);
+    for (Bomb& b : m_Bombs)
+        b.blend.Save(b.x, b.y, b.z);
+
     TileMap* map = Manager::GetGameObj<TileMap>();
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     Player* player = Manager::GetGameObj<Player>();
@@ -413,6 +421,8 @@ void Projectiles::Draw()
     ctx->PSSetShaderResources(0, 1, &m_Atlas);
     Renderer::SetATCEnable(true);
 
+    const float alpha = Manager::GetRenderAlpha();      // smooth drawing between updates (Blend.h)
+    float bx, by, bz;
     ctx->IASetVertexBuffers(0, 1, &m_BoltVB, &stride, &offset);
     for (const Bolt& b : m_Bolts)
     {
@@ -420,8 +430,9 @@ void Projectiles::Draw()
             continue;
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
+        b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.4f, 0.4f, 1.0f) * invView *
-            XMMatrixTranslation(b.x, 0.35f, b.z));
+            XMMatrixTranslation(bx, 0.35f, bz));
         ctx->Draw(4, 0);
     }
 
@@ -432,8 +443,9 @@ void Projectiles::Draw()
     {
         if (hidden(w.x, w.z))
             continue;
+        w.blend.At(w.x, 0.0f, w.z, alpha, bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.9f, 0.35f, 1.0f) * invView *
-            XMMatrixTranslation(w.x, 0.25f, w.z));
+            XMMatrixTranslation(bx, 0.25f, bz));
         ctx->Draw(4, 0);
     }
     material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -444,8 +456,9 @@ void Projectiles::Draw()
     {
         if (!b.visible || hidden(b.x, b.z))
             continue;
+        b.blend.At(b.x, b.y, b.z, alpha, bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.5f, 0.5f, 1.0f) * XMMatrixRotationZ(m_Time * 12.0f) *
-            invView * XMMatrixTranslation(b.x, b.y, b.z));
+            invView * XMMatrixTranslation(bx, by, bz));
         ctx->Draw(4, 0);
     }
 

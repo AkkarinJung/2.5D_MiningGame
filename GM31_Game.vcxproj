@@ -28,6 +28,7 @@
     <ClCompile Include="Collision.cpp" />
     <ClCompile Include="Crafting.cpp" />
     <ClCompile Include="DebugUI.cpp" />
+    <ClCompile Include="Elements.cpp" />
     <ClCompile Include="Explosion.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="field.cpp" />
@@ -69,6 +70,7 @@
   <ItemGroup>
     <ClInclude Include="animationModel.h" />
     <ClInclude Include="audio.h" />
+    <ClInclude Include="Blend.h" />
     <ClInclude Include="Box.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Cards.h" />
@@ -82,6 +84,7 @@
     <ClInclude Include="DebugUI.h" />
     <ClInclude Include="DirectXTex\DirectXTex.h" />
     <ClInclude Include="ElementData.h" />
+    <ClInclude Include="Elements.h" />
     <ClInclude Include="Explosion.h" />
     <ClInclude Include="Fade.h" />
     <ClInclude Include="field.h" />

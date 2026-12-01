@@ -9,6 +9,7 @@
 #include "GameObject.h"
 #include "renderer.h"
 #include "MonsterData.h"
+#include "Blend.h"
 #include <vector>
 #include <random>
 
@@ -44,6 +45,8 @@ struct Monster
     float chillTimer = 0.0f;            // stacks reset when it runs out
     float frozen = 0.0f;                // > 0: frozen solid: no movement, no contact damage
     float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
+
+    BlendPos blend;                     // smooth drawing between updates
 };
 
 class Monsters : public GameObject

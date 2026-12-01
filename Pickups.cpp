@@ -244,6 +244,11 @@ void Pickups::Collect(Item& item)
 
 void Pickups::Update()
 {
+    // Where everything was before this update, for smooth drawing (Blend.h). First, every update.
+    for (Item& item : m_Items)
+        if (item.active)
+            item.blend.Save(item.x, item.y, item.z);
+
     if (GamePaused())
         return;
     const float dt = 1.0f / 60.0f;
@@ -368,8 +373,10 @@ void Pickups::Draw()
 
         const float bob = item.onGround ? 0.04f + sinf(m_Time * 4.5f + item.x * 3.0f) * 0.04f : 0.0f;
         const float h = SpriteHeight(item.id);
+        float bx, by, bz;                   // where to draw it this frame (Blend.h)
+        item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(h, h, 1.0f) * invView *
-            XMMatrixTranslation(item.x, item.y + bob, item.z));
+            XMMatrixTranslation(bx, by + bob, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[SpriteFor(item.id)], &stride, &offset);
         ctx->Draw(4, 0);
     }
@@ -411,8 +418,10 @@ void Pickups::DrawShadow()
         if (map && !map->IsVisible((int)floorf(item.x), (int)floorf(item.z)))
             continue;
         const float h = SpriteHeight(item.id);
+        float bx, by, bz;
+        item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(h, h, 1.0f) * invView *
-            XMMatrixTranslation(item.x, item.y, item.z));
+            XMMatrixTranslation(bx, by, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[SpriteFor(item.id)], &stride, &offset);
         ctx->Draw(4, 0);
     }

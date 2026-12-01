@@ -45,6 +45,12 @@ private:
 	std::vector<DEFORM_VERTEX>* m_DeformVertex;//変形後頂点データ
 	std::unordered_map<std::string, BONE> m_Bone;//ボーンデータ（名前で参照）
 
+	// Auto-scale (see SetTargetHeight)
+	float m_TargetHeight = 0.0f;   // 0 = off: draw the model at the size it was exported
+	float m_FitScale = 1.0f;
+	float m_FitOffsetY = 0.0f;
+	bool  m_FitDone = false;
+
 	void CreateBone(aiNode* Node);
 	void UpdateBoneMatrix(aiNode* Node, aiMatrix4x4 Matrix);
 
@@ -57,4 +63,7 @@ public:
 	void Update(const char* AnimationName1, int Frame1,
 				const char* AnimationName2, int Frame2, float Blend);
 	void Draw() override;
+	// Make the model Height units tall (feet at y = 0), measured on its first pose.
+	// Leaves the owner's m_Scale at 1, so swapping models needs no scale tuning.
+	void SetTargetHeight(float Height) { m_TargetHeight = Height; m_FitDone = false; }
 };

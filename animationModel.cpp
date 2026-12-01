@@ -1,6 +1,8 @@
 	#include "main.h"
 	#include "renderer.h"
 	#include "animationModel.h"
+	#include <algorithm>
+	#include <cfloat>
 
 	// Some exported models (Idle1.fbx) come out of the importer with every normal pointing
 	// inward: the model then faces away from every light and shows only ambient light.
@@ -308,7 +310,7 @@
 
 
 
-	void AnimationModel::Update(const char* AnimationName1, int Frame1,const char* AnimationName2, int Frame2, float Blend)
+	void AnimationModel::Update(const char* AnimationName1, int Frame1, const char* AnimationName2, int Frame2, float Blend)
 	{
 		if (m_Animation.count(AnimationName1) == 0)
 			return;
@@ -381,63 +383,88 @@
 
 			bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot, pos);
 		}
-			//再帰的にボーンマトリクスを更新
+		//再帰的にボーンマトリクスを更新
 
-			aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
+		aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
 			aiQuaternion((float)AI_MATH_PI, 0.0f, 0.0f), aiVector3D(0.0f, 0.0f, 0.0f));
 
-			UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
+		UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
 
-			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+		// 1) Skin every vertex into m_DeformVertex
+		for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+		{
+			aiMesh* mesh = m_AiScene->mMeshes[n];
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
 			{
-				aiMesh* mesh = m_AiScene->mMeshes[n];
-				D3D11_MAPPED_SUBRESOURCE ms;
-				Renderer::GetDeviceContext()->Map(m_VertexBuffer[n], 0,
-					D3D11_MAP_WRITE_DISCARD, 0, &ms);
+				DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
+				aiMatrix4x4 outMatrix;
+				outMatrix = deformVertex->Bone[0]->Matrix * deformVertex->BoneWeight[0]
+					+ deformVertex->Bone[1]->Matrix * deformVertex->BoneWeight[1]
+					+ deformVertex->Bone[2]->Matrix * deformVertex->BoneWeight[2]
+					+ deformVertex->Bone[3]->Matrix * deformVertex->BoneWeight[3];
 
-				VERTEX_3D* vertex = (VERTEX_3D*)ms.pData;
+				deformVertex->Position = mesh->mVertices[v];
+				deformVertex->Position *= outMatrix;
 
-				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-				{
-					DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
-					aiMatrix4x4 matrix[4];
-					matrix[0] = deformVertex->Bone[0]->Matrix;
-					matrix[1] = deformVertex->Bone[1]->Matrix;
-					matrix[2] = deformVertex->Bone[2]->Matrix;
-					matrix[3] = deformVertex->Bone[3]->Matrix;
+				outMatrix.a4 = 0.0f;
+				outMatrix.b4 = 0.0f;
+				outMatrix.c4 = 0.0f;
 
-					aiMatrix4x4 outMatrix;
-					outMatrix = matrix[0] * deformVertex->BoneWeight[0]
-						+ matrix[1] * deformVertex->BoneWeight[1]
-						+ matrix[2] * deformVertex->BoneWeight[2]
-						+ matrix[3] * deformVertex->BoneWeight[3];
-
-					deformVertex->Position = mesh->mVertices[v];
-					deformVertex->Position *= outMatrix;
-
-					outMatrix.a4 = 0.0f;
-					outMatrix.b4 = 0.0f;
-					outMatrix.c4 = 0.0f;
-
-					deformVertex->Normal = mesh->mNormals[v];
-					deformVertex->Normal *= outMatrix;
-
-					vertex[v].Position.x = deformVertex->Position.x;
-					vertex[v].Position.y = deformVertex->Position.y;
-					vertex[v].Position.z = deformVertex->Position.z;
-
-					vertex[v].Normal.x = deformVertex->Normal.x;
-					vertex[v].Normal.y = deformVertex->Normal.y;
-					vertex[v].Normal.z = deformVertex->Normal.z;
-
-					vertex[v].TexCoord.x = mesh->mTextureCoords[0][v].x;
-					vertex[v].TexCoord.y = mesh->mTextureCoords[0][v].y;
-
-					vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-				}
-				Renderer::GetDeviceContext()->Unmap(m_VertexBuffer[n], 0);
+				deformVertex->Normal = mesh->mNormals[v];
+				deformVertex->Normal *= outMatrix;
 			}
+		}
 
+		// 2) Auto-scale: the first time the model is posed, measure its height and pick the
+		//    scale that makes it m_TargetHeight tall, with its feet at y = 0. Every model then
+		//    comes out the same size, whatever units it was exported in.
+		if (m_TargetHeight > 0.0f && !m_FitDone)
+		{
+			float minY = FLT_MAX, maxY = -FLT_MAX;
+			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+				for (const DEFORM_VERTEX& dv : m_DeformVertex[n])
+				{
+					minY = std::min(minY, dv.Position.y);
+					maxY = std::max(maxY, dv.Position.y);
+				}
+			const float height = maxY - minY;
+			if (height > 0.0f)
+			{
+				m_FitScale = m_TargetHeight / height;
+				m_FitOffsetY = -minY * m_FitScale;
+			}
+			m_FitDone = true;
+		}
+
+		// 3) Write the vertex buffers (scaled; normals need no scaling)
+		for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+		{
+			aiMesh* mesh = m_AiScene->mMeshes[n];
+			D3D11_MAPPED_SUBRESOURCE ms;
+			Renderer::GetDeviceContext()->Map(m_VertexBuffer[n], 0,
+				D3D11_MAP_WRITE_DISCARD, 0, &ms);
+
+			VERTEX_3D* vertex = (VERTEX_3D*)ms.pData;
+
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+			{
+				const DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
+
+				vertex[v].Position.x = deformVertex->Position.x * m_FitScale;
+				vertex[v].Position.y = deformVertex->Position.y * m_FitScale + m_FitOffsetY;
+				vertex[v].Position.z = deformVertex->Position.z * m_FitScale;
+
+				vertex[v].Normal.x = deformVertex->Normal.x;
+				vertex[v].Normal.y = deformVertex->Normal.y;
+				vertex[v].Normal.z = deformVertex->Normal.z;
+
+				vertex[v].TexCoord.x = mesh->mTextureCoords[0][v].x;
+				vertex[v].TexCoord.y = mesh->mTextureCoords[0][v].y;
+
+				vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+			}
+			Renderer::GetDeviceContext()->Unmap(m_VertexBuffer[n], 0);
+		}
 	}
 
 

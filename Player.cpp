@@ -60,15 +60,15 @@ void Player::Init()
 
     m_Layer = 1;
     m_Position = { 0.0f, 0.0f, 0.0f };
-    m_Scale = { 0.005f, 0.005f, 0.005f };
-    //m_Scale = { 0.0095f, 0.0095f, 0.0095f };   // Idle1 is 100 units tall Å® ~0.95
-
+    m_Scale = { 1.0f, 1.0f, 1.0f };     // the model scales itself: see SetTargetHeight below
 
 
     //ModelRenderer* m_ModelRenderer = AddGameComponent<ModelRenderer>(this);
     //m_ModelRenderer->Load("asset\\model\\player.obj");
     m_AnimationModel = AddGameComponent<AnimationModel>(this);
     m_AnimationModel->Load("asset\\model\\Idle.fbx");
+    m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
+
     m_AnimationModel->LoadAnimation("asset\\model\\Idle.fbx", "Idle");
     m_AnimationModel->LoadAnimation("asset\\model\\Run.fbx", "Run");
     m_AnimationModel->LoadAnimation("asset\\model\\Punch.fbx", "Attack");

@@ -243,12 +243,19 @@ void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade)
     }
 }
 
-void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct)
+void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct,
+                       uint32_t elemRgb, int weakness)
 {
     char text[16];
-    snprintf(text, sizeof(text), "%d", damage);
-    const uint32_t color = executed ? 0xd58cf0 : (crit ? 0xffd166 : (direct ? 0x9fbf5a : 0xffffff));
-    Number(x, height * 0.9f, z, text, color, crit || executed);
+    snprintf(text, sizeof(text), "%d%s", damage, weakness > 0 ? "!" : (weakness < 0 ? "..." : ""));
+    uint32_t color = direct ? 0x9fbf5a : 0xffffff;
+    if (elemRgb != 0)
+        color = elemRgb;                // C6: the element's colour
+    if (crit)
+        color = 0xffd166;
+    if (executed)
+        color = 0xd58cf0;
+    Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0);
     Debris(x, 0.5f, z, 0xd0554f, 4, 0.6f);
     if (crit || executed)
         HitStop(0.05f);

@@ -8,6 +8,7 @@
 #include "MonsterData.h"
 #include "CraftData.h"
 #include "WeaponData.h"
+#include <vector>
 
 class Player : public GameObject
 {
@@ -110,6 +111,13 @@ private:
     bool  m_SplitBolt = false;
     bool  m_Venom = false;
 
+    // C6 Earth: ore next to a broken block of the same tier breaks veinDelay seconds later
+    struct VeinBreak { int x, z, grade; float timer; };
+    std::vector<VeinBreak> m_Vein;
+    uint32_t m_VeinSeed = 0;        // floor the queue belongs to (a new floor drops it)
+    void QueueVein(int x, int z, int grade);
+    void UpdateVein(float dt);
+
     // Run stats for the death screen (M6)
     int   m_Kills = 0;
     int   m_BlocksBroken = 0;
@@ -154,7 +162,7 @@ public:
     void GainXp(int xp, MonsterType killer);
     int  GetLevel() const { return m_Level; }
     int  GetXp() const { return m_Xp; }
-    float GetMinePower() const;     // (class mining + pickaxe bonus) x weapon mining
+    float GetMinePower() const;     // (class mining + pickaxe bonus) x weapon mining (x1.5 Earth)
     float GetAttack() const { return AttackNow(); }         // what attacks deal right now
     float GetBaseAttack() const { return m_Attack; }
 

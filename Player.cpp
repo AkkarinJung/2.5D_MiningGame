@@ -29,6 +29,7 @@
 #include "CraftData.h"
 #include "Crafting.h"
 #include "ElementData.h"
+#include "Elements.h"
 
 #include <random>
 
@@ -57,6 +58,8 @@ void Player::Init()
 
     m_Bag.Clear();
     m_Bag.Add(MatId::Potion, 1);        // every run starts with one potion
+    m_Vein.clear();
+    m_Vein.reserve(32);
 
     m_Layer = 1;
     m_Position = { 0.0f, 0.0f, 0.0f };
@@ -146,6 +149,7 @@ void Player::Update()
     m_AttackCooldown -= dt;
     m_Invincible -= dt;
     m_SkillTimer -= dt;
+    UpdateVein(dt);                     // C6: Earth vein breaks
 
     if (m_TwinTimer > 0.0f)
     {
@@ -575,6 +579,8 @@ void Player::MineTile(int x, int z, float power)
     }
 
     Juice::BlockBreak(x, z, oreRgb, result.grade);
+    if (GetWeaponDef().elem == Elem::Earth)
+        QueueVein(x, z, result.grade);  // C6: the rest of the vein follows
     DebugUI::Log("You dug out %s. (%d blocks left)", Tr(kOre[result.grade].name), map->GetBlocksLeft());
     m_BlocksBroken++;
 
@@ -610,7 +616,56 @@ void Player::MineTile(int x, int z, float power)
 float Player::GetMinePower() const
 {
     const float base = m_MinePower + kPickTier[std::min(std::max(m_PickTier, 0), kPickTierCount - 1)].value;
-    return base * kWeapon[(int)m_Weapon].mine;
+    const WeaponDef& w = kWeapon[(int)m_Weapon];
+    const float earth = w.elem == Elem::Earth ? Elements::GetSettings().miningMultiplier : 1.0f;   // C6
+    return base * w.mine * earth;
+}
+
+// ---------------------------------------------------------------- C6: Earth veins
+
+// Queue the 4 neighbours of a broken block that hold ore of the same tier
+void Player::QueueVein(int x, int z, int grade)
+{
+    const TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!map)
+        return;
+    const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+    for (int k = 0; k < 4; k++)
+    {
+        const int nx = x + dx[k], nz = z + dz[k];
+        if (map->GetOreGrade(nx, nz) != grade)
+            continue;
+        bool queued = false;
+        for (const VeinBreak& v : m_Vein)
+            queued = queued || (v.x == nx && v.z == nz);
+        if (!queued)
+            m_Vein.push_back({ nx, nz, grade, Elements::GetSettings().veinDelay });
+        m_VeinSeed = map->GetSeed();
+    }
+}
+
+// Break queued vein blocks when their timer runs out; each break queues its own neighbours
+// (MineTile does that while an Earth weapon is held), so the whole vein falls.
+void Player::UpdateVein(float dt)
+{
+    const TileMap* current = Manager::GetGameObj<TileMap>();
+    if (!current || current->GetSeed() != m_VeinSeed)
+        m_Vein.clear();                 // left the floor: the rest of the vein stays
+    for (size_t i = 0; i < m_Vein.size();)
+    {
+        m_Vein[i].timer -= dt;
+        if (m_Vein[i].timer > 0.0f)
+        {
+            i++;
+            continue;
+        }
+        const VeinBreak v = m_Vein[i];
+        m_Vein[i] = m_Vein.back();      // swap-and-pop before MineTile adds more
+        m_Vein.pop_back();
+        const TileMap* map = Manager::GetGameObj<TileMap>();
+        if (map && map->GetOreGrade(v.x, v.z) == v.grade)
+            MineTile(v.x, v.z, 1.0e6f); // breaks it outright if the pick allows the tier
+    }
 }
 
 // ---------------------------------------------------------------- C5: weapons

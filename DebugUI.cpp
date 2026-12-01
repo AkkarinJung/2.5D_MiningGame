@@ -21,6 +21,7 @@
 #include "Juice.h"
 #include "Pickups.h"
 #include "Crafting.h"
+#include "Elements.h"
 #include "FrameRate.h"
 #include <shellapi.h>
 
@@ -356,6 +357,48 @@ void DebugUI::EndFrame()
                     monsters->KillAll();
                     Log("[debug] killed all monsters");
                 }
+                // C6: statuses on every monster
+                if (ImGui::Button("Freeze all"))  { monsters->ApplyStatusAll(Elem::Frost); Log("[debug] froze every monster"); }
+                ImGui::SameLine();
+                if (ImGui::Button("Burn all"))    { monsters->ApplyStatusAll(Elem::Fire);  Log("[debug] set every monster burning"); }
+                ImGui::SameLine();
+                if (ImGui::Button("Poison all"))  { monsters->ApplyStatusAll(Elem::Venom); Log("[debug] poisoned every monster"); }
+            }
+
+            // ---- Elements (C6)
+            if (ImGui::CollapsingHeader("Elements"))
+            {
+                Elements::Settings& es = Elements::GetSettings();
+                ImGui::Checkbox("Show weakness markers", &es.showMarkers);
+                ImGui::SliderFloat("Marker range", &es.markerRange, 2.0f, 16.0f, "%.0f tiles");
+                ImGui::SliderFloat("Weak multiplier", &es.weakMultiplier, 1.0f, 3.0f, "x%.2f");
+                ImGui::SliderFloat("Resist multiplier", &es.resistMultiplier, 0.0f, 1.0f, "x%.2f");
+                ImGui::SeparatorText("Fire");
+                ImGui::SliderFloat("Burn time", &es.burnTime, 0.5f, 8.0f, "%.1f s");
+                ImGui::SliderFloat("Burn tick", &es.burnTick, 0.1f, 2.0f, "%.2f s");
+                ImGui::SliderFloat("Burn attack scale", &es.burnAttackScale, 0.0f, 1.0f, "%.2f");
+                ImGui::SliderFloat("Burn spread radius", &es.burnSpreadRadius, 0.0f, 5.0f, "%.1f");
+                ImGui::SeparatorText("Frost");
+                ImGui::SliderInt("Stacks to freeze", &es.freezeStacks, 1, 6);
+                ImGui::SliderFloat("Chill speed", &es.chillSpeed, 0.1f, 1.0f, "x%.2f");
+                ImGui::SliderFloat("Chill reset", &es.chillReset, 0.5f, 6.0f, "%.1f s");
+                ImGui::SliderFloat("Freeze time", &es.freezeTime, 0.2f, 5.0f, "%.1f s");
+                ImGui::SliderFloat("Shatter (of max HP)", &es.shatterFraction, 0.0f, 1.0f, "%.2f");
+                ImGui::SliderFloat("Shatter radius", &es.shatterRadius, 0.0f, 5.0f, "%.1f");
+                ImGui::SeparatorText("Shock");
+                ImGui::SliderInt("Chain count", &es.chainCount, 0, 8);
+                ImGui::SliderFloat("Chain radius", &es.chainRadius, 0.5f, 6.0f, "%.1f");
+                ImGui::SliderFloat("Chain damage", &es.chainFraction, 0.0f, 1.5f, "x%.2f");
+                ImGui::SliderFloat("Line time", &es.chainDrawTime, 0.05f, 1.0f, "%.2f s");
+                ImGui::SeparatorText("Venom / Earth");
+                ImGui::SliderFloat("Poison time", &es.poisonTime, 0.5f, 10.0f, "%.1f s");
+                ImGui::SliderFloat("Poison attack scale", &es.poisonAttackScale, 0.0f, 1.0f, "%.2f");
+                ImGui::SliderFloat("Earth knockback", &es.knockbackMultiplier, 1.0f, 4.0f, "x%.1f");
+                ImGui::SliderFloat("Stagger time", &es.staggerTime, 0.0f, 2.0f, "%.2f s");
+                ImGui::SliderFloat("Earth mining", &es.miningMultiplier, 1.0f, 3.0f, "x%.2f");
+                ImGui::SliderFloat("Vein delay", &es.veinDelay, 0.02f, 0.5f, "%.2f s");
+                if (ImGui::Button("Reset element settings"))
+                    es = Elements::Settings();
             }
 
             // ---- Bag (C1)

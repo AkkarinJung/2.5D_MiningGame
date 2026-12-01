@@ -38,7 +38,10 @@ public:
     static void BlockHit(int tileX, int tileZ, uint32_t oreRgb);           // chips
     static void NeedPick(int tileX, int tileZ, const char* pickName);      // C2: locked ore: grey chips, "Need a X" at most every 0.9 s
     static void BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade);
-    static void MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct);
+    // C6: elemRgb != 0 colours the number by element; weakness 1 adds "!" (weak hit), -1 adds
+    // "..." (resisted). Crit gold and executed purple still win over the element colour.
+    static void MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct,
+                           uint32_t elemRgb = 0, int weakness = 0);
     static void MonsterKilled(float x, float z);
     static void PlayerHurt(float x, float z, int damage);
     static void Heal(float x, float z, int amount);

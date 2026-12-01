@@ -1,5 +1,7 @@
 // Monsters.cpp
 // Monster AI (wake/sleep, distance-map steering, slime hops, bat zigzag, goblin chase,brute wind-up and charge), contact damage, melee hits from the player, spawning,
+// C6: element hits (weakness x1.5 / resist x0.4), burn / chill / freeze / poison / stagger
+// timers, shock chains, burn spread and frozen shatters,
 // potion drops (handed to Pickups), and drawing everything as camera-facing
 // pixel-art billboards built from MonsterData.h, with HP bars over hurt monsters.
 
@@ -15,6 +17,9 @@
 #include "Juice.h"
 #include "DebugUI.h"
 #include "Pickups.h"
+#include "Elements.h"
+#include "Projectiles.h"
+#include "Lighting.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -164,14 +169,16 @@ void Monsters::Uninit()
 
 MonsterType Monsters::RandomType()
 {
-    // Floor pool: slimes and bats; goblins from floor 2, brutes from floor 3, more of both from 5.
-    MonsterType pool[10];
+    // Floor pool: slimes and bats; goblins, Ember Slimes and Frost Bats from floor 2 (C6),
+    // brutes from floor 3, more goblins and brutes from 5.
+    MonsterType pool[12];
     int n = 0;
     pool[n++] = MonsterType::Slime;
     pool[n++] = MonsterType::Bat;
     pool[n++] = MonsterType::Slime;
     pool[n++] = MonsterType::Bat;
     if (m_FloorNo >= 2) { pool[n++] = MonsterType::Goblin; pool[n++] = MonsterType::Goblin; }
+    if (m_FloorNo >= 2) { pool[n++] = MonsterType::EmberSlime; pool[n++] = MonsterType::FrostBat; }
     if (m_FloorNo >= 3) { pool[n++] = MonsterType::Brute; }
     if (m_FloorNo >= 5) { pool[n++] = MonsterType::Goblin; pool[n++] = MonsterType::Brute; }
     return pool[std::uniform_int_distribution<int>(0, n - 1)(m_Rng)];
@@ -371,6 +378,8 @@ void Monsters::Update()
     // Contact damage (the player handles armor, invincibility and knockback); Thorns hits back
     for (Monster& m : m_List)
     {
+        if (m.frozen > 0.0f || m.hp <= 0.0f)
+            continue;                   // C6: frozen monsters deal no contact damage
         const float dx = p.x - m.x, dz = p.z - m.z;
         const float r = kPlayerRadius + kMonster[(int)m.type].radius;
         if (dx * dx + dz * dz < r * r &&
@@ -408,10 +417,37 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
     const MonsterDef& def = kMonster[(int)m.type];
     if (m.hp <= 0.0f)
         return;
+    const Elements::Settings& es = Elements::GetSettings();
     m.flash -= dt;
+    m.slow -= dt;
     m.frozen -= dt;
+    m.stun -= dt;
+    if (m.chill > 0)
+    {
+        m.chillTimer -= dt;
+        if (m.chillTimer <= 0.0f)
+            m.chill = 0;                // C6: no frost hit for chillReset seconds: stacks gone
+    }
 
-    // Venom Blade: 1 + floor/2 damage every 0.5 s while poisoned
+    // C6: burning ticks for 1 + floor/2 + ceil(attack x 0.25), x0.4 on fire-resistant monsters
+    if (m.burn > 0.0f)
+    {
+        m.burn -= dt;
+        m.burnTick += dt;
+        if (std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < dt * 6.0f)
+            Juice::Debris(m.x, 0.4f, m.z, Elements::Color(Elem::Fire), 1, 0.4f);
+        if (m.burnTick >= es.burnTick)
+        {
+            m.burnTick = 0.0f;
+            const float tick = std::max(1.0f, ceilf(m.burnBase * (def.resist == Elem::Fire ? es.resistMultiplier : 1.0f)));
+            if (Damage(m, tick, m.x, m.z, 0.0f, false, Elem::Fire))
+                return;
+        }
+    }
+    else
+        m.burnTick = 0.0f;
+
+    // Poison (Venom Blade, Venom weapons): 1 + floor/2 (+ the weapon bonus) every 0.5 s
     if (m.poison > 0.0f)
     {
         m.poison -= dt;
@@ -419,8 +455,13 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         if (m.poisonTick >= 0.5f)
         {
             m.poisonTick = 0.0f;
-            if (Damage(m, (float)(1 + m_FloorNo / 2), m.x, m.z, 0.0f, false))
+            if (Damage(m, (float)(1 + m_FloorNo / 2 + m.poisonBonus), m.x, m.z, 0.0f, false, Elem::Venom))
                 return;
+        }
+        if (m.poison <= 0.0f)
+        {
+            m.poisonBonus = 0;          // poison over: no more weapon bonus or double drops
+            m.venomMarked = false;
         }
     }
 
@@ -441,6 +482,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         switch (m.type)
         {
         case MonsterType::Slime:            // hop toward the target every 0.9-1.3 s
+        case MonsterType::EmberSlime:
         {
             m.timer -= dt;
             if (m.timer <= 0.0f)
@@ -457,6 +499,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
             break;
         }
         case MonsterType::Bat:              // zigzag: sideways swing on top of the steering
+        case MonsterType::FrostBat:
         {
             m.phase += dt * 7.0f;
             const float swing = sinf(m.phase) * 0.9f;
@@ -488,8 +531,15 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
     }
 
     Vector3 pos(m.x, 0.0f, m.z);
-    const float slow = m.frozen > 0.0f ? 0.3f : 1.0f;      // Frost Nova: 30% speed
-    Vector3 vel(vx * slow + m.knockX, 0.0f, vz * slow + m.knockZ);
+    // C6 speed factor: frozen or stunned 0, Frost Nova slow 0.3, chilled 0.55, else 1
+    float speed = 1.0f;
+    if (m.frozen > 0.0f || m.stun > 0.0f)
+        speed = 0.0f;
+    else if (m.slow > 0.0f)
+        speed = 0.3f;
+    else if (m.chill > 0)
+        speed = es.chillSpeed;
+    Vector3 vel(vx * speed + m.knockX, 0.0f, vz * speed + m.knockZ);
     map.MoveAndSlide(pos, vel, dt, def.radius);
     if (vel.x == 0.0f) m.knockX = 0.0f;
     if (vel.z == 0.0f) m.knockZ = 0.0f;
@@ -539,18 +589,22 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
 
 // ---------------------------------------------------------------- combat
 
-// ---------------------------------------------------------------- combat
-
 // Apply one hit: damage, white flash, wake up, knockback away from (fromX, fromZ).
-// Dead monsters stay in the list until RemoveDead, so callers can keep iterating.
-bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float knock, bool attack)
+// C6: the player's hits use the held weapon's element (weakness / resistance, then its status
+// effect); chain hits use their target's weakness. Dead monsters stay in the list until
+// RemoveDead, so callers can keep iterating (effects here never add or remove monsters).
+bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float knock, bool attack,
+                      Elem elem, bool chained)
 {
     if (m.hp <= 0.0f)
         return false;
     const MonsterDef& def = kMonster[(int)m.type];
     Player* player = Manager::GetGameObj<Player>();
+    if (elem == Elem::Count)
+        elem = (attack && player) ? player->GetWeaponDef().elem : Elem::None;
 
-    float dealt = (float)std::max(1, (int)roundf(damage));
+    const float mult = (attack || chained) ? Elements::Multiplier(m.type, elem) : 1.0f;
+    float dealt = (float)std::max(1, (int)roundf(damage * mult));
     bool executed = false;
     if (attack && player)
     {
@@ -563,15 +617,20 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         }
         if (player->HasVenom())
         {
-            m.poison = 3.0f;
+            m.poison = std::max(m.poison, 3.0f);
             m.poisonTick = 0.0f;
         }
     }
     m.hp -= dealt;
     Juice::MonsterHit(m.x, def.height, m.z, (int)roundf(dealt),
-                      attack && player && player->LastAttackWasCrit(), executed, !attack);
+                      attack && player && player->LastAttackWasCrit(), executed, !attack && !chained,
+                      elem != Elem::None ? Elements::Color(elem) : 0u,
+                      mult > 1.0f ? 1 : (mult < 1.0f ? -1 : 0));
     m.flash = 0.1f;
     m.awake = true;
+
+    if (attack)
+        ApplyElement(m, elem, damage, knock);      // may hit other monsters (shock chains)
 
     const float dx = m.x - fromX, dz = m.z - fromZ;
     const float dist = sqrtf(dx * dx + dz * dz);
@@ -585,6 +644,7 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         return false;
     DebugUI::Log("You defeated the %s.", Tr(def.name));
     Juice::MonsterKilled(m.x, m.z);
+    OnDeathEffects(m);                  // C6: burning spreads, frozen shatters
     if (player)
     {
         player->OnKill();               // Leech, kill count
@@ -597,23 +657,164 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
     }
     // Drops: the monster's material table (each line rolled on its own, capped at 70%)
     // plus the 6% potion every monster has. They pop out and bounce like ore drops.
+    // C6: poisoned by a Venom weapon = the whole table is rolled twice.
     Pickups* pickups = Manager::GetGameObj<Pickups>();
     if (pickups)
     {
         std::uniform_real_distribution<float> roll(0.0f, 1.0f);
         const MonsterDrops& table = kMonsterDrops[(int)m.type];
-        for (int k = 0; k < table.count; k++)
-        {
-            const DropDef& d = table.drop[k];
-            if (roll(m_Rng) >= std::min(d.chance, kMaxDropChance))
-                continue;
-            const int n = std::uniform_int_distribution<int>(d.min, d.max)(m_Rng);
-            pickups->Spawn(d.id, n, m.x, m.z);
-        }
+        const int rolls = (m.venomMarked && m.poison > 0.0f) ? 2 : 1;
+        for (int r = 0; r < rolls; r++)
+            for (int k = 0; k < table.count; k++)
+            {
+                const DropDef& d = table.drop[k];
+                if (roll(m_Rng) >= std::min(d.chance, kMaxDropChance))
+                    continue;
+                const int n = std::uniform_int_distribution<int>(d.min, d.max)(m_Rng);
+                pickups->Spawn(d.id, n, m.x, m.z);
+            }
         if (roll(m_Rng) < kPotionDropChance)
             pickups->Spawn(MatId::Potion, 1, m.x, m.z);
     }
     return true;
+}
+
+// C6: the status part of an element hit. Statuses only land on a monster that survived the
+// hit; a shock chain jumps even from a killing blow.
+void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
+{
+    const Elements::Settings& es = Elements::GetSettings();
+    const Player* player = Manager::GetGameObj<Player>();
+    const float attack = player ? player->GetAttack() : 0.0f;
+    const bool alive = m.hp > 0.0f;
+
+    switch (elem)
+    {
+    case Elem::Fire:
+        if (alive)
+        {
+            m.burn = es.burnTime;
+            m.burnBase = 1 + m_FloorNo / 2 + (int)ceilf(attack * es.burnAttackScale);
+        }
+        break;
+
+    case Elem::Frost:
+        if (alive && m.frozen <= 0.0f)
+        {
+            m.chill++;
+            m.chillTimer = es.chillReset;
+            if (m.chill >= es.freezeStacks)
+            {
+                m.chill = 0;
+                m.frozen = es.freezeTime;
+                Juice::Number(m.x, kMonster[(int)m.type].height + 0.4f, m.z, Tr("Frozen!"), Elements::Color(Elem::Frost));
+            }
+        }
+        break;
+
+    case Elem::Shock:
+    {
+        // Jump to the nearest monsters within chainRadius (each at most once)
+        Monster* targets[8] = {};
+        const int count = std::min(std::max(es.chainCount, 0), 8);
+        int found = 0;
+        for (int k = 0; k < count; k++)
+        {
+            Monster* best = nullptr;
+            float bestD = es.chainRadius * es.chainRadius;
+            for (Monster& o : m_List)
+            {
+                if (&o == &m || o.hp <= 0.0f)
+                    continue;
+                bool taken = false;
+                for (int t = 0; t < found; t++)
+                    taken = taken || targets[t] == &o;
+                const float dx = o.x - m.x, dz = o.z - m.z;
+                const float d = dx * dx + dz * dz;
+                if (!taken && d < bestD)
+                {
+                    bestD = d;
+                    best = &o;
+                }
+            }
+            if (!best)
+                break;
+            targets[found++] = best;
+        }
+        for (int t = 0; t < found; t++)
+        {
+            Monster& o = *targets[t];
+            Elements::AddLightning(m.x, m.z, o.x, o.z);
+            Lighting::Flash(o.x, 0.8f, o.z, 2.5f, Elements::Color(Elem::Shock), 1.5f);
+            Damage(o, damage * es.chainFraction, m.x, m.z, 1.0f, false, Elem::Shock, true);
+        }
+        break;
+    }
+
+    case Elem::Venom:
+        if (alive)
+        {
+            m.poison = std::max(m.poison, es.poisonTime);
+            m.poisonBonus = (int)ceilf(attack * es.poisonAttackScale);
+            m.venomMarked = true;
+        }
+        break;
+
+    case Elem::Earth:
+        knock *= es.knockbackMultiplier;
+        if (alive)
+            m.stun = std::max(m.stun, es.staggerTime);
+        break;
+
+    default:
+        break;
+    }
+}
+
+// C6: a burning monster that dies sets everything within burnSpreadRadius burning; a frozen
+// one shatters for shatterFraction of its max HP to monsters within shatterRadius.
+void Monsters::OnDeathEffects(const Monster& m)
+{
+    const Elements::Settings& es = Elements::GetSettings();
+    const float mx = m.x, mz = m.z;         // copies: shatter hits below may change the list's monsters
+
+    if (m.burn > 0.0f)
+    {
+        const int base = m.burnBase;
+        Juice::Debris(mx, 0.4f, mz, Elements::Color(Elem::Fire), 10, 1.0f);
+        for (Monster& o : m_List)
+        {
+            if (&o == &m || o.hp <= 0.0f)
+                continue;
+            const float dx = o.x - mx, dz = o.z - mz;
+            if (dx * dx + dz * dz > es.burnSpreadRadius * es.burnSpreadRadius)
+                continue;
+            o.burn = es.burnTime;
+            o.burnBase = std::max(o.burnBase, base);
+            o.awake = true;
+        }
+    }
+
+    if (m.frozen > 0.0f)
+    {
+        const float shatter = std::max(1.0f, roundf(m.maxHp * es.shatterFraction));
+        const uint32_t ice = Elements::Color(Elem::Frost);
+        Juice::Number(mx, kMonster[(int)m.type].height + 0.4f, mz, Tr("Shatter!"), ice, true);
+        Juice::Debris(mx, 0.5f, mz, ice, 16, 1.2f);
+        Lighting::Flash(mx, 0.8f, mz, 4.0f, ice, 2.0f);
+        Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+        if (projectiles)
+            projectiles->AddRing(mx, mz, es.shatterRadius, ice, 0.35f);
+        for (Monster& o : m_List)
+        {
+            if (&o == &m || o.hp <= 0.0f)
+                continue;
+            const float r = es.shatterRadius + kMonster[(int)o.type].radius;
+            const float dx = o.x - mx, dz = o.z - mz;
+            if (dx * dx + dz * dz <= r * r)
+                Damage(o, shatter, mx, mz, 4.0f, false, Elem::Frost);
+        }
+    }
 }
 
 int Monsters::HitInArc(float ox, float oz, float facing, float range, float arc, float damage)
@@ -635,7 +836,7 @@ int Monsters::HitInArc(float ox, float oz, float facing, float range, float arc,
     return kills;
 }
 
-int Monsters::HitInRadius(float x, float z, float radius, float damage, float knock, float freeze, bool attack)
+int Monsters::HitInRadius(float x, float z, float radius, float damage, float knock, float slow, bool attack)
 {
     int kills = 0;
     for (Monster& m : m_List)
@@ -644,8 +845,8 @@ int Monsters::HitInRadius(float x, float z, float radius, float damage, float kn
         const float r = radius + kMonster[(int)m.type].radius;
         if (dx * dx + dz * dz > r * r)
             continue;
-        if (freeze > 0.0f)
-            m.frozen = freeze;
+        if (slow > 0.0f)
+            m.slow = slow;
         if (Damage(m, damage, x, z, knock, attack))
             kills++;
     }
@@ -750,6 +951,18 @@ void Monsters::KillAll()
     m_List.clear();
 }
 
+void Monsters::ApplyStatusAll(Elem elem)
+{
+    const Elements::Settings& es = Elements::GetSettings();
+    for (Monster& m : m_List)
+    {
+        m.awake = true;
+        if (elem == Elem::Fire)  { m.burn = es.burnTime; m.burnBase = std::max(m.burnBase, 1 + m_FloorNo / 2); }
+        if (elem == Elem::Frost) { m.frozen = es.freezeTime; m.chill = 0; }
+        if (elem == Elem::Venom) { m.poison = es.poisonTime; m.venomMarked = true; }
+    }
+}
+
 int Monsters::AwakeCount() const
 {
     int n = 0;
@@ -798,9 +1011,9 @@ void Monsters::Draw()
             continue;                   // fog of war: monsters out of sight are not drawn
         const MonsterDef& def = kMonster[(int)m.type];
         float y = 0.0f, squash = 1.0f;
-        if (m.type == MonsterType::Bat)
+        if (IsBatLike(m.type))
             y = 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f;
-        if (m.type == MonsterType::Slime)
+        if (IsSlimeLike(m.type))
         {
             const float hop = std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f);
             y = sinf(hop * XM_PI) * 0.18f;
@@ -817,10 +1030,27 @@ void Monsters::Draw()
         // Hit flash / brute warning: glow white whatever the lighting (M7: emission, not brightness)
         const float glow = bright > 1.0f ? 1.0f : 0.0f;
         material.Emission = XMFLOAT4(glow, glow, glow, 1.0f);
-        if (m.frozen > 0.0f && bright == 1.0f)
-            material.Diffuse = XMFLOAT4(0.55f, 1.3f, 1.6f, 1.0f);              // frozen: icy tint
-        else if (m.poison > 0.0f && bright == 1.0f)
-            material.Diffuse = XMFLOAT4(0.7f, 1.4f, 0.6f, 1.0f);               // poisoned: green tint
+        // C6 status tints (emission adds the colour; w stays 1 for camera-facing sprites)
+        if (bright == 1.0f)
+        {
+            if (m.frozen > 0.0f)
+            {
+                material.Diffuse = XMFLOAT4(0.6f, 1.1f, 1.4f, 1.0f);           // frozen #4ab8e0
+                material.Emission = XMFLOAT4(0.29f, 0.72f, 0.88f, 1.0f);
+            }
+            else if (m.burn > 0.0f)
+            {
+                const bool hot = ((int)(m_Time / 0.08f + m.phase * 3.0f) % 2) == 0;
+                material.Emission = hot ? XMFLOAT4(0.60f, 0.23f, 0.0f, 1.0f)  // burning #9a3a00 / #5a1a00
+                                        : XMFLOAT4(0.35f, 0.10f, 0.0f, 1.0f);
+            }
+            else if (m.slow > 0.0f)
+                material.Diffuse = XMFLOAT4(0.55f, 1.3f, 1.6f, 1.0f);          // Frost Nova slow: icy tint
+            else if (m.chill > 0)
+                material.Emission = XMFLOAT4(0.12f, 0.42f, 0.48f, 1.0f);       // chilled #1f6a7a
+            else if (m.poison > 0.0f)
+                material.Emission = XMFLOAT4(0.16f, 0.29f, 0.06f, 1.0f);       // poisoned #2a4a10
+        }
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height * squash, 1.0f) *
             invView * XMMatrixTranslation(m.x + shakeX, y, m.z));
@@ -841,7 +1071,7 @@ void Monsters::Draw()
         if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
             continue;                   // no HP bars for monsters out of sight
         const MonsterDef& def = kMonster[(int)m.type];
-        const float barY = def.height + 0.15f + (m.type == MonsterType::Bat ? 0.45f : 0.0f);
+        const float barY = def.height + 0.15f + (IsBatLike(m.type) ? 0.45f : 0.0f);
         const float w = 0.6f, h = 0.07f;
         const float f = std::max(0.0f, m.hp / m.maxHp);
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
@@ -896,7 +1126,7 @@ void Monsters::DrawShadow()
         if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
             continue;                   // hidden monsters must not give themselves away by their shadow
         const MonsterDef& def = kMonster[(int)m.type];
-        const float y = m.type == MonsterType::Bat ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
+        const float y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height, 1.0f) *
             invView * XMMatrixTranslation(m.x, y, m.z));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);

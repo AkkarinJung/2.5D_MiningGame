@@ -3,6 +3,8 @@
 // Sleep until they see the player, then chase along a shared distance map
 // (breadth-first search from the player's tile) so they find their way around walls.
 // Floor potions and potion drops live in Pickups (C1).
+// C6: every player hit carries the held weapon's element: weakness multipliers and status
+// effects (burn, chill/freeze, shock chains, poison, earth stagger) are applied in Damage.
 
 #include "GameObject.h"
 #include "renderer.h"
@@ -27,10 +29,21 @@ struct Monster
     uint8_t state = 0;                  // brute: BruteWalk / BruteWindUp / BruteCharge / BruteRest
     float stateTimer = 0.0f;
     float chargeAngle = 0.0f;
-    float frozen = 0.0f;                // > 0: Frost Nova slow (30% speed)
-    int   lastHitId = -1;               // last dash / slash wave that hit this monster (hits once each)
-    float poison = 0.0f;                // > 0: Venom Blade, ticks every 0.5 s
+    float slow = 0.0f;                  // > 0: Frost Nova slow (30% speed)
+    int   lastHitId = -1;               // last dash / slash wave / piercing bolt that hit this monster
+    float poison = 0.0f;                // > 0: poisoned (Venom Blade or Venom weapons), ticks every 0.5 s
     float poisonTick = 0.0f;
+    int   poisonBonus = 0;              // C6: Venom weapons add ceil(attack x 0.2) to each tick
+    bool  venomMarked = false;          // C6: poisoned by a Venom weapon: drops its table twice
+
+    // C6: element status effects
+    float burn = 0.0f;                  // > 0: burning, ticks every burnTick seconds
+    float burnTick = 0.0f;
+    int   burnBase = 0;                 // tick damage before fire resistance
+    int   chill = 0;                    // frost stacks; freezeStacks of them freeze
+    float chillTimer = 0.0f;            // stacks reset when it runs out
+    float frozen = 0.0f;                // > 0: frozen solid: no movement, no contact damage
+    float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
 };
 
 class Monsters : public GameObject
@@ -68,9 +81,15 @@ private:
     void Steer(const Monster& m, const TileMap& map, float px, float pz, float& sx, float& sz) const;
     void UpdateBrute(Monster& m, const TileMap& map, float px, float pz, float sx, float sz,
         float dt, float& vx, float& vz);
-    // attack = true for the player's attacks and skills (crit already rolled): Executioner and
-    // Venom Blade apply. false for direct damage (Thorns, Aftershock, poison ticks).
-    bool Damage(Monster& m, float damage, float fromX, float fromZ, float knock, bool attack = true);
+    // attack = true for the player's attacks and skills (crit already rolled): Executioner,
+    // Venom Blade and the held weapon's element apply. false for direct damage (Thorns,
+    // Aftershock, burn and poison ticks, shatters). elem: Elem::Count = the held weapon's element
+    // for attacks, none otherwise; a direct hit can name one for its colour. chained = a shock
+    // chain hit: the target's weakness applies, but it never chains again.
+    bool Damage(Monster& m, float damage, float fromX, float fromZ, float knock, bool attack = true,
+                Elem elem = Elem::Count, bool chained = false);
+    void ApplyElement(Monster& m, Elem elem, float damage, float& knock);   // statuses + shock chain
+    void OnDeathEffects(const Monster& m);                                  // burn spread, shatter
     void RemoveDead();
     int  Flow(int x, int z) const;
     MonsterType RandomType();
@@ -86,8 +105,8 @@ public:
 
     // Melee swing: damages every monster in the arc. Returns how many died.
     int HitInArc(float ox, float oz, float facing, float range, float arc, float damage);
-    // Explosion / nova: every monster touching the circle; optional freeze in seconds.
-    int HitInRadius(float x, float z, float radius, float damage, float knock, float freeze = 0.0f, bool attack = true);
+    // Explosion / nova: every monster touching the circle; optional Frost Nova slow in seconds.
+    int HitInRadius(float x, float z, float radius, float damage, float knock, float slow = 0.0f, bool attack = true);
     // Bolt: the first monster within (its radius + extra) of the point. True if one was hit.
     bool HitAtPoint(float x, float z, float extra, float damage, float fromX, float fromZ);
     // Piercing bolt (C5): up to maxHits monsters within (their radius + extra) not yet hit by
@@ -101,6 +120,9 @@ public:
     bool FindTarget(float x, float z, float reach, float& angle) const;
 
     void KillAll();
+    const std::vector<Monster>& GetList() const { return m_List; }
+    // C6 debug (F1): give every monster a status: Fire burns, Frost freezes, Venom poisons
+    void ApplyStatusAll(Elem elem);
     int Count() const { return (int)m_List.size(); }
     int AwakeCount() const;
     bool& Frozen() { return m_Frozen; }

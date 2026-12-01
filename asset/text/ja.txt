@@ -256,3 +256,8 @@ Frost Wand	氷のワンド
 Spark Crossbow	スパーククロスボウ
 Venom Blowgun	毒の吹き矢
 Frostfang Daggers	氷牙の短剣
+# --- C6: elements and new monsters
+Ember Slime	残り火スライム
+Frost Bat	氷コウモリ
+Frozen!	凍結!
+Shatter!	粉砕!

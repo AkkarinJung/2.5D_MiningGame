@@ -38,7 +38,7 @@ Mining stops giving levels: ore now drops materials for crafting, and levels wit
 | Cards | 24 cards | 22 cards: Sharp Pick and Bright Lamp removed (crafted gear covers them) |
 | Inventory | Potion counter only | Bag: 12 slots with stacks; materials, potions, bombs, torches |
 | Gear | None | Craft menu (C): pickaxe, armor, lamp tiers + items + upgrades |
-| Weapons | Class attack is fixed | 15 weapons, locked by class; each has attack style, element and weapon skill; swap with X |
+| Weapons | Class attack is fixed | 15 weapons, locked by class; each has attack style, element and weapon skill; swap with Equip in the craft menu |
 | Skills | Class skill (K / Shift) | Class skill + weapon skill (Z / middle click) |
 | Elements | Only Mage freeze, Rogue poison card | Fire, Frost, Shock, Venom, Earth from the weapon; monster weaknesses |
 | Monsters | 4 types | 6 types: + Ember Slime, Frost Bat (floor 2+) |
@@ -59,7 +59,7 @@ Ten milestones, each playable and testable on its own. Do them in order: each on
 | C2 | Ore drops replace mining XP; pickaxe gate | – | `TileMap`, `Player`, `Monsters` (drops) |
 | C3 | Craft menu: gear tiers, items, upgrades, consumables | `Crafting.h/.cpp` | `Player`, `HUD`, `Lighting` (torches) |
 | C4 | Combat levels from kills; card pool edit | – | `Player`, `Monsters`, `Cards`, `CardData.h` |
-| C5 | Weapons and class locks; X to swap | – | `Player`, `Projectiles`, `ClassData.h` |
+| C5 | Weapons and class locks; Equip in the craft menu | – | `Player`, `Projectiles`, `ClassData.h` |
 | C6 | Elements, weaknesses, status effects, 2 new monsters | `Elements.h/.cpp` | `Monsters`, `MonsterData.h`, `Projectiles` |
 | C7 | Weapon skills on Z | `WeaponSkills.h/.cpp` | `Player`, `HUD` |
 | C8 | Floor 0 green field, sun shadows, lamp off | – | `TileMap`, `Lighting`, `ShadowMap` |
@@ -113,14 +113,14 @@ Broken ore and dead monsters drop pickups; walking near them pulls them into a 1
 | Silver | Silver / 銀 | 20 | material | silver ore (2–3) |
 | Gold | Gold / 金 | 20 | material | gold ore (2) |
 | Crystal | Crystal / クリスタル | 20 | material | crystal (1–2); Frost Bat 15% |
-| Gel | Gel / ジェル | 20 | material | Cave Slime (1–2, 100%), Goblin (1, 30%), Ember Slime (1–2) |
-| Fang | Fang / 牙 | 20 | material | Gloom Bat (1, 70%), Goblin (1–2, 80%), Frost Bat (1, 70%) |
-| Core | Stone Core / 岩のコア | 10 | material | Stone Brute (1, 100%, + 2–3 stone); Ember Slime 15% |
+| Gel | Gel / ジェル | 20 | material | Cave Slime (1–2, 70%), Goblin (1, 30%), Ember Slime (1–2, 70%) |
+| Fang | Fang / 牙 | 20 | material | Gloom Bat (1, 70%), Goblin (1–2, 70%), Frost Bat (1, 70%) |
+| Core | Stone Core / 岩のコア | 10 | material | Stone Brute (1, 70%, + 2–3 stone at 70%); Ember Slime 15% |
 | Potion | Potion / 回復薬 | 5 | Q: heal 40% max HP | floor (1–2), any kill 6%, craft |
 | Bomb | Bomb / 爆弾 | 5 | E: throw | craft |
 | Torch | Torch / たいまつ | 5 | F: place light | craft |
 
-The Miner trait changes from "4 card choices, 1.5× mining XP" to **+1 ore from every block**.
+No drop chance is higher than 70% (each line is rolled on its own), so even a monster's main drop can miss. The Miner trait changes from "4 card choices, 1.5× mining XP" to **+1 ore from every block**.
 
 ```cpp
 // MaterialData.h (C++14)
@@ -207,7 +207,7 @@ The weapon now decides the attack shape, reach, speed, mining strength, element 
 
 - **Locked by class.** A class can craft and hold only its own class weapon plus weapons of its families. Other weapons are hidden from its craft menu.
   - Warrior: blade, heavy · Miner: heavy, pole · Mage: magic, shot · Rogue: knife, shot
-- Each class starts owning and holding its class weapon. Crafted weapons stay owned for the run; **X** cycles owned weapons, or press Equip in the craft menu.
+- Each class starts owning and holding its class weapon. Crafted weapons stay owned for the run (a new craft is equipped at once); press **Equip** in the craft menu to swap. There is no swap key.
 - Damage for attacks, skills and bombs: `AttackNow() = baseAttack + weapon.atk`, where `baseAttack` = class attack + Heavy Arm cards. No class bonus multiplier.
 - Attack cooldown = `weapon.cd / attackSpeed`. Equipping resets the attack timer. The player's element = the held weapon's element (or none).
 - Melee uses v2's arc attack with the weapon's range and arc; Broad Blade still multiplies both. Bolts use v2's `Projectiles` with the weapon's speed, pierce count and colour; Split Bolt still fans any bolt weapon into 3.
@@ -377,7 +377,7 @@ A player-facing options menu opens with Esc (when no prompt is open) or a HUD "O
 | Damage numbers | On / Off | On | monster damage numbers only |
 | Weakness markers | On / Off | On | the element diamonds |
 
-Below the settings: a read-only controls list (WASD, attack, class skill, Z weapon skill, X swap, C craft, Q/E/F items, R restart, Esc options), then buttons **Back to game**, **Restart run** (only during a run; opens the existing restart prompt), **Reset settings**.
+Below the settings: a read-only controls list (WASD, attack, class skill, Z weapon skill, C craft, Q/E/F items, R restart, Esc options), then buttons **Back to game**, **Restart run** (only during a run; opens the existing restart prompt), **Reset settings**.
 
 ### Behaviour
 
@@ -453,7 +453,7 @@ A milestone is done when its checks pass in a Debug build with the D3D debug lay
 | C2 | Breaking copper drops copper + stone; silver ore shows "Copper Pick" and takes no damage with the Stone Pick; no mining XP or mining level anywhere; first 3 clusters per floor are copper |
 | C3 | Copper Pick craft unlocks silver; armor tier raises armor and max HP; Q/E/F use items from the bag; torch lights the floor and is limited to 6; Bag full blocks item crafts |
 | C4 | Killing a goblin gives XP and a level-up pick; no level-up comes from mining once C2 lands; Sharp Pick (after C2) and Bright Lamp (after C3) never appear; Potion Pouch overflow drops at your feet |
-| C5 | Each class sees only its weapons in the craft menu; X cycles owned weapons; Atk on the HUD changes with the weapon; Spark Crossbow pierces one monster |
+| C5 | Each class sees only its weapons in the craft menu; Equip in the craft menu swaps weapons; Atk on the HUD changes with the weapon; Spark Crossbow pierces one monster |
 | C6 | Fire spreads on a burning kill; 3 frost hits freeze; shock chains to 2; venom doubles drops; earth breaks a whole copper vein; weak hits show "!" and more damage |
 | C7 | Every weapon's Z skill fires once per cooldown; swapping right after a cast does not allow a second cast |
 | C8 | New run starts on the field with no lamp and sun shadows; gate prompt enters floor 1 with v2 lighting back; death restarts on the field |

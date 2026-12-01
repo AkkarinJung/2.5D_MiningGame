@@ -12,6 +12,7 @@
 #include "Projectiles.h"
 #include "Pickups.h"
 #include "Crafting.h"
+#include "Elements.h"
 #include "Cards.h"
 #include "Prompts.h"
 #include "Hud.h"
@@ -32,6 +33,7 @@ void Game::Init()
     Manager::AddGameObj<Projectiles>();
     Manager::AddGameObj<Pickups>();    // C1: loot on the floor, pulled into the bag
     Manager::AddGameObj<Juice>();      // debris, damage numbers, hit-stop, shake
+    Manager::AddGameObj<Elements>();   // C6: chain-lightning lines and weakness markers
     Manager::AddGameObj<Cards>();      // after Player, so a level-up opens its pick the same frame
     Manager::AddGameObj<Crafting>();   // C3: the craft menu (C)
     Manager::AddGameObj<Prompts>();    // stairs, restart (R) and death screen

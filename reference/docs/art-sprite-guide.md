@@ -74,9 +74,48 @@ Everything the current game draws, and what art each needs. Placeholder = the 8x
 | Card frames (common, rare, epic) | 64x96, 9-slice | 1 | ImGui window |
 | Bitmap font (EN + JP) | 8x8 / 12x12 glyphs | n/a | ImGui + Windows font |
 
+## Game UI: the craft menu
+
+Build the craft menu, and every other game screen, from small self-made pixel-art pieces: 9-slice frames, 16x16 icon sprites in one UI atlas, and a bitmap font. Do not paint the menu as one whole image.
+
+| Approach | How it works | What goes wrong for Deepvein | Verdict |
+| --- | --- | --- | --- |
+| One whole image | Paint the full menu as one PNG and place text on top | The content changes all the time: only the next tier shows, rows turn into Maxed or Bag full, the bag grows from 12 to 20 slots, C5 adds a Weapons group, and Japanese text has different lengths. Every change means repainting, and scaling blurs it | No |
+| **9-slice frames + icon sprites (recommended)** | A few small frames stretch by their middle to any size; icons come from one atlas; text from a bitmap font | Needs a small screen-space sprite batch and a 9-slice drawer in code (one later milestone) | **Yes** |
+| Code-drawn only | Plain rectangles and lines, no art (what Dear ImGui does now) | Looks like a debug tool, not pixel art | Only as today's stand-in |
+
+**Self-made pixel art, not bought sprites.** Draw the frames and icons yourself in Aseprite at 1x and show them at a whole-number scale: design for 640x360 and draw at 2x on the 1280x720 screen. Keep the frames theme-neutral (stone and wood), so a theme change only swaps the palette.
+
+**UI pieces (one atlas, `asset\sprite\ui.png`, 256x256):**
+
+| Piece | Size at 1x (px) | States | Used for |
+| --- | --- | --- | --- |
+| Window frame (9-slice) | 24x24, 8 px corners | 1 | The menu window, card pick, prompts, options |
+| Inner panel (9-slice) | 16x16, 4 px corners | 1 | Bag column, recipe column, group boxes |
+| Button (9-slice) | 24x12, 4 px corners | normal, hover, pressed, disabled | Craft / Need more / Bag full / Maxed |
+| Bag slot | 18x18 | empty, filled, hover | Bag grid, HUD bag strip |
+| Cost chip (9-slice) | 12x8, 3 px corners | ok (green edge), short (red edge) | have / need under each recipe |
+| Drop button | 8x8 | normal, hover | The x on each bag slot |
+| Divider | 8x2, tiles sideways | 1 | Between the Gear, Items and Upgrades groups |
+| Material icons | 16x16 | 11 | Bag slots, cost chips (the 8x8 world pickups are separate) |
+| Gear icons | 16x16 | pickaxe x5, armor x5, lamp x4 | Gear rows, Equipped list |
+| Item and upgrade icons | 16x16 | potion, bomb, torch, bag, heart, boots | Item and upgrade rows |
+| Weapon icons (C5) | 16x16 | 15 | Weapons group, Equipped list |
+| Bitmap font | 8x8 Latin, 12x12 Japanese | 1 | All text |
+
+**Layout at 1x (640x360), the same as the ImGui stand-in today:** a 450x280 window, centred. The left column (125 px) holds the bag grid (4 slots per row, 18 px slots, 4 px gaps) with the Equipped list below it. The right column holds recipe rows 22 px tall: icon, name, a short description, cost chips, and a button on the right edge. The header shows "Craft" and the "Crafted X!" message.
+
+&#91;embedded content: Craft menu layout · frames, sprites, buttons, font\]
+
+Everything that changes (rows, Maxed, Bag full, the bag size, Japanese text) is layout and text over the same few pieces, so nothing needs repainting when the menu grows.
+
+**Colours** match the HUD and the lamp: frames dark brown #2a211c with a lamp-gold edge #e0a83a lit from the top-left; text cream #ebdcc8; short and red #e66a5c; ok and green #bbe07a.
+
+**How it reaches the screen (the pixel-UI milestone):** one `UiBatch` draws screen-space quads from `ui.png` with point sampling: `DrawNineSlice(rect, piece)`, `DrawIcon(id, x, y)` and `DrawText(font, text, x, y)`. The HUD, card pick, prompts and options menu reuse the same atlas and pieces. Until then the ImGui stand-in keeps exactly this layout, so the swap only replaces the drawing calls.
+
 ## Lighting and readability
 
-The game is lit almost only by the player's lamp (radius 3 tiles, +1.8 per Bright Lamp), so sprites must be readable at low light and from 6-12 tiles of camera distance.
+The game is lit almost only by the player's lamp (radius 3 tiles, +1 to +3 with crafted lanterns), so sprites must be readable at low light and from 6-12 tiles of camera distance.
 
 - **Value contrast first:** test every sprite in greyscale; the silhouette must read with no colour.
 - **Mid-tone base colours:** the lamp multiplies colours, so very dark sprites vanish. Keep the darkest body colour above about 25% brightness.

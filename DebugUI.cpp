@@ -1,4 +1,4 @@
-// DebugUI.cpp
+﻿// DebugUI.cpp
 // The "Debug (F1)" window: FPS, player, mining, floor and render sections, and a
 // message log. Each new game system adds its own collapsing section here.
 
@@ -7,6 +7,7 @@
 #include "manager.h"
 #include "DebugUI.h"
 #include "Player.h"
+#include "animationModel.h"
 #include "TileMap.h"
 #include "OreData.h"
 #include "CraftData.h"
@@ -20,6 +21,7 @@
 #include "Juice.h"
 #include "Pickups.h"
 #include "Crafting.h"
+#include "FrameRate.h"
 #include <shellapi.h>
 
 #include "imgui/imgui.h"
@@ -32,7 +34,8 @@
 namespace
 {
     bool g_Visible = true;
-    bool g_InFrame = false;     // BeginFrame ran and Draw has not rendered it yet
+    bool g_InFrame = false;     // BeginFrame ran and EndFrame has not finished it yet
+    bool g_HasDrawData = false; // EndFrame has finished at least one UI frame to draw
     bool g_ShowDemo = false;
 
     // Fixed-size ring buffer: no allocations while playing.
@@ -125,7 +128,7 @@ void DebugUI::BeginFrame()
     g_InFrame = true;
 }
 
-void DebugUI::Draw()
+void DebugUI::EndFrame()
 {
     if (!g_InFrame)
         return;
@@ -186,6 +189,21 @@ void DebugUI::Draw()
                 {
                     player->AddPotion();
                     Log("[debug] added a potion");
+                }
+
+                // Model level of detail (MeshSimplify): drag down to see how few triangles
+                // still look right. The first move simplifies the model once (a short pause).
+                if (AnimationModel* model = player->GetAnimationModel())
+                {
+                    ImGui::Separator();
+                    float detail = model->GetDetail();
+                    if (ImGui::SliderFloat("Model detail", &detail, 0.0f, 1.0f, "%.2f"))
+                        model->SetDetail(detail);
+                    ImGui::SameLine();
+                    if (ImGui::Button("Full"))
+                        model->SetDetail(1.0f);
+                    ImGui::Text("Triangles %u / %u  (lowest %u)", model->GetTriangleCount(),
+                        model->GetFullTriangleCount(), model->GetMinTriangleCount());
                 }
             }
 
@@ -622,6 +640,23 @@ void DebugUI::Draw()
                 }
             }
 
+            // ---- Frame rate (FrameRate.h): the game logic stays at 60 updates a second
+            if (ImGui::CollapsingHeader("Frame rate", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                FrameRate::Settings& fr = FrameRate::GetSettings();
+                static const int   kLimits[] = { 30, 60, 120, 144, 165, 240, 0 };
+                static const char* kNames[]  = { "30", "60", "120", "144", "165", "240", "Unlimited" };
+                int current = 6;
+                for (int i = 0; i < 7; i++)
+                    if (kLimits[i] == fr.limit)
+                        current = i;
+                if (ImGui::Combo("FPS limit", &current, kNames, 7))
+                    fr.limit = kLimits[current];
+                ImGui::Checkbox("VSync (cap at the monitor's refresh rate)", &fr.vsync);
+                ImGui::Text("FPS %.0f   (game logic %.0f updates/s)", FrameRate::Fps(),
+                    FrameRate::kUpdatesPerSecond);
+            }
+
             // ---- Render
             if (ImGui::CollapsingHeader("Render"))
             {
@@ -647,6 +682,14 @@ void DebugUI::Draw()
     }
 
     ImGui::Render();
-    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    g_HasDrawData = true;
+}
+
+// Every drawn frame: the UI finished by the last update. With more frames than updates the
+// same UI is drawn again, which is fine: it only changes when the game updates.
+void DebugUI::Draw()
+{
+    if (g_HasDrawData)
+        ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 }
 

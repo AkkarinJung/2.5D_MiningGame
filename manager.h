@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 class GameObject;
 class Scene;
@@ -9,12 +9,16 @@ private:
 	static Scene* m_Scene;
 	static Scene* m_NextScene;
 	static float m_ChangeTime;
+	static float m_RenderAlpha;
 
 public:
 	static void Init();
 	static void Uninit();
 	static void Update();
-	static void Draw();
+	// Alpha (0..1): how far the drawn frame is between the last update and the next one.
+	// Objects are drawn that far between their last two positions (see GameObject).
+	static void Draw(float Alpha = 1.0f);
+	static float GetRenderAlpha() { return m_RenderAlpha; }
 
 	template<typename T>
 	static void ChangeScene(float time)

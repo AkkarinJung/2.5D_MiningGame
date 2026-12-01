@@ -67,7 +67,7 @@ void Player::Init()
     //m_ModelRenderer->Load("asset\\model\\player.obj");
     m_AnimationModel = AddGameComponent<AnimationModel>(this);
     m_AnimationModel->Load("asset\\model\\Idle.fbx");
-    m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
+    m_AnimationModel->SetTargetHeight(5.00f);   // player height in world units, any model
 
     m_AnimationModel->LoadAnimation("asset\\model\\Idle.fbx", "Idle");
     m_AnimationModel->LoadAnimation("asset\\model\\Run.fbx", "Run");
@@ -108,6 +108,8 @@ void Player::Uninit()
 
 void Player::Update()
 {
+    m_AnimAdvanced = false;
+
     // Lamp (M7): the light the player carries, with a slight flicker. Added before the
     // pause check so the dungeon stays lit while a card pick or prompt is open.
     {
@@ -266,6 +268,7 @@ void Player::Update()
 
     if (!m_HitStop)
     {
+        m_AnimAdvanced = true;
         m_AnimationFrame++;
         m_NextAnimationFrame++;
         m_Blend += 0.1f;
@@ -354,7 +357,10 @@ void Player::Draw()
     Renderer::GetDeviceContext()->VSSetShader(m_VertexShader, NULL, 0);
     Renderer::GetDeviceContext()->PSSetShader(m_PixelShader, NULL, 0);
 
-    m_AnimationModel->Update(m_AnimationName.c_str(), m_AnimationFrame, m_NextAnimationName.c_str(), m_NextAnimationFrame, m_Blend);
+    const float between = m_AnimAdvanced ? Manager::GetRenderAlpha() : 0.0f;
+    const float blend = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? 0.1f * between : 0.0f));
+    m_AnimationModel->Update(m_AnimationName.c_str(), (float)m_AnimationFrame + between,
+        m_NextAnimationName.c_str(), (float)m_NextAnimationFrame + between, blend);
     GameObject::Draw();
 }
 

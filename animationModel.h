@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <unordered_map>
 
@@ -9,21 +9,22 @@
 #pragma comment (lib, "assimp-vc143-mt.lib")
 
 #include "component.h"
+#include "MeshSimplify.h"
 
 struct BONE;
 
-//•ÏŒ`Œã’¸“_\‘¢‘Ì
+//å¤‰å½¢å¾Œé ‚ç‚¹æ§‹é€ ä½“
 struct DEFORM_VERTEX
 {
 	aiVector3D Position;
 	aiVector3D Normal;
 	int				BoneNum;
-	std::string		BoneName[4];//–{—ˆ‚Íƒ{[ƒ“ƒCƒ“ƒfƒbƒNƒX‚ÅŠÇ—‚·‚é‚×‚«
+	std::string		BoneName[4];//æœ¬æ¥ã¯ãƒœãƒ¼ãƒ³ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã§ç®¡ç†ã™ã‚‹ã¹ã
 	float			BoneWeight[4];
 	BONE*			Bone[4];// cached once after Load, so Update needs no string lookups
 };
 
-//ƒ{[ƒ“\‘¢‘Ì
+//ãƒœãƒ¼ãƒ³æ§‹é€ ä½“
 struct BONE
 {
 	aiMatrix4x4 Matrix;
@@ -42,14 +43,26 @@ private:
 
 	std::unordered_map<std::string, ID3D11ShaderResourceView*> m_Texture;
 
-	std::vector<DEFORM_VERTEX>* m_DeformVertex;//•ÏŒ`Œã’¸“_ƒf[ƒ^
-	std::unordered_map<std::string, BONE> m_Bone;//ƒ{[ƒ“ƒf[ƒ^i–¼‘O‚ÅQÆj
+	std::vector<DEFORM_VERTEX>* m_DeformVertex;//å¤‰å½¢å¾Œé ‚ç‚¹ãƒ‡ãƒ¼ã‚¿
+	std::unordered_map<std::string, BONE> m_Bone;//ãƒœãƒ¼ãƒ³ãƒ‡ãƒ¼ã‚¿ï¼ˆåå‰ã§å‚ç…§ï¼‰
 
 	// Auto-scale (see SetTargetHeight)
 	float m_TargetHeight = 0.0f;   // 0 = off: draw the model at the size it was exported
 	float m_FitScale = 1.0f;
 	float m_FitOffsetY = 0.0f;
 	bool  m_FitDone = false;
+
+	// Level of detail (see SetDetail)
+	struct MeshDetail
+	{
+		std::vector<uint32_t>     originalIndices;  // the full mesh
+		MeshSimplify::Progressive progressive;      // built the first time detail < 1
+		std::vector<char>         used;             // vertices the current triangles use
+		unsigned int              indexCount = 0;   // indices in the current index buffer
+	};
+	std::vector<MeshDetail> m_MeshDetail;
+	float m_DetailLevel = 1.0f;
+	void SetIndices(unsigned int m, const std::vector<uint32_t>& indices);
 
 	void CreateBone(aiNode* Node);
 	void UpdateBoneMatrix(aiNode* Node, aiMatrix4x4 Matrix);
@@ -60,10 +73,20 @@ public:
 	void Load( const char *FileName );
 	void LoadAnimation( const char *FileName, const char *Name );
 	void Uninit() override;
-	void Update(const char* AnimationName1, int Frame1,
-				const char* AnimationName2, int Frame2, float Blend);
+	void Update(const char* AnimationName1, float Frame1,
+				const char* AnimationName2, float Frame2, float Blend);
 	void Draw() override;
+
 	// Make the model Height units tall (feet at y = 0), measured on its first pose.
 	// Leaves the owner's m_Scale at 1, so swapping models needs no scale tuning.
 	void SetTargetHeight(float Height) { m_TargetHeight = Height; m_FitDone = false; }
+
+	// Level of detail: draw Detail (0..1) of the model's triangles. Below 1 the model is
+	// simplified (MeshSimplify) the first time, which takes a moment; after that any level
+	// is quick. Vertices no triangle uses are not skinned, so it saves CPU time too.
+	void SetDetail(float Detail);
+	float GetDetail() const { return m_DetailLevel; }
+	unsigned int GetTriangleCount() const;       // drawn now
+	unsigned int GetFullTriangleCount() const;   // at detail 1
+	unsigned int GetMinTriangleCount() const;    // lowest it can go (known after the first simplify)
 };

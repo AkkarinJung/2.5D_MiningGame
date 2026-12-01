@@ -1,12 +1,13 @@
-
+ï»¿
 
 #include "main.h"
 #include "manager.h"
+#include "FrameRate.h"
 #include <thread>
 
 
 const char* CLASS_NAME = "AppClass";
-const char* WINDOW_NAME = "DX11ƒQ[ƒ€";
+const char* WINDOW_NAME = "DX11ã‚²ãƒ¼ãƒ ";
 
 extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -62,41 +63,72 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 
 
-	DWORD dwExecLastTime;
-	DWORD dwCurrentTime;
-	timeBeginPeriod(1);
-	dwExecLastTime = timeGetTime();
-	dwCurrentTime = 0;
+	timeBeginPeriod(1);     // Sleep(1) really sleeps about 1 ms
 
-
-
-	MSG msg;
-	while(1)
+	// Fixed-step game logic, free-running drawing (see FrameRate.h):
+	// Manager::Update always moves the game on by exactly 1/60 s, as many times as the real
+	// time that passed needs. Manager::Draw runs as often as the frame limit allows and
+	// blends between the last two updates.
+	LARGE_INTEGER frequency;
+	QueryPerformanceFrequency(&frequency);
+	auto Now = [&frequency]()
 	{
-        if(PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
+		LARGE_INTEGER counter;
+		QueryPerformanceCounter(&counter);
+		return (double)counter.QuadPart / (double)frequency.QuadPart;
+	};
+	const double tick = 1.0 / FrameRate::kUpdatesPerSecond;
+	double previous = Now();
+	double accumulator = 0.0;
+	double nextDraw = previous;
+
+	MSG msg = {};
+	bool running = true;
+	while (running)
+	{
+		while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE))
 		{
-			if(msg.message == WM_QUIT)
+			if (msg.message == WM_QUIT)
 			{
+				running = false;
 				break;
 			}
-			else
-			{
-				TranslateMessage(&msg);
-				DispatchMessage(&msg);
-			}
-        }
-		else
-		{
-			dwCurrentTime = timeGetTime();
-
-			if((dwCurrentTime - dwExecLastTime) >= (1000 / 60))
-			{
-				dwExecLastTime = dwCurrentTime;
-
-				Manager::Update();
-				Manager::Draw();
-			}
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
 		}
+		if (!running)
+			break;
+
+		const double now = Now();
+		accumulator += now - previous;
+		previous = now;
+		if (accumulator > 0.25)
+			accumulator = 0.25;    // after a stall (window drag, breakpoint): don't fast-forward
+
+		while (accumulator >= tick)
+		{
+			Manager::Update();
+			accumulator -= tick;
+		}
+
+		// Frame limit: wait until the next frame is due
+		const FrameRate::Settings& frameRate = FrameRate::GetSettings();
+		if (frameRate.limit > 0)
+		{
+			const double wait = nextDraw - Now();
+			if (wait > 0.0)
+			{
+				if (wait > 0.002)
+					Sleep(1);      // most of the wait: sleep, the last moment: check again
+				continue;
+			}
+			nextDraw += 1.0 / frameRate.limit;
+			if (nextDraw < now)
+				nextDraw = now;   // fell behind: don't try to catch up
+		}
+
+		Manager::Draw((float)(accumulator / tick));
+		FrameRate::FrameDrawn(Now());
 	}
 
 	timeEndPeriod(1);

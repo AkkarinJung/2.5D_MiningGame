@@ -31,6 +31,7 @@
     <ClCompile Include="Explosion.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="field.cpp" />
+    <ClCompile Include="FrameRate.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="Hud.cpp" />
     <ClCompile Include="imgui\imgui.cpp" />
@@ -46,6 +47,7 @@
     <ClCompile Include="Lighting.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="manager.cpp" />
+    <ClCompile Include="MeshSimplify.cpp" />
     <ClCompile Include="modelRenderer.cpp" />
     <ClCompile Include="Monsters.cpp" />
     <ClCompile Include="Particle.cpp" />
@@ -83,6 +85,7 @@
     <ClInclude Include="Explosion.h" />
     <ClInclude Include="Fade.h" />
     <ClInclude Include="field.h" />
+    <ClInclude Include="FrameRate.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameObject.h" />
     <ClInclude Include="GameState.h" />
@@ -102,6 +105,7 @@
     <ClInclude Include="main.h" />
     <ClInclude Include="manager.h" />
     <ClInclude Include="MaterialData.h" />
+    <ClInclude Include="MeshSimplify.h" />
     <ClInclude Include="modelRenderer.h" />
     <ClInclude Include="Monsters.h" />
     <ClInclude Include="MonsterData.h" />

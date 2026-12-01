@@ -1,555 +1,659 @@
-#include "main.h"
-#include "renderer.h"
-#include "animationModel.h"
-#include <algorithm>
-#include <cfloat>
-#include <cmath>
+Ôªø	#include "main.h"
+	#include "renderer.h"
+	#include "animationModel.h"
+	#include <algorithm>
+	#include <cfloat>
+	#include <cmath>
 
-// Some exported models (Idle1.fbx) come out of the importer with every normal pointing
-// inward: the model then faces away from every light and shows only ambient light.
-// Compare each mesh's normals with its triangle winding and flip them if most disagree.
-static void FixInwardNormals(aiMesh* mesh)
-{
-	if (!mesh->mNormals)
-		return;
-
-	unsigned int agree = 0, disagree = 0;
-	for (unsigned int f = 0; f < mesh->mNumFaces; f++)
+	// Some exported models (Idle1.fbx) come out of the importer with every normal pointing
+	// inward: the model then faces away from every light and shows only ambient light.
+	// Compare each mesh's normals with its triangle winding and flip them if most disagree.
+	static void FixInwardNormals(aiMesh* mesh)
 	{
-		const aiFace& face = mesh->mFaces[f];
-		if (face.mNumIndices != 3)
-			continue;
+		if (!mesh->mNormals)
+			return;
 
-		const unsigned int i0 = face.mIndices[0], i1 = face.mIndices[1], i2 = face.mIndices[2];
-		const aiVector3D faceNormal = (mesh->mVertices[i1] - mesh->mVertices[i0]) ^
-			(mesh->mVertices[i2] - mesh->mVertices[i0]);   // ^ = cross
-		const aiVector3D vertexNormal = mesh->mNormals[i0] + mesh->mNormals[i1] + mesh->mNormals[i2];
-
-		if (faceNormal * vertexNormal >= 0.0f)   // * = dot
-			agree++;
-		else
-			disagree++;
-	}
-
-	if (disagree > agree)
-	{
-		for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-			mesh->mNormals[v] = -mesh->mNormals[v];
-	}
-}
-
-void AnimationModel::Draw()
-{
-	// ÉvÉäÉ~ÉeÉBÉuÉgÉ|ÉçÉWê›íË
-	Renderer::GetDeviceContext()->IASetPrimitiveTopology(
-		D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-
-	// É}ÉeÉäÉAÉãê›íË
-	MATERIAL material{};     // zeroed: the lit shader reads Emission (M7);
-	ZeroMemory(&material, sizeof(material));
-	material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-	material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-	material.TextureEnable = true;
-	Renderer::SetMaterial(material);
-
-	for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
-	{
-		aiMesh* mesh = m_AiScene->mMeshes[m];
-
-
-		// É}ÉeÉäÉAÉãê›íË
-		aiString texture;
-		aiColor3D diffuse;
-		float opacity;
-
-		aiMaterial* aimaterial = m_AiScene->mMaterials[mesh->mMaterialIndex];
-		aimaterial->GetTexture(aiTextureType_DIFFUSE, 0, &texture);
-		aimaterial->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
-		aimaterial->Get(AI_MATKEY_OPACITY, opacity);
-
-		if (texture == aiString(""))
+		unsigned int agree = 0, disagree = 0;
+		for (unsigned int f = 0; f < mesh->mNumFaces; f++)
 		{
-			material.TextureEnable = false;
-		}
-		else
-		{
-			Renderer::GetDeviceContext()->PSSetShaderResources(0, 1, &m_Texture[texture.data]);
-			material.TextureEnable = true;
+			const aiFace& face = mesh->mFaces[f];
+			if (face.mNumIndices != 3)
+				continue;
+
+			const unsigned int i0 = face.mIndices[0], i1 = face.mIndices[1], i2 = face.mIndices[2];
+			const aiVector3D faceNormal = (mesh->mVertices[i1] - mesh->mVertices[i0]) ^
+										  (mesh->mVertices[i2] - mesh->mVertices[i0]);   // ^ = cross
+			const aiVector3D vertexNormal = mesh->mNormals[i0] + mesh->mNormals[i1] + mesh->mNormals[i2];
+
+			if (faceNormal * vertexNormal >= 0.0f)   // * = dot
+				agree++;
+			else
+				disagree++;
 		}
 
-		material.Diffuse = XMFLOAT4(diffuse.r, diffuse.g, diffuse.b, opacity);
-		material.Ambient = material.Diffuse;
+		if (disagree > agree)
+		{
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				mesh->mNormals[v] = -mesh->mNormals[v];
+		}
+	}
+
+	void AnimationModel::Draw()
+	{
+		// „Éó„É™„Éü„ÉÜ„Ç£„Éñ„Éà„Éù„É≠„Ç∏Ë®≠ÂÆö
+		Renderer::GetDeviceContext()->IASetPrimitiveTopology(
+			D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+		// „Éû„ÉÜ„É™„Ç¢„É´Ë®≠ÂÆö
+		MATERIAL material{};     // zeroed: the lit shader reads Emission (M7);
+		ZeroMemory(&material, sizeof(material));
+		material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		material.TextureEnable = true;
 		Renderer::SetMaterial(material);
 
-
-		// í∏ì_ÉoÉbÉtÉ@ê›íË
-		UINT stride = sizeof(VERTEX_3D);
-		UINT offset = 0;
-		Renderer::GetDeviceContext()->IASetVertexBuffers(0, 1, &m_VertexBuffer[m], &stride, &offset);
-
-		// ÉCÉìÉfÉbÉNÉXÉoÉbÉtÉ@ê›íË
-		Renderer::GetDeviceContext()->IASetIndexBuffer(m_IndexBuffer[m], DXGI_FORMAT_R32_UINT, 0);
-
-		// É|ÉäÉSÉìï`âÊ
-		Renderer::GetDeviceContext()->DrawIndexed(mesh->mNumFaces * 3, 0, 0);
-	}
-}
-
-void AnimationModel::Load(const char* FileName)
-{
-	const std::string modelPath(FileName);
-
-	m_AiScene = aiImportFile(FileName, aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded);
-	assert(m_AiScene);
-
-	for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
-		FixInwardNormals(m_AiScene->mMeshes[m]);
-
-	m_VertexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];
-	m_IndexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];
-
-
-	//ïœå`å„í∏ì_îzóÒê∂ê¨
-	m_DeformVertex = new std::vector<DEFORM_VERTEX>[m_AiScene->mNumMeshes];
-
-	//çƒãAìIÇ…É{Å[Éìê∂ê¨
-	CreateBone(m_AiScene->mRootNode);
-
-
-
-	for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
-	{
-		aiMesh* mesh = m_AiScene->mMeshes[m];
-
-		// í∏ì_ÉoÉbÉtÉ@ê∂ê¨
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
 		{
-			VERTEX_3D* vertex = new VERTEX_3D[mesh->mNumVertices];
+			aiMesh* mesh = m_AiScene->mMeshes[m];
 
-			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+
+			// „Éû„ÉÜ„É™„Ç¢„É´Ë®≠ÂÆö
+			aiString texture;
+			aiColor3D diffuse;
+			float opacity;
+
+			aiMaterial* aimaterial = m_AiScene->mMaterials[mesh->mMaterialIndex];
+			aimaterial->GetTexture(aiTextureType_DIFFUSE, 0, &texture);
+			aimaterial->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
+			aimaterial->Get(AI_MATKEY_OPACITY, opacity);
+
+			if (texture == aiString(""))
 			{
-				vertex[v].Position = XMFLOAT3(mesh->mVertices[v].x, mesh->mVertices[v].y, mesh->mVertices[v].z);
-				vertex[v].Normal = XMFLOAT3(mesh->mNormals[v].x, mesh->mNormals[v].y, mesh->mNormals[v].z);
-				vertex[v].TexCoord = mesh->HasTextureCoords(0)     // a model without UVs must not crash
-					? XMFLOAT2(mesh->mTextureCoords[0][v].x, mesh->mTextureCoords[0][v].y)
-					: XMFLOAT2(0.0f, 0.0f);
-				vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-			}
-
-			D3D11_BUFFER_DESC bd;
-			ZeroMemory(&bd, sizeof(bd));
-			bd.Usage = D3D11_USAGE_DYNAMIC;
-			bd.ByteWidth = sizeof(VERTEX_3D) * mesh->mNumVertices;
-			bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-			bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-
-			D3D11_SUBRESOURCE_DATA sd;
-			ZeroMemory(&sd, sizeof(sd));
-			sd.pSysMem = vertex;
-
-			Renderer::GetDevice()->CreateBuffer(&bd, &sd,
-				&m_VertexBuffer[m]);
-
-			delete[] vertex;
-		}
-
-
-		// ÉCÉìÉfÉbÉNÉXÉoÉbÉtÉ@ê∂ê¨
-		{
-			unsigned int* index = new unsigned int[mesh->mNumFaces * 3];
-
-			for (unsigned int f = 0; f < mesh->mNumFaces; f++)
-			{
-				const aiFace* face = &mesh->mFaces[f];
-
-				assert(face->mNumIndices == 3);
-
-				index[f * 3 + 0] = face->mIndices[0];
-				index[f * 3 + 1] = face->mIndices[1];
-				index[f * 3 + 2] = face->mIndices[2];
-			}
-
-			D3D11_BUFFER_DESC bd;
-			ZeroMemory(&bd, sizeof(bd));
-			bd.Usage = D3D11_USAGE_DEFAULT;
-			bd.ByteWidth = sizeof(unsigned int) * mesh->mNumFaces * 3;
-			bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-			bd.CPUAccessFlags = 0;
-
-			D3D11_SUBRESOURCE_DATA sd;
-			ZeroMemory(&sd, sizeof(sd));
-			sd.pSysMem = index;
-
-			Renderer::GetDevice()->CreateBuffer(&bd, &sd, &m_IndexBuffer[m]);
-
-			delete[] index;
-		}
-
-
-
-		//ïœå`å„í∏ì_ÉfÅ[É^èâä˙âª
-		for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-		{
-			DEFORM_VERTEX deformVertex;
-			deformVertex.Position = mesh->mVertices[v];
-			deformVertex.Normal = mesh->mNormals[v];
-			deformVertex.BoneNum = 0;
-
-			for (unsigned int b = 0; b < 4; b++)
-			{
-				deformVertex.BoneName[b] = "";
-				deformVertex.BoneWeight[b] = 0.0f;
-			}
-
-			m_DeformVertex[m].push_back(deformVertex);
-		}
-
-
-		//É{Å[ÉìÉfÅ[É^èâä˙âª
-		for (unsigned int b = 0; b < mesh->mNumBones; b++)
-		{
-			aiBone* bone = mesh->mBones[b];
-
-			m_Bone[bone->mName.C_Str()].OffsetMatrix = bone->mOffsetMatrix;
-
-			//ïœå`å„í∏ì_Ç…É{Å[ÉìÉfÅ[É^äiî[
-			for (unsigned int w = 0; w < bone->mNumWeights; w++)
-			{
-				aiVertexWeight weight = bone->mWeights[w];
-
-				int num = m_DeformVertex[m][weight.mVertexId].BoneNum;
-
-				m_DeformVertex[m][weight.mVertexId].BoneWeight[num] = weight.mWeight;
-				m_DeformVertex[m][weight.mVertexId].BoneName[num] = bone->mName.C_Str();
-				m_DeformVertex[m][weight.mVertexId].BoneNum++;
-
-				assert(m_DeformVertex[m][weight.mVertexId].BoneNum <= 4);
-			}
-		}
-	}
-
-	// Cache each vertex's bone pointers once (unordered_map keeps element addresses stable)
-	for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
-		for (DEFORM_VERTEX& dv : m_DeformVertex[m])
-			for (int b = 0; b < 4; b++)
-				dv.Bone[b] = &m_Bone[dv.BoneName[b]];
-
-	//ÉeÉNÉXÉ`ÉÉì«Ç›çûÇ›
-	for (unsigned int i = 0; i < m_AiScene->mNumTextures; i++)
-	{
-		aiTexture* aitexture = m_AiScene->mTextures[i];
-
-		ID3D11ShaderResourceView* texture;
-
-		// ÉeÉNÉXÉ`ÉÉì«Ç›çûÇ›
-		TexMetadata metadata;
-		ScratchImage image;
-		LoadFromWICMemory(aitexture->pcData, aitexture->mWidth, WIC_FLAGS_NONE, &metadata, image);
-		CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &texture);
-		assert(texture);
-
-		m_Texture[aitexture->mFilename.data] = texture;
-	}
-
-
-
-}
-
-
-
-void AnimationModel::LoadAnimation(const char* FileName, const char* Name)
-{
-
-	m_Animation[Name] = aiImportFile(FileName, aiProcess_ConvertToLeftHanded);
-	assert(m_Animation[Name]);
-
-}
-
-
-void AnimationModel::CreateBone(aiNode* node)
-{
-	BONE bone;
-
-	m_Bone[node->mName.C_Str()] = bone;
-
-	for (unsigned int n = 0; n < node->mNumChildren; n++)
-	{
-		CreateBone(node->mChildren[n]);
-	}
-
-}
-
-
-void AnimationModel::Uninit()
-{
-	for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
-	{
-		m_VertexBuffer[m]->Release();
-		m_IndexBuffer[m]->Release();
-	}
-
-	delete[] m_VertexBuffer;
-	delete[] m_IndexBuffer;
-
-	delete[] m_DeformVertex;
-
-
-	for (std::pair<const std::string, ID3D11ShaderResourceView*> pair : m_Texture)
-	{
-		pair.second->Release();
-	}
-
-
-
-	aiReleaseImport(m_AiScene);
-
-
-	for (std::pair<const std::string, const aiScene*> pair : m_Animation)
-	{
-		aiReleaseImport(pair.second);
-	}
-
-}
-
-
-
-
-
-// ---- Keyframe sampling (fix 1) ----
-// The game updates 60 times a second and Frame counts those updates. Turn that into the
-// animation's own time (ticks), so a clip plays at the speed it was made at whatever its
-// frame rate, and blend between the two keys around that time.
-static double AnimationTicks(const aiAnimation* animation, int frame)
-{
-	const double ticksPerSecond = animation->mTicksPerSecond > 0.0 ? animation->mTicksPerSecond : 25.0;
-	return (frame / 60.0) * ticksPerSecond;
-}
-
-// Loop the time over one channel's keys. Uses the channel's own last key (as the old
-// "frame % key count" did) so a wrong clip duration in the file cannot cut it short.
-template <typename KEY>
-static double LoopTicks(const KEY* keys, unsigned int count, double ticks)
-{
-	if (count < 2)
-		return 0.0;
-	const double step = keys[1].mTime - keys[0].mTime;          // one key's length
-	const double period = keys[count - 1].mTime + (step > 0.0 ? step : 0.0);
-	return period > 0.0 ? fmod(ticks, period) : 0.0;
-}
-
-// Index of the last key at or before 'ticks', and how far (0..1) toward the next key
-template <typename KEY>
-static unsigned int FindKey(const KEY* keys, unsigned int count, double ticks, float& t)
-{
-	t = 0.0f;
-	if (count <= 1 || ticks <= keys[0].mTime)
-		return 0;
-	if (ticks >= keys[count - 1].mTime)
-		return count - 1;
-
-	unsigned int lo = 0, hi = count - 1;      // binary search: keys[lo] <= ticks < keys[hi]
-	while (hi - lo > 1)
-	{
-		const unsigned int mid = (lo + hi) / 2;
-		if (keys[mid].mTime <= ticks) lo = mid; else hi = mid;
-	}
-	const double span = keys[hi].mTime - keys[lo].mTime;
-	t = span > 0.0 ? (float)((ticks - keys[lo].mTime) / span) : 0.0f;
-	return lo;
-}
-
-static aiVector3D SampleVector(const aiVectorKey* keys, unsigned int count, double ticks)
-{
-	float t;
-	const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
-	if (t <= 0.0f)
-		return keys[k].mValue;
-	return keys[k].mValue * (1.0f - t) + keys[k + 1].mValue * t;
-}
-
-static aiQuaternion SampleRotation(const aiQuatKey* keys, unsigned int count, double ticks)
-{
-	float t;
-	const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
-	if (t <= 0.0f)
-		return keys[k].mValue;
-	aiQuaternion out;
-	aiQuaternion::Interpolate(out, keys[k].mValue, keys[k + 1].mValue, t);
-	return out.Normalize();
-}
-
-// One bone's pose in one animation. A bone the animation does not move stays at
-// identity, as before: the importer already folds each bone's pre-rotation into its
-// animated keys, so also applying the node's rest transform would apply it twice.
-static void SampleBone(const aiNodeAnim* nodeAnim, double ticks, aiVector3D& pos, aiQuaternion& rot)
-{
-	pos = aiVector3D(0.0f, 0.0f, 0.0f);
-	rot = aiQuaternion();
-	if (!nodeAnim)
-		return;
-	if (nodeAnim->mNumPositionKeys > 0)
-		pos = SampleVector(nodeAnim->mPositionKeys, nodeAnim->mNumPositionKeys, ticks);
-	if (nodeAnim->mNumRotationKeys > 0)
-		rot = SampleRotation(nodeAnim->mRotationKeys, nodeAnim->mNumRotationKeys, ticks);
-}
-
-void AnimationModel::Update(const char* AnimationName1, int Frame1, const char* AnimationName2, int Frame2, float Blend)
-{
-	if (m_Animation.count(AnimationName1) == 0)
-		return;
-
-	if (!m_Animation[AnimationName1]->HasAnimations())
-		return;
-
-	if (m_Animation.count(AnimationName2) == 0)
-		return;
-
-	if (!m_Animation[AnimationName2]->HasAnimations())
-		return;
-
-	//ÉAÉjÉÅÅ[ÉVÉáÉìÉfÅ[É^Ç©ÇÁÉ{Å[ÉìÉ}ÉgÉäÉNÉXéZèo
-
-	aiAnimation* animation1 = m_Animation[AnimationName1]->mAnimations[0];
-	aiAnimation* animation2 = m_Animation[AnimationName2]->mAnimations[0];
-	const double ticks1 = AnimationTicks(animation1, Frame1);
-	const double ticks2 = AnimationTicks(animation2, Frame2);
-
-	for (auto pair : m_Bone)
-	{
-		BONE* bone = &m_Bone[pair.first];
-
-		aiNodeAnim* nodeAnim1 = nullptr;
-		for (unsigned int c = 0; c < animation1->mNumChannels; c++)
-		{
-			if (animation1->mChannels[c]->mNodeName == aiString(pair.first))
-			{
-				nodeAnim1 = animation1->mChannels[c];
-				break;
-			}
-		}
-
-		aiNodeAnim* nodeAnim2 = nullptr;
-		for (unsigned int c = 0; c < animation2->mNumChannels; c++)
-		{
-			if (animation2->mChannels[c]->mNodeName == aiString(pair.first))
-			{
-				nodeAnim2 = animation2->mChannels[c];
-				break;
-			}
-		}
-
-		aiVector3D pos1, pos2;
-		aiQuaternion rot1, rot2;
-		SampleBone(nodeAnim1, ticks1, pos1, rot1);
-		SampleBone(nodeAnim2, ticks2, pos2, rot2);
-
-		const aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
-		aiQuaternion rot;
-		aiQuaternion::Interpolate(rot, rot1, rot2, Blend);
-
-		bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot.Normalize(), pos);
-	}
-	//çƒãAìIÇ…É{Å[ÉìÉ}ÉgÉäÉNÉXÇçXêV
-
-	aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
-		aiQuaternion((float)AI_MATH_PI, 0.0f, 0.0f), aiVector3D(0.0f, 0.0f, 0.0f));
-
-	UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
-
-	// 1) Skin every vertex into m_DeformVertex
-	for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
-	{
-		aiMesh* mesh = m_AiScene->mMeshes[n];
-		for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-		{
-			DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
-			aiMatrix4x4 outMatrix;
-			outMatrix = deformVertex->Bone[0]->Matrix * deformVertex->BoneWeight[0]
-				+ deformVertex->Bone[1]->Matrix * deformVertex->BoneWeight[1]
-				+ deformVertex->Bone[2]->Matrix * deformVertex->BoneWeight[2]
-				+ deformVertex->Bone[3]->Matrix * deformVertex->BoneWeight[3];
-
-			deformVertex->Position = mesh->mVertices[v];
-			deformVertex->Position *= outMatrix;
-
-			outMatrix.a4 = 0.0f;
-			outMatrix.b4 = 0.0f;
-			outMatrix.c4 = 0.0f;
-
-			deformVertex->Normal = mesh->mNormals[v];
-			deformVertex->Normal *= outMatrix;
-		}
-	}
-
-	// 2) Auto-scale: the first time the model is posed, measure its height and pick the
-	//    scale that makes it m_TargetHeight tall, with its feet at y = 0. Every model then
-	//    comes out the same size, whatever units it was exported in.
-	if (m_TargetHeight > 0.0f && !m_FitDone)
-	{
-		float minY = FLT_MAX, maxY = -FLT_MAX;
-		for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
-			for (const DEFORM_VERTEX& dv : m_DeformVertex[n])
-			{
-				minY = std::min(minY, dv.Position.y);
-				maxY = std::max(maxY, dv.Position.y);
-			}
-		const float height = maxY - minY;
-		if (height > 0.0f)
-		{
-			m_FitScale = m_TargetHeight / height;
-			m_FitOffsetY = -minY * m_FitScale;
-		}
-		m_FitDone = true;
-	}
-
-	// 3) Write the vertex buffers (scaled; normals need no scaling)
-	for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
-	{
-		aiMesh* mesh = m_AiScene->mMeshes[n];
-		D3D11_MAPPED_SUBRESOURCE ms;
-		Renderer::GetDeviceContext()->Map(m_VertexBuffer[n], 0,
-			D3D11_MAP_WRITE_DISCARD, 0, &ms);
-
-		VERTEX_3D* vertex = (VERTEX_3D*)ms.pData;
-
-		for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-		{
-			const DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
-
-			vertex[v].Position.x = deformVertex->Position.x * m_FitScale;
-			vertex[v].Position.y = deformVertex->Position.y * m_FitScale + m_FitOffsetY;
-			vertex[v].Position.z = deformVertex->Position.z * m_FitScale;
-
-			vertex[v].Normal.x = deformVertex->Normal.x;
-			vertex[v].Normal.y = deformVertex->Normal.y;
-			vertex[v].Normal.z = deformVertex->Normal.z;
-
-			if (mesh->HasTextureCoords(0))
-			{
-				vertex[v].TexCoord.x = mesh->mTextureCoords[0][v].x;
-				vertex[v].TexCoord.y = mesh->mTextureCoords[0][v].y;
+				material.TextureEnable = false;
 			}
 			else
-				vertex[v].TexCoord = XMFLOAT2(0.0f, 0.0f);
+			{
+				Renderer::GetDeviceContext()->PSSetShaderResources(0, 1, &m_Texture[texture.data]);
+				material.TextureEnable = true;
+			}
 
-			vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+			material.Diffuse = XMFLOAT4(diffuse.r, diffuse.g, diffuse.b, opacity);
+			material.Ambient = material.Diffuse;
+			Renderer::SetMaterial(material);
+
+
+			// È†ÇÁÇπ„Éê„ÉÉ„Éï„Ç°Ë®≠ÂÆö
+			UINT stride = sizeof(VERTEX_3D);
+			UINT offset = 0;
+			Renderer::GetDeviceContext()->IASetVertexBuffers(0, 1, &m_VertexBuffer[m], &stride, &offset);
+
+			// „Ç§„É≥„Éá„ÉÉ„ÇØ„Çπ„Éê„ÉÉ„Éï„Ç°Ë®≠ÂÆö
+			if (!m_IndexBuffer[m] || m_MeshDetail[m].indexCount == 0)
+				continue;   // nothing left of this mesh at this level of detail
+			Renderer::GetDeviceContext()->IASetIndexBuffer(m_IndexBuffer[m], DXGI_FORMAT_R32_UINT, 0);
+
+			// „Éù„É™„Ç¥„É≥ÊèèÁîª
+			Renderer::GetDeviceContext()->DrawIndexed(m_MeshDetail[m].indexCount, 0, 0);
 		}
-		Renderer::GetDeviceContext()->Unmap(m_VertexBuffer[n], 0);
 	}
 
-}
-
-
-void AnimationModel::UpdateBoneMatrix(aiNode* node, aiMatrix4x4 matrix)
-{
-	BONE* bone = &m_Bone[node->mName.C_Str()];
-
-	aiMatrix4x4 worldMatrix;
-	worldMatrix = matrix * bone->AnimationMatrix;
-
-	bone->Matrix = worldMatrix * bone->OffsetMatrix;
-	for (unsigned int n = 0; n < node->mNumChildren; n++)
+	void AnimationModel::Load(const char* FileName)
 	{
-		UpdateBoneMatrix(node->mChildren[n], worldMatrix);
-	}
-}
+		const std::string modelPath(FileName);
 
+		m_AiScene = aiImportFile(FileName, aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded);
+		assert(m_AiScene);
+
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+			FixInwardNormals(m_AiScene->mMeshes[m]);
+
+		m_VertexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];
+		m_IndexBuffer = new ID3D11Buffer * [m_AiScene->mNumMeshes];
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+			m_IndexBuffer[m] = nullptr;
+		m_MeshDetail.clear();
+		m_MeshDetail.resize(m_AiScene->mNumMeshes);
+		m_DetailLevel = 1.0f;
+
+
+		//Â§âÂΩ¢ÂæåÈ†ÇÁÇπÈÖçÂàóÁîüÊàê
+		m_DeformVertex = new std::vector<DEFORM_VERTEX>[m_AiScene->mNumMeshes];
+
+		//ÂÜçÂ∏∞ÁöÑ„Å´„Éú„Éº„É≥ÁîüÊàê
+		CreateBone(m_AiScene->mRootNode);
+
+
+
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			aiMesh* mesh = m_AiScene->mMeshes[m];
+
+			// È†ÇÁÇπ„Éê„ÉÉ„Éï„Ç°ÁîüÊàê
+			{
+				VERTEX_3D* vertex = new VERTEX_3D[mesh->mNumVertices];
+
+				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				{
+					vertex[v].Position = XMFLOAT3(mesh->mVertices[v].x, mesh->mVertices[v].y, mesh->mVertices[v].z);
+					vertex[v].Normal = XMFLOAT3(mesh->mNormals[v].x, mesh->mNormals[v].y, mesh->mNormals[v].z);
+					vertex[v].TexCoord = mesh->HasTextureCoords(0)     // a model without UVs must not crash
+						? XMFLOAT2(mesh->mTextureCoords[0][v].x, mesh->mTextureCoords[0][v].y)
+						: XMFLOAT2(0.0f, 0.0f);
+					vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+				}
+
+				D3D11_BUFFER_DESC bd;
+				ZeroMemory(&bd, sizeof(bd));
+				bd.Usage = D3D11_USAGE_DYNAMIC;
+				bd.ByteWidth = sizeof(VERTEX_3D) * mesh->mNumVertices;
+				bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+				bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+				D3D11_SUBRESOURCE_DATA sd;
+				ZeroMemory(&sd, sizeof(sd));
+				sd.pSysMem = vertex;
+
+				Renderer::GetDevice()->CreateBuffer(&bd, &sd,
+					&m_VertexBuffer[m]);
+
+				delete[] vertex;
+			}
+
+
+			// „Ç§„É≥„Éá„ÉÉ„ÇØ„Çπ„Éê„ÉÉ„Éï„Ç°ÁîüÊàê
+			{
+				std::vector<uint32_t>& index = m_MeshDetail[m].originalIndices;
+				index.resize(mesh->mNumFaces * 3);
+
+				for (unsigned int f = 0; f < mesh->mNumFaces; f++)
+				{
+					const aiFace* face = &mesh->mFaces[f];
+
+					assert(face->mNumIndices == 3);
+
+					index[f * 3 + 0] = face->mIndices[0];
+					index[f * 3 + 1] = face->mIndices[1];
+					index[f * 3 + 2] = face->mIndices[2];
+				}
+
+				SetIndices(m, index);
+			}
+
+
+
+			//Â§âÂΩ¢ÂæåÈ†ÇÁÇπ„Éá„Éº„ÇøÂàùÊúüÂåñ
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+			{
+				DEFORM_VERTEX deformVertex;
+				deformVertex.Position = mesh->mVertices[v];
+				deformVertex.Normal = mesh->mNormals[v];
+				deformVertex.BoneNum = 0;
+
+				for (unsigned int b = 0; b < 4; b++)
+				{
+					deformVertex.BoneName[b] = "";
+					deformVertex.BoneWeight[b] = 0.0f;
+				}
+
+				m_DeformVertex[m].push_back(deformVertex);
+			}
+
+
+			//„Éú„Éº„É≥„Éá„Éº„ÇøÂàùÊúüÂåñ
+			for (unsigned int b = 0; b < mesh->mNumBones; b++)
+			{
+				aiBone* bone = mesh->mBones[b];
+
+				m_Bone[bone->mName.C_Str()].OffsetMatrix = bone->mOffsetMatrix;
+
+				//Â§âÂΩ¢ÂæåÈ†ÇÁÇπ„Å´„Éú„Éº„É≥„Éá„Éº„ÇøÊ†ºÁ¥ç
+				for (unsigned int w = 0; w < bone->mNumWeights; w++)
+				{
+					aiVertexWeight weight = bone->mWeights[w];
+
+					int num = m_DeformVertex[m][weight.mVertexId].BoneNum;
+
+					m_DeformVertex[m][weight.mVertexId].BoneWeight[num] = weight.mWeight;
+					m_DeformVertex[m][weight.mVertexId].BoneName[num] = bone->mName.C_Str();
+					m_DeformVertex[m][weight.mVertexId].BoneNum++;
+
+					assert(m_DeformVertex[m][weight.mVertexId].BoneNum <= 4);
+				}
+			}
+		}
+
+		// Cache each vertex's bone pointers once (unordered_map keeps element addresses stable)
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+			for (DEFORM_VERTEX& dv : m_DeformVertex[m])
+				for (int b = 0; b < 4; b++)
+					dv.Bone[b] = &m_Bone[dv.BoneName[b]];
+
+		//„ÉÜ„ÇØ„Çπ„ÉÅ„É£Ë™≠„ÅøËæº„Åø
+		for (unsigned int i = 0; i < m_AiScene->mNumTextures; i++)
+		{
+			aiTexture* aitexture = m_AiScene->mTextures[i];
+
+			ID3D11ShaderResourceView* texture;
+
+			// „ÉÜ„ÇØ„Çπ„ÉÅ„É£Ë™≠„ÅøËæº„Åø
+			TexMetadata metadata;
+			ScratchImage image;
+			LoadFromWICMemory(aitexture->pcData, aitexture->mWidth, WIC_FLAGS_NONE, &metadata, image);
+			CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &texture);
+			assert(texture);
+
+			m_Texture[aitexture->mFilename.data] = texture;
+		}
+
+
+
+	}
+
+
+
+	void AnimationModel::LoadAnimation(const char* FileName, const char* Name)
+	{
+
+		m_Animation[Name] = aiImportFile(FileName, aiProcess_ConvertToLeftHanded);
+		assert(m_Animation[Name]);
+
+	}
+
+
+	void AnimationModel::CreateBone(aiNode* node)
+	{
+		BONE bone;
+
+		m_Bone[node->mName.C_Str()] = bone;
+
+		for (unsigned int n = 0; n < node->mNumChildren; n++)
+		{
+			CreateBone(node->mChildren[n]);
+		}
+
+	}
+
+
+	void AnimationModel::Uninit()
+	{
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			m_VertexBuffer[m]->Release();
+			if (m_IndexBuffer[m])
+				m_IndexBuffer[m]->Release();
+		}
+
+		delete[] m_VertexBuffer;
+		delete[] m_IndexBuffer;
+
+		delete[] m_DeformVertex;
+
+
+		for (std::pair<const std::string, ID3D11ShaderResourceView*> pair : m_Texture)
+		{
+			pair.second->Release();
+		}
+
+
+
+		aiReleaseImport(m_AiScene);
+
+
+		for (std::pair<const std::string, const aiScene*> pair : m_Animation)
+		{
+			aiReleaseImport(pair.second);
+		}
+
+	}
+
+
+
+
+
+	// ---- Keyframe sampling (fix 1) ----
+	// The game updates 60 times a second and Frame counts those updates (with a fraction when
+	// a frame is drawn between two updates, for smooth animation at high frame rates). Turn that into the
+	// animation's own time (ticks), so a clip plays at the speed it was made at whatever its
+	// frame rate, and blend between the two keys around that time.
+	static double AnimationTicks(const aiAnimation* animation, float frame)
+	{
+		const double ticksPerSecond = animation->mTicksPerSecond > 0.0 ? animation->mTicksPerSecond : 25.0;
+		return (frame / 60.0) * ticksPerSecond;
+	}
+
+	// Loop the time over one channel's keys. Uses the channel's own last key (as the old
+	// "frame % key count" did) so a wrong clip duration in the file cannot cut it short.
+	template <typename KEY>
+	static double LoopTicks(const KEY* keys, unsigned int count, double ticks)
+	{
+		if (count < 2)
+			return 0.0;
+		const double step = keys[1].mTime - keys[0].mTime;          // one key's length
+		const double period = keys[count - 1].mTime + (step > 0.0 ? step : 0.0);
+		return period > 0.0 ? fmod(ticks, period) : 0.0;
+	}
+
+	// Index of the last key at or before 'ticks', and how far (0..1) toward the next key
+	template <typename KEY>
+	static unsigned int FindKey(const KEY* keys, unsigned int count, double ticks, float& t)
+	{
+		t = 0.0f;
+		if (count <= 1 || ticks <= keys[0].mTime)
+			return 0;
+		if (ticks >= keys[count - 1].mTime)
+			return count - 1;
+
+		unsigned int lo = 0, hi = count - 1;      // binary search: keys[lo] <= ticks < keys[hi]
+		while (hi - lo > 1)
+		{
+			const unsigned int mid = (lo + hi) / 2;
+			if (keys[mid].mTime <= ticks) lo = mid; else hi = mid;
+		}
+		const double span = keys[hi].mTime - keys[lo].mTime;
+		t = span > 0.0 ? (float)((ticks - keys[lo].mTime) / span) : 0.0f;
+		return lo;
+	}
+
+	static aiVector3D SampleVector(const aiVectorKey* keys, unsigned int count, double ticks)
+	{
+		float t;
+		const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
+		if (t <= 0.0f)
+			return keys[k].mValue;
+		return keys[k].mValue * (1.0f - t) + keys[k + 1].mValue * t;
+	}
+
+	static aiQuaternion SampleRotation(const aiQuatKey* keys, unsigned int count, double ticks)
+	{
+		float t;
+		const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
+		if (t <= 0.0f)
+			return keys[k].mValue;
+		aiQuaternion out;
+		aiQuaternion::Interpolate(out, keys[k].mValue, keys[k + 1].mValue, t);
+		return out.Normalize();
+	}
+
+	// One bone's pose in one animation. A bone the animation does not move stays at
+	// identity, as before: the importer already folds each bone's pre-rotation into its
+	// animated keys, so also applying the node's rest transform would apply it twice.
+	static void SampleBone(const aiNodeAnim* nodeAnim, double ticks, aiVector3D& pos, aiQuaternion& rot)
+	{
+		pos = aiVector3D(0.0f, 0.0f, 0.0f);
+		rot = aiQuaternion();
+		if (!nodeAnim)
+			return;
+		if (nodeAnim->mNumPositionKeys > 0)
+			pos = SampleVector(nodeAnim->mPositionKeys, nodeAnim->mNumPositionKeys, ticks);
+		if (nodeAnim->mNumRotationKeys > 0)
+			rot = SampleRotation(nodeAnim->mRotationKeys, nodeAnim->mNumRotationKeys, ticks);
+	}
+
+	void AnimationModel::Update(const char* AnimationName1, float Frame1, const char* AnimationName2, float Frame2, float Blend)
+	{
+		if (m_Animation.count(AnimationName1) == 0)
+			return;
+
+		if (!m_Animation[AnimationName1]->HasAnimations())
+			return;
+
+		if (m_Animation.count(AnimationName2) == 0)
+			return;
+
+		if (!m_Animation[AnimationName2]->HasAnimations())
+			return;
+
+		//„Ç¢„Éã„É°„Éº„Ç∑„Éß„É≥„Éá„Éº„Çø„Åã„Çâ„Éú„Éº„É≥„Éû„Éà„É™„ÇØ„ÇπÁÆóÂá∫
+
+		aiAnimation* animation1 = m_Animation[AnimationName1]->mAnimations[0];
+		aiAnimation* animation2 = m_Animation[AnimationName2]->mAnimations[0];
+		const double ticks1 = AnimationTicks(animation1, Frame1);
+		const double ticks2 = AnimationTicks(animation2, Frame2);
+
+		for (auto pair : m_Bone)
+		{
+			BONE* bone = &m_Bone[pair.first];
+
+			aiNodeAnim* nodeAnim1 = nullptr;
+			for (unsigned int c = 0; c < animation1->mNumChannels; c++)
+			{
+				if (animation1->mChannels[c]->mNodeName == aiString(pair.first))
+				{
+					nodeAnim1 = animation1->mChannels[c];
+					break;
+				}
+			}
+
+			aiNodeAnim* nodeAnim2 = nullptr;
+			for (unsigned int c = 0; c < animation2->mNumChannels; c++)
+			{
+				if (animation2->mChannels[c]->mNodeName == aiString(pair.first))
+				{
+					nodeAnim2 = animation2->mChannels[c];
+					break;
+				}
+			}
+
+			aiVector3D pos1, pos2;
+			aiQuaternion rot1, rot2;
+			SampleBone(nodeAnim1, ticks1, pos1, rot1);
+			SampleBone(nodeAnim2, ticks2, pos2, rot2);
+
+			const aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
+			aiQuaternion rot;
+			aiQuaternion::Interpolate(rot, rot1, rot2, Blend);
+
+			bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot.Normalize(), pos);
+		}
+			//ÂÜçÂ∏∞ÁöÑ„Å´„Éú„Éº„É≥„Éû„Éà„É™„ÇØ„Çπ„ÇíÊõ¥Êñ∞
+
+			aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
+			aiQuaternion((float)AI_MATH_PI, 0.0f, 0.0f), aiVector3D(0.0f, 0.0f, 0.0f));
+
+			UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
+
+			// 1) Skin every vertex into m_DeformVertex
+			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+			{
+				aiMesh* mesh = m_AiScene->mMeshes[n];
+				const std::vector<char>& used = m_MeshDetail[n].used;
+				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				{
+					if (!used[v])
+						continue;   // removed by the level of detail: no need to skin it
+					DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
+					aiMatrix4x4 outMatrix;
+					outMatrix = deformVertex->Bone[0]->Matrix * deformVertex->BoneWeight[0]
+						+ deformVertex->Bone[1]->Matrix * deformVertex->BoneWeight[1]
+						+ deformVertex->Bone[2]->Matrix * deformVertex->BoneWeight[2]
+						+ deformVertex->Bone[3]->Matrix * deformVertex->BoneWeight[3];
+
+					deformVertex->Position = mesh->mVertices[v];
+					deformVertex->Position *= outMatrix;
+
+					outMatrix.a4 = 0.0f;
+					outMatrix.b4 = 0.0f;
+					outMatrix.c4 = 0.0f;
+
+					deformVertex->Normal = mesh->mNormals[v];
+					deformVertex->Normal *= outMatrix;
+				}
+			}
+
+			// 2) Auto-scale: the first time the model is posed, measure its height and pick the
+			//    scale that makes it m_TargetHeight tall, with its feet at y = 0. Every model then
+			//    comes out the same size, whatever units it was exported in.
+			if (m_TargetHeight > 0.0f && !m_FitDone)
+			{
+				float minY = FLT_MAX, maxY = -FLT_MAX;
+				for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+					for (size_t v = 0; v < m_DeformVertex[n].size(); v++)
+					{
+						if (!m_MeshDetail[n].used[v])
+							continue;
+						minY = std::min(minY, m_DeformVertex[n][v].Position.y);
+						maxY = std::max(maxY, m_DeformVertex[n][v].Position.y);
+					}
+				const float height = maxY - minY;
+				if (height > 0.0f)
+				{
+					m_FitScale = m_TargetHeight / height;
+					m_FitOffsetY = -minY * m_FitScale;
+				}
+				m_FitDone = true;
+			}
+
+			// 3) Write the vertex buffers (scaled; normals need no scaling)
+			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+			{
+				aiMesh* mesh = m_AiScene->mMeshes[n];
+				D3D11_MAPPED_SUBRESOURCE ms;
+				Renderer::GetDeviceContext()->Map(m_VertexBuffer[n], 0,
+					D3D11_MAP_WRITE_DISCARD, 0, &ms);
+
+				VERTEX_3D* vertex = (VERTEX_3D*)ms.pData;
+
+				const std::vector<char>& used = m_MeshDetail[n].used;
+				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				{
+					if (!used[v])
+						continue;   // not drawn at this level of detail
+					const DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
+
+					vertex[v].Position.x = deformVertex->Position.x * m_FitScale;
+					vertex[v].Position.y = deformVertex->Position.y * m_FitScale + m_FitOffsetY;
+					vertex[v].Position.z = deformVertex->Position.z * m_FitScale;
+
+					vertex[v].Normal.x = deformVertex->Normal.x;
+					vertex[v].Normal.y = deformVertex->Normal.y;
+					vertex[v].Normal.z = deformVertex->Normal.z;
+
+					if (mesh->HasTextureCoords(0))
+					{
+						vertex[v].TexCoord.x = mesh->mTextureCoords[0][v].x;
+						vertex[v].TexCoord.y = mesh->mTextureCoords[0][v].y;
+					}
+					else
+						vertex[v].TexCoord = XMFLOAT2(0.0f, 0.0f);
+
+					vertex[v].Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+				}
+				Renderer::GetDeviceContext()->Unmap(m_VertexBuffer[n], 0);
+			}
+
+	}
+
+
+	void AnimationModel::UpdateBoneMatrix(aiNode* node, aiMatrix4x4 matrix)
+	{
+		BONE* bone = &m_Bone[node->mName.C_Str()];
+
+		aiMatrix4x4 worldMatrix;
+		worldMatrix = matrix * bone->AnimationMatrix;
+
+		bone->Matrix = worldMatrix * bone->OffsetMatrix;
+		for (unsigned int n = 0; n < node->mNumChildren; n++)
+		{
+			UpdateBoneMatrix(node->mChildren[n], worldMatrix);
+		}
+	}
+
+
+	// ---- Level of detail ----
+
+	// Upload an index list for mesh m and note which vertices it uses
+	void AnimationModel::SetIndices(unsigned int m, const std::vector<uint32_t>& indices)
+	{
+		if (m_IndexBuffer[m])
+		{
+			m_IndexBuffer[m]->Release();
+			m_IndexBuffer[m] = nullptr;
+		}
+
+		MeshDetail& detail = m_MeshDetail[m];
+		detail.indexCount = (unsigned int)indices.size();
+		detail.used.assign(m_AiScene->mMeshes[m]->mNumVertices, 0);
+		for (uint32_t i : indices)
+			detail.used[i] = 1;
+
+		if (indices.empty())
+			return;
+
+		D3D11_BUFFER_DESC bd;
+		ZeroMemory(&bd, sizeof(bd));
+		bd.Usage = D3D11_USAGE_DEFAULT;
+		bd.ByteWidth = (UINT)(sizeof(uint32_t) * indices.size());
+		bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+		bd.CPUAccessFlags = 0;
+
+		D3D11_SUBRESOURCE_DATA sd;
+		ZeroMemory(&sd, sizeof(sd));
+		sd.pSysMem = indices.data();
+
+		Renderer::GetDevice()->CreateBuffer(&bd, &sd, &m_IndexBuffer[m]);
+	}
+
+	void AnimationModel::SetDetail(float Detail)
+	{
+		Detail = std::max(0.0f, std::min(1.0f, Detail));
+		m_DetailLevel = Detail;
+
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			MeshDetail& detail = m_MeshDetail[m];
+			if (Detail >= 0.999f)
+			{
+				SetIndices(m, detail.originalIndices);
+				continue;
+			}
+
+			// First time below full detail: simplify this mesh all the way down once and
+			// remember every step, so any later level is a quick replay
+			if (!detail.progressive.Built())
+			{
+				const aiMesh* mesh = m_AiScene->mMeshes[m];
+				std::vector<MeshSimplify::Vec3> positions(mesh->mNumVertices);
+				std::vector<MeshSimplify::Skin> skin(mesh->mNumVertices);
+				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+				{
+					positions[v] = { mesh->mVertices[v].x, mesh->mVertices[v].y, mesh->mVertices[v].z };
+					const DEFORM_VERTEX& dv = m_DeformVertex[m][v];
+					for (int b = 0; b < 4; b++)
+					{
+						skin[v].bone[b] = (uint64_t)(uintptr_t)dv.Bone[b];
+						skin[v].weight[b] = dv.BoneWeight[b];
+					}
+				}
+				detail.progressive.Build(positions.data(), skin.data(), mesh->mNumVertices,
+					detail.originalIndices);
+			}
+
+			const size_t target = (size_t)(Detail * (float)detail.progressive.MaxTriangles() + 0.5f);
+			SetIndices(m, detail.progressive.Indices(target));
+		}
+	}
+
+	unsigned int AnimationModel::GetTriangleCount() const
+	{
+		unsigned int count = 0;
+		for (const MeshDetail& detail : m_MeshDetail)
+			count += detail.indexCount / 3;
+		return count;
+	}
+
+	unsigned int AnimationModel::GetFullTriangleCount() const
+	{
+		unsigned int count = 0;
+		for (const MeshDetail& detail : m_MeshDetail)
+			count += (unsigned int)(detail.originalIndices.size() / 3);
+		return count;
+	}
+
+	unsigned int AnimationModel::GetMinTriangleCount() const
+	{
+		unsigned int count = 0;
+		for (const MeshDetail& detail : m_MeshDetail)
+			count += (unsigned int)(detail.progressive.Built()
+				? detail.progressive.MinTriangles() : detail.originalIndices.size() / 3);
+		return count;
+	}

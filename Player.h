@@ -34,6 +34,7 @@ private:
     std::string m_NextAnimationName;
 
     float m_Blend = 0.0f;
+    bool  m_AnimAdvanced = false;   // the animation moved on in the last update (smooth drawing)
 
     enum STATE
     {
@@ -171,6 +172,7 @@ public:
     int  GetHp() const { return m_Hp; }
     int  GetMaxHp() const { return m_MaxHp; }
     bool IsDead() const { return m_Hp <= 0; }
+    class AnimationModel* GetAnimationModel() { return m_AnimationModel; }
     bool& GodMode() { return m_GodMode; }
     void AddPotion() { AddToBagOrDrop(MatId::Potion, 1); }
     int  GetPotions() const { return m_Bag.Count(MatId::Potion); }

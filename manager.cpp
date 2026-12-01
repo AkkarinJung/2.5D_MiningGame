@@ -1,4 +1,4 @@
-#include "main.h"
+﻿#include "main.h"
 #include "manager.h"
 #include "renderer.h"
 #include "Camera.h"
@@ -18,6 +18,7 @@ std::list<GameObject*> Manager::m_GameObjects;
 Scene* Manager::m_Scene = nullptr;
 Scene* Manager::m_NextScene = nullptr;
 float Manager::m_ChangeTime = 0.0f;
+float Manager::m_RenderAlpha = 1.0f;
 
 
 void Manager::Init()
@@ -64,6 +65,11 @@ void Manager::Update()
 	DebugUI::BeginFrame();
 	Lighting::BeginFrame();     // game objects add this frame's lights in Update
 
+	// Where everything was before this update: drawing blends from here to the new position
+	for (GameObject* obj : m_GameObjects)
+		if (obj != nullptr)
+			obj->SavePrevious();
+
 	if (m_Scene != nullptr)
 		m_Scene->Update();
 
@@ -109,10 +115,18 @@ void Manager::Update()
 		}
 	}
 
+
+	// The game UI was built with ImGui during this update: finish it here. Every frame drawn
+	// until the next update shows it (DebugUI::Draw).
+	DebugUI::EndFrame();
 }
 
-void Manager::Draw()
+void Manager::Draw(float Alpha)
 {
+	m_RenderAlpha = Alpha;
+	for (GameObject* obj : m_GameObjects)
+		obj->BeginInterpolate(Alpha);
+
 	Renderer::Begin();
 	Lighting::Upload();         // nearest 16 lights -> shader
 
@@ -158,5 +172,8 @@ void Manager::Draw()
 		}
 	}
 	DebugUI::Draw();
+
+	for (GameObject* obj : m_GameObjects)
+		obj->EndInterpolate();
 	Renderer::End();
 }

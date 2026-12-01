@@ -67,7 +67,7 @@ void Player::Init()
     //m_ModelRenderer->Load("asset\\model\\player.obj");
     m_AnimationModel = AddGameComponent<AnimationModel>(this);
     m_AnimationModel->Load("asset\\model\\Idle.fbx");
-    m_AnimationModel->SetTargetHeight(5.00f);   // player height in world units, any model
+    m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
 
     m_AnimationModel->LoadAnimation("asset\\model\\Idle.fbx", "Idle");
     m_AnimationModel->LoadAnimation("asset\\model\\Run.fbx", "Run");

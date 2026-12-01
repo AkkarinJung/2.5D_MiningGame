@@ -147,8 +147,10 @@ void DebugUI::EndFrame()
 
         if (ImGui::Begin("Debug (F1)", &g_Visible))
         {
-            const ImGuiIO& io = ImGui::GetIO();
-            ImGui::Text("%.1f FPS  (%.2f ms/frame)", io.Framerate, 1000.0f / io.Framerate);
+            // Frames actually drawn (io.Framerate would count ImGui frames, which now run once
+            // per game update, so it always shows 60)
+            const float fps = FrameRate::Fps();
+            ImGui::Text("%.1f FPS  (%.2f ms/frame)", fps, fps > 0.0f ? 1000.0f / fps : 0.0f);
 
             Player* player = Manager::GetGameObj<Player>();
             TileMap* map = Manager::GetGameObj<TileMap>();
@@ -651,8 +653,12 @@ void DebugUI::EndFrame()
                     if (kLimits[i] == fr.limit)
                         current = i;
                 if (ImGui::Combo("FPS limit", &current, kNames, 7))
+                {
                     fr.limit = kLimits[current];
-                ImGui::Checkbox("VSync (cap at the monitor's refresh rate)", &fr.vsync);
+                    SaveData::SaveSettings();       // remembered in settings.json
+                }
+                if (ImGui::Checkbox("VSync (cap at the monitor's refresh rate)", &fr.vsync))
+                    SaveData::SaveSettings();
                 ImGui::Text("FPS %.0f   (game logic %.0f updates/s)", FrameRate::Fps(),
                     FrameRate::kUpdatesPerSecond);
             }

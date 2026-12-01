@@ -1,9 +1,10 @@
-// SaveData.cpp
+﻿// SaveData.cpp
 // %LOCALAPPDATA%\Deepvein\settings.json and records.json. The format is tiny and flat,
 // so it is written and read by hand here instead of pulling in a JSON library.
 
 #include "main.h"
 #include "SaveData.h"
+#include "FrameRate.h"
 #include <shlobj.h>
 #include <string>
 #include <fstream>
@@ -143,7 +144,17 @@ namespace SaveData
         {
             int version = 0;
             if (ReadInt(text, "version", version) && text.find("\"language\"") != std::string::npos)
+            {
                 g_Settings.language = text.find("\"ja\"") != std::string::npos ? Language::Japanese : Language::English;
+
+                // Frame rate (optional: files from before it was saved keep the defaults)
+                FrameRate::Settings& frameRate = FrameRate::GetSettings();
+                int limit = 0, vsync = 0;
+                if (ReadInt(text, "fpsLimit", limit) && limit >= 0 && limit <= 1000)
+                    frameRate.limit = limit;
+                if (ReadInt(text, "vsync", vsync))
+                    frameRate.vsync = vsync != 0;
+            }
             else
                 KeepBadFile(settingsPath);
         }
@@ -191,9 +202,12 @@ namespace SaveData
 
     void SaveSettings()
     {
+        const FrameRate::Settings& frameRate = FrameRate::GetSettings();
         std::string text = "{\n  \"version\": 1,\n  \"language\": \"";
         text += g_Settings.language == Language::Japanese ? "ja" : "en";
-        text += "\"\n}\n";
+        text += "\",\n  \"fpsLimit\": " + std::to_string(frameRate.limit);     // 0 = unlimited
+        text += ",\n  \"vsync\": " + std::string(frameRate.vsync ? "1" : "0");
+        text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");
     }

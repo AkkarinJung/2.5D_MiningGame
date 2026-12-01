@@ -23,6 +23,8 @@
 #include "Crafting.h"
 #include "Elements.h"
 #include "WeaponSkills.h"
+#include "MouseAim.h"
+#include "input.h"
 #include "FrameRate.h"
 #include <shellapi.h>
 
@@ -91,6 +93,11 @@ void DebugUI::Uninit()
 bool DebugUI::WantsKeyboard()
 {
     return ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantCaptureKeyboard;
+}
+
+bool DebugUI::WantsMouse()
+{
+    return ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantCaptureMouse;
 }
 
 void DebugUI::Log(const char* format, ...)
@@ -735,6 +742,19 @@ void DebugUI::EndFrame()
                 }
                 ImGui::EndDisabled();
                 ImGui::Text("Drawing at %d x %d", SCREEN_WIDTH, SCREEN_HEIGHT);
+            }
+
+            // ---- Mouse aim
+            if (ImGui::CollapsingHeader("Mouse"))
+            {
+                MouseAim::Settings& ms = MouseAim::GetSettings();
+                ImGui::Checkbox("Mouse aim", &ms.enabled);
+                ImGui::SliderFloat("Back to auto-aim after", &ms.idleSeconds, 0.5f, 10.0f, "%.1f s idle");
+                ImGui::Checkbox("Show aim ring", &ms.showMarker);
+                float ax = 0.0f, az = 0.0f;
+                const bool hit = MouseAim::GetPoint(ax, az);
+                ImGui::Text("Cursor %d, %d   floor %s %.1f, %.1f   %s", Input::GetMouseX(), Input::GetMouseY(),
+                    hit ? "" : "(none)", ax, az, MouseAim::Active() ? "mouse aim" : "auto-aim");
             }
 
             if (ImGui::CollapsingHeader("Frame rate", ImGuiTreeNodeFlags_DefaultOpen))

@@ -51,6 +51,7 @@
     <ClCompile Include="MeshSimplify.cpp" />
     <ClCompile Include="modelRenderer.cpp" />
     <ClCompile Include="Monsters.cpp" />
+    <ClCompile Include="MouseAim.cpp" />
     <ClCompile Include="Particle.cpp" />
     <ClCompile Include="Pickups.cpp" />
     <ClCompile Include="Player.cpp" />
@@ -113,6 +114,7 @@
     <ClInclude Include="MeshSimplify.h" />
     <ClInclude Include="modelRenderer.h" />
     <ClInclude Include="Monsters.h" />
+    <ClInclude Include="MouseAim.h" />
     <ClInclude Include="MonsterData.h" />
     <ClInclude Include="OreData.h" />
     <ClInclude Include="Particle.h" />

@@ -14,6 +14,7 @@ public:
 
     static void Log(const char* format, ...);   // printf-style, also goes to VS Output
     static bool WantsKeyboard();    // true while typing in / dragging a debug widget
+    static bool WantsMouse();       // true while the cursor is over (or dragging) an ImGui window
 
     // The message log, newest first (index 0 = newest). Used by the HUD.
     static int LogCount();

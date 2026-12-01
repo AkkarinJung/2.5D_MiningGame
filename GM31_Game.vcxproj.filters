@@ -84,6 +84,9 @@
     <ClCompile Include="Cards.cpp">
       <Filter>Game\Player</Filter>
     </ClCompile>
+    <ClCompile Include="MouseAim.cpp">
+      <Filter>Game\Player</Filter>
+    </ClCompile>
     <ClCompile Include="Player.cpp">
       <Filter>Game\Player</Filter>
     </ClCompile>
@@ -255,6 +258,9 @@
       <Filter>Game\Monsters</Filter>
     </ClInclude>
     <ClInclude Include="Cards.h">
+      <Filter>Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="MouseAim.h">
       <Filter>Game\Player</Filter>
     </ClInclude>
     <ClInclude Include="Player.h">

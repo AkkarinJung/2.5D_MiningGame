@@ -292,3 +292,7 @@ Freeze every monster around you.	周囲の敵をすべて凍らせる。
 Fire 5 bolts in a spread.	5発の矢を扇状に放つ。
 Leave a poison cloud ahead of you.	前方に毒の霧を残す。
 Dash and freeze every monster you pass.	突進し、通り抜けた敵をすべて凍らせる。
+# --- mouse controls
+WASD move   Mouse aim   J / Space / Left click attack & mine (hold)	WASD 移動   マウス 照準   J / Space / 左クリック 攻撃・採掘(長押し)
+K / Shift / Right click skill   Z / Middle click weapon skill	K / Shift / 右クリック スキル   Z / ホイールクリック 武器スキル
+Q potion   C craft   E bomb   F torch   R restart   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   F1 デバッグ

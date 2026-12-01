@@ -30,6 +30,7 @@
 #include "Crafting.h"
 #include "ElementData.h"
 #include "Elements.h"
+#include "MouseAim.h"
 
 #include <random>
 
@@ -112,6 +113,10 @@ void Player::Uninit()
 void Player::Update()
 {
     m_AnimAdvanced = false;
+
+    // Mouse aim: where the cursor meets the floor, and the ring that marks it (also while paused)
+    MouseAim::Update();
+    MouseAim::DrawMarker();
 
     // Lamp (M7): the light the player carries, with a slight flicker. Added before the
     // pause check so the dungeon stays lit while a card pick or prompt is open.
@@ -318,6 +323,16 @@ void Player::UpdateGround()
         m_Facing = input;
     }
 
+    // Mouse aim: face the cursor (walking backwards keeps facing it); otherwise the move direction
+    float mouseX, mouseZ;
+    if (MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ) && m_DashTime <= 0.0f)
+    {
+        const float dx = mouseX - m_Position.x, dz = mouseZ - m_Position.z;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (d > 0.05f)
+            m_Facing = Vector3(dx / d, 0.0f, dz / d);
+    }
+
     if (m_State == STATE_GROUND)
         SetAnimation(move ? "Run" : "Idle");
 
@@ -329,7 +344,9 @@ void Player::UpdateGround()
         PlaceTorch();                   // C3: crafted torches
 
     // Hold J or Space to attack; the cooldown sets the pace
-    if ((Input::GetKeyPress('J') || Input::GetKeyPress(VK_SPACE)) && m_AttackCooldown <= 0.0f && m_DashTime <= 0.0f)
+    // Hold left click too (clicks on ImGui windows never count: see Input)
+    if ((Input::GetKeyPress('J') || Input::GetKeyPress(VK_SPACE) || Input::GetKeyPress(VK_LBUTTON)) &&
+        m_AttackCooldown <= 0.0f && m_DashTime <= 0.0f)
     {
         m_State = STATE_ATTACK;
         m_StateTime = 0.0f;
@@ -338,7 +355,8 @@ void Player::UpdateGround()
     }
 
     // K or Shift: class skill
-    if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT)) && m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
+    if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON)) &&
+        m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
         UseSkill();
 }
 
@@ -419,6 +437,19 @@ float Player::RollDamage(float base)
 // Keyboard auto-aim: the nearest monster the player can see within reach, else facing.
 float Player::AimAngle(float reach)
 {
+    // Mouse aim: straight at the cursor on the floor
+    float mouseX, mouseZ;
+    if (MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ))
+    {
+        const float dx = mouseX - m_Position.x, dz = mouseZ - m_Position.z;
+        if (dx * dx + dz * dz > 0.0025f)
+        {
+            const float a = atan2f(dz, dx);
+            m_Facing = Vector3(cosf(a), 0.0f, sinf(a));
+            return a;
+        }
+    }
+
     float angle = atan2f(m_Facing.z, m_Facing.x);
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (monsters && monsters->FindTarget(m_Position.x, m_Position.z, reach, angle))

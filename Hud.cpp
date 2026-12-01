@@ -286,9 +286,9 @@ void Hud::Update()
     ImGui::SetNextWindowBgAlpha(0.35f);
     ImGui::Begin("##hud_keys", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PushFont(NULL, 15.0f);
-    ImGui::TextColored(kDim, "%s", Tr("WASD move   J / Space attack & mine (hold)"));
-    ImGui::TextColored(kDim, "%s", Tr("K / Shift skill   Q potion   R restart   F1 debug"));
-    ImGui::TextColored(kDim, "%s", Tr("C craft   E bomb   F torch"));
+    ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
+    ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
+    ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   F1 debug"));
     ImGui::PopFont();
     ImGui::End();
 }

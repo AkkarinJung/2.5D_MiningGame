@@ -18,6 +18,7 @@
 #include "DebugUI.h"
 #include "Pickups.h"
 #include "Elements.h"
+#include "Culling.h"
 #include "Projectiles.h"
 #include "Lighting.h"
 #include <cmath>
@@ -1108,6 +1109,8 @@ void Monsters::Draw()
                 material.Emission = XMFLOAT4(0.16f, 0.29f, 0.06f, 1.0f);       // poisoned #2a4a10
         }
         Renderer::SetMaterial(material);
+        if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
+            continue;                   // frustum culling: off screen
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height * squash, 1.0f) *
             invView * XMMatrixTranslation(bx + shakeX, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
@@ -1130,6 +1133,8 @@ void Monsters::Draw()
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
         const float barY = def.height + 0.15f + (IsBatLike(m.type) ? 0.45f : 0.0f);
+        if (!Culling::SphereVisible(bx, barY, bz, 0.4f))
+            continue;                   // frustum culling
         const float w = 0.6f, h = 0.07f;
         const float f = std::max(0.0f, m.hp / m.maxHp);
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
@@ -1187,6 +1192,8 @@ void Monsters::DrawShadow()
         m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
         const float y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
+        if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
+            continue;                   // outside this shadow camera (moon box or lamp cube face)
         Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height, 1.0f) *
             invView * XMMatrixTranslation(bx, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);

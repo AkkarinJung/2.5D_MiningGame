@@ -113,6 +113,25 @@ Everything that changes (rows, Maxed, Bag full, the bag size, Japanese text) is 
 
 **How it reaches the screen (the pixel-UI milestone):** one `UiBatch` draws screen-space quads from `ui.png` with point sampling: `DrawNineSlice(rect, piece)`, `DrawIcon(id, x, y)` and `DrawText(font, text, x, y)`. The HUD, card pick, prompts and options menu reuse the same atlas and pieces. Until then the ImGui stand-in keeps exactly this layout, so the swap only replaces the drawing calls.
 
+## Game UI: cursor, aim ring and combat markers
+
+The game is aimed with the mouse: attacks, skills, bombs and dashes go toward the point where the cursor meets the floor. The Windows arrow and today's ImGui stand-ins (a gold ring, element diamonds, the skill button) are replaced by pixel art from the same `asset\sprite\ui.png` sheet, drawn with point sampling at 2x like the rest of the UI.
+
+| Piece | Size at 1x (px) | States | Used for |
+| --- | --- | --- | --- |
+| Crosshair cursor | 16x16, hotspot at the centre | normal, attack (pressed in, brighter for 0.1 s) | The mouse in play, over the game world |
+| Pointer cursor | 16x16, hotspot at the top-left tip | normal, pressed | Over menus: craft menu, card pick, prompts, skill button, options |
+| Aim ring (floor decal) | 16x16, drawn flat on the floor, 0.6 tiles across | idle, attack flash | The aim point on the floor while mouse aim is active (hidden after 3 s of keyboard-only play) |
+| Weakness diamond | 5x7 small, 7x9 large | small (weak element shown), large with white rim (held weapon matches) | Above monsters within 8 tiles, tinted by the weak element's colour |
+| Skill button (9-slice) | 32x16, 4 px corners | ready, cooling (dim), pressed | Bottom-centre weapon-skill button; the cooldown fill grows left to right inside it |
+| Skill icons | 16x16 | 15 weapon skills + 4 class skills | Inside the skill button and the HUD class-skill bar |
+
+**Cursor rules.** Hide the Windows cursor only while it is over the game window (answer `WM_SETCURSOR` with no cursor), and draw the sprite last, above everything, at the mouse position. Use the crosshair over the world and the pointer whenever the cursor is over a menu or button (the same test that stops clicks there from attacking). Keep the crosshair thin with a dark outline (#1a1414) and a warm light centre (#ffdc96), so it reads on both the black cave and the bright town grass.
+
+**Aim ring.** A thin broken circle with four short ticks, warm light (#ffdc96) with a dark outline, matching the crosshair. Tint it with the held weapon's element colour (Fire #ff7a3a, Frost #7fe0ff, Shock #fff07a, Venom #9fe05a, Earth #d0a060; no element = the warm light). It is drawn unlit so it stays visible outside the lamp, and hidden on tiles the player can't see, like monsters.
+
+**How it reads in code:** `MouseAim` already gives the floor point and whether mouse aim is active, and `Input` already knows when the cursor is over an ImGui window. The pixel version only swaps what is drawn: `UiBatch::DrawIcon(cursor, mouse position)` for the cursor, and a flat floor quad with the ring sprite (as `Projectiles` draws its rings) in place of the ImGui circle.
+
 ## Lighting and readability
 
 The game is lit almost only by the player's lamp (radius 3 tiles, +1 to +3 with crafted lanterns), so sprites must be readable at low light and from 6-12 tiles of camera distance.

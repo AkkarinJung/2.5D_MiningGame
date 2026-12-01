@@ -39,7 +39,7 @@ Mining stops giving levels: ore now drops materials for crafting, and levels wit
 | Inventory | Potion counter only | Bag: 12 slots with stacks; materials, potions, bombs, torches |
 | Gear | None | Craft menu (C): pickaxe, armor, lamp tiers + items + upgrades |
 | Weapons | Class attack is fixed | 15 weapons, locked by class; each has attack style, element and weapon skill; swap with Equip in the craft menu |
-| Skills | Class skill (K / Shift) | Class skill + weapon skill (Z / middle click) |
+| Skills | Class skill (K / Shift) | Class skill (K / Shift / right click) + weapon skill (Z / middle click / skill button) |
 | Elements | Only Mage freeze, Rogue poison card | Fire, Frost, Shock, Venom, Earth from the weapon; monster weaknesses |
 | Monsters | 4 types | 6 types: + Ember Slime, Frost Bat (floor 2+) |
 | First map | Floor 1 dungeon | Floor 0 green field (no monsters, sun light, lamp off), gate to floor 1 |
@@ -66,6 +66,8 @@ Ten milestones, each playable and testable on its own. Do them in order: each on
 | C9 | Options menu and settings.json | `OptionsMenu.h/.cpp` | `SaveData`, `HUD`, `Renderer`, `Manager` |
 
 UI in every milestone uses ImGui stand-ins, same as v2's HUD and card pick. The pixel-art UI milestone in v2 replaces them later.
+
+**Build status (Dec 1, 2026):** P0 and C0–C8 are built and on main. Added along the way, outside these milestones: fixed 60 Hz logic with smooth drawing at any frame rate (FPS limit and VSync, saved), resolution and window mode (windowed or borderless fullscreen, saved), mouse aim with left / right click, and Visual Studio folders. Next is C9.
 
 ## Still to do from Guide v2
 
@@ -272,6 +274,17 @@ Z, middle click, or the HUD button (with its own cooldown fill). One shared time
 
 Rogue's class skill Shadow Dash and the dash skills share one dash routine; a `dashFreezes` flag picks the Blizzard Step behaviour.
 
+**As built (C5, C7):**
+
+- There is no swap key: crafting a weapon equips it at once, and **Equip** in the craft menu swaps between owned weapons.
+- Equipping starts the new weapon's full attack cooldown, so swapping never gives a faster hit.
+- Mining power is multiplied by the weapon's mining value (the Miner's Mattock × 1.3 mines faster than before; the Rogue's Daggers × 0.9 slower). Crit = class crit + weapon crit.
+- Split Bolt stays Mage-only and Sword Wave Warrior-only in the card pool.
+- Skills with no percentage in the table deal 100%: Crystal Storm waves, Earthsplitter blasts, Quake hits, Volley bolts. Blizzard Step only freezes (no damage).
+- Lunge and Blizzard Step give invincibility for about the length of the dash (0.15 / 0.2 s), so dashing through monsters does not cost contact damage.
+- Blink stops at the last free spot before a wall or block. Quake skips ore the pickaxe cannot mine.
+- The skill button sits at the bottom centre with a cooldown fill; hovering it shows the description.
+
 ## C6: Elements, weaknesses and new monsters
 
 Every player hit carries the held weapon's element. Monsters take 1.5× from their weak element and 0.4× from a resisted one, so the player swaps weapons to match the monster.
@@ -304,6 +317,14 @@ Visuals: the monster billboard tints (frozen #4ab8e0, burning flickers #9a3a00/#
 New monsters reuse existing AI: Ember Slime = slime hop (atk 3, speed 1.1, sight 6), Frost Bat = bat flutter (atk 2, speed 3.5, sight 8). Sprites: recoloured slime (orange #e0603a, highlight #ffd08a) and bat (ice blue #6fc8e0).
 
 **Weakness marker:** a small diamond in the weak element's colour above every monster within 8 tiles, drawn bigger when the held weapon's element matches. It can be turned off in Options.
+
+**As built (C6):**
+
+- The Frost Nova slow is its own field (`slow`), separate from the full freeze (`frozen`).
+- A status lands only on a monster that survives the hit; a shock chain still jumps from a killing blow.
+- Every player hit carries the held weapon's element, including bombs, class skills and weapon skills (Toxic Cloud is always Venom).
+- The resisted marker is "..." because the game font may not have the "…" character.
+- Earth vein breaks are dropped when the floor changes.
 
 ## C4: Combat levels and cards
 
@@ -376,8 +397,14 @@ A player-facing options menu opens with Esc (when no prompt is open) or a HUD "O
 | Screen shake | 0–100%, step 10 | 100% | multiplies Juice shake strength |
 | Damage numbers | On / Off | On | monster damage numbers only |
 | Weakness markers | On / Off | On | the element diamonds |
+| Window mode | Windowed / Borderless fullscreen | Windowed | `Screen` (already built; moves from F1 Screen) |
+| Resolution | the sizes that fit the monitor, plus the monitor's own | 1280x720 | `Screen`, windowed mode only (already built) |
+| FPS limit | 30 / 60 / 120 / 144 / 165 / 240 / Unlimited | Unlimited | `FrameRate` (already built; moves from F1 Frame rate) |
+| VSync | On / Off | Off | `FrameRate` (already built) |
+| Mouse aim | On / Off | On | `MouseAim` (already built; moves from F1 Mouse) |
+| UI scale | 75–200%, step 25 | 100% | ImGui font and window sizes (later the pixel UI's scale), so the HUD stays readable at 2560x1440 and above |
 
-Below the settings: a read-only controls list (WASD, attack, class skill, Z weapon skill, C craft, Q/E/F items, R restart, Esc options), then buttons **Back to game**, **Restart run** (only during a run; opens the existing restart prompt), **Reset settings**.
+Below the settings: a read-only controls list (WASD move, mouse aim, J / Space / left click attack, K / Shift / right click class skill, Z / middle click weapon skill, C craft, Q/E/F items, R restart, Esc options), then buttons **Back to game**, **Restart run** (only during a run; opens the existing restart prompt), **Reset settings**.
 
 ### Behaviour
 
@@ -400,6 +427,8 @@ Keep v2's file and safe `.tmp` write. Put the player options under their own key
 
 Missing keys fall back to the defaults above, so old settings files keep loading.
 
+Already saved today, at the top level of settings.json by `SaveData`: `language`, `fpsLimit`, `vsync`, `screenWidth`, `screenHeight`, `screenMode` (0 windowed, 1 borderless). C9 keeps reading these keys, so existing files load with the same values.
+
 ## F1 panel, text and save data
 
 Each milestone adds its F1 controls in the same session, so every feature can be tested before its art exists.
@@ -417,6 +446,8 @@ Each milestone adds its F1 controls in the same session, so every feature can be
 | Monsters | Spawn Ember Slime and Frost Bat; freeze / burn / poison all | C6 |
 | Floor | Go to floor 0, go to floor 1, sun direction and intensity | C8 |
 | Render | Language button moves to Options; keep frame stats | C9 |
+
+Added outside the milestones: **Screen** (window mode, resolution), **Mouse** (mouse aim on / off, idle time before auto-aim, aim ring, cursor readout) and **Frame rate** (FPS limit, VSync, measured FPS). C9 moves their player-facing parts into Options; the F1 copies stay for testing.
 
 ### Text (`asset\text\ja.txt`)
 

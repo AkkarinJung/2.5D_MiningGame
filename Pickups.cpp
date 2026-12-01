@@ -10,6 +10,7 @@
 #include "Player.h"
 #include "TileMap.h"
 #include "Pickups.h"
+#include "Culling.h"
 #include "SpriteAtlas.h"
 #include "GameState.h"
 #include "Juice.h"
@@ -375,6 +376,8 @@ void Pickups::Draw()
         const float h = SpriteHeight(item.id);
         float bx, by, bz;                   // where to draw it this frame (Blend.h)
         item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
+        if (!Culling::SphereVisible(bx, by + bob + h * 0.5f, bz, h * 0.75f))
+            continue;                       // frustum culling
         Renderer::SetWorldMatrix(XMMatrixScaling(h, h, 1.0f) * invView *
             XMMatrixTranslation(bx, by + bob, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[SpriteFor(item.id)], &stride, &offset);
@@ -420,6 +423,8 @@ void Pickups::DrawShadow()
         const float h = SpriteHeight(item.id);
         float bx, by, bz;
         item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
+        if (!Culling::SphereVisible(bx, by + h * 0.5f, bz, h * 0.75f))
+            continue;                       // outside this shadow camera
         Renderer::SetWorldMatrix(XMMatrixScaling(h, h, 1.0f) * invView *
             XMMatrixTranslation(bx, by, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[SpriteFor(item.id)], &stride, &offset);

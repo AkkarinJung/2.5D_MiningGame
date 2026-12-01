@@ -13,6 +13,7 @@
 #include "CraftData.h"
 #include "Lighting.h"
 #include "Juice.h"
+#include "Culling.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -810,6 +811,8 @@ void TileMap::Draw()
         const float size = 0.8f * (1.0f - damage * 0.18f);
         const float wobble = WobbleOffset(i);
         const Vector3 center(x + 0.5f + wobble, size * 0.5f, z + 0.5f - wobble * 0.6f);
+        if (!Culling::SphereVisible(center.x, center.y, center.z, size * 0.87f))
+            continue;                       // frustum culling: off screen
 
         const OreDef& ore = kOre[m_OreGrade[i]];
         material.Diffuse = XMFLOAT4(ore.r, ore.g, ore.b, 1.0f);
@@ -839,7 +842,8 @@ void TileMap::Draw()
     for (size_t t = 0; t < m_Torches.size(); t++)
     {
         const TorchInstance& torch = m_Torches[t];
-        if (!IsVisible((int)floorf(torch.x), (int)floorf(torch.z)))
+        if (!IsVisible((int)floorf(torch.x), (int)floorf(torch.z)) ||
+            !Culling::SphereVisible(torch.x, 0.5f, torch.z, 0.5f))
             continue;
         material.Diffuse = XMFLOAT4(0.40f, 0.26f, 0.14f, 1.0f);
         material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -927,6 +931,8 @@ void TileMap::DrawTown(MATERIAL& material)
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     for (const TreeInstance& t : m_Trees)
     {
+        if (!Culling::SphereVisible(t.x, 1.1f * t.scale, t.z, 1.3f * t.scale))
+            continue;                       // frustum culling
         Renderer::SetWorldMatrix(XMMatrixScaling(t.scale, t.scale, t.scale) * XMMatrixTranslation(t.x, 0.0f, t.z));
         ctx->Draw(m_TreeVertexCount, 0);
     }
@@ -957,6 +963,8 @@ void TileMap::DrawShadow()
             continue;
         const float damage = std::min(1.0f, m_BlockDamage[i] / m_BlockHp[i]);
         const float size = 0.8f * (1.0f - damage * 0.18f);
+        if (!Culling::SphereVisible(i % W + 0.5f, size * 0.5f, i / W + 0.5f, size * 0.87f + 0.05f))
+            continue;                       // outside this shadow camera (moon box or lamp cube face)
         Renderer::SetWorldMatrix(XMMatrixScaling(size, size, size) *
             XMMatrixTranslation(i % W + 0.5f + WobbleOffset(i), size * 0.5f, i / W + 0.5f));
         ctx->Draw(m_CubeVertexCount, 0);
@@ -977,6 +985,8 @@ void TileMap::DrawShadow()
         ctx->IASetVertexBuffers(0, 1, &m_TreeVB, &stride, &offset);
         for (const TreeInstance& t : m_Trees)
         {
+            if (!Culling::SphereVisible(t.x, 1.1f * t.scale, t.z, 1.3f * t.scale))
+                continue;
             Renderer::SetWorldMatrix(XMMatrixScaling(t.scale, t.scale, t.scale) * XMMatrixTranslation(t.x, 0.0f, t.z));
             ctx->Draw(m_TreeVertexCount, 0);
         }

@@ -15,6 +15,7 @@
 #include "GameState.h"
 #include "Lighting.h"
 #include "Juice.h"
+#include "Culling.h"
 #include <cmath>
 #include <algorithm>
 
@@ -403,11 +404,13 @@ void Projectiles::Draw()
     if (!camera || (m_Bolts.empty() && m_Waves.empty() && m_Bombs.empty() && m_Rings.empty()))
         return;
 
-    // Fog of war: these are drawn unlit, so the shader cannot hide them; skip the ones out of sight
+    // Fog of war: these are drawn unlit, so the shader cannot hide them; skip the ones out of
+    // sight. Frustum culling skips the ones off screen (r = bounding radius).
     const TileMap* map = Manager::GetGameObj<TileMap>();
-    auto hidden = [map](float x, float z)
+    auto hidden = [map](float x, float z, float r)
         {
-            return map && !map->IsVisible((int)floorf(x), (int)floorf(z));
+            return (map && !map->IsVisible((int)floorf(x), (int)floorf(z))) ||
+                   !Culling::SphereVisible(x, 0.4f, z, r);
         };
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -439,7 +442,7 @@ void Projectiles::Draw()
     ctx->IASetVertexBuffers(0, 1, &m_BoltVB, &stride, &offset);
     for (const Bolt& b : m_Bolts)
     {
-        if (hidden(b.x, b.z))
+        if (hidden(b.x, b.z, 0.5f))
             continue;
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
@@ -454,7 +457,7 @@ void Projectiles::Draw()
     Renderer::SetMaterial(material);
     for (const Wave& w : m_Waves)
     {
-        if (hidden(w.x, w.z))
+        if (hidden(w.x, w.z, 0.6f))
             continue;
         w.blend.At(w.x, 0.0f, w.z, alpha, bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.9f, 0.35f, 1.0f) * invView *
@@ -467,7 +470,7 @@ void Projectiles::Draw()
     ctx->IASetVertexBuffers(0, 1, &m_BombVB, &stride, &offset);
     for (const Bomb& b : m_Bombs)
     {
-        if (!b.visible || hidden(b.x, b.z))
+        if (!b.visible || hidden(b.x, b.z, 1.2f))
             continue;
         b.blend.At(b.x, b.y, b.z, alpha, bx, by, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.5f, 0.5f, 1.0f) * XMMatrixRotationZ(m_Time * 12.0f) *
@@ -485,7 +488,7 @@ void Projectiles::Draw()
     ctx->IASetVertexBuffers(0, 1, &m_RingVB, &stride, &offset);
     for (const Ring& r : m_Rings)
     {
-        if (hidden(r.x, r.z))
+        if (hidden(r.x, r.z, r.radius + 0.2f))
             continue;
         const float k = r.t / r.life;
         const float d = r.radius * 2.0f * (0.3f + 0.7f * k);

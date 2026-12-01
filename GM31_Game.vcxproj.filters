@@ -171,6 +171,9 @@
     <ClCompile Include="Camera.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="Culling.cpp">
+      <Filter>System\Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Fade.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
@@ -366,6 +369,9 @@
       <Filter>System\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Camera.h">
+      <Filter>System\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Culling.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Fade.h">

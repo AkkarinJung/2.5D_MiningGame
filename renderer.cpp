@@ -1,5 +1,6 @@
 ﻿#include "main.h"
 #include "renderer.h"
+#include "Culling.h"
 #include "FrameRate.h"
 #include <io.h>
 
@@ -326,6 +327,7 @@ void Renderer::Resize(int width, int height)
 
 void Renderer::Begin()
 {
+	Culling::BeginFrame();              // last frame's culling numbers for F1
 	m_DeviceContext->ClearRenderTargetView(m_RenderTargetView, m_ClearColor);
 	m_DeviceContext->ClearDepthStencilView( m_DepthStencilView, D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
@@ -392,6 +394,7 @@ void Renderer::SetWorldMatrix(XMMATRIX WorldMatrix)
 
 void Renderer::SetViewMatrix(XMMATRIX ViewMatrix)
 {
+	Culling::SetView(ViewMatrix);       // the frustum follows every pass (camera, moon, lamp faces)
 	XMFLOAT4X4 viewf;
 	XMStoreFloat4x4(&viewf, XMMatrixTranspose(ViewMatrix));
 	m_DeviceContext->UpdateSubresource(m_ViewBuffer, 0, NULL, &viewf, 0, 0);
@@ -399,6 +402,7 @@ void Renderer::SetViewMatrix(XMMATRIX ViewMatrix)
 
 void Renderer::SetProjectionMatrix(XMMATRIX ProjectionMatrix)
 {
+	Culling::SetProjection(ProjectionMatrix);
 	XMFLOAT4X4 projectionf;
 	XMStoreFloat4x4(&projectionf, XMMatrixTranspose(ProjectionMatrix));
 	m_DeviceContext->UpdateSubresource(m_ProjectionBuffer, 0, NULL, &projectionf, 0, 0);

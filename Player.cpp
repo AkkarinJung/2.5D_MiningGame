@@ -323,9 +323,10 @@ void Player::UpdateGround()
         m_Facing = input;
     }
 
-    // Mouse aim: face the cursor (walking backwards keeps facing it); otherwise the move direction
+    // Facing: the move direction. While an attack is playing with mouse aim, face the cursor
+    // instead (you can walk backwards while swinging); when the attack ends, back to the move direction.
     float mouseX, mouseZ;
-    if (MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ) && m_DashTime <= 0.0f)
+    if (m_State == STATE_ATTACK && MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ) && m_DashTime <= 0.0f)
     {
         const float dx = mouseX - m_Position.x, dz = mouseZ - m_Position.z;
         const float d = sqrtf(dx * dx + dz * dz);

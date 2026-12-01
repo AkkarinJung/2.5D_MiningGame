@@ -7,6 +7,7 @@
 #include "renderer.h"
 #include "manager.h"
 #include "Juice.h"
+#include "Culling.h"
 #include "Camera.h"
 #include "TileMap.h"
 #include "Projectiles.h"
@@ -125,6 +126,8 @@ namespace
         {
             const Particle& p = g_Particles[i];
             const float size = g_Settings.debrisSize * std::min(1.0f, p.life / 0.3f);   // shrink away at the end
+            if (!Culling::SphereVisible(p.x, p.y, p.z, size))
+                continue;                   // frustum culling (main pass and every shadow camera)
             if (!shadowPass)
             {
                 material.Diffuse = XMFLOAT4(p.r, p.g, p.b, 1.0f);

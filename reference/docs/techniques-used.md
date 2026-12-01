@@ -1,0 +1,169 @@
+# Deepvein: Techniques Used
+
+Dec 1, 2026 · @Akkarin
+
+Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of the C0–C8 build plus frame rate, screen and mouse work. Each row gives the technique's name and where it lives in the code.
+
+## Rendering
+
+| Technique | Where |
+| --- | --- |
+| Forward rendering (Direct3D 11) | renderer, Manager::Draw |
+| Painter's algorithm: draw layers with back-to-front depth sorting | manager |
+| Spherical billboarding (inverse view rotation) | Monsters, Pickups, Projectiles |
+| Bottom-pivot sprite quads | Monsters, Pickups |
+| Texture atlasing (sprite atlas generated at runtime) | SpriteAtlas, MonsterData.h |
+| Point-filtered (nearest-neighbour) texture sampling | SpriteAtlas, Monsters |
+| Alpha testing / alpha-to-coverage (cut-out transparency) | Renderer::SetATCEnable |
+| Additive blending | Renderer::SetAddBlendEnable |
+| Mipmapped texture loading | DirectXTex, TileMap |
+| Emissive materials | pointLitPS, Monsters (hit flash, status tints) |
+| Per-instance material tinting (status effects, element-coloured bolts) | Monsters, Projectiles |
+| Static batching / mesh baking (all walls in one vertex buffer, one draw call) | TileMap::BuildWallMesh |
+| Hidden surface removal at bake time (interior wall faces culled) | TileMap::FindVisibleWalls |
+| Procedural geometry generation (trees, gate, torches) | TileMap (town) |
+| Procedural texture generation (ring texture) | Projectiles |
+| Orthographic projection for screen-space quads | Renderer::SetWorldViewProjection2D, Fade |
+| Swap-chain resizing (IDXGISwapChain::ResizeBuffers on WM\_SIZE) | Renderer::Resize, Screen |
+| Windowed and borderless-fullscreen window modes | Screen |
+| Back-face culling (rasterizer CULL\_BACK; off in shadow passes) | renderer, ShadowMap |
+| View-frustum culling: bounding sphere vs 6 planes extracted from view × projection (Gribb–Hartmann), for the camera and every shadow camera | Culling (fed by Renderer::SetViewMatrix / SetProjectionMatrix); TileMap, Monsters, Pickups, Projectiles, Juice |
+| Occlusion culling (skip objects hidden behind others) — not implemented | fog-of-war visibility culling covers most of this today |
+
+## Lighting and shadows
+
+| Technique | Where |
+| --- | --- |
+| Per-pixel (Phong-style) point lighting with distance attenuation | pointLitVS / pointLitPS |
+| Light culling (nearest-16 selection per frame, lamp pinned to slot 0) | Lighting::Upload |
+| Constant-buffer light list (b6) | Lighting, pointLitPS |
+| Procedural light flicker (noise-modulated intensity) | Lighting::Flicker |
+| Transient dynamic point lights (breaks, explosions, crafting, shatters) | Lighting::Flash |
+| Lighting presets per floor (dungeon dark, town daylight) | Lighting::ApplyFloorPreset |
+| Omnidirectional shadow mapping (6-face depth cube map around the lamp) | ShadowMap (lamp pass), pointLitPS |
+| Cube-map face selection by major axis (light-to-pixel vector) | pointLitPS |
+| Directional shadow mapping with an orthographic light camera (moon / sun) | ShadowMap |
+| Percentage-closer filtering (PCF) with a comparison sampler | ShadowMap, pointLitPS |
+| Depth bias (shadow-acne prevention) | ShadowMap |
+| Depth-only rendering with a null pixel shader (shadow passes) | ShadowMap, TileMap::DrawShadow |
+| Alpha-tested shadow casters (sprite silhouettes) | shadowAlphaPS, Monsters, Pickups |
+| Render-target switching with pipeline-state save / restore | ShadowMap::BeginPass / EndPass |
+| Render-pass culling (disabled shadow passes skipped) | ShadowMap, Manager::Draw |
+| Linear distance fog (camera-relative) | pointLitPS |
+| Fog of war: grid ray-cast visibility baked to an R8 visibility texture, sampled in the pixel shader | TileMap::UpdateVisibility, UploadFog, pointLitPS |
+| Explored-area memory (seen vs visible tile states) | TileMap, pointLitPS |
+| Visibility culling from fog of war (CPU per-object test, a potentially visible set) | Monsters, Pickups, Projectiles, Elements |
+
+## Models and animation
+
+| Technique | Where |
+| --- | --- |
+| Model import with Assimp (FBX, left-handed conversion, real-time post-processing) | animationModel |
+| Skeletal animation (bone hierarchy, keyframe channels) | animationModel |
+| Linear blend skinning on the CPU (4 bone weights per vertex) | animationModel |
+| Keyframe interpolation (vector lerp, quaternion slerp) | animationModel |
+| Animation cross-fading (pose blending between two clips) | animationModel, Player::SetAnimation |
+| Sub-frame animation sampling (interpolated playback between updates) | animationModel, Player::Draw |
+| Bounds-based model normalization (scale to a target height, feet at y = 0) | AnimationModel::SetTargetHeight |
+| Normal orientation repair (normals vs triangle winding, flip if inverted) | animationModel (load) |
+| Bone lookup caching (pointers resolved once at load) | animationModel |
+| Mesh simplification: edge collapse with quadric error metrics (Garland & Heckbert) | MeshSimplify |
+| Seam, border, flip and skin-weight protection during simplification | MeshSimplify |
+| Progressive meshes / LOD (collapse sequence recorded once, any level replayed) | MeshSimplify, AnimationModel::SetDetail |
+
+## World generation
+
+| Technique | Where |
+| --- | --- |
+| Seeded procedural content generation (deterministic RNG per floor) | TileMap::Generate |
+| Tile-based grid world representation (48x34) | TileMap |
+| Random obstacle placement (pillars, broken wall runs) | TileMap::Generate |
+| BFS distance field (Dijkstra map) from the start tile | TileMap::ComputeDistances |
+| Connectivity analysis with flood fill (unreachable areas sealed) | TileMap::Generate |
+| Exit placement at the farthest reachable tile (max BFS distance) | TileMap::Generate |
+| Clustered resource placement with depth-weighted rarity | TileMap::PlaceOre |
+| Guaranteed early resources (first veins are copper) | TileMap::PlaceOre |
+| Hand-authored hub level (town, floor 0) | TileMap::GenerateTown |
+| 4-connected flood fill with timed propagation (Earth vein breaks) | Player::QueueVein |
+
+## Gameplay, AI and physics
+
+| Technique | Where |
+| --- | --- |
+| Flow-field pathfinding (shared BFS integration field from the player) | Monsters::BuildFlow, Steer |
+| Dirty-flag recomputation of the flow field (player tile or map changed) | Monsters::Update |
+| Seek steering with a line-of-sight shortcut | Monsters::Steer |
+| Grid ray marching for line of sight (half-tile steps) | Monsters, TileMap::CanSee |
+| AI activation by perception radius (sleep / wake) | Monsters::UpdateOne |
+| Finite state machine (brute: walk, wind-up, charge, rest) | Monsters::UpdateBrute |
+| Behaviour-specific locomotion (impulse hops, sinusoidal zigzag) | Monsters::UpdateOne |
+| Separation steering (pairwise overlap resolution) | Monsters::Update |
+| AABB vs tile-grid collision with axis-separated resolution (move and slide) | TileMap::MoveAndSlide |
+| Bounding-circle intersection tests (circle vs circle) | Monsters (contact, bolts) |
+| Sector (cone) intersection tests for melee swings | Monsters::HitInArc, TileMap::BlocksInArc |
+| Radius overlap queries for area-of-effect damage | Monsters::HitInRadius |
+| Continuous collision by sub-stepping (anti-tunnelling) | Projectiles::Update |
+| Hit de-duplication by hit id (dash, wave, piercing bolt) | Monsters::HitOnce, HitPierce |
+| Impulse knockback with exponential damping | Monsters |
+| Parametric ballistic arc (lerped position, sine height) | Projectiles (bombs) |
+| Euler-integrated particle physics with restitution and attraction (pickups) | Pickups |
+| Timer-based status effect system (DoT, stacking slow, crowd control) | Monsters::UpdateOne, ApplyElement |
+| Elemental damage matrix (weakness / resistance multipliers) | Elements::Multiplier, MonsterData.h |
+| Greedy nearest-neighbour chain targeting (shock) | Monsters::ApplyElement (shock) |
+| Cascading on-death effects (burn spread, frozen shatter) | Monsters::OnDeathEffects |
+| Timed event queue / scheduler (staggered blasts, quake breaks, cloud ticks) | WeaponSkills::UpdateEvents |
+| Global (shared) cooldown across weapons | WeaponSkills |
+| Dash with i-frames (invincibility frames) | Player::StartDash |
+| Swept teleport with step-wise collision probe (Blink) | Player::Blink |
+| Target acquisition / aim assist (nearest visible enemy) | Player::AimAngle, Monsters::FindTarget |
+| Critical-hit roll (Bernoulli trial, 2x damage) | Player::RollDamage |
+| Weighted random selection / roulette wheel (card rarity, spawn pools) | Cards, Monsters::RandomType |
+| Loot tables with independent rolls and a probability cap (70%) | Monsters::Damage, MonsterData.h |
+| Reservoir sampling (pick a spawn tile without building a list) | Monsters::Update |
+| Linear experience curve with queued level-ups | MonsterData.h, Player::GainXp |
+| Slot-based inventory with stack limits | Inventory |
+| Transactional crafting checks (simulate payment on a copy, then commit) | Inventory, Crafting |
+
+## Engine and architecture
+
+| Technique | Where |
+| --- | --- |
+| Fixed-timestep game loop with an accumulator (60 Hz) | main.cpp |
+| Render-state interpolation (decoupled update and render rates) | GameObject::BeginInterpolate, Blend.h |
+| Interpolation snapping on teleports | GameObject, Blend.h, Player::Blink |
+| Frame-rate limiting and VSync (Present sync interval) | FrameRate, main.cpp, Renderer::End |
+| High-resolution timing (QueryPerformanceCounter, 1 ms timer) | main.cpp |
+| Scene / GameObject / Component architecture | GM31 template: manager, Scene, GameObject |
+| Service-locator lookup of game objects by type | Manager::GetGameObj |
+| Static facade over the D3D11 device and context | renderer |
+| Global game-state flags for pausing (card pick, prompt, craft menu, hit-stop) | GameState.h |
+| Data-driven design: tables in \*Data.h headers | ClassData.h, WeaponData.h, MonsterData.h, CraftData.h and others |
+| Object pools with fixed capacity (pickups, debris, lightning lines) | Pickups, Juice, Elements |
+| Unordered O(1) removal (swap-and-pop) | Monsters, Projectiles, Player, WeaponSkills |
+| Deferred command execution between update and render (resolution change) | Screen::RequestApply |
+| Atomic file writes (write-temp-then-rename; corrupt files kept as .bak) | SaveData |
+| Minimal hand-written JSON serialization | SaveData |
+| String-table localization (English key, Japanese value) | Text::Tr, asset\\text\\ja.txt |
+| D3D11 debug layer leak detection (ReportLiveDeviceObjects) | renderer (Debug builds) |
+| Logical project grouping (MSBuild filters, files unmoved on disk) | GM31\_Game.vcxproj.filters |
+
+## Input, UI and feedback
+
+| Technique | Where |
+| --- | --- |
+| Input polling with edge detection (held / pressed this frame) | Input |
+| Screen-to-world ray casting (unprojection + ray–plane intersection) | MouseAim::Update |
+| Input-mode detection with idle timeout (mouse aim vs aim assist) | MouseAim::Active |
+| UI input capture / event consumption (ImGui WantCaptureMouse) | Input, DebugUI::WantsMouse |
+| Immediate-mode GUI (Dear ImGui) for HUD, menus, prompts, F1 panel | Hud, Crafting, Cards, Prompts, DebugUI |
+| World-to-screen projection (clip space to viewport) for labels and markers | Hud, Juice, Elements, MouseAim |
+| Screen-space overlay rendering (polylines, quads, rings) | Elements, MouseAim |
+| Cooldown indicator (linear fill button) | WeaponSkills::DrawButton |
+| Hit-stop / hit-pause (frame freeze on impact) | Juice, GameState.h |
+| Camera shake (damped cosine oscillation, 10% decay per update) | Juice |
+| Floating damage numbers (crit, element, weakness colours) | Juice::Number, MonsterHit |
+| Pooled particle system (physics debris cubes that cast shadows) | Juice::Debris |
+| Procedural animation (squash and stretch, bobbing, wobble) | Monsters, Pickups, TileMap |
+| Hit flash and wind-up flicker | Monsters::Draw |
+| Expanding ring decals (scaled, fading floor quads) | Projectiles::AddRing |
+| Full-screen fade transition (alpha-blended quad) | Fade |

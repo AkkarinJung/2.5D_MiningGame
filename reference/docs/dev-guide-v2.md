@@ -4,7 +4,7 @@ Nov 25, 2026 · @Akkarin
 
 ## Status
 
-The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. This guide replaces the original starter guide as the description of the game as built.
+The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is built through C8 (bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor), plus smooth high-frame-rate drawing, resolution and window modes, and mouse aim. Next is C9, the options menu. This guide replaces the original starter guide as the description of the game as built.
 
 What changed from the original starter guide:
 
@@ -18,7 +18,7 @@ What changed from the original starter guide:
 | Save | nlohmann/json | Small hand-written JSON reader/writer, safe .tmp writes |
 | Map size, darkness | 48x34, LOS darkness | 48x34; real point lights, lamp radius 3, near-black ambient, fog of war |
 | Shadows | Moon shadow map only | Lamp cube shadows (main); moon shadows kept but off by default |
-| Extras not in the guide | none | Bright Lamp card added; fog of war; game juice done |
+| Extras not in the guide | none | Fog of war, game juice, and the Crafting Update (crafting, weapons, elements, town floor) |
 
 ## Milestones
 
@@ -28,27 +28,36 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 
 ## How it's built
 
-**Toolchain:** Visual Studio 2026 (platform toolset v145), C++14, Direct3D 11, DirectXTex, Assimp, Dear ImGui 1.92.7. The game runs on the GM31 template: a static `Manager` owns the current `Scene`, a scene holds `GameObject`s in draw layers, and `Renderer` is a static wrapper around the device and context. Updates run at a fixed 60 Hz.
+**Toolchain:** Visual Studio 2026 (platform toolset v145), C++14, Direct3D 11, DirectXTex, Assimp, Dear ImGui 1.92.7. The game runs on the GM31 template: a static `Manager` owns the current `Scene`, a scene holds `GameObject`s in draw layers, and `Renderer` is a static wrapper around the device and context. Game logic updates at a fixed 60 Hz; drawing runs as often as the frame limit allows and blends positions and animation between the last two updates (FrameRate.h, Blend.h). The game draws at the window's size: windowed at a chosen resolution, or borderless fullscreen (Screen.h). In Visual Studio the files are grouped into folders (System, Scenes, Game, UI, Data, Shaders, Libraries) by the .vcxproj.filters file only; on disk they stay in one folder.
 
 **Modules (one .h/.cpp pair each):**
 
 | Module | Job |
 | --- | --- |
-| TileMap | Floor generation, ore, mining, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
-| Player | Movement, class stats, skills, cards, lamp, damage, the 3D model |
-| Monsters / MonsterData.h | Monster types, AI, billboard drawing, HP bars |
-| Projectiles | Bolts, waves, bombs, rings |
-| Cards / CardData.h | The 24 level-up cards, deals and the pick screen |
-| ClassData.h | The four classes and their skills |
-| Prompts | Stairs, restart and death prompts |
-| HUD | ImGui HUD, class select, card pick |
-| Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog |
-| ShadowMap | Lamp cube shadows (6 faces) and the optional moon shadow map |
-| Juice | Hit-stop, screen shake, damage numbers, debris, dust, level-up burst |
-| SaveData | records.json and settings.json in %LOCALAPPDATA%\\Deepvein |
+| TileMap | Floor generation (town floor 0, dungeon floors), ore and pickaxe gate, mining, torches, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
+| Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp, damage, Earth vein breaks, the 3D model |
+| Monsters / MonsterData.h | Six monster types, AI, element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, HP bars |
+| Projectiles | Bolts (speed, pierce and burst from the weapon), slash waves, bombs, soft blasts, rings |
+| Cards / CardData.h | The 22 level-up cards, deals from kills and the pick screen |
+| ClassData.h | The four classes: HP, speed, base attack, class skill, trait |
+| WeaponData.h / WeaponSkills | 15 weapons with class locks; the Z weapon skills, shared cooldown and skill button |
+| Elements / ElementData.h | Element numbers, weakness multipliers, chain-lightning lines, weakness markers |
+| Inventory / Pickups / MaterialData.h | The bag (stacks, fixed slots) and floor loot (pool of 128 billboards) |
+| Crafting / CraftData.h | The craft menu (C): gear tiers, weapons, items, upgrades |
+| OreData.h | Ore grades, drops and colours |
+| Prompts | Stairs, gate, restart and death prompts |
+| HUD | ImGui HUD (stats, weapon, bag strip, level, skill bar, key help), class select, card pick |
+| Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
+| ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
+| Juice | Hit-stop, screen shake, damage numbers (element colours), debris, dust, level-up burst |
+| SaveData | records.json and settings.json (language, frame rate, screen) in %LOCALAPPDATA%\\Deepvein |
 | Text | `Tr()` lookup into asset\\text\\ja.txt |
 | DebugUI | The F1 tuning panel |
-| GameState.h | Shared flags: paused, hit-stop timer, floor, game over |
+| GameState.h | Shared flags: paused (card pick, prompt, craft menu, hit-stop), run stats |
+| FrameRate / Blend.h | Fixed 60 Hz logic, free-running drawing, frame limit and VSync, blending between updates |
+| Screen | Resolution and window mode; the back buffer follows the window |
+| MouseAim | Cursor on the floor, mouse-aim / auto-aim switch, aim ring |
+| animationModel / MeshSimplify | Model loading, auto scale to a target height, normal fix, animation blending |
 
 **Frame order (Manager::Draw):**
 
@@ -61,28 +70,32 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 7. Scene layers draw with the point-lit shader
 8. `DebugUI::Draw` (HUD and F1 panel)
 
-Update order matters for lighting: `Lighting::BeginFrame` runs at the start of `Manager::Update`, then objects add their lights, and the player sets the lamp and refreshes fog of war.
+Update order matters for lighting: `Lighting::BeginFrame` runs at the start of `Manager::Update`, then objects add their lights, and the player sets the lamp and refreshes fog of war. Manager::Update runs as many fixed 1/60 s steps as real time needs, and each Manager::Draw blends objects between their last two updates. The game UI is built with ImGui during the update, so every drawn frame until the next update shows it.
 
 ## Game systems
 
 The numbers below are the current defaults. Most can be changed live in the F1 panel. If the mechanics change, this section is the one to rewrite.
 
-**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file.
+**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file. Every run and restart starts on floor 0, a safe daylight field (no monsters, lamp off, sun shadows); its gate leads to floor 1.
 
-**Mining.** Hitting a block lowers its HP. A block that is too hard for the current mining power gives a "too hard" hit. Broken blocks give mining XP; mining levels raise mining power and deal a card pick. The Motherlode card adds extra ore weight to the next floors.
+**Mining.** Hitting a block lowers its HP; mining power is (class mining + pickaxe bonus) × the held weapon's mining multiplier (× 1.5 with an Earth weapon). Ore needs a pickaxe of its tier, otherwise the hit does no damage. Broken ore drops its metal and stone as pickups for crafting; there is no mining XP or mining level. The Motherlode card adds extra ore weight to the next floors.
 
 **Classes.** Four classes in ClassData.h, picked at the start of a run (keys 1-4):
 
-| Class | Attack | Skill (K / Shift) | Perk |
+| Class | Starter weapon | Skill (K / Shift / right click) | Perk |
 | --- | --- | --- | --- |
-| Warrior | Wide sword arc | Whirlwind, 4 s | Longer invincibility after a hit |
-| Miner | Pickaxe | Dynamite, 5 s | 4 card choices, 1.5x mining XP |
-| Mage | Magic bolts | Frost Nova, 6 s | Ranged attacks |
-| Rogue | Fast daggers | Shadow Dash, 2.5 s | +15% crit chance |
+| Warrior | Warrior's Sword (wide arc) | Whirlwind, 4 s | Longer invincibility after a hit |
+| Miner | Miner's Mattock (mining × 1.3) | Dynamite, 5 s | +1 ore from every block |
+| Mage | Mage's Staff (bolts) | Frost Nova, 6 s | Ranged attacks |
+| Rogue | Rogue's Daggers (fast) | Shadow Dash, 2.5 s | +15% crit chance |
 
-**Cards.** Level-ups pause the game and deal cards (3, or 4 for the Miner) from the 24 in CardData.h: stats, mining power, skill upgrades, potions, Motherlode, and Bright Lamp (+2 lamp radius). `Player::ApplyCard` turns each card id into its effect.
+**Cards.** Kills give XP; each level-up gives +2 max HP, pauses the game and deals 3 cards from the 22 in CardData.h (tougher monsters deal rarer cards). `Player::ApplyCard` turns each card id into its effect.
 
-**Monsters and potions.** Monster types live in MonsterData.h and draw as 8x8 billboards from one atlas. One or two potions lie on each floor and monsters can drop more. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
+**Weapons and elements.** The held weapon decides attack shape, reach, speed, mining multiplier, element and the Z weapon skill; the class keeps HP, speed, class skill and trait. Each class can craft only its own weapons (15 in WeaponData.h); Equip in the craft menu swaps them. Every hit carries the weapon's element (Fire, Frost, Shock, Venom, Earth): 1.5× on a monster's weak element, 0.4× on its resisted one, plus a status effect. Details: Crafting Update C5–C7.
+
+**Bag and crafting.** Ore and kills drop pickups that are pulled into a 12-slot bag (up to 20 with upgrades). The craft menu (C, pauses the game) makes pickaxe, armor and lamp tiers, weapons, potions, bombs (E), torches (F) and upgrades. Details: Crafting Update C1–C3.
+
+**Monsters and drops.** Six monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2) and draw as 8x8 billboards from one atlas. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
 
 **Run end.** At 0 HP the death prompt shows the run; R opens a restart prompt any time (same class or new class). Best depth and totals go to records.json.
 
@@ -97,7 +110,7 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | Setting | Default | Note |
 | --- | --- | --- |
 | Ambient | 0.025, 0.02, 0.035 | Near black |
-| Lamp radius | 3.0 tiles | Bright Lamp card adds +2 |
+| Lamp radius | 3.0 tiles | Crafted lanterns add +1 to +3 |
 | Lamp intensity | 2.6 | With flicker |
 | Distance fog | 11 to 21 | From the camera |
 | Fog of war | On | View radius = lamp radius + viewExtra (0) |
@@ -124,28 +137,40 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 
 | Key | Action |
 | --- | --- |
-| W A S D | Move |
-| J / Space (hold) | Attack and mine |
-| K / Shift | Class skill |
+| W A S D | Move (the player faces the move direction) |
+| Mouse | Aim: attacks, skills, bombs and dashes go toward the cursor on the floor (gold ring); the player turns to the cursor while an attack plays. After 3 s without mouse use, aiming falls back to auto-aim at the nearest monster |
+| J / Space / left click (hold) | Attack and mine |
+| K / Shift / right click | Class skill |
+| Z / middle click | Weapon skill (or click the skill button at the bottom) |
 | Q | Drink a potion |
+| C | Craft menu (pauses; C or Esc closes) |
+| E | Throw a bomb from the bag |
+| F | Place a torch from the bag |
 | R | Open the restart prompt |
 | 1-4 | Pick a class or card; 1 / 2 at the stairs prompt |
-| Esc | Close a prompt (keep playing) |
+| Esc | Close a prompt or the craft menu (keep playing) |
 | F1 | Debug panel |
-| G | New random floor (old test key, now also in F1) |
 
 The F1 panel is for tuning while playing. Its sections:
 
 - **Player:** class, position, HP, god mode, heal, skill cooldown, +1 potion
-- **Mining:** mining level and power, give 10 XP, level up
-- **Floor:** regenerate, next floor
-- **Monsters:** spawn by type, kill all, freeze AI
+- **Level:** level and XP, give 10 XP, force a level-up pick
+- **Mining:** pickaxe tier, mining power
+- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings
+- **Monsters:** spawn by type, kill all, freeze AI, freeze / burn / poison all
+- **Elements:** every element number, weakness markers
+- **Bag:** add materials, clear, slot count, magnet radius, bag-full test
+- **Crafting:** free crafting, armor and lamp tiers, give one of each item
+- **Weapons:** equip, give all class weapons, ignore class lock, no / reset weapon-skill cooldown
 - **Cards:** add any card, force a level-up pick
 - **Juice:** every effect's switch and strength
 - **Lighting:** ambient, lamp, flicker, fog, fog of war, reveal map, test flash
-- **Shadows:** lamp shadows first; moon in a sub-section (off by default)
+- **Shadows:** lamp shadows first; moon / sun in a sub-section
 - **Save:** status, open save folder, reset records
-- **Render:** language button, frame stats
+- **Screen:** window mode, resolution (saved)
+- **Mouse:** mouse aim on / off, idle time before auto-aim, aim ring
+- **Frame rate:** FPS limit, VSync (saved), measured FPS
+- **Render:** language button, clear colour
 - **Log:** recent game events
 
 ## Open decisions
@@ -169,7 +194,7 @@ Ideas that fit the systems already built:
 | Gold and a shop between floors | Ore, stairs prompt, cards | Medium |
 | Floor objectives (break N blocks, find a key) to open the stairs | Stairs prompt, blocks left count | Small |
 | Light-fearing monsters that flee the lamp or hunt in the dark | Lighting, monster AI | Medium |
-| Placeable torches that leave permanent light | Lighting (16 lights), fog of war | Small |
+| Placeable torches that leave permanent light (done: crafted torches, C3) | Lighting (16 lights), fog of war | Small |
 | Boss floor every 5 floors | Monsters, floor generation | Large |
 
 **3. Keep or replace the 3D player model.** Monsters are billboards but the player is a skinned 3D model. Either keep it and do M9/M10 (models, GPU skinning), or switch the player to a billboard so all characters match the pixel style.
@@ -178,19 +203,19 @@ Ideas that fit the systems already built:
 
 **Next steps, roughly in order:**
 
-1. Pick the theme and write down the mechanic changes (Open decisions above).
-2. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts), using the Art & Sprite Guide.
-3. Real sprites and block textures in place of the SpriteDef placeholders.
-4. Fog-of-war polish: smooth fade at the edge, monster fade in and out, a tint for remembered tiles, clean wall edges.
-5. Minimap built from the fog-of-war data.
-6. M11: audio and bloom.
-7. M9/M10: models and GPU skinning, if the 3D player stays.
+1. C9: the options menu (language, brightness, quality, shadows, camera distance, shake, damage numbers, weakness markers; screen, mouse and frame-rate settings move there from F1; a UI scale).
+2. Pick the theme and decide on the 3D player model (Open decisions above).
+3. Fog-of-war polish: smooth fade at the edge, monster fade in and out, a tint for remembered tiles, clean wall edges; then a minimap.
+4. Real sprites and block textures in place of the SpriteDef placeholders.
+5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
+6. M9/M10: models and GPU skinning, if the 3D player stays.
+7. M11: audio and bloom.
 8. Small juice: block crack stages, card deal animation.
 
 **Known issues:**
 
-- **Release build:** pointLitVS and pointLitPS have no Release shader settings in the project (only shadowAlphaPS does), so Release builds may miss those shaders. Copy the Debug HLSL settings to Release.
 - **CPU skinning:** the player model is skinned on the CPU every frame. Fine for one model, slow for more.
-- **Leftover template parts:** Score, Result and BestFloor from the template aren't used by the game.
-- **G key:** still makes a new random floor in normal play; remove it or limit it to debug builds before release.
+- **UI does not scale:** HUD and menus keep their pixel size, so they look small at 2560x1440 and above (UI scale planned for C9).
+- **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
+- **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
 - **Not built yet:** block crack stages, card deal animation, pixel UI, audio.

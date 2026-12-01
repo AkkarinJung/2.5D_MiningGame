@@ -24,6 +24,7 @@
 #include "Elements.h"
 #include "WeaponSkills.h"
 #include "MouseAim.h"
+#include "Culling.h"
 #include "input.h"
 #include "FrameRate.h"
 #include <shellapi.h>
@@ -783,6 +784,15 @@ void DebugUI::EndFrame()
                 if (ImGui::Button(LanguageButtonLabel()))
                     ToggleLanguage();
                 ImGui::ColorEdit3("Clear colour", Renderer::GetClearColor());
+                // Frustum culling: off draws everything, to compare the numbers and the frame rate
+                Culling::Settings& cs = Culling::GetSettings();
+                ImGui::Checkbox("Frustum culling", &cs.enabled);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(120.0f);
+                ImGui::SliderFloat("Margin", &cs.margin, 0.0f, 2.0f, "%.2f");
+                const Culling::Stats& st = Culling::LastFrame();
+                ImGui::Text("Last frame: %d tested, %d culled (%.0f%%), all passes", st.tested, st.culled,
+                    st.tested > 0 ? 100.0f * st.culled / st.tested : 0.0f);
                 ImGui::Checkbox("ImGui demo window", &g_ShowDemo);
             }
 

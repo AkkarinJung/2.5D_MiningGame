@@ -40,7 +40,8 @@ void  Camera::Update()
     m_Shake *= 0.9f;
 
     // Top-down rig from the 2.5D prototype: about 58 degrees looking down
-    m_Position = m_Target + Vector3(0.0f, 10.2f, -6.4f) + shake;
+    // C9: Options camera distance scales the offset (75..135 %)
+    m_Position = m_Target + Vector3(0.0f, 10.2f, -6.4f) * DistanceScale() + shake;
 
 }
 void  Camera::Draw()
@@ -50,7 +51,7 @@ void  Camera::Draw()
     Renderer::SetProjectionMatrix(m_projection);
 
     // Look slightly ahead of the player so they sit a bit below screen centre
-    Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f);
+    Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f) * DistanceScale();
 
     XMFLOAT3 up = XMFLOAT3(0.0f, 1.0f, 0.0f);
     m_ViewMatrix = XMMatrixLookAtLH(XMLoadFloat3((XMFLOAT3*)&m_Position),

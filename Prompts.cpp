@@ -17,15 +17,20 @@
 #include "DebugUI.h"
 #include "SaveData.h"
 #include "Text.h"
+#include "OptionsMenu.h"
 #include <cmath>
 
 #include "imgui/imgui.h"
 
 namespace
 {
-    // A centred, fixed window for one prompt.
+    bool g_RestartRequested = false;        // C9: Options "Restart run"
+
+    // A centred, fixed window for one prompt (scaled by the Options UI scale).
     bool BeginPrompt(const char* id, float width, float height)
     {
+        width *= UiScale();
+        height *= UiScale();
         ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - width) * 0.5f, (SCREEN_HEIGHT - height) * 0.5f));
         ImGui::SetNextWindowSize(ImVec2(width, height));
         const bool open = ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -60,11 +65,14 @@ namespace
     }
 }
 
+void Prompts::RequestRestart() { g_RestartRequested = true; }
+
 void Prompts::Init()
 {
     m_Layer = 4;
     m_State = State::None;
     PromptOpen() = false;
+    g_RestartRequested = false;
 }
 
 void Prompts::Update()
@@ -104,8 +112,10 @@ void Prompts::Update()
             else
                 m_StairLock = false;
 
-            if (m_State == State::None && !CraftMenuOpen() && Input::GetKeyTrigger('R'))
+            if (m_State == State::None && !CraftMenuOpen() && !OptionsOpen() &&
+                (Input::GetKeyTrigger('R') || g_RestartRequested))
                 m_State = State::Restart;
+            g_RestartRequested = false;
         }
     }
 

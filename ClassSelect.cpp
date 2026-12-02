@@ -12,6 +12,9 @@
 #include "Fade.h"
 #include "Text.h"
 #include "GameObject.h"
+#include "GameState.h"
+#include "OptionsMenu.h"
+#include <algorithm>
 
 #include "imgui/imgui.h"
 
@@ -19,6 +22,7 @@ void ClassSelect::Init()
 {
     m_Chosen = false;
     Manager::AddGameObj<Fade>()->Init(false, nullptr);
+    Manager::AddGameObj<OptionsMenu>();     // C9: Options (Esc) also works here
 }
 
 void ClassSelect::Uninit()
@@ -36,6 +40,9 @@ void ClassSelect::Choose(int index)
 
 void ClassSelect::Update()
 {
+    if (OptionsOpen())
+        return;                             // the options menu is in front: no class cards, no keys
+
     for (int i = 0; i < kClassCount; i++)
         if (Input::GetKeyTrigger((BYTE)('1' + i)))
             Choose(i);
@@ -43,7 +50,8 @@ void ClassSelect::Update()
     // Largest value of each stat, so the bars compare the classes
     const float maxHp = 30.0f, maxAttack = 4.0f, maxMining = 5.0f, maxSpeed = 5.6f;
 
-    const ImVec2 size(1080.0f, 470.0f);
+    const ImVec2 size(std::min(1080.0f * UiScale(), SCREEN_WIDTH - 20.0f),
+                      std::min(470.0f * UiScale(), SCREEN_HEIGHT - 20.0f));   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
     ImGui::SetNextWindowSize(size);
     char windowTitle[96];
@@ -53,8 +61,9 @@ void ClassSelect::Update()
 
     ImGui::PushFont(NULL, 20.0f);
     ImGui::TextWrapped("%s", Tr("Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go."));
-    ImGui::SameLine(size.x - 120.0f);
-    if (ImGui::Button(LanguageButtonLabel(), ImVec2(100.0f, 0.0f)))
+    // Language button (also in Options): shows the language you would switch to
+    ImGui::SameLine(size.x - 120.0f * UiScale());
+    if (ImGui::Button(LanguageButtonLabel(), ImVec2(100.0f * UiScale(), 0.0f)))
         ToggleLanguage();
     ImGui::Spacing();
 

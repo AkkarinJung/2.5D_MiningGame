@@ -15,6 +15,8 @@
 #include "DebugUI.h"
 #include "Text.h"
 #include "OreData.h"
+#include "OptionsMenu.h"
+#include <algorithm>
 #include "WeaponData.h"
 #include "ElementData.h"
 #include <cstdio>
@@ -75,7 +77,7 @@ void Crafting::Update()
     }
 
     // Opens only when nothing else is: no card pick, no prompt, not dead
-    if (Input::GetKeyTrigger('C') && !CardPickOpen() && !PromptOpen() && !player->IsDead())
+    if (Input::GetKeyTrigger('C') && !CardPickOpen() && !PromptOpen() && !OptionsOpen() && !player->IsDead())
     {
         CraftMenuOpen() = true;
         m_MessageTimer = 0.0f;
@@ -149,7 +151,8 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
 
 void Crafting::Draw(Player& player)
 {
-    const ImVec2 size(900.0f, 560.0f);
+    const ImVec2 size(std::min(900.0f * UiScale(), SCREEN_WIDTH - 20.0f),
+                      std::min(560.0f * UiScale(), SCREEN_HEIGHT - 20.0f));   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##craft", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |

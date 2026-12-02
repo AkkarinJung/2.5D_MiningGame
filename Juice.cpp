@@ -161,7 +161,7 @@ void Juice::Shake(float amount)
     Camera* camera = Manager::GetGameObj<Camera>();
     if (camera)
     {
-        const float a = amount * g_Settings.shakeStrength;
+        const float a = amount * g_Settings.shakeStrength * g_Settings.optionShake;   // C9: Options shake
         camera->Shake(Vector3(a, 0.0f, a));
     }
 }
@@ -258,7 +258,8 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
         color = 0xffd166;
     if (executed)
         color = 0xd58cf0;
-    Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0);
+    if (g_Settings.optionMonsterNumbers)        // C9 Options: damage numbers
+        Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0);
     Debris(x, 0.5f, z, 0xd0554f, 4, 0.6f);
     if (crit || executed)
         HitStop(0.05f);

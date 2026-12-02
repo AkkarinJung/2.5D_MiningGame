@@ -8,6 +8,7 @@
 #include "manager.h"
 #include "input.h"
 #include "Cards.h"
+#include "OptionsMenu.h"
 #include "Player.h"
 #include "OreData.h"
 #include "GameState.h"
@@ -147,7 +148,7 @@ void Cards::Update()
 
     // ---- the pick window
     const PendingPick& pick = m_Pending.front();
-    const ImVec2 size(240.0f * m_HandSize + 40.0f, 360.0f);
+    const ImVec2 size((240.0f * m_HandSize + 40.0f) * UiScale(), 360.0f * UiScale());   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("Level up", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |

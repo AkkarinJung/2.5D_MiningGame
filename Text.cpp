@@ -74,6 +74,6 @@ const char* Tr(const char* english)
 
 const char* LanguageButtonLabel()
 {
-    // "日本語" as UTF-8 bytes, so this file does not depend on the source encoding
+    // "Nihongo" (Japanese) as UTF-8 bytes, so this file does not depend on the source encoding
     return g_Language == Language::English ? "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" : "English";
 }

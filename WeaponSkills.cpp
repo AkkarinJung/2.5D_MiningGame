@@ -18,6 +18,7 @@
 #include "Text.h"
 #include "Elements.h"
 #include "WeaponSkills.h"
+#include "OptionsMenu.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -334,7 +335,7 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     const float left = GetTimer();
     const bool ready = left <= 0.0f || g_Settings.noCooldown;
 
-    const ImVec2 size(230.0f, 44.0f);
+    const ImVec2 size(230.0f * UiScale(), 44.0f * UiScale());   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 14.0f));
     ImGui::SetNextWindowSize(size);
     ImGui::SetNextWindowBgAlpha(0.0f);

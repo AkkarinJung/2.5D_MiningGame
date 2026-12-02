@@ -11,7 +11,7 @@
 
 namespace
 {
-    const int kSize = 2048;
+    int g_MoonSize = 2048;                  // moon / sun map size the texture was created with
 
     // Matches cbuffer ShadowBuffer in pointLitPS.hlsl
     struct ShadowBuffer
@@ -52,6 +52,38 @@ namespace
     float g_Lamp[4] = {};                   // x, y, z, radius of this frame's lamp
 
     void Release(IUnknown* p);
+
+    // The moon / sun map (C9: its size follows the render quality option)
+    void CreateMoonMap(int size)
+    {
+        if (g_DSV)     { g_DSV->Release();     g_DSV = nullptr; }
+        if (g_SRV)     { g_SRV->Release();     g_SRV = nullptr; }
+        if (g_Texture) { g_Texture->Release(); g_Texture = nullptr; }
+
+        ID3D11Device* device = Renderer::GetDevice();
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = td.Height = size;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R32_TYPELESS;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+        device->CreateTexture2D(&td, nullptr, &g_Texture);
+        assert(g_Texture);
+
+        D3D11_DEPTH_STENCIL_VIEW_DESC dd{};
+        dd.Format = DXGI_FORMAT_D32_FLOAT;
+        dd.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+        device->CreateDepthStencilView(g_Texture, &dd, &g_DSV);
+
+        D3D11_SHADER_RESOURCE_VIEW_DESC sd{};
+        sd.Format = DXGI_FORMAT_R32_FLOAT;
+        sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        sd.Texture2D.MipLevels = 1;
+        device->CreateShaderResourceView(g_Texture, &sd, &g_SRV);
+        g_MoonSize = size;
+    }
 
     void CreateLampCube(int size)
     {
@@ -112,28 +144,7 @@ namespace ShadowMap
     void Init()
     {
         ID3D11Device* device = Renderer::GetDevice();
-
-        D3D11_TEXTURE2D_DESC td{};
-        td.Width = td.Height = kSize;
-        td.MipLevels = 1;
-        td.ArraySize = 1;
-        td.Format = DXGI_FORMAT_R32_TYPELESS;
-        td.SampleDesc.Count = 1;
-        td.Usage = D3D11_USAGE_DEFAULT;
-        td.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
-        device->CreateTexture2D(&td, nullptr, &g_Texture);
-        assert(g_Texture);
-
-        D3D11_DEPTH_STENCIL_VIEW_DESC dd{};
-        dd.Format = DXGI_FORMAT_D32_FLOAT;
-        dd.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
-        device->CreateDepthStencilView(g_Texture, &dd, &g_DSV);
-
-        D3D11_SHADER_RESOURCE_VIEW_DESC sd{};
-        sd.Format = DXGI_FORMAT_R32_FLOAT;
-        sd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-        sd.Texture2D.MipLevels = 1;
-        device->CreateShaderResourceView(g_Texture, &sd, &g_SRV);
+        CreateMoonMap(g_Settings.moonMapSize);
 
         // Comparison sampler: returns how much of the 2x2 footprint is lit; outside the map = lit
         D3D11_SAMPLER_DESC smp{};
@@ -187,15 +198,17 @@ namespace ShadowMap
             CreateRasterizer();                         // slider changed in the debug panel
 
         if (g_Settings.lampFaceSize != g_LampSize)
-            CreateLampCube(g_Settings.lampFaceSize);    // size changed in the debug panel
+            CreateLampCube(g_Settings.lampFaceSize);    // size changed in the debug panel or Options
 
         // The maps cannot be read and written at once: unbind them from the pixel shader first
         ID3D11ShaderResourceView* none[2] = { nullptr, nullptr };
         ctx->PSSetShaderResources(1, 2, none);          // t1 (moon) and t2 (lamp)
+        if (g_Settings.moonMapSize != g_MoonSize)
+            CreateMoonMap(g_Settings.moonMapSize);      // C9 render quality changed
 
         // This frame's lamp (set by the player during Update)
         g_InLampPass = false;
-        g_LampActive = g_Settings.lampShadows &&
+        g_LampActive = g_Settings.allShadows && g_Settings.lampShadows &&
                        Lighting::GetLamp(g_Lamp[0], g_Lamp[1], g_Lamp[2], g_Lamp[3]);
 
         // Remember the screen's targets, viewport and rasterizer
@@ -208,7 +221,7 @@ namespace ShadowMap
         ctx->OMSetRenderTargets(0, nullptr, g_DSV);
         ctx->ClearDepthStencilView(g_DSV, D3D11_CLEAR_DEPTH, 1.0f, 0);
         D3D11_VIEWPORT vp{};
-        vp.Width = vp.Height = (float)kSize;
+        vp.Width = vp.Height = (float)g_MoonSize;
         vp.MaxDepth = 1.0f;
         ctx->RSSetViewports(1, &vp);
         ctx->RSSetState(g_Raster);
@@ -229,7 +242,7 @@ namespace ShadowMap
 
         // Snap to whole texels: move the box by the sub-texel offset of the world origin
         XMVECTOR origin = XMVector3TransformCoord(XMVectorZero(), view * proj);
-        const float half = kSize * 0.5f;
+        const float half = g_MoonSize * 0.5f;
         const float sx = XMVectorGetX(origin) * half, sy = XMVectorGetY(origin) * half;
         proj = proj * XMMatrixTranslation((roundf(sx) - sx) / half, (roundf(sy) - sy) / half, 0.0f);
 
@@ -243,7 +256,7 @@ namespace ShadowMap
         XMStoreFloat3(&d, dir);
         cb.moonDirIntensity = XMFLOAT4(d.x, d.y, d.z, lightIntensity);
         cb.moonColor = XMFLOAT4(lightColor[0], lightColor[1], lightColor[2], shadowedAmbient);
-        cb.params = XMFLOAT4(1.0f / kSize, g_Settings.bias, g_Settings.pcf ? 1.0f : 0.0f, MoonShadowsActive() ? 1.0f : 0.0f);
+        cb.params = XMFLOAT4(1.0f / g_MoonSize, g_Settings.bias, g_Settings.pcf ? 1.0f : 0.0f, MoonShadowsActive() ? 1.0f : 0.0f);
         cb.lampPosFar = XMFLOAT4(g_Lamp[0], g_Lamp[1], g_Lamp[2], g_Lamp[3]);
         cb.lampParams = XMFLOAT4(g_LampActive ? 1.0f : 0.0f, g_Settings.lampBias, 2.0f / g_LampSize, kLampNear);
         ctx->UpdateSubresource(g_Buffer, 0, nullptr, &cb, 0, 0);
@@ -251,6 +264,8 @@ namespace ShadowMap
 
     bool MoonShadowsActive()
     {
+        if (!g_Settings.allShadows)
+            return false;                               // C9 Options: shadows off
         if (Lighting::IsTown())
             return g_Settings.sunIntensity > 0.0f;      // the sun always casts shadows in the town
         return g_Settings.enabled && g_Settings.moonIntensity > 0.0f;

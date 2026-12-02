@@ -14,6 +14,7 @@
 #include "Crafting.h"
 #include "Elements.h"
 #include "WeaponSkills.h"
+#include "OptionsMenu.h"
 #include "Cards.h"
 #include "Prompts.h"
 #include "Hud.h"
@@ -39,6 +40,7 @@ void Game::Init()
     Manager::AddGameObj<Crafting>();   // C3: the craft menu (C)
     Manager::AddGameObj<WeaponSkills>(); // C7: weapon skill on Z / middle click / the skill button
     Manager::AddGameObj<Prompts>();    // stairs, restart (R) and death screen
+    Manager::AddGameObj<OptionsMenu>(); // C9: Esc options (after Prompts and Crafting: they get Esc first)
 
     Manager::AddGameObj<Hud>();        // HP, floor, pickaxe, level, skill, potions, bag, cards, log
 

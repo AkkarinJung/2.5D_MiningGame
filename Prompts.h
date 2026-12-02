@@ -24,4 +24,7 @@ private:
 public:
     void Init() override;
     void Update() override;
+
+    // C9: the options menu's "Restart run" button opens the restart prompt (next update)
+    static void RequestRestart();
 };

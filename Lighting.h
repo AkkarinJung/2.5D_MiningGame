@@ -20,6 +20,7 @@ namespace Lighting
         bool  fog = true;
         float fogStart = 11.0f;                        // distance from the camera
         float fogEnd = 21.0f;
+        float brightness = 1.0f;                       // C9 Options: final colour multiplier (0.6..1.6)
 
         // Fog of war: unseen tiles are black, seen tiles stay dim, visible tiles are lit
         bool  fogOfWar = true;

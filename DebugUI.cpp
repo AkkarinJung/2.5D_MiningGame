@@ -781,8 +781,7 @@ void DebugUI::EndFrame()
             // ---- Render
             if (ImGui::CollapsingHeader("Render"))
             {
-                if (ImGui::Button(LanguageButtonLabel()))
-                    ToggleLanguage();
+                ImGui::TextDisabled("Language: in the Options menu (Esc)");     // C9: moved there
                 ImGui::ColorEdit3("Clear colour", Renderer::GetClearColor());
                 // Frustum culling: off draws everything, to compare the numbers and the frame rate
                 Culling::Settings& cs = Culling::GetSettings();

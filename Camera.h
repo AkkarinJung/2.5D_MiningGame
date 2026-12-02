@@ -17,6 +17,8 @@ public:
 	void Draw()override;
 
 	XMMATRIX GetViewMatrix() { return m_ViewMatrix; }
+	// C9 Options: camera distance (1 = 100%), multiplies the height and back offset
+	static float& DistanceScale() { static float scale = 1.0f; return scale; }
 	XMMATRIX GetProjectionMatrix() { return m_projection; }   // for damage numbers (screen position)
 
 	Vector3 GetFoward()override

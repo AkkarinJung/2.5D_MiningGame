@@ -6,6 +6,9 @@
 #include "SaveData.h"
 #include "FrameRate.h"
 #include "Screen.h"
+#include "renderer.h"           // OptionsMenu.h includes GameObject.h, which needs it
+#include "OptionsMenu.h"
+#include "MouseAim.h"
 #include <shlobj.h>
 #include <string>
 #include <fstream>
@@ -167,6 +170,24 @@ namespace SaveData
                 }
                 if (ReadInt(text, "screenMode", mode))
                     screen.mode = mode == 1 ? Screen::Mode::Borderless : Screen::Mode::Windowed;
+
+                // C9 player options, under their own "options" key (missing keys keep the defaults)
+                const size_t opt = text.find("\"options\"");
+                if (opt != std::string::npos)
+                {
+                    PlayerOptions& o = Options();
+                    int v = 0;
+                    if (ReadInt(text, "brightness", v, opt))     o.brightness = v;
+                    if (ReadInt(text, "quality", v, opt))        o.quality = v;
+                    if (ReadInt(text, "shadows", v, opt))        o.shadows = v != 0;
+                    if (ReadInt(text, "cameraDistance", v, opt)) o.cameraDistance = v;
+                    if (ReadInt(text, "shake", v, opt))          o.shake = v;
+                    if (ReadInt(text, "damageNumbers", v, opt))  o.damageNumbers = v != 0;
+                    if (ReadInt(text, "weaknessMarkers", v, opt)) o.weaknessMarkers = v != 0;
+                    if (ReadInt(text, "uiScale", v, opt))        o.uiScale = v;
+                    if (ReadInt(text, "mouseAim", v, opt))       MouseAim::GetSettings().enabled = v != 0;
+                }
+                ApplyOptions();                 // clamps bad values and pushes them into the systems
             }
             else
                 KeepBadFile(settingsPath);
@@ -224,6 +245,17 @@ namespace SaveData
         text += ",\n  \"screenWidth\": " + std::to_string(screen.width);
         text += ",\n  \"screenHeight\": " + std::to_string(screen.height);
         text += ",\n  \"screenMode\": " + std::to_string((int)screen.mode);    // 0 windowed, 1 borderless
+        // C9: the options menu's own values, in one object
+        const PlayerOptions& o = Options();
+        text += ",\n  \"options\": { \"brightness\": " + std::to_string(o.brightness) +
+            ", \"quality\": " + std::to_string(o.quality) +
+            ", \"shadows\": " + std::string(o.shadows ? "1" : "0") +
+            ", \"cameraDistance\": " + std::to_string(o.cameraDistance) +
+            ", \"shake\": " + std::to_string(o.shake) +
+            ", \"damageNumbers\": " + std::string(o.damageNumbers ? "1" : "0") +
+            ", \"weaknessMarkers\": " + std::string(o.weaknessMarkers ? "1" : "0") +
+            ", \"uiScale\": " + std::to_string(o.uiScale) +
+            ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") + " }";
         text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");

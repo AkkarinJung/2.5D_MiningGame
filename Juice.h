@@ -27,6 +27,9 @@ public:
         bool  wobble = true;         float wobbleStrength = 1.0f;
         bool  dustRing = true;
         bool  levelUpBurst = true;
+        // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
+        float optionShake = 1.0f;           // 0..1, multiplies shake
+        bool  optionMonsterNumbers = true;  // monster damage numbers on / off
     };
 
     // ---- called from game code (safe to call when there is no Juice object)

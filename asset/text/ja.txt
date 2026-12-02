@@ -296,3 +296,36 @@ Dash and freeze every monster you pass.	突進し、通り抜けた敵をすべ�
 WASD move   Mouse aim   J / Space / Left click attack & mine (hold)	WASD 移動   マウス 照準   J / Space / 左クリック 攻撃・採掘(長押し)
 K / Shift / Right click skill   Z / Middle click weapon skill	K / Shift / 右クリック スキル   Z / ホイールクリック 武器スキル
 Q potion   C craft   E bomb   F torch   R restart   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   F1 デバッグ
+# --- C9: options menu
+Options (Esc)	設定 (Esc)
+Options	設定
+Esc to close	Escで閉じる
+Language	言語
+Display	画面
+Brightness	明るさ
+Windowed	ウィンドウ
+Borderless fullscreen	ボーダーレス全画面
+Window mode	表示モード
+Resolution	解像度
+UI scale	UIの大きさ
+Graphics	グラフィック
+Low	低
+Medium	中
+High	高
+Render quality	描画品質
+Shadows	影
+Unlimited	無制限
+FPS limit	FPS上限
+VSync	垂直同期
+Gameplay	ゲームプレイ
+Camera distance	カメラの距離
+Screen shake	画面の揺れ
+Damage numbers	ダメージ表示
+Weakness markers	弱点マーカー
+Mouse aim	マウス照準
+Controls	操作方法
+Q potion   C craft   E bomb   F torch   R restart   Esc options	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定
+Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定   F1 デバッグ
+Back to game	ゲームに戻る
+Restart run	やり直す
+Reset settings	設定をリセット

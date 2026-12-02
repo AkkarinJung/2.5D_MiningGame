@@ -14,7 +14,7 @@ cbuffer PointLightBuffer : register(b6)
     float4 LightColor[MAX_LIGHTS]; // rgb = colour x intensity
     float4 AmbientCount; // rgb = ambient, w = number of lights
     float4 FogColorStart; // rgb = fog colour, w = fog start distance
-    float4 FogEndEnabled; // x = fog end distance, y = lighting on (1) / off (0)
+    float4 FogEndEnabled; // x = fog end distance, y = lighting on (1) / off (0), z = brightness (C9)
     float4 FogOfWar; // x = on, y = 1 / map width, z = 1 / map height
 }
 
@@ -142,5 +142,6 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
 
     const float d = length(P - CameraPosition.xyz);
     const float fog = saturate((d - FogColorStart.w) / max(FogEndEnabled.x - FogColorStart.w, 0.001f));
-    outDiffuse = float4(lerp(color, FogColorStart.rgb, fog), base.a);
+    const float brightness = FogEndEnabled.z > 0.0f ? FogEndEnabled.z : 1.0f; // Options brightness
+    outDiffuse = float4(lerp(color, FogColorStart.rgb, fog) * brightness, base.a);
 }

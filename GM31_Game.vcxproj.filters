@@ -204,6 +204,9 @@
     <ClCompile Include="Hud.cpp">
       <Filter>UI</Filter>
     </ClCompile>
+    <ClCompile Include="OptionsMenu.cpp">
+      <Filter>UI</Filter>
+    </ClCompile>
     <ClCompile Include="Prompts.cpp">
       <Filter>UI</Filter>
     </ClCompile>
@@ -405,6 +408,9 @@
       <Filter>System\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Hud.h">
+      <Filter>UI</Filter>
+    </ClInclude>
+    <ClInclude Include="OptionsMenu.h">
       <Filter>UI</Filter>
     </ClInclude>
     <ClInclude Include="Prompts.h">

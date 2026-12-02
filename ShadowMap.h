@@ -26,6 +26,8 @@ namespace ShadowMap
         // Lamp shadows (omnidirectional, cube map)
         bool  lampShadows = true;
         int   lampFaceSize = 512;           // 256 / 512 / 1024 per face
+        int   moonMapSize = 2048;           // moon / sun map: 1024 / 2048 (C9 render quality)
+        bool  allShadows = true;            // C9 Options "Shadows": off skips both shadow passes
         float lampBias = 0.03f;             // fraction of the distance (raise if you see acne)
 
         // Floor 0 sun (C8): the same light and map as the moon, with daylight values.

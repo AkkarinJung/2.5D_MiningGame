@@ -9,6 +9,7 @@
 #include "renderer.h"
 #include "manager.h"
 #include "Hud.h"
+#include "OptionsMenu.h"
 #include "Player.h"
 #include "TileMap.h"
 #include "Cards.h"
@@ -59,7 +60,7 @@ void Hud::Update()
     const ClassDef& cls = kClass[(int)player->GetClass()];
 
     // ---- top-left status panel
-    const float panelW = 470.0f;
+    const float panelW = 470.0f * UiScale();                    // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
     ImGui::SetNextWindowSize(ImVec2(panelW, 0.0f));         // 0 height = fit the contents
     ImGui::SetNextWindowBgAlpha(0.6f);
@@ -128,7 +129,7 @@ void Hud::Update()
     }
     ImGui::SameLine();
     {
-        // C5: the held weapon, "Name · Element" in the element colour
+        // C5: the held weapon, "Name - Element" in the element colour
         const WeaponDef& w = player->GetWeaponDef();
         const uint32_t c = kElem[(int)w.elem].color;
         const ImVec4 col(((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f, 1.0f);
@@ -288,7 +289,7 @@ void Hud::Update()
     ImGui::PushFont(NULL, 15.0f);
     ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
     ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-    ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   F1 debug"));
+    ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
     ImGui::PopFont();
     ImGui::End();
 }

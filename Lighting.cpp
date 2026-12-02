@@ -225,7 +225,8 @@ namespace Lighting
         }
         cb.ambientCount = XMFLOAT4(ambient[0], ambient[1], ambient[2], (float)g_Used);
         cb.fogColorStart = XMFLOAT4(clear[0], clear[1], clear[2], g_Settings.fog ? fogStart : 1000.0f);
-        cb.fogEndEnabled = XMFLOAT4(g_Settings.fog ? fogEnd : 2000.0f, g_Settings.enabled ? 1.0f : 0.0f, 0.0f, 0.0f);
+        cb.fogEndEnabled = XMFLOAT4(g_Settings.fog ? fogEnd : 2000.0f, g_Settings.enabled ? 1.0f : 0.0f,
+                                     g_Settings.brightness, 0.0f);   // z = brightness (C9 Options)
         // The town is fully revealed: no fog of war on floor 0
         const bool fogOfWar = g_Settings.fogOfWar && !g_Town && g_FogMapW > 0 && g_FogMapH > 0;
         cb.fogOfWar = XMFLOAT4(fogOfWar ? 1.0f : 0.0f, fogOfWar ? 1.0f / g_FogMapW : 0.0f,

@@ -10,6 +10,8 @@
 //   P2 impact       tiered hit-stop, trauma shake + camera kick, impact sparks, a slash arc
 //                   that sweeps through the swing, hit lights, popping numbers, sounds (Sfx)
 // (Block wobble lives in TileMap, which owns the blocks; its setting is here too.)
+// The textured looks (impact sprites, explosions, mining bursts, sword trail...) belong to the
+// VFX class (VFX.h); Juice calls it from the events below.
 // Game code calls the static functions; one Juice object in the Game scene does the work.
 
 #include "GameObject.h"
@@ -47,8 +49,6 @@ public:
         bool  deathDissolve = true;  float dissolveTime = 0.55f; // monsters burn away in pixel noise
         // P6: debris and motes in one draw call per batch (same look, faster in big fights)
         bool  instancing = true;
-        // VFX textures (asset\VFX): star sparks, layered explosions, textured sword swing
-        bool  vfxTextures = true;
         // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
         float optionShake = 1.0f;           // 0..1, multiplies shake
         bool  optionMonsterNumbers = true;  // monster damage numbers on / off
@@ -93,7 +93,6 @@ public:
     static int MoteCount();             // P5b soft motes + lamp specks
     static int DrawCalls();             // P6: Juice's debris + mote draw calls last frame
     static bool InstancingReady();      // P6: instancedVS.cso loaded
-    static int VfxTexturesLoaded();     // how many of the VFX textures were found
 
     void Init() override;
     void Uninit() override;

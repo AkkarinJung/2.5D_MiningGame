@@ -20,6 +20,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "Juice.h"
+#include "VFX.h"
 #include "Tree.h"
 #include "Box.h"
 #include "Shadow.h"
@@ -802,6 +803,30 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
     }
 }
 
+// Sword VFX: the blade's base and tip in world space, the same chain DrawWeapons uses
+bool Player::GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner, float outer)
+{
+    bool dual = false;
+    const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
+    if (mesh == WeaponMesh::None || !m_AnimationModel || (hand == 1 && !dual))
+        return false;
+    const WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
+    const CharacterDef& ch = CharacterTable()[(int)m_Class];
+    XMMATRIX socket;
+    if (!m_AnimationModel->GetBoneMatrix(hand ? ch.leftHand : ch.rightHand, socket))
+        return false;
+    const float* rot = hand ? wm.left : wm.right;
+    const float* grip = hand ? ch.leftGrip : ch.rightGrip;
+    const XMMATRIX m =
+        XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
+        XMMatrixScaling(wm.length, wm.length, wm.length) *
+        XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
+        XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
+    XMStoreFloat3(&base, XMVector3TransformCoord(XMVectorSet(wm.grip[0], inner, wm.grip[2], 1.0f), m));
+    XMStoreFloat3(&tip, XMVector3TransformCoord(XMVectorSet(wm.grip[0], outer, wm.grip[2], 1.0f), m));
+    return true;
+}
+
 // Shadow pass (M8): the character model, depth only. Uses last frame's animated pose.
 void Player::DrawShadow()
 {
@@ -963,7 +988,10 @@ void Player::OnActionHit()
     {
         // The slash arc shows exactly where the swing reached (whiffs get it too)
         const uint32_t rgb = w.elem == Elem::None ? 0xfff3d6 : kElem[(int)w.elem].color;
-        Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), rgb, m_SlashDir, finisher);
+        // VFX (sword): the crescent flash on the swing plane; it can replace the old slash band
+        VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), m_SlashDir, finisher, w.elem);
+        if (!VFX::ReplacesSlash())
+            Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), rgb, m_SlashDir, finisher);
     }
     // Weight only when something was hit: a whiff gets the whoosh and the arc, nothing else.
     // That contrast is what makes hits feel heavy.

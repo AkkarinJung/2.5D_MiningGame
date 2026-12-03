@@ -15,6 +15,7 @@
 #include "GameState.h"
 #include "Lighting.h"
 #include "Juice.h"
+#include "VFX.h"
 #include "Culling.h"
 #include <cmath>
 #include <algorithm>
@@ -142,6 +143,8 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.r = ((rgb >> 16) & 0xFF) / 255.0f;
     b.g = ((rgb >> 8) & 0xFF) / 255.0f;
     b.b = (rgb & 0xFF) / 255.0f;
+    b.ribbon = VFX::BoltTrail(rgb);                 // a trail in the element's look
+    VFX::RibbonPoint(b.ribbon, b.x, 0.35f, b.z);
     m_Bolts.push_back(b);
 }
 
@@ -215,6 +218,8 @@ void Projectiles::FireWave(float x, float z, float angle, float damage, float mi
     w.damage = damage;
     w.mine = mine;
     w.hitId = monsters ? monsters->NewHitId() : 0;
+    w.ribbon = VFX::WaveTrail();
+    VFX::RibbonPoint(w.ribbon, w.x, 0.25f, w.z);
     m_Waves.push_back(w);
 }
 
@@ -320,8 +325,10 @@ void Projectiles::Update()
                     dead = hit = true;
             }
         }
+        VFX::RibbonPoint(b.ribbon, b.x, 0.35f, b.z);
         if (dead)
         {
+            VFX::RibbonStop(b.ribbon);      // the trail fades out on its own
             const Bolt ended = b;           // copy: EndBolt may add rings, and we remove b
             SwapRemove(m_Bolts, i);
             if (hit)
@@ -354,8 +361,12 @@ void Projectiles::Update()
             if (monsters)
                 monsters->HitOnce(w.x, w.z, 0.2f, w.damage, w.hitId, 3.0f);
         }
+        VFX::RibbonPoint(w.ribbon, w.x, 0.25f, w.z);
         if (dead)
+        {
+            VFX::RibbonStop(w.ribbon);
             SwapRemove(m_Waves, i);
+        }
         else
             i++;
     }
@@ -447,6 +458,7 @@ void Projectiles::Draw()
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
         b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
+        VFX::RibbonHead(b.ribbon, bx, 0.35f, bz);          // the trail reaches the drawn bolt
         Renderer::SetWorldMatrix(XMMatrixScaling(0.4f, 0.4f, 1.0f) * invView *
             XMMatrixTranslation(bx, 0.35f, bz));
         ctx->Draw(4, 0);
@@ -460,6 +472,7 @@ void Projectiles::Draw()
         if (hidden(w.x, w.z, 0.6f))
             continue;
         w.blend.At(w.x, 0.0f, w.z, alpha, bx, by, bz);
+        VFX::RibbonHead(w.ribbon, bx, 0.25f, bz);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.9f, 0.35f, 1.0f) * invView *
             XMMatrixTranslation(bx, 0.25f, bz));
         ctx->Draw(4, 0);

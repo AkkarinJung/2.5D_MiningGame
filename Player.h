@@ -227,6 +227,16 @@ public:
 
     // C5: weapons. Each class starts owning and holding its class weapon; crafted weapons stay
     // owned for the run. Equip in the craft menu picks which one is held.
+    // VFX (sword): what the swing is doing right now, and where the blade is
+    bool IsSwinging() const { return m_Action == Action::Attack; }
+    bool IsMiningSwing() const { return m_Action == Action::Mine; }
+    bool IsFinisherSwing() const { return m_Action == Action::Attack && m_ActionDamageScale > 1.0f; }
+    float GetSlashDir() const { return m_SlashDir; }
+    float GetAttackAngle() const { return m_AttackAngle; }
+    // The held weapon's blade in world space, from the hand bone (last drawn pose): base and
+    // tip at heights inner and outer along the weapon mesh (0 = handle end, 1 = tip; above 1
+    // reaches past the tip). hand 1 = the left-hand dagger (false unless dual).
+    bool GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner = 0.28f, float outer = 1.0f);
     WeaponId GetWeapon() const { return m_Weapon; }
     const WeaponDef& GetWeaponDef() const { return kWeapon[(int)m_Weapon]; }
     bool CanUseWeapon(WeaponId id) const;   // class lock (F1 can ignore it)

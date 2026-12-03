@@ -143,6 +143,111 @@ Floor decals (scorch marks and goo splats) were built and then removed after tes
 
 Not built from the P6 list (left for later): colour grading LUTs, SSAO, dual-quaternion skinning, the 3D character showcase on class select.
 
+## VFX (its own class)
+
+**What:** every textured visual effect lives in one class, `VFX`, with its own F1 section, **VFX**. Juice keeps the game feel and calls VFX from its events:
+- Juice: hit-stop, shake, camera kick, numbers, debris, soft motes, its star sparks and the old slash band.
+- VFX: the looks.
+
+VFX has four parts, all in the one class.
+
+**World effects** (`VFX.cpp`, moved out of Juice, same look as before):
+- Hit impacts (used only when hit sparks are off) and element touches.
+- Explosions, mining grit and rock bursts, monster deaths.
+- Level-up and heal swirls.
+- The old slash band's tip flare and finisher ring.
+
+**Ribbons** (`VFXRibbon.cpp`): general trails drawn by one shader, `vfxRibbonPS`. There is one look per element, each built from one F1 colour:
+- **Steel** (no element): a clean blue sheet with a white edge.
+- **Fire:** licking fbm flames with a hot line.
+- **Frost:** crisp ice facets and twinkling glitter.
+- **Shock:** thin crackling arcs that jump every frame.
+- **Venom:** slow goo with popping bubbles.
+- **Earth:** gritty sand with rock specks.
+
+There are two kinds:
+- **Two-edged** (the sword trail): a hilt edge and a tip edge.
+- **Camera-facing** (bolts, Sword Waves, anything that calls `VFX::RibbonStart`): one centre line with a hot core.
+
+Points are smoothed with Catmull-Rom and fade by age. The pool holds 48 ribbons with generation-checked handles, so a stale handle does nothing.
+
+**Particles and hit sparks** (`VFXParticles.cpp`): one particle pool, shared with the sword aura. Every player hit on a monster, melee or bolt, gets:
+- Spark streaks: a white-hot core that cools into a coloured glow, with gravity and a floor bounce.
+- A star, burst and glow flash.
+- A light flash.
+- All in the element's F1 spark colour.
+
+Then each element adds its own touch:
+- **Fire:** flame burst, embers, smoke.
+- **Frost:** slow drifting sparks, spinning ice shards, cold mist.
+- **Shock:** very fast zigzag sparks with no gravity, lightning arcs.
+- **Venom:** heavy droplets that splat on the floor, a toxic vapour.
+- **Earth:** dim sparks, tumbling rock chips, a dust cloud.
+
+Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spark and impact sprites step aside when the sparks draw a hit.
+
+**Sword** (`VFXSword.cpp`):
+- **Trail:** a two-edged ribbon that follows the real blade. `Player::GetBlade` gives the hand bone plus the weapon mesh. The trail starts above a minimum tip speed and uses the weapon element's look (or a look forced in F1).
+- **Element aura on the blade:**
+  - Fire: flames and embers.
+  - Frost: mist and ice glints.
+  - Shock: arcs and crackle sparks.
+  - Venom: drips and vapour.
+  - Earth: grit and dust.
+  - Steel: a tip twinkle.
+  - Every element except steel also gets a glow along the blade and a point light in its colour.
+- **Crescent:** a flash on the swing plane when a swing lands. It replaces the old flat slash band.
+
+**Clock:** ribbons, particles and the sword run on a VFX clock. It holds still in menus, and in hit-stop unless F1 says otherwise. World sprites keep playing through hit-stop, as before.
+
+**How it draws:**
+- One dynamic vertex buffer.
+- One draw call per texture: see-through first (smoke, dirt, rock chips), then additive.
+- Ribbons and crescents add one draw each.
+
+**Why:**
+- Effects were spread through Juice. In one class they share textures, one renderer, the ribbon shader and one F1 page.
+- The ribbon shader works for anything that moves, not just the sword.
+- Element looks make each weapon read differently at a glance.
+
+**Where:**
+- `VFX.h`: the class and its API.
+- `VFX.cpp`: textures, clock, renderer, world effects, F1 page.
+- `VFXRibbon.cpp`, `VFXParticles.cpp`, `VFXSword.cpp`: the parts above.
+- `VFXInternal.h`: shared between the VFX .cpp files only.
+- `Projectiles`: each bolt and wave holds a ribbon handle (start, point each update, head each draw, stop).
+- `Juice::MonsterHit`: calls `VFX::Hit`.
+- `Player::OnActionHit`: calls `VFX::Swing`.
+
+**F1 > VFX:**
+- Master switch, textures, freeze in hit-stop, intensity.
+- **World effects:** a toggle per family, and test buttons.
+- **Trails (ribbons):**
+  - Brightness and scroll speed.
+  - A colour per element, each with a Preview button that fires a fake bolt.
+  - Bolt and Sword Wave trails: on/off, width and life.
+- **Hit sparks:**
+  - Melee and bolt toggles, element extras, smoke/mist, light.
+  - Amount, glow (HDR), gravity, bounce, flash size.
+  - Crit tint and its colour.
+  - A spark colour per element, with test and crit-test buttons.
+  - Replace old hit spark.
+- **Sword:**
+  - Look: weapon element or forced.
+  - Trail life, start/end along the blade, minimum tip speed, mining trail, replace old slash band.
+  - Aura and its amount, aura between swings, blade glow.
+  - Crescent size.
+  - A test swing per element.
+
+| File | What |
+|---|---|
+| VFX.h / VFX.cpp | VFX class: textures, clock, quad renderer, world effects, F1 page |
+| VFXRibbon.cpp | Ribbons (trails) for the sword, bolts, waves and anything else |
+| VFXParticles.cpp | Particle pool and the element hit sparks |
+| VFXSword.cpp | Sword: blade trail, element aura, crescent |
+| VFXInternal.h | Shared by the VFX .cpp files only |
+| shader\\vfxRibbonPS | Ribbon shader: steel, fire, frost, shock, venom and earth looks |
+
 ## Fixes along the way
 
 | Fix | Cause | Where |

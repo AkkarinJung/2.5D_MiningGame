@@ -60,6 +60,18 @@
     <ClCompile Include="Juice.cpp">
       <Filter>Game\Combat</Filter>
     </ClCompile>
+    <ClCompile Include="VFX.cpp">
+      <Filter>Game\Combat</Filter>
+    </ClCompile>
+    <ClCompile Include="VFXParticles.cpp">
+      <Filter>Game\Combat</Filter>
+    </ClCompile>
+    <ClCompile Include="VFXRibbon.cpp">
+      <Filter>Game\Combat</Filter>
+    </ClCompile>
+    <ClCompile Include="VFXSword.cpp">
+      <Filter>Game\Combat</Filter>
+    </ClCompile>
     <ClCompile Include="Projectiles.cpp">
       <Filter>Game\Combat</Filter>
     </ClCompile>
@@ -258,6 +270,12 @@
       <Filter>Game\Combat</Filter>
     </ClInclude>
     <ClInclude Include="Juice.h">
+      <Filter>Game\Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="VFX.h">
+      <Filter>Game\Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="VFXInternal.h">
       <Filter>Game\Combat</Filter>
     </ClInclude>
     <ClInclude Include="Projectiles.h">
@@ -497,6 +515,9 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\fxaaPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\vfxRibbonPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\characterDitherPS.hlsl">

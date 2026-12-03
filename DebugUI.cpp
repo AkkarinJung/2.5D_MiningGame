@@ -19,6 +19,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "Juice.h"
+#include "VFX.h"
 #include "Sfx.h"
 #include "CharacterData.h"
 #include "PostFX.h"
@@ -643,15 +644,7 @@ void DebugUI::EndFrame()
                 row("Lamp dust specks", &js.lampDust, &js.lampDustAmount, 1.75f);
                 row("Lamp sway", &js.lampSway, &js.lampSwayStrength, 2.0f);
                 row("Death dissolve", &js.deathDissolve, &js.dissolveTime, 1.5f);
-                row("VFX textures (hits, swing, explosions...)", &js.vfxTextures, nullptr, 0.0f);
-                ImGui::SameLine();
-                ImGui::TextDisabled("%d/29 loaded", Juice::VfxTexturesLoaded());
-                if (Player* p = Manager::GetGameObj<Player>())
-                {
-                    const Vector3 pos = p->GetPosition();
-                    if (ImGui::Button("Test: explosion effects"))
-                        Juice::Explosion(pos.x + 1.5f, pos.z);         // looks only: no damage
-                }
+                ImGui::TextDisabled("Textured effects (hits, explosions, sword...): F1 > VFX");
                 ImGui::Text("Particles: %d / 320   Motes: %d", Juice::ParticleCount(), Juice::MoteCount());
                 ImGui::SeparatorText("Performance (P6)");
                 row("Instancing (one draw per batch)", &js.instancing, nullptr, 0.0f);
@@ -659,6 +652,10 @@ void DebugUI::EndFrame()
                     ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f), "instancedVS.cso missing: rebuild");
                 ImGui::Text("Debris + mote draw calls: %d", Juice::DrawCalls());
             }
+
+            // ---- VFX (its own class: VFX.h, sword part in VFXSword.cpp)
+            if (ImGui::CollapsingHeader("VFX"))
+                VFX::DrawDebugUI();
 
             // ---- Post-processing (P5)
             if (ImGui::CollapsingHeader("Post FX"))

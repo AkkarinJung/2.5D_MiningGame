@@ -9,6 +9,7 @@
 #include "VFXInternal.h"
 #include "manager.h"
 #include "Player.h"
+#include "TileMap.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -171,11 +172,26 @@ namespace
 
     void BuildRibbon(const Ribbon& r, float now, const View& view)
     {
+        // Fog of war: facing ribbons (bolt and wave trails) are unlit like their projectiles,
+        // so the parts over unseen tiles are left out, the same way Projectiles hides the bolt.
+        const TileMap* map = r.facing ? Manager::GetGameObj<TileMap>() : nullptr;
+        auto hidden = [map](const XMFLOAT3& q)
+            {
+                return map && !map->IsVisible((int)floorf(q.x), (int)floorf(q.z));
+            };
+
         int n = 0;
         int strip = r.count > 0 ? r.At(0).strip : 0;
         for (int i = 0; i < r.count; i++)
         {
             const Pt& p = r.At(i);
+            if (hidden(p.a))
+            {
+                EmitStrip(r, n, now, view);
+                n = 0;
+                strip = -1;             // the next seen point starts a new strip
+                continue;
+            }
             if (p.strip != strip)
             {
                 EmitStrip(r, n, now, view);
@@ -185,7 +201,8 @@ namespace
             g_In[n++] = { p.a, p.b, p.time };
         }
         // a facing ribbon reaches up to where its owner is drawn this frame
-        if (r.facing && r.hasHead && r.owned && r.count > 0 && strip == r.strip && n < kPoints + 2)
+        if (r.facing && r.hasHead && r.owned && r.count > 0 && strip == r.strip && n < kPoints + 2 &&
+            !hidden(r.headPos))
             g_In[n++] = { r.headPos, r.headPos, now };
         EmitStrip(r, n, now, view);
     }

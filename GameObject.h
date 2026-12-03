@@ -24,7 +24,9 @@ protected:
 	std::list<Component*> m_Components;
 	GameObject* m_Parent = nullptr;
 public:
-	const int GetLayer() const { return m_Layer; }
+	virtual ~GameObject() {}	// objects are deleted through GameObject* (Manager, Destory)
+
+	int GetLayer() const { return m_Layer; }
 
 	float GetCameraZ() const { return m_CameraZ; }
 	void CalcCameraZ(Vector3 CamPos, Vector3 CamForward)

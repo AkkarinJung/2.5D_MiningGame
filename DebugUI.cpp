@@ -717,7 +717,6 @@ void DebugUI::EndFrame()
                 if (cs.silhouetteStyle == 1)
                     ImGui::SliderFloat("Flat opacity", &cs.silhouetteAlpha, 0.0f, 1.0f, "%.2f");
 
-                Player* player = Manager::GetGameObj<Player>();
                 if (player)
                 {
                     // Live tuning of the held weapon; copy the numbers into CharacterData.h when happy

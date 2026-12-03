@@ -83,10 +83,10 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 | Fog-of-war polish: edge fade, monster fade in/out, remembered-tile tint, clean wall edges | Next step | After C8 | Floor 0 is fully revealed, so polish only affects floor 1+. Pickups and torches must follow the same hide rules as monsters. |
 | Minimap from fog-of-war data | Next step | After C8 | Add pickups (dots by material colour), torches and the gate/stairs; hide on floor 0 or show the whole field. |
 | 1. Theme (deep mine / fungal / frozen / lava, or layered by depth) | Open decision | **Decide before real sprites** | The element system fits layering well: e.g. frozen floors spawn more Ember Slimes (weak to frost) and lava floors more Frost Bats. |
-| 3. Keep or replace the 3D player model | Open decision | Decide before M9/M10 | With 15 weapons the 3D model would need 15 weapon models and attack animations; a billboard player only needs weapon sprites. |
+| 3. Keep or replace the 3D player model (decided Dec 3, 2026: keep) | Open decision | Decide before M9/M10 | With 15 weapons the 3D model would need 15 weapon models and attack animations; a billboard player only needs weapon sprites. |
 | Real sprites and block textures (replace SpriteDef placeholders) | Next step | After the theme decision and C6 | New art from this update: 11 material icons, 15 weapon icons, Ember Slime, Frost Bat, element status effects, grass, hedge, tree, gate. |
 | Pixel-art UI (replace ImGui stand-ins) | Next step | **After C9** | Wait until every new screen exists: bag strip, craft menu, weapon-skill button, Level/Pick/Weapon stats, options menu, plus v2's HUD, cards and prompts. |
-| M9/M10: models and GPU skinning | Milestone | Only if the 3D player stays | Untouched by this update. CPU skinning stays as it is until then. |
+| M9/M10: models and GPU skinning | Milestone | GPU skinning done; the 3D player stays | Untouched by this update. CPU skinning stays as it is until then. |
 | M11: audio and bloom | Milestone | Last | New sounds: pickup, bag full, craft, equip, each element hit, freeze, shatter, chain lightning, each weapon skill, gate. Bloom suits torches, fire and lightning. |
 | v2 mechanic ideas not chosen: lamp fuel, gold and shop, floor objectives, light-fearing monsters, boss floor every 5 | Backlog | Later | Placeable torches is now done (C3). A shop would sit on floor 0; lamp fuel would be a craftable item. |
 
@@ -98,9 +98,9 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 4. **C5–C7:** weapons, elements, weapon skills.
 5. **C8:** floor 0; then fog-of-war polish and the minimap.
 6. **C9:** options menu.
-7. **Decide** the theme and the 3D player question.
+7. **Decide** the theme (the 3D player is decided: keep it).
 8. Real sprites and textures, then the pixel-art UI.
-9. M9/M10 only if the 3D player stays; M11 audio and bloom last.
+9. M9/M10: GPU skinning is done; next low-poly class models and weapon meshes on the hand bone. M11 audio and bloom last.
 
 ## C0–C2: Materials, drops and the bag
 

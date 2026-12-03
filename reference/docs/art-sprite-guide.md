@@ -18,7 +18,7 @@ Recommendation: **pixel-art billboards for everything that moves or is picked up
 
 | Object | Sprite type | Size (px) | Frames | Why |
 | --- | --- | --- | --- | --- |
-| Player classes (4) | Billboard pixel sprite | 16x16 | idle 2, walk 4, attack 3, hurt 1 | Readable at the 58-degree camera; replaces the 3D model and its slow CPU skinning |
+| Player classes (4) | 3D skinned model (GPU skinning), low-poly / flat-shaded | about 1 tile tall, roughly 1–3k triangles | idle, run, attack (Mixamo); per-weapon attacks later | Decided Dec 3, 2026: kept as a 3D model (GPU skinning, animation blending, LOD already built); a low-poly, flat-shaded style keeps it close to the pixel world |
 | Monsters (slime, bat, goblin, brute) | Billboard pixel sprite | 16x16 (brute 24x24) | move 2-4, wind-up 2 (brute) | Same pipeline as the player; flat sprites cast silhouette shadows already |
 | Items (potion, bomb) | Billboard pixel sprite | 8x8 or 16x16 | 1-2 (bob in code) | Small and glowing, found in the dark |
 | Projectiles (bolt, sword wave) | Billboard sprite, drawn unlit | 8x8 / 16x8 | 2-3 | Bright, should glow over darkness |
@@ -28,9 +28,9 @@ Recommendation: **pixel-art billboards for everything that moves or is picked up
 | Effects (rings, debris, flashes) | Procedural in code | n/a | n/a | Already done in Juice / Projectiles |
 | HUD, cards, menus | 2D pixel UI + bitmap font | 16x16 icons, 9-slice panels | 1 | Replaces the ImGui stand-ins |
 
-**Not recommended:** full 3D models for characters (slow CPU skinning today, a different look from the world), or hand-painted high-resolution sprites (do not match the 16x16 world textures and are expensive to animate).
+**Not recommended:** hand-painted high-resolution sprites (do not match the 16x16 world textures and are expensive to animate), or high-poly realistic player models (they clash with the pixel-art world).
 
-Open question: keep the current 3D player model as a temporary stand-in until the 16x16 class sprites exist, or switch now to the placeholder 8x8 sprites already in code?
+**Decided (Dec 3, 2026): the player stays a 3D model.** Monsters, items and effects stay pixel-art billboards. For the player: a low-poly, flat-shaded character (or a texture per class on one model), and one low-poly weapon mesh per weapon (15) attached to the right-hand bone, so held weapons match the craft menu.
 
 ## Technical sprite spec
 
@@ -53,10 +53,10 @@ Everything the current game draws, and what art each needs. Placeholder = the 8x
 
 | Asset | Size (px) | Frames | Today |
 | --- | --- | --- | --- |
-| Warrior | 16x16 | idle 2, walk 4, attack 3, hurt 1 | 3D model (all classes) |
-| Miner | 16x16 | idle 2, walk 4, attack 3, hurt 1 | 3D model |
-| Mage | 16x16 | idle 2, walk 4, cast 3, hurt 1 | 3D model |
-| Rogue | 16x16 | idle 2, walk 4, attack 3, dash 2, hurt 1 | 3D model |
+| Warrior | low-poly 3D | idle, run, attack, hurt (Mixamo) | 3D model (all classes) |
+| Miner | low-poly 3D | idle, run, attack, hurt (Mixamo) | 3D model |
+| Mage | low-poly 3D | idle, run, cast, hurt (Mixamo) | 3D model |
+| Rogue | low-poly 3D | idle, run, attack, dash, hurt (Mixamo) | 3D model |
 | Cave Slime | 16x16 | hop 4 | 8x8 placeholder |
 | Gloom Bat | 16x16 | flap 3 | 8x8 placeholder |
 | Goblin | 16x16 | run 4 | 8x8 placeholder |

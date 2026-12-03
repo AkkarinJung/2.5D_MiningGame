@@ -24,7 +24,7 @@ What changed from the original starter guide:
 
 &#91;embedded content: Deepvein roadmap · 4 phases, 1 gate\]
 
-Art and UI work waits on the theme and mechanics decision, so nothing gets drawn twice. M9-M10 only matter if the 3D player model stays.
+Art and UI work waits on the theme and mechanics decision, so nothing gets drawn twice. The 3D player model stays (decided Dec 3, 2026), and its GPU skinning is done.
 
 ## How it's built
 
@@ -197,18 +197,18 @@ Ideas that fit the systems already built:
 | Placeable torches that leave permanent light (done: crafted torches, C3) | Lighting (16 lights), fog of war | Small |
 | Boss floor every 5 floors | Monsters, floor generation | Large |
 
-**3. Keep or replace the 3D player model.** Monsters are billboards but the player is a skinned 3D model. Either keep it and do M9/M10 (models, GPU skinning), or switch the player to a billboard so all characters match the pixel style.
+**3. Keep or replace the 3D player model: decided Dec 3, 2026, keep it.** The player stays a GPU-skinned 3D model; monsters and items stay pixel-art billboards. To sit better with the pixel world, the player should be low-poly and flat-shaded, with one low-poly weapon mesh per weapon attached to the right-hand bone.
 
 ## Next steps and known issues
 
 **Next steps, roughly in order:**
 
 1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, weakness markers, UI scale, screen, frame rate and mouse aim.
-2. Pick the theme and decide on the 3D player model (Open decisions above).
+2. Pick the theme (Open decisions above; the 3D player is decided: keep it).
 3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). No minimap (decided against).
 4. Real sprites and block textures in place of the SpriteDef placeholders.
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
-6. M9/M10: GPU skinning is done; new player models remain, if the 3D player stays.
+6. M9/M10: GPU skinning is done; next a low-poly model (or texture) per class and weapon meshes attached to the hand bone.
 7. M11: audio and bloom.
 8. Small juice: block crack stages, card deal animation.
 

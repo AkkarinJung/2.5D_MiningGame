@@ -54,9 +54,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Explosion.cpp">
-      <Filter>Game\Combat</Filter>
-    </ClCompile>
     <ClCompile Include="Juice.cpp">
       <Filter>Game\Combat</Filter>
     </ClCompile>
@@ -102,16 +99,7 @@
     <ClCompile Include="Player.cpp">
       <Filter>Game\Player</Filter>
     </ClCompile>
-    <ClCompile Include="Box.cpp">
-      <Filter>Game\World</Filter>
-    </ClCompile>
-    <ClCompile Include="field.cpp">
-      <Filter>Game\World</Filter>
-    </ClCompile>
     <ClCompile Include="TileMap.cpp">
-      <Filter>Game\World</Filter>
-    </ClCompile>
-    <ClCompile Include="Tree.cpp">
       <Filter>Game\World</Filter>
     </ClCompile>
     <ClCompile Include="imgui\imgui.cpp">
@@ -154,9 +142,6 @@
       <Filter>System\Core</Filter>
     </ClCompile>
     <ClCompile Include="PostFX.cpp">
-      <Filter>System\Core</Filter>
-    </ClCompile>
-    <ClCompile Include="Collision.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
     <ClCompile Include="FrameRate.cpp">
@@ -208,9 +193,6 @@
       <Filter>System\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="modelRenderer.cpp">
-      <Filter>System\Rendering</Filter>
-    </ClCompile>
-    <ClCompile Include="Particle.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Polygon2D.cpp">
@@ -266,9 +248,6 @@
     <ClInclude Include="CharacterData.h">
       <Filter>Data</Filter>
     </ClInclude>
-    <ClInclude Include="Explosion.h">
-      <Filter>Game\Combat</Filter>
-    </ClInclude>
     <ClInclude Include="Juice.h">
       <Filter>Game\Combat</Filter>
     </ClInclude>
@@ -277,6 +256,9 @@
     </ClInclude>
     <ClInclude Include="VFXInternal.h">
       <Filter>Game\Combat</Filter>
+    </ClInclude>
+    <ClInclude Include="Util.h">
+      <Filter>System\Core</Filter>
     </ClInclude>
     <ClInclude Include="Projectiles.h">
       <Filter>Game\Combat</Filter>
@@ -308,16 +290,7 @@
     <ClInclude Include="Player.h">
       <Filter>Game\Player</Filter>
     </ClInclude>
-    <ClInclude Include="Box.h">
-      <Filter>Game\World</Filter>
-    </ClInclude>
-    <ClInclude Include="field.h">
-      <Filter>Game\World</Filter>
-    </ClInclude>
     <ClInclude Include="TileMap.h">
-      <Filter>Game\World</Filter>
-    </ClInclude>
-    <ClInclude Include="Tree.h">
       <Filter>Game\World</Filter>
     </ClInclude>
     <ClInclude Include="DirectXTex\DirectXTex.h">
@@ -369,9 +342,6 @@
       <Filter>System\Core</Filter>
     </ClInclude>
     <ClInclude Include="Blend.h">
-      <Filter>System\Core</Filter>
-    </ClInclude>
-    <ClInclude Include="Collision.h">
       <Filter>System\Core</Filter>
     </ClInclude>
     <ClInclude Include="component.h">
@@ -437,9 +407,6 @@
     <ClInclude Include="modelRenderer.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
-    <ClInclude Include="Particle.h">
-      <Filter>System\Rendering</Filter>
-    </ClInclude>
     <ClInclude Include="Polygon2D.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
@@ -470,12 +437,6 @@
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\common.hlsl">
-      <Filter>Shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\litTexturePS.hlsl">
-      <Filter>Shaders</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\litTextureVS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\pointLitPS.hlsl">

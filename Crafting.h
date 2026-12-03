@@ -27,7 +27,7 @@ private:
     bool CanAfford(const Player& player, const Cost& cost) const;
     void Pay(Player& player, const Cost& cost);
     void Crafted(Player& player, const char* name);
-    void Draw(Player& player);
+    void DrawMenu(Player& player);         // the window (named so it never hides GameObject::Draw)
 
     // One recipe row: name, description, cost chips, a button. Returns true when pressed.
     // action is the button text when the row is enabled (default "Craft").

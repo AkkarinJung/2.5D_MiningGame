@@ -52,7 +52,5 @@ public:
 	// Push the camera amount tiles along (dirX, dirZ); it springs back in about 0.15 s.
 	void Kick(float dirX, float dirZ, float amount);
 
-	bool CheckView(Vector3 Position, float Size);
-
 };
 

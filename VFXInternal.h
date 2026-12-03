@@ -5,6 +5,7 @@
 #include "main.h"
 #include "renderer.h"
 #include "VFX.h"
+#include "Util.h"            // SafeRelease, Rgb, PackRgb, Lighten
 
 namespace vfx
 {
@@ -20,8 +21,6 @@ namespace vfx
     float DrawClock();                  // g_Clock plus the part of an update drawn ahead
 
     float Rand(float a, float b);
-    void Rgb(uint32_t rgb, float& r, float& g, float& b);
-    uint32_t Pack(float r, float g, float b);       // 0..1 each -> 0xRRGGBB
     float Boost(int tex);               // kBoost for file textures, 1 for the soft dot
     bool On();                          // object alive and F1 master switch on
 
@@ -97,8 +96,10 @@ namespace vfx
     int  PartsCount();
     XMFLOAT3 SparkColor(int look);      // F1 spark colour x glow
     XMFLOAT3 RibbonColor(int look);     // F1 ribbon colour (0..1)
-    // The element hit burst at (x, y, z); out = from the player to the hit, slashDir = swing way
-    void HitBurst(float x, float y, float z, bool crit, int look, float outX, float outZ, float slashDir, float scale);
+    // The element hit burst at (x, y, z); out = from the player to the hit, slashDir = swing way,
+    // scale = spark count, flash = draw the flash sprites and the light
+    void HitBurst(float x, float y, float z, bool crit, int look, float outX, float outZ, float slashDir,
+                  float scale, bool flash);
     void HitDebugUI();
 
     // ---- sword (VFXSword.cpp)

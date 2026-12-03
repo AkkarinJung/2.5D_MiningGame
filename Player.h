@@ -13,19 +13,14 @@
 class Player : public GameObject
 {
 private:
-    Vector3 m_Velocity{ 0.0f, 0.0f, 0.0f }; //???x
+    Vector3 m_Velocity{ 0.0f, 0.0f, 0.0f }; // tiles per second (y: gravity)
 
 
     ID3D11InputLayout* m_VertexLayout;
     ID3D11VertexShader* m_VertexShader;
     ID3D11PixelShader* m_PixelShader;
 
-    bool m_Ground = true;
-    float m_MoveAnimation = 0.0f;
-    class Audio* m_JumpSE;
-
-    GameObject* m_Child;
-    GameObject* m_Shadow;
+    GameObject* m_Shadow;           // blob contact shadow under the feet (Shadow.cpp)
 
     class AnimationModel* m_AnimationModel;
     // Animation: two clips (indices into kPlayerClips in Player.cpp), the one fading out and
@@ -66,6 +61,7 @@ private:
     float m_TurnAngle = 0.0f;       // the yaw the model shows; turns toward m_Facing
     bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
     void DrawWeapons(bool shadow, ID3D11PixelShader* ps = nullptr);  // held weapon on the hand bone (ps: override)
+    bool WeaponMatrix(int hand, XMMATRIX& out);   // weapon mesh -> world for one hand (DrawWeapons, GetBlade)
 
     // P5 character shading: rim light (characterPS), outline, silhouette behind walls
     ID3D11PixelShader*  m_CharacterPS = nullptr;    // pointLitPS + rim light (else m_PixelShader)
@@ -88,7 +84,6 @@ private:
     STATE m_State = STATE_GROUND;
     float m_StateTime = 0.0f;
 
-    bool m_Hit = false;
     bool m_HitStop = false;
 
     // Mining (M3). Fixed Miner values until classes arrive in M5.

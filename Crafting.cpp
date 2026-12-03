@@ -72,7 +72,7 @@ void Crafting::Update()
             CraftMenuOpen() = false;
             return;
         }
-        Draw(*player);
+        DrawMenu(*player);
         return;
     }
 
@@ -149,7 +149,7 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
     return pressed && enabled;
 }
 
-void Crafting::Draw(Player& player)
+void Crafting::DrawMenu(Player& player)
 {
     const ImVec2 size(std::min(900.0f * UiScale(), SCREEN_WIDTH - 20.0f),
                       std::min(560.0f * UiScale(), SCREEN_HEIGHT - 20.0f));   // C9 UI scale

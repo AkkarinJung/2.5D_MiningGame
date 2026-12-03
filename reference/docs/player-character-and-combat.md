@@ -186,6 +186,10 @@ Then each element adds its own touch:
 
 Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spark and impact sprites step aside when the sparks draw a hit.
 
+**Crowds:** an area attack can hit many monsters in the same update. From the third hit in one update each burst shrinks (1/sqrt of the count, down to 30%), and only the first few hits (4 by default) get a flash and a light, so the particle pool does not fill and the screen does not wash out.
+
+**Fog of war:** bolt and wave trails are unlit, like the bolts, so the parts over unseen tiles are left out, the same way Projectiles hides the bolt itself.
+
 **Sword** (`VFXSword.cpp`):
 - **Trail:** a two-edged ribbon that follows the real blade. `Player::GetBlade` gives the hand bone plus the weapon mesh. The trail starts above a minimum tip speed and uses the weapon element's look (or a look forced in F1).
 - **Element aura on the blade:**
@@ -232,6 +236,7 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
   - Crit tint and its colour.
   - A spark colour per element, with test and crit-test buttons.
   - Replace old hit spark.
+  - Smaller bursts in crowds, and how many hits in one update still flash.
 - **Sword:**
   - Look: weapon element or forced.
   - Trail life, start/end along the blade, minimum tip speed, mining trail, replace old slash band.
@@ -256,6 +261,9 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 | Shaders failed to build (fxc X4000 "potentially uninitialized") | Early returns in helper functions; rewritten with one return each | pointLitPS, postCompositePS |
 | Z weapon skill sometimes did nothing | The press was read after the hit-stop pause check, so a press during any short freeze (every hit, kill or hurt) was lost, and the skill button vanished for those frames. Presses are now kept 0.2 s and used as soon as the freeze or cooldown ends; menus still block them | WeaponSkills::Update, GameState.h `MenuOpen()` |
 | Class skill and attack taps lost the same way | Same cause; same fix | Player::Update (`m_SkillBuffer`) |
+| Bolt trails visible in the fog of war | Ribbons are unlit and did not check visibility | VFXRibbon (`BuildRibbon`) |
+| Sword trail and drawn blade could drift apart after tuning | `GetBlade` copied the weapon matrix chain from `DrawWeapons` | Player (`WeaponMatrix`, shared) |
+| Memory leak on every scene change | `GameObject` had no virtual destructor, so derived members were never destroyed | GameObject.h |
 
 ## Frame order now
 

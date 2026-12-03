@@ -329,7 +329,7 @@ namespace vfx
                     const XMFLOAT3 mid = Lerp3(g_BladeBase[hand], g_BladeTip[hand], 0.6f);
                     const XMFLOAT3 c = RibbonColor(g_WeaponLook);
                     const float flicker = 0.85f + 0.15f * sinf(g_Clock * 23.0f) * sinf(g_Clock * 7.3f + hand);
-                    Lighting::AddLight(mid.x, mid.y, mid.z, 2.6f, Pack(c.x, c.y, c.z),
+                    Lighting::AddLight(mid.x, mid.y, mid.z, 2.6f, PackRgb(c.x, c.y, c.z),
                                        (g_Swinging ? 1.5f : 1.0f) * flicker * g_Settings.intensity);
                 }
             }

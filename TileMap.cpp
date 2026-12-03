@@ -14,6 +14,7 @@
 #include "Lighting.h"
 #include "Juice.h"
 #include "Culling.h"
+#include "Util.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -84,12 +85,6 @@ namespace
             use.GetMetadata(), &srv);
         assert(srv);
         return srv;
-    }
-
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
     }
 
     // A small RGBA texture made from pixels in memory (the town's grass and hedge).

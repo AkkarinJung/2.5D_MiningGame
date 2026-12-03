@@ -4,7 +4,7 @@ Nov 25, 2026 · @Akkarin
 
 ## Status
 
-The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. The player character and combat feel work (P1–P6) is done: real attack clips with damage on the impact frame, combat sounds, hit-stop and camera kick, telegraphed monster attacks, the character template with held weapons, HDR post-processing with bloom and FXAA, toon shading with an outline, ambient particles and instancing (see `player-character-and-combat.md`). This guide replaces the original starter guide as the description of the game as built.
+The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. The player character and combat feel work (P1–P6) is done: real attack clips with damage on the impact frame, combat sounds, hit-stop and camera kick, telegraphed monster attacks, the character template with held weapons, HDR post-processing with bloom and FXAA, toon shading with an outline, ambient particles and instancing (see `player-character-and-combat.md`). All textured effects now live in their own VFX class (element trails, hit sparks, sword trail). A code cleanup on Dec 3, 2026 removed the remaining template leftovers (Explosion, Particle, Box, Tree, field, Collision, litTexture shaders) and merged duplicated helpers; `code-reference.md` explains every file and function and why it is built that way. This guide replaces the original starter guide as the description of the game as built.
 
 What changed from the original starter guide:
 
@@ -51,11 +51,13 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
 | Juice | Hit-stop, screen shake and kick, damage numbers (element colours), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
+| VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, ribbon trails for bolts and waves, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
 | Sfx | Combat sounds: pooled one-shots with random pitch |
 | PostFX | HDR scene texture, bloom, tone mapping, grading, vignette, hurt colour split, FXAA |
 | SaveData | records.json and settings.json (language, frame rate, screen) in %LOCALAPPDATA%\\Deepvein |
 | Text | `Tr()` lookup into asset\\text\\ja.txt |
 | DebugUI | The F1 tuning panel |
+| Util.h | Shared helpers: `SafeRelease`, colour conversion (`Rgb`, `PackRgb`, `Lighten`) |
 | GameState.h | Shared flags: paused (card pick, prompt, craft menu, hit-stop), run stats |
 | FrameRate / Blend.h | Fixed 60 Hz logic, free-running drawing, frame limit and VSync, blending between updates |
 | Screen | Resolution and window mode; the back buffer follows the window |
@@ -226,7 +228,7 @@ Ideas that fit the systems already built:
 **Known issues:**
 
 - **CPU skinning:** fixed: the player model is skinned on the GPU (skinnedLitVS, bone palette in b8). F1 → Player can switch back to CPU skinning to compare.
-- **UI does not scale:** HUD and menus keep their pixel size, so they look small at 2560x1440 and above (UI scale planned for C9).
+- **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows.
 - **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
 - **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
 - **Not built yet:** block crack stages, card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO, the 3D character showcase on class select.

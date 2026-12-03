@@ -1,7 +1,7 @@
 #pragma once
 // CraftData.h (C0): recipes for the craft menu (Crafting Update, C3).
 // Gear: pickaxe, armor and lamp, crafted one tier at a time (the menu shows only the next tier).
-// Items go into the bag; upgrades are permanent for the run. Nothing uses this yet.
+// Items go into the bag; upgrades are permanent for the run. Read by Crafting.
 
 #include "MaterialData.h"
 

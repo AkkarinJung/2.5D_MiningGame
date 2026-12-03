@@ -2,7 +2,7 @@
 // WeaponData.h (C0): the 15 weapons and their weapon skills (Crafting Update, C5 + C7).
 // The weapon decides attack shape, reach, speed, mining strength, element and the Z skill.
 // The class still decides HP, speed, class skill and trait. Each class can only craft and
-// hold its own class weapon plus weapons of its two families. C5 uses the weapons; skills come in C7.
+// hold its own class weapon plus weapons of its two families. Player uses the weapons; WeaponSkills runs the skills.
 
 #include "MaterialData.h"
 #include "ElementData.h"

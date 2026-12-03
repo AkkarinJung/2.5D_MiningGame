@@ -43,6 +43,10 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Soft billboard particles (procedural gaussian sprite; additive embers and glow, alpha-blended dust) | Juice |
 | Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced) | instancedVS, Juice |
 | Shader permutations by preprocessor define (one source, several compiled shaders) | pointLitPS, skinnedLitVS |
+| Ribbon trails: point history smoothed with Catmull-Rom splines, two-edged (sword) or camera-facing (bolts), tapered by age | VFXRibbon |
+| Procedural effect shader: value noise and fBm with per-element colour ramps from u (age) and v (across), no textures | vfxRibbonPS |
+| CPU-built quad batching into one dynamic vertex buffer (Map WRITE\_DISCARD), one draw call per texture | VFX::Flush, Juice |
+| Velocity-aligned spark streaks with a cooling colour ramp (white-hot core, coloured glow) | VFXParticles (KSpark) |
 
 ## Lighting and shadows
 
@@ -165,7 +169,10 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Static facade over the D3D11 device and context | renderer |
 | Global game-state flags for pausing (card pick, prompt, craft menu, hit-stop) | GameState.h |
 | Data-driven design: tables in \*Data.h headers | ClassData.h, WeaponData.h, MonsterData.h, CraftData.h and others |
-| Object pools with fixed capacity (pickups, debris, lightning lines) | Pickups, Juice, Elements |
+| Object pools with fixed capacity (pickups, debris, lightning lines, VFX sprites, particles and ribbons) | Pickups, Juice, Elements, VFX |
+| Generational handles (index + generation, so a stale handle is harmless) | VFX ribbons |
+| Effect level of detail under load (smaller bursts and fewer lights when many hits land at once) | VFX::Hit |
+| Virtual destructors on polymorphic bases (objects deleted through base pointers) | GameObject, Scene, Component |
 | Unordered O(1) removal (swap-and-pop) | Monsters, Projectiles, Player, WeaponSkills |
 | Deferred command execution between update and render (resolution change) | Screen::RequestApply |
 | Atomic file writes (write-temp-then-rename; corrupt files kept as .bak) | SaveData |

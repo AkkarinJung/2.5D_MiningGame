@@ -49,7 +49,7 @@ inline bool GamePaused()
 }
 
 // Counts for the current run, shown on the death and restart prompts (Crafting Update C4).
-// Reset when a run starts. Nothing fills them yet.
+// Reset when a run starts (Game::Init); Player counts kills, Crafting counts crafts.
 struct RunStats
 {
     int kills = 0;

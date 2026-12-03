@@ -59,6 +59,7 @@ namespace Lighting
     // every Generate, so per-frame code only asks IsTown().
     void ApplyFloorPreset(int floor);
     bool IsTown();
+    float LampLightAt(float x, float y, float z);  // 0.15..1: lamp light reaching a point (unlit effects)
     void SetFogMap(int width, int height);  // the tile map has a fog texture bound this frame (t3, s2)
     float FocusX();                 // where SetFocus put the player (the shadow box follows it)
     float FocusZ();

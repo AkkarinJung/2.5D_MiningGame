@@ -26,6 +26,7 @@
 #include <cstring>
 
 #include "imgui/imgui.h"
+#include "Util.h"
 
 namespace
 {
@@ -159,21 +160,6 @@ namespace
         return std::uniform_real_distribution<float>(a, b)(g_Rng);
     }
 
-    void Rgb(uint32_t rgb, float& r, float& g, float& b)
-    {
-        r = ((rgb >> 16) & 0xFF) / 255.0f;
-        g = ((rgb >> 8) & 0xFF) / 255.0f;
-        b = (rgb & 0xFF) / 255.0f;
-    }
-
-    uint32_t Lighten(uint32_t rgb)
-    {
-        float r, g, b;
-        Rgb(rgb, r, g, b);
-        auto up = [](float c) { return (uint32_t)(std::min(1.0f, c * 0.5f + 0.5f) * 255.0f); };
-        return (up(r) << 16) | (up(g) << 8) | up(b);
-    }
-
     // Unit cube (-0.5..0.5), all 6 faces, clockwise triangles (front faces)
     void AddFace(std::vector<VERTEX_3D>& out, XMFLOAT3 n, XMFLOAT3 r, XMFLOAT3 u)
     {
@@ -189,12 +175,6 @@ namespace
         const VERTEX_3D br = { P(0.5f, -0.5f), n, white, XMFLOAT2(1, 1) };
         out.push_back(tl); out.push_back(tr); out.push_back(bl);
         out.push_back(tr); out.push_back(br); out.push_back(bl);
-    }
-
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
     }
 
     bool InstancingOn()
@@ -428,16 +408,16 @@ namespace
                     // k: 0 = tail (start of the swing) .. 1 = head
                     const float a = a0 + s.dir * s.arc * pl * k;
                     const float alpha = powf(k, 1.5f) * fade * (ghost ? 0.35f : 1.0f);
-                    const float outer = rl;
-                    float width = (s.big ? 0.55f : 0.42f) * outer * (0.35f + 0.65f * k);  // thin tail
+                    const float edge = rl;      // outer edge of the band
+                    float width = (s.big ? 0.55f : 0.42f) * edge * (0.35f + 0.65f * k);  // thin tail
                     if (textured)
                         width *= 1.3f;                  // the texture fades the inner edge itself
                     const float ca = cosf(a), sa = sinf(a);
                     const XMFLOAT4 color(s.r, s.g, s.b, alpha);
                     // u: from the streak's faded left end to its bright middle, so the head is brightest
                     const float u = 0.1f + 0.4f * k;
-                    o = { XMFLOAT3(s.x + ca * outer, y, s.z + sa * outer), up, color, XMFLOAT2(u, 0.5f) };
-                    in = { XMFLOAT3(s.x + ca * (outer - width), y, s.z + sa * (outer - width)), up,
+                    o = { XMFLOAT3(s.x + ca * edge, y, s.z + sa * edge), up, color, XMFLOAT2(u, 0.5f) };
+                    in = { XMFLOAT3(s.x + ca * (edge - width), y, s.z + sa * (edge - width)), up,
                            XMFLOAT4(s.r, s.g, s.b, alpha * (textured ? 0.8f : 0.25f)), XMFLOAT2(u, 0.98f) };
                 };
             VERTEX_3D o0, i0, o1, i1;
@@ -566,30 +546,10 @@ namespace
         g_SoftTexture = MakeTexture(pixels, size);
     }
 
-    uint32_t ToRgb(float r, float g, float b)
-    {
-        auto c = [](float v) { return (uint32_t)(std::min(1.0f, std::max(0.0f, v)) * 255.0f); };
-        return (c(r) << 16) | (c(g) << 8) | c(b);
-    }
-
     SoftMote& NewMote()
     {
         const int slot = g_MoteCount < kMaxMotes ? g_MoteCount++ : (int)Rand(0.0f, kMaxMotes - 0.01f);
         return g_Motes[slot];
-    }
-
-    // How much lamp light reaches a point: dust and specks are not lit by the shader, so they
-    // dim on the CPU (full brightness in the town's daylight)
-    float LampLightAt(float x, float y, float z)
-    {
-        if (Lighting::IsTown())
-            return 1.0f;
-        float lx, ly, lz, radius;
-        if (!Lighting::GetLamp(lx, ly, lz, radius) || radius <= 0.0f)
-            return 0.15f;
-        const float dx = x - lx, dy = y - ly, dz = z - lz;
-        const float f = std::max(0.0f, 1.0f - sqrtf(dx * dx + dy * dy + dz * dz) / radius);
-        return 0.15f + 0.85f * f * f;
     }
 
     void UpdateSoft(float dt)
@@ -741,7 +701,7 @@ namespace
                 {
                     if (pass != 0)
                         continue;
-                    const float light = LampLightAt(m.x, m.y, m.z);
+                    const float light = Lighting::LampLightAt(m.x, m.y, m.z);
                     const float a = 0.45f * std::min(1.0f, k * 8.0f) * (1.0f - k) * (1.0f - k);
                     draw(m.x, m.y, m.z, m.size, m.r * light, m.g * light, m.b * light, a);
                 }
@@ -1308,7 +1268,7 @@ void Juice::Update()
             const float a = sa.angle - sa.dir * sa.arc * 0.5f + sa.dir * sa.arc * p;
             const float outer = sa.reach * (sa.big ? 1.1f : 1.0f);
             const float hx = sa.x + cosf(a) * outer, hz = sa.z + sinf(a) * outer;
-            const uint32_t tip = ToRgb(sa.r * 0.5f + 0.5f, sa.g * 0.5f + 0.5f, sa.b * 0.5f + 0.5f);
+            const uint32_t tip = PackRgb(sa.r * 0.5f + 0.5f, sa.g * 0.5f + 0.5f, sa.b * 0.5f + 0.5f);
             VFX::SwingTip(hx, hz, tip, sa.big);
         }
         g_Slashes[i].t += dt;

@@ -1,0 +1,336 @@
+# Deepvein: Code Reference
+
+Dec 3, 2026 · @Akkarin
+
+Every file and function in the game, what it does, and why it is done that way rather than another way. Read "The frame" and "Patterns used everywhere" first: most of the "why" answers in the later tables point back to them.
+
+The code is C++14 on the GM31 school template (Visual Studio 2026, Direct3D 11). Library code (imgui\, assimp\, DirectXTex\) is not covered.
+
+## The frame
+
+```
+main.cpp WinMain loop
+ ├─ PeekMessage            window messages (WM_SIZE -> Screen::OnResize)
+ ├─ while accumulator >= 1/60 s:
+ │     Manager::Update()   one fixed game step
+ │       Input::Update, DebugUI::BeginFrame, Lighting::BeginFrame
+ │       every object: SavePrevious()        (for smooth drawing)
+ │       scene->Update(), every object: Update()
+ │       remove destroyed objects, change scene if one is queued
+ │       DebugUI::EndFrame                   (finishes the ImGui frame)
+ ├─ wait for the frame limit (Sleep(1) + spin)
+ ├─ Screen::ApplyIfRequested()               (resolution change, never mid-draw)
+ └─ Manager::Draw(alpha)                     alpha = how far between two updates
+       every object: BeginInterpolate(alpha)
+       Renderer::Begin, Lighting::Upload
+       shadow pass: moon map, then 6 lamp cube faces (every object: DrawShadow)
+       sort objects back to front (camera Z)
+       layers 0..3 (the world, HDR) -> Player::DrawSilhouette -> PostFX::Apply
+       layer 4 (2D: fades, spinner), DebugUI::Draw (ImGui)
+       every object: EndInterpolate, Renderer::End (Present)
+```
+
+**Why a fixed 60 Hz update and a free-running draw.** Gameplay numbers (speeds, cooldowns, hit-stop) are written per 1/60 s and behave the same on any machine. Drawing more often than 60 times a second would show the same picture twice, so each drawn frame blends every object between its last two updates (`GameObject::BeginInterpolate`, `BlendPos`). The accumulator is capped at 0.25 s so a stall (window drag, breakpoint) does not fast-forward the game.
+
+**Why ImGui is built in Update, not Draw.** The game UI reads and changes game state (buttons, sliders). Building it once per update keeps it in step with the game; every frame drawn until the next update just shows the finished draw lists.
+
+## Patterns used everywhere
+
+| Pattern | Where | Why |
+| --- | --- | --- |
+| `Manager::AddGameObj<T>()` / `GetGameObj<T>()` | Game::Init, every module | The template's object registry. `GetGameObj` is a `dynamic_cast` search over the list: cheap with about 20 objects, and it returns nullptr when the object does not exist (title screen, after a scene change), so callers check and skip. |
+| Static functions on a GameObject class (`Juice::Shake`, `VFX::Hit`, `Sfx::Play`) | Juice, VFX, Sfx, DebugUI | Game code can fire an effect from anywhere with one line, without holding a pointer. Each function first checks that the one instance exists, so calling it from the title screen or during a scene change is safe. |
+| `namespace X { ... }` instead of a class | Lighting, ShadowMap, PostFX, Culling, Screen, FrameRate, MouseAim, SaveData, ModelCache, Sfx | Systems that exist once for the whole program and are not drawn as objects. A namespace with its state hidden in an anonymous namespace in the .cpp is simpler than a singleton class. |
+| Anonymous `namespace { }` in a .cpp | almost every .cpp | File-private helpers and state: invisible to other files, so names like `g_Settings` or `Rand` never collide between modules. |
+| `Settings` struct + `GetSettings()` | every tunable module | One place for every number the F1 panel can change. The F1 panel edits the struct directly, so tuning is live, and the defaults in the struct are the shipped values. |
+| Plain structs in a `std::vector`, swap-and-pop removal | Monsters, Projectiles, Juice particles | Hundreds of small things updated every frame. Structs in one array are cache-friendly; removing by swapping with the last element is O(1) because order does not matter. |
+| Fixed-size pools (`std::array`, `Part g_Parts[768]`) | Pickups (128), VFX particles (768), sprites (384), ribbons (48), Lighting (128 + 16) | No allocation during play, and a hard cap on cost in big fights. When a pool is full the oldest or a random slot is reused. |
+| Seeded `std::mt19937` | TileMap, Monsters, Pickups, Cards | The same seed makes the same floor, so a floor can be rebuilt and bugs can be reproduced. |
+| One dynamic vertex buffer, `Map(WRITE_DISCARD)` per batch | Juice, VFX, Projectiles | Particles change every frame. Building quads on the CPU into one buffer and drawing them in a few calls beats one draw call per particle. `WRITE_DISCARD` lets the GPU keep reading the old buffer while we fill a new one. |
+| Baked static vertex buffers | TileMap walls, trees | Walls never move, so the whole floor's walls are built once into one buffer and drawn in one call. |
+| `UpdateSubresource` | constant buffers (Renderer, Lighting, ShadowMap) | Small buffers written once per draw: the simplest correct way in D3D11. |
+| Additive blend (SrcAlpha, One) | sparks, glows, ribbons, embers | Light adds up: overlapping sparks get brighter, never darker, and draw order does not matter, so additive particles need no sorting. With the HDR target, values above 1 bloom. |
+| Alpha-to-coverage / alpha test | monster and pickup billboards | Pixel-art sprites are fully on or off, so cut-out transparency needs no back-to-front sorting and still writes depth. |
+| `BlendPos` (Save in Update, At in Draw) | Monsters, Pickups, Projectiles | The list-based things are not GameObjects, so they get the same smooth drawing through this small struct. |
+| `Culling::SphereVisible` before a draw | TileMap, Monsters, Pickups, Projectiles, Juice | Skips draw calls for things outside the current camera (main camera or any shadow camera). |
+| Fog-of-war check `TileMap::IsVisible` | Monsters, Pickups, Projectiles, VFX ribbons | Unlit things (sprites, additive effects) are not darkened by the fog shader, so they hide themselves on the CPU. |
+| `Lighting::LampLightAt` | Juice dust, VFX smoke and dirt | Unlit see-through effects darken away from the lamp themselves, matching the lit world. |
+| Optional shader files (`fopen` before load) | PostFX, Player (characterPS), VFX ribbons, Juice instancing | A missing .cso turns the effect off instead of crashing, so the game still runs from a partial build. |
+| `GamePaused()`, `MenuOpen()`, `HitStopTimer()` | GameState.h | One shared answer to "should gameplay move this update?". Hit-stop pauses gameplay but not menus or world effects. |
+| Text through `Tr("English")` | all UI | Code stays English; Japanese comes from asset\text\ja.txt, so translators never touch code. |
+
+## Engine (template layer)
+
+### main.cpp
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `WinMain` | Creates the window, `Manager::Init`, runs the fixed-step loop above, `Manager::Uninit`. | `QueryPerformanceCounter` gives sub-millisecond time for the accumulator. `timeBeginPeriod(1)` makes `Sleep(1)` really sleep about 1 ms, so the frame limiter can sleep most of the wait and spin only the last moment. |
+| `WndProc` | Window messages: close, WM_SIZE (to `Screen::OnResize`), ImGui input. | The back buffer must follow the window, and WM_SIZE is the one message that reports the new client size. |
+| `GetWindow` | Returns the HWND. | ImGui, Screen and Input need the window handle. |
+
+### Manager (manager.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `Init` / `Uninit` | Starts and stops every system in dependency order (Renderer first, then PostFX, Lighting, ShadowMap, DebugUI, SaveData, Text, Input, Audio, Sfx) and opens the Title scene. | Systems that need the device come after `Renderer::Init`; Uninit runs in reverse so nothing is released while another system still uses it. |
+| `Update` | One game step (see "The frame"). | Objects are removed after everyone updated (`remove_if` + `Destory`), so nothing is deleted while another object might still be reading it this step. |
+| `Draw(alpha)` | One drawn frame (see "The frame"). | Objects are sorted back to front by camera Z so see-through objects in the same layer draw correctly over what is behind them (painter's algorithm). Layers give a coarse order on top of that (layer 4 = 2D on top). |
+| `ChangeScene<T>(time)` / `ChangeScene(Scene*)` | Queues the next scene. | The change happens at the end of an update, never in the middle of one, and only the first request wins. |
+| `AddGameObj<T>` | `new T`, `Init`, adds it to the list. | Init right away means the object is ready to use the moment it is returned (Game::Init sets the player's position right after adding it). |
+| `GetGameObj<T>` / `GetGameObjs<T>` | First / all objects of type T. | See "Patterns". |
+| `GetRenderAlpha` | The alpha of the frame being drawn. | List-based things (monsters, bolts) need it for `BlendPos::At`. |
+
+### GameObject (GameObject.h)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `~GameObject` (virtual) | | Objects are deleted through `GameObject*`. Without a virtual destructor the derived class's members (vectors, lists) were never destroyed: a leak on every scene change. |
+| `Init`, `Uninit`, `Update`, `Draw`, `DrawShadow` (virtual) | The lifecycle hooks Manager calls. The base versions update and draw components. | `DrawShadow` is empty by default: most objects cast no shadow, and only casters override it. |
+| `SavePrevious`, `BeginInterpolate`, `EndInterpolate`, `SnapInterpolation`, `LerpAngle` | Smooth drawing between updates. Position and rotation are moved part of the way for the draw, then put back. | Gameplay always sees the real position; only drawing sees the blended one. Moves over 2 units are treated as teleports and snap. Angles blend the short way round. |
+| `GetMatrx` | Scale x rotation x translation (x parent). | The template's world matrix. |
+| `CalcCameraZ`, `GetCameraZ` | Distance along the camera's forward axis. | The sort key for back-to-front drawing. |
+| `SetDestory` / `Destory` | Marks an object for removal / removes it at the end of the update. | See Manager::Update. |
+| `AddGameComponent<T>` | Adds a component (Audio, ModelRenderer, AnimationModel). | The template's component system: the object owns, updates and frees its components. |
+| `GetFoward`, `GetRight` | Axes from the rotation. Camera overrides them from its target. | |
+
+### Other template files
+
+| File | Functions | Why |
+| --- | --- | --- |
+| component.h | `Component(GameObject*)`, virtual `Init/Uninit/Update/Draw`, virtual destructor | Base for things attached to an object. The default constructor is deleted, so a component always knows its owner. |
+| Scene.h | virtual `Init/Uninit/Update/Draw`, virtual destructor | Base for Title, ClassSelect, Loading, Game. |
+| renderer.h / .cpp | `Init`, `Uninit`, `Resize`, `Begin`, `End`, `SetDepthEnable`, `SetATCEnable`, `SetAddBlendEnable`, `SetWorldViewProjection2D`, `SetWorldMatrix`, `SetViewMatrix`, `SetProjectionMatrix`, `SetMaterial`, `SetLight`, `SetCameraPosition`, `CreateVertexShader`, `CreatePixelShader`, `GetDevice`, `GetDeviceContext`, `GetBackBuffer`, `GetDepthView`, `GetClearColor` | A static wrapper around the D3D11 device, context, swap chain, the common states and the constant buffers b0–b5. Static, because there is exactly one device. `Begin` binds the HDR scene texture when PostFX is active, otherwise the back buffer. `SetViewMatrix` / `SetProjectionMatrix` also feed Culling, so the frustum always matches the pass. `SetDepthEnable(false)` keeps the depth test but stops depth writes (for see-through effects). `Resize` rebuilds the back buffer, depth buffer, viewport and the PostFX targets. |
+| input.h / .cpp | `Update`, `GetKeyPress`, `GetKeyTrigger`, `GetMouseX/Y`, `MouseInside`, `MouseMoved`, `AnyMouseButton` | `GetKeyboardState` once per update, compared with last update's copy: press = held, trigger = pressed this update. Mouse buttons read as not pressed while the cursor is over ImGui, so clicking a menu never swings the weapon. |
+| audio.h / .cpp | `InitMaster`, `UninitMaster`, `GetXAudio`, `Load`, `Play`, `Uninit` | The template's XAudio2 component for music (WAV load, one voice). Sfx builds pooled one-shots on the same XAudio2 engine. |
+| Vector3.h | `Vector3` with operators, `dot`, `cross`, `normalize` | The template's small vector type used by GameObject. Hot loops use plain floats or XMFLOAT3 instead. |
+| Polygon2D | `Init(x, y, w, h, texture)`, `Draw` | A textured 2D quad in screen pixels (title screen, layer 4). |
+| Fade | `Init(fadeOut, nextScene)`, `Update`, `Draw` | Full-screen black fade; at the end of a fade-out it calls `Manager::ChangeScene(next)`, so every scene change goes through a fade. |
+| Shadow | `Init`, `Draw` | The blob contact shadow under the player (shadow.png on a flat quad). Kept on purpose: it grounds the model even when the shadow maps miss the feet, and the player does not shadow its own lamp. |
+| Title, ClassSelect | `Init`, `Update`, `Draw`; ClassSelect `Choose` | Title screen; class pick (ImGui) that stores `SelectedClass()` and starts `Loading` into `Game`. |
+| Loading | `Init`, `Update`, `Uninit` | Runs `Game::LoadAssets` on a `std::thread` while a `Spinner` turns, waits at least `kMinTime` so it never flickers, then fades into Game. The worker only does file and Assimp work (ModelCache): the Manager list and the device context are not thread-safe. |
+| Spinner | `Init`, `Update`, `Draw`, `SetSpeed`, `SetAlpha` | The loading icon: a 2D quad rotated around its centre. |
+| Game | `LoadAssets`, `Init`, `Uninit`, `Update` | `Init` adds every game object in update order (comments in Game.cpp say why each one is where it is: VFX after Player because it reads the pose, Cards after Player so a level-up opens the same frame, OptionsMenu after Prompts and Crafting so they get Esc first). `Update` saves the deepest-floor record when the floor changes. |
+
+### Timing, screen, culling and loading helpers
+
+| File | Functions | Why |
+| --- | --- | --- |
+| FrameRate | `GetSettings`, `FrameDrawn`, `Fps` | Frame limit and VSync, and the measured drawn FPS (ImGui's own counter would show the update rate). |
+| Blend.h | `BlendPos::Save`, `BlendPos::At` | See "Patterns". |
+| Screen | `GetSettings`, `Width`, `Height`, `Apply`, `RequestApply`, `ApplyIfRequested`, `OnResize`, `ResolutionCount`, `GetResolution`, `GetMonitorSize` | Window mode and resolution. UI code only *requests* a change; the main loop applies it between update and draw, because resizing the swap chain mid-frame would break the frame being drawn. |
+| Culling | `SetView`, `SetProjection`, `SphereVisible`, `BeginFrame`, `LastFrame`, `GetSettings` | Six frustum planes taken straight from view x projection (Gribb–Hartmann), so the same code works for the perspective camera, the orthographic moon box and the 90° lamp cube faces. Spheres are the cheapest bound to test. |
+| ModelCache | `Preload`, `Take`, `Clear` | Assimp imports are the slow part of starting a run and touch no D3D, so the loading thread imports them ahead and the model takes the finished scene later. A mutex makes it thread-safe. |
+| MeshSimplify | `Simplify`, `Progressive::Build`, `Indices`, `MinTriangles` | Level of detail without a library: quadric edge collapse (Garland & Heckbert) onto existing vertices, so UVs, normals and bone weights stay valid and only the index list changes. Seams, borders and joints are protected so the model does not tear. `Progressive` records every collapse once so any level is a fast replay. |
+| SpriteAtlas.h | `Build`, `CreateQuad`, `CreatePointSampler` | Builds the 8x8 pixel-art sprites from the data tables into one texture at startup (no image files), one quad per sprite, and a point sampler so pixel art stays sharp. |
+| Util.h | `SafeRelease`, `Rgb`, `PackRgb`, `Lighten` | Helpers that six modules used to copy. `SafeRelease` releases a COM object and nulls the pointer, so a double release or a never-created object is safe. Colours in the data tables are 0xRRGGBB integers (easy to read and write); these convert to and from 0..1 floats for shaders. |
+
+## Models and animation
+
+| File | Functions | Why |
+| --- | --- | --- |
+| ModelRenderer (modelRenderer.h / .cpp) | `Load(file, flipU)`, `Preload`, `UnloadAll`, `Draw`, `SetFlash`; private `LoadModel`, `LoadObj`, `LoadMaterial` | The template's OBJ loader, used for the held weapons and town props. Models are kept in a static pool by file name, so the same mesh is loaded once however many objects use it. `flipU = false` for Blender exports with ordinary UVs. |
+| AnimationModel (animationModel.h / .cpp) | `Load`, `LoadAnimation`, `SetLoop`, `Update(clip1, frame1, clip2, frame2, blend)`, `Draw`, `SetEmission`, `SetLowerLayer`, `GetBoneMatrix`, `SetSkinShaderOverride`, `SetTargetHeight`, `SetDetail`, `GpuSkinning`, `UsesGpu`, triangle counts; private `CreateBone`, `UpdateBoneMatrix`, `CreateGpuSkinning`, `UploadBones`, `SkinOnCpu`, `FitToHeight`, `FindUpperBody`, `SetIndices` | Skinned FBX characters. `Update` blends two clips (cross-fade) and, below the spine, a third (the leg layer) so the player can swing while running without foot sliding. GPU skinning: static vertex buffers carry bone indices and weights, one matrix per bone goes to b8 each update, and `skinnedLitVS` blends on the GPU (the CPU path stays as a fallback and for comparison in F1). `GetBoneMatrix` is the socket for held weapons. `SetTargetHeight` scales any model to the same height, so swapping models needs no tuning. |
+| CharacterData.h | `CharacterTable`, `WeaponMeshTable`, `WeaponMeshFor`, `GetCharacterSettings` | The character template as data: per class the model, clip files, hand bones and grips; per weapon mesh its grip point, length and rotation. Adding a class means a new row, not new code. |
+
+## Gameplay
+
+### Player (Player.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `LoadAssets` (static) | Preloads the FBX model and clips on the loading thread. | See ModelCache. |
+| `Init` | Class stats from `kClass`, starter weapon, bag, model, clips, weapon meshes, shaders for the toon / dither / outline passes, the behind-walls stencil state, the blob shadow. | All per-class numbers come from tables, so Init has no class-specific code except the table lookups. |
+| `Update` | Timers, input, buffers, the state machine (`UpdateGround` / `UpdateAttack`), turning, gravity and friction, dashes, `MoveAndSlide`, the animation clock, `UpdateAction`, lamp, vein breaks, potions, skills. | Everything that changes the player happens in one fixed step. While `GamePaused()` it returns early (except during hit-stop, which keeps a skill press buffered). |
+| `UpdateGround` | Movement input, aim, attack and skill presses, the run / idle clip and its playback speed (`RunPlayback`). | Run playback follows real speed so the feet match the ground. |
+| `UpdateAttack` | Counts the attack cooldown, then back to ground. | Walking still works while swinging; only the cooldown is a state. |
+| `StartAttack` | Aims, picks the clip (combo swing 1–3, mining swing or cast), starts the action. | The aim is taken at the start so the swing goes where you pointed even if you move. |
+| `PlayAction`, `UpdateAction` | Plays a one-shot clip with a hit moment; fast before the hit (wind-up), normal after (follow-through). | Damage lands on the impact frame, not on the button press: this is what makes hits feel connected (see player-character-and-combat.md, P1). |
+| `OnActionHit` | The hit moment: `DoAttack`, mining, bolts, sounds, hit-stop, `VFX::Swing`, `Juice::Slash` (unless VFX replaces it). | |
+| `DoAttack(angle, scale)` | Melee: `Monsters::HitInArc` + `TileMap::BlocksInArc`; bolt weapons: `Projectiles::FireBolt`. | The weapon table decides melee or bolt, so one function serves all 15 weapons. |
+| `RollDamage`, `AttackNow`, `GetAttack`, `GetCrit` | Base + weapon attack, crit roll (double damage). | |
+| `AimAngle` / `AimAt` | Mouse aim point, else the nearest visible monster in reach, else facing. | Keyboard players keep auto-aim; mouse players aim exactly. |
+| `Reach`, `Arc` | Weapon reach and arc after cards. | |
+| `UseSkill` | The class skill (Shadow Dash, Frost Nova, Dynamite, Whirlwind...). | One switch on the class. |
+| `StartDash`, `Blink` | One dash routine for all dash skills; blink stops at the last free spot before a wall. | Dashes move in 4 substeps per update so fast dashes cannot skip through monsters or walls. |
+| `MineTile`, `GetMinePower` | Mining through `TileMap::MineBlock`; pickaxe tier gate; drops ore as pickups. | |
+| `QueueVein`, `UpdateVein` | Earth weapons: ore of the same tier next to a broken block breaks a moment later. | A queue with timers gives the chain its ripple; it is dropped on a new floor (seed check). |
+| `TakeDamage` | Armor, i-frames, god mode, hurt flash, Juice hurt feedback, death. | Returns whether it hurt so callers (Thorns) know. |
+| `GainXp`, `OnKill`, `ApplyCard` | Combat levels queue a card pick; Leech heals; each card is one case. | Card numbers live in CardData.h; only the effect is code. |
+| `SetPickTier`, `SetArmorTier`, `SetLampTier`, `ApplyUpgrade`, `EquipWeapon`, `CanUseWeapon`, `GiveWeapon` | Crafted gear and weapons. | Raising armor adds the max-HP difference, so crafting never loses HP. |
+| `ThrowBombItem`, `PlaceTorch`, `DrinkPotion`, `AddToBagOrDrop`, `DropBagSlot` | Bag items. | Anything that does not fit in the bag drops at your feet, so nothing is ever lost. |
+| `SetAnimation` | Cross-fades to a clip. | A looping clip the legs already play continues in step (no foot pop). |
+| `Draw` | The skinned model (toon shading, outline pass), the held weapons. | |
+| `DrawWeapons`, `WeaponMatrix`, `GetBlade` | `WeaponMatrix` turns weapon-mesh space into world space for one hand: grip to origin, scale to length, table rotation, into the hand's grip spot, the hand bone, the player. `DrawWeapons` draws with it; `GetBlade` gives the blade's base and tip for the sword VFX. | One shared chain, so the trail always sits exactly on the drawn blade. |
+| `DrawSilhouette` | The parts of the player hidden by walls: dithered or flat class colour. | Drawn after the whole world so every wall is in the depth buffer; a stencil marks where the player was drawn normally. |
+| `DrawShadow` | Model and weapons into the shadow maps (not the lamp pass). | The lamp is inside the player: the player must not shadow its own lamp. |
+| `UploadCharacterBuffer` | The character constant buffer (rim, toon bands, outline, flat colour). | |
+| Accessors (`IsSwinging`, `GetSlashDir`, `GetAttackAngle`, `GetHp`...) | Read-only state for VFX, HUD, Juice. | Other modules read the player but never change it except through these functions. |
+| file-private `RunPlayback`, `Smooth`, `ReadShader` | Run clip speed from move speed; smoothstep; read an optional .cso. | |
+
+### TileMap (TileMap.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `Generate(seed, floor)` | Builds a 48x34 floor: walls, pillars, broken wall runs, start and stairs, ore, then the wall mesh and visibility. Floor 0 calls `GenerateTown`. | Seeded, so the same floor can be rebuilt. Stairs go on the tile farthest from the start (`ComputeDistances`). |
+| `ComputeDistances` | Breadth-first steps from the start. | Guarantees the stairs are reachable and as far away as possible. |
+| `PlaceOre` | Ore grades by floor depth (Motherlode card: richer). | |
+| `FindVisibleWalls`, `BuildWallMesh` | Only walls touching open floor are kept; their faces are baked into one vertex buffer. | Hidden surface removal at bake time + static batching: the whole floor's walls in one draw call. |
+| `GenerateTown`, `BuildTreeMesh`, `DrawTown` | Floor 0: grass, hedges, trees, the gate. | Textures and trees are made in code (no art files yet). |
+| `Get`, `Set`, `Blocks`, `IsStairs`, `GetOreGrade` | Tile queries. Outside the map counts as Wall. | Treating outside as wall removes every bounds check from callers. |
+| `MoveAndSlide`, `BoxHits` | Moves on X, then on Z, each blocked by solid tiles. | Moving one axis at a time makes bodies slide along walls instead of sticking. |
+| `BlocksInArc` | Rays fanned across a swing; each stops at the first wall or block. | A swing mines only what it can actually reach, never through a wall. |
+| `MineBlock` | One mining hit; returns a `MineResult` (hit, locked, broken, grade). | Returning a struct lets the caller pick feedback (chips, "Need a pick", break). |
+| `AddTorch`, `TorchCount` | Placed torches. | |
+| `UpdateVisibility`, `CanSee`, `IsVisible`, `RevealAll`, `AnimateFog`, `UploadFog`, `BindFog` | Fog of war: tiles in line of sight and lamp radius are visible; seen tiles stay remembered and dimmed. The result goes to the shader as a small texture (t3). | Visibility is only redone when the player changes tile, the lamp radius changes or a block breaks. A texture lets the pixel shader fade fog smoothly per pixel. |
+| `WobbleOffset` | Sideways shake of a block that was just hit. | |
+| `Draw`, `DrawShadow` | Floor, baked walls, ore blocks, torches. | |
+| file-private `MakeVertex`, `AddFace`, `AddTri`, `CreateVB`, `LoadTexture`, `CreateTextureRGBA`, `Pixel`, `MakeHedgePixels` | Mesh and texture building. | |
+
+### Monsters (Monsters.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `PopulateFloor`, `Spawn`, `RandomType` | Monsters for a new floor; random types weighted by floor. | |
+| `BuildFlow`, `Flow`, `Steer` | A flow field: breadth-first steps from the player's tile over the whole floor; each monster walks downhill. | One search serves every monster (instead of one path per monster), and it naturally routes around walls. Rebuilt only when the player changes tile or a block breaks. |
+| `Update`, `UpdateOne`, `UpdateBrute` | Wake on sight, move per type (slime hops, bat zigzag, goblin chase, brute charge), telegraphed attacks (ready, wind-up, lunge, recover), statuses, contact damage, respawns. | Telegraphs make attacks fair: they only hurt during the lunge, and the angle locks at the wind-up so you can step aside. |
+| `Damage` | One hit: weakness multiplier, crit / executioner / venom, element statuses (`ApplyElement`), knockback, hit reaction, Juice feedback, death and drops. | Every way of hurting a monster goes through one function, so elements and feedback are always consistent. |
+| `ApplyElement`, `OnDeathEffects` | Burn, chill / freeze, shock chains, poison, stagger; burn spread and frozen shatter on death. | |
+| `HitInArc`, `HitInRadius`, `HitAtPoint`, `HitPierce`, `HitOnce`, `HitAlongDash`, `StunInRadius`, `FreezeInRadius`, `FreezeOnce`, `NewHitId` | Hit shapes for swings, explosions, bolts, piercing bolts, waves and dashes. | Hit ids make a piercing bolt or a dash hit each monster once even though it overlaps it for several updates. |
+| `FindTarget` | Nearest visible monster in reach. | Auto-aim. |
+| `RemoveDead`, `KillAll`, `ApplyStatusAll`, `Count`, `AwakeCount`, `Frozen` | Upkeep and F1 tools. | |
+| `Draw`, `DrawShadow` | Billboards from the sprite atlas, hit flash and status tints, HP bars, death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
+| file-private `SpriteFor`, `AngleDiff`, `ClearLine`, `GooColor` | Sprite lookup, signed angle difference, line of sight (walls block, ore does not), splat colour. | |
+
+### Projectiles (Projectiles.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `FireBolt` | A bolt with the weapon's speed, pierce, burst and colour; starts a VFX trail. | Bolt behaviour comes from the weapon table. |
+| `FireWave` | Sword Wave: pierces every monster once, stops at walls; starts a VFX trail. | |
+| `ThrowBomb`, `QueueExplosion`, `Explode`, `SoftBlast` | Dynamite (arc to the target), Chain Blast delays, full and soft explosions. | Soft blasts hurt but do not mine (bolt bursts, shockwaves) unless the skill says so. |
+| `AddRing` | A growing ring (visual only). | |
+| `EndBolt` | The bolt's burst where it stops. | |
+| `Update`, `Draw`, `Count` | Movement, hits, trail points; billboards hidden in fog and off screen. | Ribbon heads are set in Draw at the blended position so the trail meets the bolt exactly. |
+
+### Pickups, Inventory, Crafting, Cards, WeaponSkills, Elements
+
+| File | Functions | Why |
+| --- | --- | --- |
+| Pickups | `Spawn`, `Place`, `DropFromPlayer`, `Clear`, `Count`, `CountOf`, `Update`, `Draw`, `DrawShadow`; private `NewItem`, `Collect` | Floor loot in a fixed pool of 128. Items pop up, bounce, are pulled in by a magnet radius and go into the bag; with a full bag they wait and retry. Dropped items are not picked up until you step away, so dropping is possible at all. |
+| Inventory | `Clear`, `SlotCount`, `SetSlotCount`, `GetSlot`, `UsedSlots`, `Count`, `Room`, `Add`, `Take`, `CanPay`, `Pay`, `RoomAfterPay`, `RemoveSlot` | The bag as a fixed array (no heap). `RoomAfterPay` works on a copy so the craft menu can check "will the result fit after paying?" without changing the bag. |
+| Crafting | `Init`, `Update`, `GetSettings`; private `DrawMenu`, `Row`, `WeaponRows`, `CanAfford`, `Pay`, `Crafted` | The craft menu (C). `Row` draws one recipe and returns true when pressed, so every recipe is one `if (Row(...))`. |
+| Cards | `QueueKillLevelUp`, `Grant`, `Owned`, `TotalOwned`, `IsPicking`, `OddsFor`; private `DealHand`, `Choose` | Level-ups queue picks; the pick screen deals 3 cards with rarity odds from the monster's tier, shifted by level and Prospector. |
+| WeaponSkills | `Init`, `Update`, `GetTimer`, `GetCooldown`, `ResetCooldown`, `GetSettings`; private `Use`, `UpdateEvents`, `DrawButton` | The weapon's Z skill. One shared cooldown across weapons (no free cast by swapping). Delayed parts of a skill wait in an event queue. |
+| Elements | `Multiplier`, `Color`, `AddLightning`, `GetSettings`; private `DrawLines`, `DrawMarkers` | Weakness multipliers, chain-lightning lines and weakness markers, drawn with ImGui's background draw list (no shaders needed). |
+
+## Effects
+
+### Juice (Juice.h / .cpp)
+
+Game-feel effects that are not textured looks. Every effect has an F1 toggle and strength.
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `HitStop` | Sets `HitStopTimer` (clamped, x strength). | A 40–120 ms freeze sells the weight of a hit; gameplay pauses through `GamePaused()`. |
+| `Shake`, `Kick` | Trauma shake and a directional camera push (Camera). | Trauma squared keeps small hits subtle and big ones big (GDC 2016, "Juicing Your Cameras With Math"). |
+| `Spark`, `Slash` | Old impact star and slash crescent. | Skipped when VFX replaces them (`VFX::Hit` / `ReplacesSlash`). |
+| `Number` | Damage numbers. | Screen-space ImGui text projected from the world. |
+| `Debris`, `Embers`, `Dust`, `Glow`, `ClearAmbient` | Lit debris cubes (cast shadows), soft additive embers, see-through dust. | Debris and motes are drawn instanced (`instancedVS`): one draw call per batch. |
+| `BlockHit`, `NeedPick`, `BlockBreak`, `MonsterHit`, `MonsterKilled`, `PlayerHurt`, `HurtFrom`, `Heal`, `Explosion`, `LevelUp` | Event functions: game code reports what happened, Juice (and VFX) decide how it looks and sounds. | Gameplay code never builds effects itself, so effects can change without touching gameplay. |
+| `Update`, `Draw`, `DrawShadow` | Updates and draws everything above, the hurt vignette and arrow, lamp dust. | |
+| file-private `CreateInstancing`, `BeginBatch`, `AddInstance`, `FlushBatch`, `EndBatch`, `DrawParticles`, `DrawEffects`, `AddDoubleQuad`, `MakeTexture`, `CreateSoftTextures`, `NewMote`, `UpdateSoft`, `DrawMotes` | The batching and the soft round textures (made in code). | |
+
+### VFX (VFX.h, VFXInternal.h, VFX.cpp, VFXRibbon.cpp, VFXParticles.cpp, VFXSword.cpp)
+
+The textured looks. Full design notes are in player-character-and-combat.md, "VFX (its own class)".
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `Texture`, `TexturesLoaded` | The particle-pack textures (DirectXTex, with mipmaps); a soft dot stands in for missing files. | Juice reuses them, so each file is loaded once. |
+| `Impact`, `Explosion`, `BlockHit`, `BlockBreak`, `MonsterKilled`, `Heal`, `LevelUp`, `SwingTip`, `FinisherRing`, `Clear` | World effects made of sprites (384-sprite pool). `Explosion` returns false when its textures are missing, so Juice draws its fallback. | |
+| `RibbonStart`, `RibbonPoint`, `RibbonHead`, `RibbonStop`, `BoltTrail`, `WaveTrail` | Trails for bolts and waves: a handle (index + generation) the owner keeps. | The generation number makes a stale handle harmless after the ribbon was reused. |
+| `Hit`, `TestHit` | Element hit sparks at a hit point. Many hits in one update shrink each burst and only the first few flash. | Area attacks would otherwise fill the 768-particle pool and wash the screen out. |
+| `Swing`, `ReplacesSlash`, `TestSwing` | The sword trail, aura, blade glow and crescents. | |
+| `DrawDebugUI`, `SpriteCount`, `ParticleCount`, `DrawCalls` | The F1 VFX page and stats. | |
+| internal: `DrawClock`, `Rand`, `Boost`, `On`, `Quad`, `Flush`, `Billboard`, `Lerp3` | The shared quad builder and clock. | `DrawClock` adds the part of an update drawn ahead, so ribbons move smoothly at any frame rate. The clock holds still in menus and (optionally) in hit-stop. |
+| internal ribbons: `RibbonNew`, `RibbonEdge`, `RibbonCut`, `RibbonRelease`, `RibbonSetLook`, `RibbonSetLife`, `RibbonAlive`, `RibbonBegin`, `RibbonMaterial`, `DrawRibbons` | A pool of 48 ribbons x 96 points, smoothed with Catmull-Rom; two-edged (sword) or camera-facing (bolts). Facing ribbons skip points over unseen tiles. | One shader (`vfxRibbonPS`) draws every look from u (age) and v (across), so a new element is one function in the shader, not new textures. |
+| internal particles: `NewPart`, `PartsUpdate`, `PartsBuild`, `HitBurst`, `SparkColor`, `RibbonColor` | 768 particles of ten kinds (flame, ember, spark, flash, smoke, mist, shard, arc, drop, chip). | Kinds share one struct and one update loop; each kind only changes how it moves and is drawn. |
+| internal sword: `SwordUpdate`, `SwordSample`, `SwordDrawCrescents`, `SwordBuild` | Samples the blade from `Player::GetBlade` after the pose is drawn. | Sampling in Draw (not Update) puts the trail on the blade the player actually sees. |
+
+### Sfx (Sfx.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `Init`, `Uninit` | Loads the WAVs and makes a small pool of voices per sound. | A pool lets the same sound overlap itself (several hits in one swing). |
+| `Play(id, volume, pitchVariation, pitch)` | Plays a one-shot with a random pitch. | Random pitch stops repeats from droning; the same sound is not restarted within a few ms, so an area hit on six monsters plays one hit, not six stacked. |
+| `Volume`, `Enabled` | Master SFX volume and switch. | |
+
+## Lighting and rendering
+
+| File | Functions | Why |
+| --- | --- | --- |
+| Lighting | `Init`, `Uninit`, `BeginFrame`, `SetFocus`, `AddLight`, `SetLamp`, `GetLamp`, `Flash`, `Upload`, `ApplyFloorPreset`, `IsTown`, `LampLightAt`, `SetFogMap`, `FocusX/Z`, `Flicker`, `GetSettings`, `LightsRequested`, `LightsUsed` | Objects add lights during Update; `Upload` sends the 16 nearest to the player in one constant buffer (b6). Lights are re-added every frame, so nothing has to remember to remove a light. The lamp is always light 0 because it is the one that casts shadows. `Flash` lights fade out on their own. |
+| ShadowMap | `Init`, `Uninit`, `BeginPass`, `MoonShadowsActive`, `LampShadowsActive`, `BeginLampFace`, `IsLampPass`, `EndPass`, `GetSettings`, `GetSRV` | Moon / sun: one 2048 map with 3x3 PCF; its box follows the player, snapped to whole texels so shadows do not shimmer. Lamp: a cube map (6 faces at 90°) for shadows in every direction. Passes are skipped when they would not show. |
+| PostFX | `Init`, `Uninit`, `CreateTargets`, `ReleaseTargets`, `Active`, `FxaaReady`, `SceneTarget`, `Apply`, `Pulse`, `GetSettings` | The world draws into a 16-bit float texture so the lamp, ore and sparks can be brighter than white; `Apply` adds bloom (dual Kawase: a wide glow for few samples), tone maps, grades, vignettes, then FXAA. If a shader is missing it draws straight to the back buffer. |
+| Camera | `Init`, `Update`, `Draw`, `AddShake`, `Kick`, `GetViewMatrix`, `GetProjectionMatrix`, `DistanceScale`, `GetFoward`, `GetRight` | Follows the player at a fixed angle; trauma shake (noise on three axes plus roll) and a spring kick. |
+| MouseAim | `Update`, `Active`, `GetPoint`, `DrawMarker`, `GetSettings` | Projects the cursor onto the floor plane (y = 0). Falls back to keyboard auto-aim after a few idle seconds, so both play styles work without a setting. |
+
+### Shaders (shader\)
+
+| Shader | Used for | Why |
+| --- | --- | --- |
+| common.hlsl | Shared constant buffers (b0–b5) | One definition for every shader. |
+| unlitTextureVS / PS | 2D UI, fades, effects, ribbons (VS) | Texture x vertex colour, no lighting: effects are light, they are not lit. |
+| pointLitVS / PS | The lit world: walls, floor, monsters, pickups, weapons | 16 point lights with smooth falloff, moon shadow (PCF), lamp cube shadow, fog of war (t3), emission, distance fog. Compiled with defines into the variants below. |
+| characterPS, character.hlsl | The player's toon shading and rim | pointLitPS with light quantised into bands (CHARACTER_SHADING). |
+| characterDitherPS, flatColorPS | The player behind walls (dither or flat), the outline colour | |
+| skinnedLitVS, skinnedOutlineVS | GPU skinning, inverted-hull outline | The outline pushes vertices out along normals and draws back faces: same width from any side. |
+| monsterDissolvePS | Killed monsters crumbling away | Noise threshold with a glowing edge. |
+| shadowAlphaPS | Sprite shadows | Discards transparent pixels so a sprite casts its silhouette, not its quad. |
+| instancedVS | Juice debris and motes | Per-instance world matrix and colour from a second vertex buffer: one draw call for all of them. |
+| postVS, post.hlsl, bloomDownPS, bloomUpPS, postCompositePS, fxaaPS | PostFX | A full-screen triangle made from the vertex id (no vertex buffer), then the bloom chain, composite and FXAA. |
+| vfxRibbonPS | Every VFX ribbon and crescent | Procedural looks (steel, fire, frost, shock, venom, earth) from u, v, time and a colour: noise and ramps instead of textures. |
+
+## UI
+
+| File | Functions | Why |
+| --- | --- | --- |
+| DebugUI | `Init`, `Uninit`, `BeginFrame`, `EndFrame`, `Draw`, `Log`, `WantsKeyboard`, `WantsMouse`, `LogCount`, `LogLine` | The F1 panel and the message log. It is the only GUI allowed to change any game state directly; game code reports through `Log` (which also goes to the VS Output window). |
+| Hud | `Init`, `Update` | HP, floor, level, skill bar, bag strip, cards, log, key help (ImGui, no input focus). |
+| Prompts | `Init`, `Update`, `RequestRestart`; private `Descend`, `RestartRun`, `DrawStairs`, `DrawRestart`, `DrawDeath` | Stairs, restart and death prompts; one open at a time, card picks first. |
+| OptionsMenu | `Options`, `ApplyOptions`, `UiScale`; `Init`, `Update`, `Uninit`; private `Open`, `Close`, `DrawMenu`, `DrawButton` | The player's options, saved apart from the F1 tuning so neither overwrites the other. `ApplyOptions` pushes values into Lighting, ShadowMap, Camera, Juice, Elements and ImGui. |
+| Text | `Tr`, `CurrentLanguage`, `SetLanguage`, `ToggleLanguage`, `LoadTranslations`, `LanguageButtonLabel` | See "Patterns". |
+| SaveData | `Load`, `Settings`, `Records`, `SaveSettings`, `RecordFloor`, `RecordRunEnd`, `Folder`, `LastStatus`, `ResetRecords` | Small hand-written JSON in %LOCALAPPDATA%\Deepvein. Writes go to a .tmp file that is then swapped in, so a crash never leaves a broken file; a bad file is renamed .bak and replaced with defaults. |
+| GameState.h | `CardPickOpen`, `PromptOpen`, `CraftMenuOpen`, `OptionsOpen`, `HitStopTimer`, `MenuOpen`, `GamePaused`, `CurrentRun` | Function-local statics: shared flags with no globals file and no initialisation-order problems. |
+
+## Data tables
+
+All game numbers live in headers as `static const` arrays indexed by an enum, so tuning or adding a row never touches if-statements.
+
+| File | Rows |
+| --- | --- |
+| ClassData.h | The 4 classes (HP, speed, base attack, skill, trait); `SelectedClass()` |
+| WeaponData.h | 15 weapons, families, class locks, `StarterWeapon`, `ClassCanUse` |
+| MonsterData.h | 6 monster types, stats, weaknesses, 8x8 sprites |
+| CardData.h | 22 level-up cards, rarity names and colours |
+| CraftData.h | Pickaxe, armor and lamp tiers, item and upgrade recipes |
+| MaterialData.h | Everything that fits in the bag, stack sizes, costs, drop tables |
+| OreData.h | Ore grades, drops, colours |
+| ElementData.h | The 5 elements, colours, default status numbers |
+| CharacterData.h | See "Models and animation" |
+
+## Cleanup log (Dec 3, 2026)
+
+- Removed the unused template classes Explosion, Particle, Box, Tree, field and Collision, their files, their project entries and the assets only they used (asset\model\Box\, bill\_board\tora.png, tree.png, particle.png, texture\Explosion.png, Audio\bgm.wav).
+- Player: removed the Tree and Box collision loops (no Tree or Box ever existed), the spinning `m_Child` object, the never-played jump sound (its file did not exist), `m_Ground`, `m_Hit` and other unused members.
+- The template's unused litTextureVS / PS shaders removed.
+- `Camera::CheckView` (replaced by Culling) and the never-defined `Invoke()` declaration removed; `Shadow` no longer redeclares the GameObject position, rotation and scale.
+- `GameObject` got a virtual destructor (fixes a leak on every scene change).
+- Shared helpers moved into Util.h (`SafeRelease`, `Rgb`, `PackRgb`, `Lighten`) and `Lighting::LampLightAt`, instead of copies in six files.
+- `Player::WeaponMatrix` shared by `DrawWeapons` and `GetBlade`.
+- `Crafting::Draw(Player&)` renamed `DrawMenu` so it no longer hides `GameObject::Draw`.
+- VFX: bolt and wave trails hide over unseen tiles; hit bursts shrink in crowds (F1 > VFX > Hit sparks).
+- Unused variables and shadowed names fixed; stale comments updated.
+
+Still open: `Player::m_BlocksBroken` and `m_KilledBy` are recorded but no screen shows them yet (meant for the death screen).

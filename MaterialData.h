@@ -1,7 +1,7 @@
 #pragma once
 // MaterialData.h (C0): everything that can sit in the bag (Crafting Update).
 // Materials drop from ore and monsters; potions, bombs and torches are crafted or found.
-// Bag, pickups and crafting (C1-C3) read these rows; nothing uses them yet.
+// Bag, pickups and crafting (C1-C3) read these rows.
 
 #include <cstdint>
 

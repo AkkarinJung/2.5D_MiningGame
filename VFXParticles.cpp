@@ -293,7 +293,8 @@ namespace vfx
         }
     }
 
-    void HitBurst(float x, float y, float z, bool crit, int look, float outX, float outZ, float slashDir, float scale)
+    void HitBurst(float x, float y, float z, bool crit, int look, float outX, float outZ, float slashDir,
+                  float scale, bool flash)
     {
         const VFX::HitSettings& hs = g_Settings.hit;
         const XMFLOAT3 at(x, y, z);
@@ -446,7 +447,7 @@ namespace vfx
             break;
         }
 
-        if (hs.flash)
+        if (hs.flash && flash)
         {
             const float fs = hs.flashSize * big;
             Part& star = NewPart(KFlash, VFX::TexStar1 + (int)Rand(0.0f, 3.99f), at, 0.12f, 0.25f * fs, 0.95f * fs);
@@ -462,8 +463,8 @@ namespace vfx
                 ring.r = c.x * 0.8f; ring.g = c.y * 0.8f; ring.b = c.z * 0.8f;
             }
         }
-        if (hs.light)
-            Lighting::Flash(x, 0.8f, z, 2.8f, Pack(base[0], base[1], base[2]), crit ? 2.4f : 1.6f);
+        if (hs.light && flash)
+            Lighting::Flash(x, 0.8f, z, 2.8f, PackRgb(base[0], base[1], base[2]), crit ? 2.4f : 1.6f);
     }
 
     void HitDebugUI()
@@ -496,6 +497,13 @@ namespace vfx
         ImGui::ColorEdit3("##critColor", hs.critColor, ImGuiColorEditFlags_NoInputs);
         ImGui::SameLine();
         ImGui::Checkbox("Replace old hit spark", &hs.replaceOld);
+        ImGui::Checkbox("Smaller bursts in crowds", &hs.crowdScale);
+        if (hs.crowdScale)
+        {
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(90.0f);
+            ImGui::SliderInt("flashes", &hs.crowdLights, 1, 12);
+        }
         ImGui::TextDisabled("Spark colour per element (click a name to test it):");
         for (int look = 0; look < VFX::LookCount; look++)
         {
@@ -532,7 +540,27 @@ bool VFX::Hit(float x, float y, float z, bool crit, Elem elem)
     const float l = sqrtf(ox * ox + oz * oz);
     if (l > 1e-3f) { ox /= l; oz /= l; }
     else { ox = cosf(player->GetAttackAngle()); oz = sinf(player->GetAttackAngle()); }
-    HitBurst(x, y, z, crit, LookFor(elem), ox, oz, melee ? player->GetSlashDir() : 0.0f, melee ? 1.0f : 0.7f);
+
+    // Crowds: an area attack can hit a dozen monsters in the same update. Full bursts on all
+    // of them would fill the 768-particle pool and wash the screen out, so from the third hit
+    // on each burst shrinks (1/sqrt of the count, down to 30%) and only the first few flash.
+    static float s_Clock = -1.0f;
+    static int s_Hits = 0;
+    if (s_Clock != g_Clock)
+    {
+        s_Clock = g_Clock;
+        s_Hits = 0;
+    }
+    s_Hits++;
+    float scale = melee ? 1.0f : 0.7f;
+    bool flash = true;
+    if (hs.crowdScale)
+    {
+        if (s_Hits > 2)
+            scale *= std::max(0.3f, 1.0f / sqrtf((float)s_Hits - 1.0f));
+        flash = s_Hits <= hs.crowdLights;
+    }
+    HitBurst(x, y, z, crit, LookFor(elem), ox, oz, melee ? player->GetSlashDir() : 0.0f, scale, flash);
     return hs.replaceOld;
 }
 
@@ -543,5 +571,5 @@ void VFX::TestHit(int look, bool crit)
         return;
     const Vector3& pp = player->GetPosition();
     const float a = player->GetAttackAngle();
-    HitBurst(pp.x + cosf(a) * 1.0f, 0.5f, pp.z + sinf(a) * 1.0f, crit, look, cosf(a), sinf(a), player->GetSlashDir(), 1.0f);
+    HitBurst(pp.x + cosf(a) * 1.0f, 0.5f, pp.z + sinf(a) * 1.0f, crit, look, cosf(a), sinf(a), player->GetSlashDir(), 1.0f, true);
 }

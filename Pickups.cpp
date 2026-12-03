@@ -17,6 +17,7 @@
 #include "Juice.h"
 #include "DebugUI.h"
 #include "Text.h"
+#include "Util.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -79,18 +80,6 @@ namespace
         return (id == MatId::Potion || id == MatId::Torch) ? 0.55f : 0.42f;
     }
 
-    void Rgb(uint32_t rgb, float& r, float& g, float& b)
-    {
-        r = ((rgb >> 16) & 0xFF) / 255.0f;
-        g = ((rgb >> 8) & 0xFF) / 255.0f;
-        b = (rgb & 0xFF) / 255.0f;
-    }
-
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
-    }
 }
 
 Pickups::Settings& Pickups::GetSettings() { return g_Settings; }
@@ -347,7 +336,6 @@ void Pickups::Update()
 void Pickups::Draw()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
-    const TileMap* map = Manager::GetGameObj<TileMap>();
     if (!camera || Count() == 0)
         return;
 
@@ -410,7 +398,6 @@ void Pickups::Draw()
 void Pickups::DrawShadow()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
-    const TileMap* map = Manager::GetGameObj<TileMap>();
     if (!camera || Count() == 0)
         return;
 

@@ -36,22 +36,9 @@ namespace vfx
         return std::uniform_real_distribution<float>(a, b)(g_Rng);
     }
 
-    void Rgb(uint32_t rgb, float& r, float& g, float& b)
-    {
-        r = ((rgb >> 16) & 0xFF) / 255.0f;
-        g = ((rgb >> 8) & 0xFF) / 255.0f;
-        b = (rgb & 0xFF) / 255.0f;
-    }
-
     float Boost(int tex)
     {
         return g_TexLoaded[tex] ? VFX::kBoost : 1.0f;
-    }
-
-    uint32_t Pack(float r, float g, float b)
-    {
-        auto c = [](float v) { return (uint32_t)(std::min(1.0f, std::max(0.0f, v)) * 255.0f + 0.5f); };
-        return (c(r) << 16) | (c(g) << 8) | c(b);
     }
 
     bool On()
@@ -164,12 +151,6 @@ namespace
         L"asset\\VFX\\particle_pack\\flame_03.png",
     };
 
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
-    }
-
     ID3D11ShaderResourceView* LoadTexture(const wchar_t* path)
     {
         TexMetadata metadata;
@@ -228,28 +209,6 @@ namespace
     bool TexOn(int tex)
     {
         return g_Instance && g_Settings.enabled && g_Settings.textures && g_TexLoaded[tex];
-    }
-
-    uint32_t Lighten(uint32_t rgb)
-    {
-        float r, g, b;
-        Rgb(rgb, r, g, b);
-        auto up = [](float c) { return (uint32_t)(std::min(1.0f, c * 0.5f + 0.5f) * 255.0f); };
-        return (up(r) << 16) | (up(g) << 8) | up(b);
-    }
-
-    // How much lamp light reaches a point: smoke and dirt are not lit by a shader, so they
-    // darken away from the lamp themselves (same rule as Juice's dust)
-    float LampLightAt(float x, float y, float z)
-    {
-        if (Lighting::IsTown())
-            return 1.0f;
-        float lx, ly, lz, radius;
-        if (!Lighting::GetLamp(lx, ly, lz, radius) || radius <= 0.0f)
-            return 0.15f;
-        const float dx = x - lx, dy = y - ly, dz = z - lz;
-        const float f = std::max(0.0f, 1.0f - sqrtf(dx * dx + dy * dy + dz * dz) / radius);
-        return 0.15f + 0.85f * f * f;
     }
 
     // ---- sprites: one textured quad each, camera-facing unless flat (lying on the floor)
@@ -360,7 +319,7 @@ namespace
             }
             if (sp.lit)
             {
-                const float light = std::max(0.35f, LampLightAt(sp.x, sp.y, sp.z));
+                const float light = std::max(0.35f, Lighting::LampLightAt(sp.x, sp.y, sp.z));
                 r *= light; g *= light; b *= light;
             }
             if (additive)

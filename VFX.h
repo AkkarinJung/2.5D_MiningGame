@@ -98,6 +98,8 @@ public:
         bool  light = true;
         bool  smoke = true;
         bool  replaceOld = true;        // skip Juice's star spark and the impact sprites
+        bool  crowdScale = true;        // many hits in one update (area attacks): smaller bursts,
+        int   crowdLights = 4;          // and only the first few get a flash and a light
     };
 
     struct SwordSettings

@@ -21,20 +21,16 @@
   <ItemGroup>
     <ClCompile Include="animationModel.cpp" />
     <ClCompile Include="audio.cpp" />
-    <ClCompile Include="Box.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="Cards.cpp" />
     <ClCompile Include="ClassSelect.cpp" />
-    <ClCompile Include="Collision.cpp" />
     <ClCompile Include="Culling.cpp" />
     <ClCompile Include="Crafting.cpp" />
     <ClCompile Include="DebugUI.cpp" />
     <ClCompile Include="Elements.cpp" />
-    <ClCompile Include="Explosion.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="Loading.cpp" />
     <ClCompile Include="ModelCache.cpp" />
-    <ClCompile Include="field.cpp" />
     <ClCompile Include="FrameRate.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="Hud.cpp" />
@@ -60,7 +56,6 @@
     <ClCompile Include="Monsters.cpp" />
     <ClCompile Include="MouseAim.cpp" />
     <ClCompile Include="OptionsMenu.cpp" />
-    <ClCompile Include="Particle.cpp" />
     <ClCompile Include="Pickups.cpp" />
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="Polygon2D.cpp" />
@@ -78,20 +73,17 @@
     <ClCompile Include="Text.cpp" />
     <ClCompile Include="TileMap.cpp" />
     <ClCompile Include="Title.cpp" />
-    <ClCompile Include="Tree.cpp" />
     <ClCompile Include="WeaponSkills.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="animationModel.h" />
     <ClInclude Include="audio.h" />
     <ClInclude Include="Blend.h" />
-    <ClInclude Include="Box.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="Cards.h" />
     <ClInclude Include="CardData.h" />
     <ClInclude Include="ClassData.h" />
     <ClInclude Include="ClassSelect.h" />
-    <ClInclude Include="Collision.h" />
     <ClInclude Include="Culling.h" />
     <ClInclude Include="component.h" />
     <ClInclude Include="CraftData.h" />
@@ -100,11 +92,9 @@
     <ClInclude Include="DirectXTex\DirectXTex.h" />
     <ClInclude Include="ElementData.h" />
     <ClInclude Include="Elements.h" />
-    <ClInclude Include="Explosion.h" />
     <ClInclude Include="Fade.h" />
     <ClInclude Include="Loading.h" />
     <ClInclude Include="ModelCache.h" />
-    <ClInclude Include="field.h" />
     <ClInclude Include="FrameRate.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameObject.h" />
@@ -123,6 +113,7 @@
     <ClInclude Include="Juice.h" />
     <ClInclude Include="VFX.h" />
     <ClInclude Include="VFXInternal.h" />
+    <ClInclude Include="Util.h" />
     <ClInclude Include="Lighting.h" />
     <ClInclude Include="main.h" />
     <ClInclude Include="manager.h" />
@@ -134,7 +125,6 @@
     <ClInclude Include="OptionsMenu.h" />
     <ClInclude Include="MonsterData.h" />
     <ClInclude Include="OreData.h" />
-    <ClInclude Include="Particle.h" />
     <ClInclude Include="Pickups.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="Polygon2D.h" />
@@ -154,7 +144,6 @@
     <ClInclude Include="Text.h" />
     <ClInclude Include="TileMap.h" />
     <ClInclude Include="Title.h" />
-    <ClInclude Include="Tree.h" />
     <ClInclude Include="Vector3.h" />
     <ClInclude Include="WeaponData.h" />
     <ClInclude Include="WeaponSkills.h" />
@@ -183,22 +172,6 @@
       <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">shader\%(Filename).cso</ObjectFileOutput>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </FxCompile>
-    <FxCompile Include="shader\litTexturePS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
-      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
-      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">shader\%(Filename).cso</ObjectFileOutput>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
-      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
-      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
-    <FxCompile Include="shader\litTextureVS.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
-      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
-      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">shader\%(Filename).cso</ObjectFileOutput>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
-      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
-      <ObjectFileOutput Condition="'$(Configuration)|$(Platform)'=='Release|x64'">shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\pointLitPS.hlsl">
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>

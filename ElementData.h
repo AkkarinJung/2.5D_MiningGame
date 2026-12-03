@@ -1,8 +1,7 @@
 #pragma once
 // ElementData.h (C0): the five weapon elements and their default numbers (Crafting Update, C6).
 // Every player hit carries the held weapon's element. Monsters take 1.5x from their weak
-// element and 0.4x from a resisted one. C6 copies these defaults into F1-tunable settings;
-// nothing uses them yet.
+// element and 0.4x from a resisted one. Elements copies these defaults into F1-tunable settings.
 
 #include <cstdint>
 

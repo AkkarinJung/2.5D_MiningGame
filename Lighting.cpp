@@ -5,6 +5,7 @@
 #include "main.h"
 #include "renderer.h"
 #include "Lighting.h"
+#include "Util.h"
 #include <algorithm>
 #include <cmath>
 
@@ -62,12 +63,6 @@ namespace
     float g_FocusX = 0.0f, g_FocusZ = 0.0f;
     float g_Time = 0.0f;
 
-    void Rgb(uint32_t rgb, float& r, float& g, float& b)
-    {
-        r = ((rgb >> 16) & 0xFF) / 255.0f;
-        g = ((rgb >> 8) & 0xFF) / 255.0f;
-        b = (rgb & 0xFF) / 255.0f;
-    }
 }
 
 namespace Lighting
@@ -255,6 +250,20 @@ namespace Lighting
     }
 
     bool IsTown() { return g_Town; }
+
+    // Unlit things (dust, smoke, dirt) have no shader to darken them, so they ask this on
+    // the CPU: 1 in the town's daylight, else 0.15 (darkness) rising to 1 at the lamp.
+    float LampLightAt(float x, float y, float z)
+    {
+        if (g_Town)
+            return 1.0f;
+        float lx, ly, lz, radius;
+        if (!GetLamp(lx, ly, lz, radius) || radius <= 0.0f)
+            return 0.15f;
+        const float dx = x - lx, dy = y - ly, dz = z - lz;
+        const float f = std::max(0.0f, 1.0f - sqrtf(dx * dx + dy * dy + dz * dz) / radius);
+        return 0.15f + 0.85f * f * f;
+    }
 
     Settings& GetSettings() { return g_Settings; }
     float FocusX() { return g_FocusX; }

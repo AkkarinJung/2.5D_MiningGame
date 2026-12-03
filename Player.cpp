@@ -4,11 +4,9 @@
 //#include "modelRenderer.h"
 #include "animationModel.h"
 #include "input.h"
-#include "Collision.h"
 
 #include "Manager.h"
 #include "Camera.h"
-#include "audio.h"
 #include "DebugUI.h"
 
 #include "Monsters.h"
@@ -21,8 +19,6 @@
 #include "ShadowMap.h"
 #include "Juice.h"
 #include "VFX.h"
-#include "Tree.h"
-#include "Box.h"
 #include "Shadow.h"
 
 #include "TileMap.h"
@@ -230,16 +226,6 @@ void Player::Init()
         device->CreateDepthStencilState(&ds, &m_BehindWalls);
     }
 
-    //BGM
-    m_JumpSE = AddGameComponent<Audio>(this);
-    m_JumpSE->Load("asset\\Audio\\wan.wav");
-
-    m_Child = Manager::AddGameObj<GameObject>();
-    m_Child->SetParent(this);
-    m_Child->SetPosition({ 0.0f,2.0f,0.0f });
-
-    //ModelRenderer* childModel = m_Child->AddGameComponent<ModelRenderer>(m_Child);
-    //childModel->Load("asset\\model\\Rabbit\\rabbit_1.obj");
     m_Shadow = Manager::AddGameObj<Shadow>();
     m_Shadow->SetScale({ 0.4f, 0.4f, 0.4f });
 }
@@ -341,7 +327,6 @@ void Player::Update()
     if (GamePaused())
         return;     // card pick open: freeze in place
 
-    Vector3 oldPosition = m_Position;
     float dt = 1.0 / 60.0f;
 
     switch (m_State)
@@ -372,13 +357,6 @@ void Player::Update()
             DoAttack(m_AttackAngle, 1.0f);  // Twin Strike: the second attack, 0.1 s after the hit
     }
 
-    Vector3 rot = m_Child->GetRotation();
-    rot.y += 1.0f * dt;
-    m_Child->SetRotation(rot);
-
-    bool oldGround = m_Ground;
-    m_Ground = false;
-
     // Face the last move direction. P4: the model turns toward it (about 20 rad/s, so a
     // full about-face takes 0.15 s) instead of snapping; attacks snap so the swing faces the aim.
     {
@@ -396,11 +374,6 @@ void Player::Update()
         m_SnapTurn = false;
         m_Rotation.y = m_TurnAngle;
     }
-
-    //return scale to original
-    //m_Scale.x += (1.0f - m_Scale.x) * 0.1f;
-    //m_Scale.y += (1.0f - m_Scale.y) * 0.1f;
-    //m_Scale.z += (1.0f - m_Scale.z) * 0.1f;
 
     m_Velocity.y += -98.0f * dt;
 
@@ -440,65 +413,6 @@ void Player::Update()
     {
         m_Position.y = height;
         m_Velocity.y = 0.0f;
-        m_Ground = true;
-    }
-
-    auto trees = Manager::GetGameObjs<Tree>();
-    for (auto tree : trees)
-    {
-        Vector3 treePos = tree->GetPosition();
-        Vector3 playerPos = m_Position;
-
-        treePos.y = 0.0f;
-        playerPos.y = 0.0f;
-
-        Vector3 dir = playerPos - treePos;
-        float length = VectorMag(dir);
-        if (length < 1.4f)
-        {
-            dir /= length;
-            dir *= 1.4f - length;
-
-            m_Position += dir;
-        }
-    }
-
-
-    auto boxes = Manager::GetGameObjs<Box>();
-    for (auto box : boxes)
-    {
-        Vector3 boxPosition = box->GetPosition();
-        Vector3 boxScale = box->GetScale();
-
-        if (boxPosition.x - boxScale.x < m_Position.x &&
-            m_Position.x < boxPosition.x + boxScale.x &&
-            boxPosition.z - boxScale.z < m_Position.z &&
-            m_Position.z < boxPosition.z + boxScale.z)
-        {
-            if (boxPosition.y + boxScale.y < m_Position.y &&
-                m_Position.y < boxPosition.y + boxScale.y * 2.0f)
-            {
-                //ã–Ê‚ÉÕ“Ë top of the box
-                m_Position.y = boxPosition.y + boxScale.y * 2.0f;
-                m_Velocity.y = 0.0f;
-                m_Ground = true;
-            }
-            else if (boxPosition.y - boxScale.y < m_Position.y &&
-                m_Position.y < boxPosition.y + boxScale.y)
-            {
-                //‘¤–Ê‚ÉÕ“Ë
-                m_Position.x = oldPosition.x;
-                m_Position.z = oldPosition.z;
-                m_Velocity.x = 0.0f;
-                m_Velocity.z = 0.0f;
-            }
-        }
-    }
-
-    if (m_Ground)
-    {
-        //m_MoveAnimation += VectorMag(m_Velocity) * dt;
-        //m_Scale.y += sinf(m_MoveAnimation * 3.0f) * 0.03f;
     }
 
     Vector3 shadowPos = m_Position;
@@ -776,35 +690,28 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
     ModelRenderer* model = m_WeaponModel[(int)mesh];
     if (mesh == WeaponMesh::None || !model)
         return;
-    const WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
-    const CharacterDef& ch = CharacterTable()[(int)m_Class];
-
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_VertexLayout);              // the skinned model switched these
     ctx->VSSetShader(m_VertexShader, NULL, 0);
     if (!ps)
         ps = shadow ? nullptr : (m_CharacterPS ? m_CharacterPS : m_PixelShader);   // P5: toon / rim on the weapon too
     ctx->PSSetShader(ps, NULL, 0);
-    const XMMATRIX world = GetMatrx();
     for (int hand = 0; hand < (dual ? 2 : 1); hand++)
     {
-        XMMATRIX socket;
-        if (!m_AnimationModel->GetBoneMatrix(hand ? ch.leftHand : ch.rightHand, socket))
+        XMMATRIX m;
+        if (!WeaponMatrix(hand, m))
             continue;
-        const float* rot = hand ? wm.left : wm.right;
-        const float* grip = hand ? ch.leftGrip : ch.rightGrip;
-        const XMMATRIX local =
-            XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
-            XMMatrixScaling(wm.length, wm.length, wm.length) *
-            XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
-            XMMatrixTranslation(grip[0], grip[1], grip[2]);
-        Renderer::SetWorldMatrix(local * socket * world);
+        Renderer::SetWorldMatrix(m);
         model->Draw();
     }
 }
 
-// Sword VFX: the blade's base and tip in world space, the same chain DrawWeapons uses
-bool Player::GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner, float outer)
+// Mesh space -> world space for the weapon in one hand (0 right, 1 left). The chain, read
+// left to right: move the grip point to the origin, scale to the table length, turn by the
+// table rotation, move into the hand bone's grip spot, follow the bone (animated pose), then
+// the player's own world matrix. DrawWeapons and GetBlade both use it, so the sword trail
+// always sits exactly on the drawn blade. False: no weapon mesh, no such hand or bone.
+bool Player::WeaponMatrix(int hand, XMMATRIX& out)
 {
     bool dual = false;
     const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
@@ -817,11 +724,21 @@ bool Player::GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner, floa
         return false;
     const float* rot = hand ? wm.left : wm.right;
     const float* grip = hand ? ch.leftGrip : ch.rightGrip;
-    const XMMATRIX m =
-        XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
-        XMMatrixScaling(wm.length, wm.length, wm.length) *
-        XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
-        XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
+    out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
+          XMMatrixScaling(wm.length, wm.length, wm.length) *
+          XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
+          XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
+    return true;
+}
+
+// Sword VFX: the blade's base and tip in world space. inner / outer are heights along the
+// blade in mesh units (the mesh's blade points up its y axis from the grip).
+bool Player::GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner, float outer)
+{
+    XMMATRIX m;
+    if (!WeaponMatrix(hand, m))
+        return false;
+    const WeaponMeshDef& wm = WeaponMeshTable()[(int)WeaponMeshFor(m_Weapon, nullptr)];
     XMStoreFloat3(&base, XMVector3TransformCoord(XMVectorSet(wm.grip[0], inner, wm.grip[2], 1.0f), m));
     XMStoreFloat3(&tip, XMVector3TransformCoord(XMVectorSet(wm.grip[0], outer, wm.grip[2], 1.0f), m));
     return true;

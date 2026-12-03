@@ -17,6 +17,7 @@
 #include "Juice.h"
 #include "VFX.h"
 #include "Culling.h"
+#include "Util.h"
 #include <cmath>
 #include <algorithm>
 
@@ -32,12 +33,6 @@ namespace
         { "......f.", ".....k..", "..rrrk..", ".rrrrr..", ".rdrrr..", ".rrrrr..", "..rrr...", "........" },
         { { 'r', 0xb8443c },{ 'd', 0x7a2a24 },{ 'f', 0xfff3b0 },{ 'k', 0x3b3337 } }
     };
-
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
-    }
 
     template<typename T>
     void SwapRemove(std::vector<T>& list, size_t i)

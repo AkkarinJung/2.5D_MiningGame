@@ -22,6 +22,7 @@
 #include "Projectiles.h"
 #include "Lighting.h"
 #include "Sfx.h"
+#include "Util.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -89,12 +90,6 @@ namespace
         return true;
     }
 
-    template<typename T>
-    void SafeRelease(T*& p)
-    {
-        if (p) { p->Release(); p = nullptr; }
-    }
-
     // P5b: the colour a monster splats and dissolves in (0xRRGGBB)
     uint32_t GooColor(MonsterType type)
     {
@@ -110,11 +105,6 @@ namespace
         }
     }
 
-    uint32_t Lighten2(uint32_t rgb)     // halfway to white (glow colours)
-    {
-        auto up = [](uint32_t c) { return (c + 255u) / 2u; };
-        return (up((rgb >> 16) & 0xFF) << 16) | (up((rgb >> 8) & 0xFF) << 8) | up(rgb & 0xFF);
-    }
 }
 
 // ---------------------------------------------------------------- setup
@@ -412,7 +402,7 @@ void Monsters::Update()
             }
             if (std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.35f)
                 Juice::Embers(c.x, c.y + kMonster[(int)c.type].height * (0.2f + 0.6f * c.t), c.z,
-                    Lighten2(GooColor(c.type)), 1, 0.4f);
+                    Lighten(GooColor(c.type)), 1, 0.4f);
             i++;
         }
     }
@@ -1231,7 +1221,6 @@ void Monsters::Draw()
     material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
     material.TextureEnable = TRUE;
     material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f);      // w = 1: camera-facing sprite (upward normal)
-    const TileMap* map = Manager::GetGameObj<TileMap>();
 
     const float alpha = Manager::GetRenderAlpha();
     for (const Monster& m : m_List)
@@ -1339,7 +1328,7 @@ void Monsters::Draw()
             if (!Culling::SphereVisible(c.x, c.y + def.height * 0.5f, c.z, def.height * 0.75f))
                 continue;
             float r, g, b;
-            const uint32_t goo = Lighten2(GooColor(c.type));
+            const uint32_t goo = Lighten(GooColor(c.type));
             r = ((goo >> 16) & 0xFF) / 255.0f; g = ((goo >> 8) & 0xFF) / 255.0f; b = (goo & 0xFF) / 255.0f;
             const float e = 2.5f * c.fade;          // edge glow, bright enough to bloom
             material.Diffuse = XMFLOAT4(c.fade, c.fade, c.fade, 1.0f);
@@ -1421,7 +1410,6 @@ void Monsters::DrawShadow()
     invView.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
     UINT stride = sizeof(VERTEX_3D);
     UINT offset = 0;
-    const TileMap* map = Manager::GetGameObj<TileMap>();
 
     for (const Monster& m : m_List)
     {

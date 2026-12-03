@@ -179,14 +179,9 @@ void Manager::Draw(float Alpha)
 				player->DrawSilhouette();
 			PostFX::Apply();
 		}
-		for (GameObject* obj : m_GameObjects) {
+		for (GameObject* obj : m_GameObjects)
 			if (obj->GetLayer() == layer)
-			{
-				if (obj != nullptr) {
-					obj->Draw();
-				}
-			}
-		}
+				obj->Draw();
 	}
 	DebugUI::Draw();
 

@@ -86,8 +86,27 @@
 			}
 			else
 			{
-				Renderer::GetDeviceContext()->PSSetShaderResources(0, 1, &m_Texture[texture.data]);
-				material.TextureEnable = true;
+				// The material's path and the embedded texture's name are often written differently
+				// (Mixamo / Tripo: "../../x.fbm/a.png" vs "/home/x.fbm/a.png", or "*0"), so look it
+				// up exactly first, then by Assimp's own embedded-texture match (index or file name).
+				ID3D11ShaderResourceView* srv = nullptr;
+				auto found = m_Texture.find(texture.data);
+				if (found != m_Texture.end())
+					srv = found->second;
+				else
+				{
+					const aiTexture* embedded = m_AiScene->GetEmbeddedTexture(texture.C_Str());
+					if (embedded)
+					{
+						auto byName = m_Texture.find(embedded->mFilename.data);
+						if (byName != m_Texture.end())
+							srv = byName->second;
+					}
+					if (!srv && m_AiScene->mNumTextures == 1 && !m_Texture.empty())
+						srv = m_Texture.begin()->second;    // one texture in the file: it must be this one
+				}
+				Renderer::GetDeviceContext()->PSSetShaderResources(0, 1, &srv);
+				material.TextureEnable = srv != nullptr;
 			}
 
 			material.Diffuse = XMFLOAT4(diffuse.r, diffuse.g, diffuse.b, opacity);

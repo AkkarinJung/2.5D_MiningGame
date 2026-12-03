@@ -101,6 +101,8 @@ StyleCopReport.xml
 *.ilk
 *.meta
 *.obj
+# ...but 3D models in asset/ are .obj too: keep those
+!asset/**/*.obj
 *.idb
 *.iobj
 *.pch

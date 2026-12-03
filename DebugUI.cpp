@@ -216,6 +216,11 @@ void DebugUI::EndFrame()
                         model->SetDetail(1.0f);
                     ImGui::Text("Triangles %u / %u  (lowest %u)", model->GetTriangleCount(),
                         model->GetFullTriangleCount(), model->GetMinTriangleCount());
+                    // GPU skinning (M9/M10): off = the old CPU skinning, to compare the frame rate
+                    ImGui::Checkbox("GPU skinning", &AnimationModel::GpuSkinning());
+                    ImGui::SameLine();
+                    ImGui::TextDisabled(model->UsesGpu() ? "(on GPU, %d bones)" : "(on CPU, %d bones)",
+                        model->GetSkinBoneCount());
                 }
             }
 

@@ -22,6 +22,19 @@ struct DEFORM_VERTEX
 	std::string		BoneName[4];//本来はボーンインデックスで管理するべき
 	float			BoneWeight[4];
 	BONE*			Bone[4];// cached once after Load, so Update needs no string lookups
+	int				BoneIndex[4];// GPU skinning: index into the bone palette (m_SkinBones)
+};
+
+// GPU skinning (M9/M10): the vertex format of the static skinned vertex buffers.
+// Matches VS_SKIN_IN in shader\skinnedLitVS.hlsl.
+struct VERTEX_SKIN
+{
+	XMFLOAT3 Position;
+	XMFLOAT3 Normal;
+	XMFLOAT4 Diffuse;
+	XMFLOAT2 TexCoord;
+	UINT     BoneIndex[4];
+	float    BoneWeight[4];
 };
 
 //ボーン構造体
@@ -51,6 +64,21 @@ private:
 	float m_FitScale = 1.0f;
 	float m_FitOffsetY = 0.0f;
 	bool  m_FitDone = false;
+
+	// GPU skinning (M9/M10): static vertex buffers with bone indices and weights, one matrix
+	// per bone uploaded each Update (b8), and skinnedLitVS doing the blending on the GPU.
+	// The CPU path above stays as a fallback (F1 toggle, or a model with too many bones).
+	static const int kMaxSkinBones = 128;     // MAX_BONES in skinnedLitVS.hlsl
+	ID3D11Buffer**      m_SkinVertexBuffer = nullptr;
+	ID3D11Buffer*       m_BoneBuffer = nullptr;
+	ID3D11VertexShader* m_SkinVS = nullptr;
+	ID3D11InputLayout*  m_SkinLayout = nullptr;
+	std::vector<BONE*>  m_SkinBones;          // the bone palette, in BoneIndex order
+	bool                m_GpuReady = false;   // all of the above were created
+	void CreateGpuSkinning();
+	void UploadBones();
+	void SkinOnCpu();                         // the old per-vertex skinning into m_DeformVertex
+	void FitToHeight();
 
 	// Level of detail (see SetDetail)
 	struct MeshDetail
@@ -85,6 +113,11 @@ public:
 	// simplified (MeshSimplify) the first time, which takes a moment; after that any level
 	// is quick. Vertices no triangle uses are not skinned, so it saves CPU time too.
 	void SetDetail(float Detail);
+
+	// GPU skinning: on by default; F1 can switch back to the CPU to compare
+	static bool& GpuSkinning() { static bool on = true; return on; }
+	bool UsesGpu() const { return m_GpuReady && GpuSkinning(); }
+	int  GetSkinBoneCount() const { return (int)m_SkinBones.size(); }
 	float GetDetail() const { return m_DetailLevel; }
 	unsigned int GetTriangleCount() const;       // drawn now
 	unsigned int GetFullTriangleCount() const;   // at detail 1

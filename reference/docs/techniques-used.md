@@ -60,13 +60,13 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | --- | --- |
 | Model import with Assimp (FBX, left-handed conversion, real-time post-processing) | animationModel |
 | Skeletal animation (bone hierarchy, keyframe channels) | animationModel |
-| Linear blend skinning on the CPU (4 bone weights per vertex) | animationModel |
+| GPU skinning: linear blend skinning in the vertex shader (bone palette of up to 128 matrices in b8, 4 bone indices and weights per vertex, static vertex buffers); CPU skinning kept as a fallback | animationModel |
 | Keyframe interpolation (vector lerp, quaternion slerp) | animationModel |
 | Animation cross-fading (pose blending between two clips) | animationModel, Player::SetAnimation |
 | Sub-frame animation sampling (interpolated playback between updates) | animationModel, Player::Draw |
 | Bounds-based model normalization (scale to a target height, feet at y = 0) | AnimationModel::SetTargetHeight |
 | Normal orientation repair (normals vs triangle winding, flip if inverted) | animationModel (load) |
-| Bone lookup caching (pointers resolved once at load) | animationModel |
+| Bone lookup caching and bone-palette indexing (resolved once at load) | animationModel |
 | Mesh simplification: edge collapse with quadric error metrics (Garland & Heckbert) | MeshSimplify |
 | Seam, border, flip and skin-weight protection during simplification | MeshSimplify |
 | Progressive meshes / LOD (collapse sequence recorded once, any level replayed) | MeshSimplify, AnimationModel::SetDetail |

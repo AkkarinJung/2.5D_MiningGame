@@ -436,6 +436,9 @@
     <FxCompile Include="shader\shadowAlphaPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="shader\skinnedLitVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="shader\unlitTexturePS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>

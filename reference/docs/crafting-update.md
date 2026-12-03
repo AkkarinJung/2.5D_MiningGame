@@ -67,7 +67,7 @@ Ten milestones, each playable and testable on its own. Do them in order: each on
 
 UI in every milestone uses ImGui stand-ins, same as v2's HUD and card pick. The pixel-art UI milestone in v2 replaces them later.
 
-**Build status (Dec 1, 2026):** P0 and C0–C8 are built and on main. Added along the way, outside these milestones: fixed 60 Hz logic with smooth drawing at any frame rate (FPS limit and VSync, saved), resolution and window mode (windowed or borderless fullscreen, saved), mouse aim with left / right click, and Visual Studio folders. Next is C9.
+**Build status (Dec 1, 2026):** P0 and C0–C9 are built and on main (C9 options menu on Dec 2, 2026). Added along the way, outside these milestones: fixed 60 Hz logic with smooth drawing at any frame rate (FPS limit and VSync, saved), resolution and window mode (windowed or borderless fullscreen, saved), mouse aim with left / right click, Visual Studio folders and frustum culling. All ten milestones are done; next come the theme decision, fog-of-war polish and the minimap.
 
 ## Still to do from Guide v2
 

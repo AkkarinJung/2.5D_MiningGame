@@ -4,6 +4,8 @@
 	#include <algorithm>
 	#include <cfloat>
 	#include <cmath>
+	#include <fstream>
+	#include <iterator>
 
 	// Some exported models (Idle1.fbx) come out of the importer with every normal pointing
 	// inward: the model then faces away from every light and shows only ambient light.
@@ -44,6 +46,17 @@
 		Renderer::GetDeviceContext()->IASetPrimitiveTopology(
 			D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
+		// GPU skinning: our own vertex shader and layout (the pixel shader stays as the caller
+		// set it: pointLitPS in the main pass, none in the shadow passes), bone palette in b8
+		const bool gpu = UsesGpu();
+		if (gpu)
+		{
+			ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+			ctx->IASetInputLayout(m_SkinLayout);
+			ctx->VSSetShader(m_SkinVS, nullptr, 0);
+			ctx->VSSetConstantBuffers(8, 1, &m_BoneBuffer);
+		}
+
 		// マテリアル設定
 		MATERIAL material{};     // zeroed: the lit shader reads Emission (M7);
 		ZeroMemory(&material, sizeof(material));
@@ -82,10 +95,11 @@
 			Renderer::SetMaterial(material);
 
 
-			// 頂点バッファ設定
-			UINT stride = sizeof(VERTEX_3D);
+			// 頂点バッファ設定 (GPU: static skinned vertices; CPU: the buffers Update rewrote)
+			UINT stride = gpu ? sizeof(VERTEX_SKIN) : sizeof(VERTEX_3D);
 			UINT offset = 0;
-			Renderer::GetDeviceContext()->IASetVertexBuffers(0, 1, &m_VertexBuffer[m], &stride, &offset);
+			Renderer::GetDeviceContext()->IASetVertexBuffers(0, 1,
+				gpu ? &m_SkinVertexBuffer[m] : &m_VertexBuffer[m], &stride, &offset);
 
 			// インデックスバッファ設定
 			if (!m_IndexBuffer[m] || m_MeshDetail[m].indexCount == 0)
@@ -245,8 +259,7 @@
 			m_Texture[aitexture->mFilename.data] = texture;
 		}
 
-
-
+		CreateGpuSkinning();
 	}
 
 
@@ -285,6 +298,19 @@
 
 		delete[] m_VertexBuffer;
 		delete[] m_IndexBuffer;
+
+		if (m_SkinVertexBuffer)
+		{
+			for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+				if (m_SkinVertexBuffer[m])
+					m_SkinVertexBuffer[m]->Release();
+			delete[] m_SkinVertexBuffer;
+			m_SkinVertexBuffer = nullptr;
+		}
+		if (m_BoneBuffer) { m_BoneBuffer->Release(); m_BoneBuffer = nullptr; }
+		if (m_SkinVS)     { m_SkinVS->Release();     m_SkinVS = nullptr; }
+		if (m_SkinLayout) { m_SkinLayout->Release(); m_SkinLayout = nullptr; }
+		m_GpuReady = false;
 
 		delete[] m_DeformVertex;
 
@@ -452,55 +478,18 @@
 
 			UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
 
-			// 1) Skin every vertex into m_DeformVertex
-			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+			// GPU path: upload one matrix per bone; the vertex shader does the rest. The CPU still
+			// skins the model once, the first time, to measure it for the auto-scale.
+			const bool gpu = UsesGpu();
+			if (!gpu || (m_TargetHeight > 0.0f && !m_FitDone))
 			{
-				aiMesh* mesh = m_AiScene->mMeshes[n];
-				const std::vector<char>& used = m_MeshDetail[n].used;
-				for (unsigned int v = 0; v < mesh->mNumVertices; v++)
-				{
-					if (!used[v])
-						continue;   // removed by the level of detail: no need to skin it
-					DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
-					aiMatrix4x4 outMatrix;
-					outMatrix = deformVertex->Bone[0]->Matrix * deformVertex->BoneWeight[0]
-						+ deformVertex->Bone[1]->Matrix * deformVertex->BoneWeight[1]
-						+ deformVertex->Bone[2]->Matrix * deformVertex->BoneWeight[2]
-						+ deformVertex->Bone[3]->Matrix * deformVertex->BoneWeight[3];
-
-					deformVertex->Position = mesh->mVertices[v];
-					deformVertex->Position *= outMatrix;
-
-					outMatrix.a4 = 0.0f;
-					outMatrix.b4 = 0.0f;
-					outMatrix.c4 = 0.0f;
-
-					deformVertex->Normal = mesh->mNormals[v];
-					deformVertex->Normal *= outMatrix;
-				}
+				SkinOnCpu();
+				FitToHeight();
 			}
-
-			// 2) Auto-scale: the first time the model is posed, measure its height and pick the
-			//    scale that makes it m_TargetHeight tall, with its feet at y = 0. Every model then
-			//    comes out the same size, whatever units it was exported in.
-			if (m_TargetHeight > 0.0f && !m_FitDone)
+			if (gpu)
 			{
-				float minY = FLT_MAX, maxY = -FLT_MAX;
-				for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
-					for (size_t v = 0; v < m_DeformVertex[n].size(); v++)
-					{
-						if (!m_MeshDetail[n].used[v])
-							continue;
-						minY = std::min(minY, m_DeformVertex[n][v].Position.y);
-						maxY = std::max(maxY, m_DeformVertex[n][v].Position.y);
-					}
-				const float height = maxY - minY;
-				if (height > 0.0f)
-				{
-					m_FitScale = m_TargetHeight / height;
-					m_FitOffsetY = -minY * m_FitScale;
-				}
-				m_FitDone = true;
+				UploadBones();
+				return;
 			}
 
 			// 3) Write the vertex buffers (scaled; normals need no scaling)
@@ -541,6 +530,170 @@
 				Renderer::GetDeviceContext()->Unmap(m_VertexBuffer[n], 0);
 			}
 
+	}
+
+
+	// CPU skinning: every used vertex moved by its bones into m_DeformVertex
+	void AnimationModel::SkinOnCpu()
+	{
+		for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+		{
+			aiMesh* mesh = m_AiScene->mMeshes[n];
+			const std::vector<char>& used = m_MeshDetail[n].used;
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+			{
+				if (!used[v])
+					continue;   // removed by the level of detail: no need to skin it
+				DEFORM_VERTEX* deformVertex = &m_DeformVertex[n][v];
+				aiMatrix4x4 outMatrix;
+				outMatrix = deformVertex->Bone[0]->Matrix * deformVertex->BoneWeight[0]
+					+ deformVertex->Bone[1]->Matrix * deformVertex->BoneWeight[1]
+					+ deformVertex->Bone[2]->Matrix * deformVertex->BoneWeight[2]
+					+ deformVertex->Bone[3]->Matrix * deformVertex->BoneWeight[3];
+
+				deformVertex->Position = mesh->mVertices[v];
+				deformVertex->Position *= outMatrix;
+
+				outMatrix.a4 = 0.0f;
+				outMatrix.b4 = 0.0f;
+				outMatrix.c4 = 0.0f;
+
+				deformVertex->Normal = mesh->mNormals[v];
+				deformVertex->Normal *= outMatrix;
+			}
+		}
+
+	}
+
+	// Auto-scale: the first time the model is posed, measure its height and pick the scale
+	// that makes it m_TargetHeight tall, with its feet at y = 0
+	void AnimationModel::FitToHeight()
+	{
+		if (m_TargetHeight > 0.0f && !m_FitDone)
+		{
+			float minY = FLT_MAX, maxY = -FLT_MAX;
+			for (unsigned int n = 0; n < m_AiScene->mNumMeshes; n++)
+				for (size_t v = 0; v < m_DeformVertex[n].size(); v++)
+				{
+					if (!m_MeshDetail[n].used[v])
+						continue;
+					minY = std::min(minY, m_DeformVertex[n][v].Position.y);
+					maxY = std::max(maxY, m_DeformVertex[n][v].Position.y);
+				}
+			const float height = maxY - minY;
+			if (height > 0.0f)
+			{
+				m_FitScale = m_TargetHeight / height;
+				m_FitOffsetY = -minY * m_FitScale;
+			}
+			m_FitDone = true;
+		}
+
+	}
+
+	// GPU skinning: one matrix per bone = auto-scale x pose x bind offset (Assimp's column-vector
+	// convention; uploaded as is, the shader's mul(v, M) applies it)
+	void AnimationModel::UploadBones()
+	{
+		static_assert(sizeof(aiMatrix4x4) == 64, "the bone palette expects 4x4 floats");
+		static aiMatrix4x4 palette[kMaxSkinBones];
+		aiMatrix4x4 fit;                                    // identity
+		fit.a1 = fit.b2 = fit.c3 = m_FitScale;
+		fit.b4 = m_FitOffsetY;
+		for (size_t i = 0; i < m_SkinBones.size(); i++)
+			palette[i] = fit * m_SkinBones[i]->Matrix;
+		Renderer::GetDeviceContext()->UpdateSubresource(m_BoneBuffer, 0, nullptr, palette, 0, 0);
+	}
+
+	// GPU skinning setup, after Load: the bone palette, static vertex buffers with bone indices
+	// and weights, the bone constant buffer, and skinnedLitVS with its input layout. Anything
+	// missing (too many bones, shader file not found) leaves the model on the CPU path.
+	void AnimationModel::CreateGpuSkinning()
+	{
+		ID3D11Device* device = Renderer::GetDevice();
+		std::unordered_map<std::string, int> paletteIndex;
+		m_SkinBones.clear();
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			const aiMesh* mesh = m_AiScene->mMeshes[m];
+			for (unsigned int b = 0; b < mesh->mNumBones; b++)
+			{
+				const std::string name = mesh->mBones[b]->mName.C_Str();
+				if (paletteIndex.count(name))
+					continue;
+				paletteIndex[name] = (int)m_SkinBones.size();
+				m_SkinBones.push_back(&m_Bone[name]);
+			}
+		}
+		if (m_SkinBones.empty() || (int)m_SkinBones.size() > kMaxSkinBones)
+		{
+			OutputDebugStringA("AnimationModel: no bones or more than 128: CPU skinning\n");
+			return;
+		}
+
+		// Static vertex buffers: the bind pose plus up to 4 bone indices and weights per vertex
+		m_SkinVertexBuffer = new ID3D11Buffer*[m_AiScene->mNumMeshes];
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			const aiMesh* mesh = m_AiScene->mMeshes[m];
+			std::vector<VERTEX_SKIN> vertex(mesh->mNumVertices);
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+			{
+				DEFORM_VERTEX& dv = m_DeformVertex[m][v];
+				VERTEX_SKIN& out = vertex[v];
+				out.Position = XMFLOAT3(mesh->mVertices[v].x, mesh->mVertices[v].y, mesh->mVertices[v].z);
+				out.Normal = XMFLOAT3(mesh->mNormals[v].x, mesh->mNormals[v].y, mesh->mNormals[v].z);
+				out.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+				out.TexCoord = mesh->HasTextureCoords(0)
+					? XMFLOAT2(mesh->mTextureCoords[0][v].x, mesh->mTextureCoords[0][v].y)
+					: XMFLOAT2(0.0f, 0.0f);
+				for (int b = 0; b < 4; b++)
+				{
+					const bool used = b < dv.BoneNum && dv.BoneWeight[b] > 0.0f;
+					dv.BoneIndex[b] = used ? paletteIndex[dv.BoneName[b]] : 0;
+					out.BoneIndex[b] = (UINT)dv.BoneIndex[b];
+					out.BoneWeight[b] = used ? dv.BoneWeight[b] : 0.0f;
+				}
+			}
+
+			D3D11_BUFFER_DESC bd{};
+			bd.Usage = D3D11_USAGE_IMMUTABLE;
+			bd.ByteWidth = (UINT)(sizeof(VERTEX_SKIN) * vertex.size());
+			bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+			D3D11_SUBRESOURCE_DATA sd{};
+			sd.pSysMem = vertex.data();
+			m_SkinVertexBuffer[m] = nullptr;
+			device->CreateBuffer(&bd, &sd, &m_SkinVertexBuffer[m]);
+		}
+
+		// Bone palette constant buffer (b8)
+		D3D11_BUFFER_DESC cb{};
+		cb.Usage = D3D11_USAGE_DEFAULT;
+		cb.ByteWidth = sizeof(aiMatrix4x4) * kMaxSkinBones;
+		cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+		device->CreateBuffer(&cb, nullptr, &m_BoneBuffer);
+
+		// The skinning vertex shader and its input layout
+		std::ifstream file("shader\\skinnedLitVS.cso", std::ios::binary);
+		if (!file)
+		{
+			OutputDebugStringA("shader\\skinnedLitVS.cso not found: CPU skinning\n");
+			return;
+		}
+		const std::vector<char> code((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		device->CreateVertexShader(code.data(), code.size(), nullptr, &m_SkinVS);
+		const D3D11_INPUT_ELEMENT_DESC layout[] =
+		{
+			{ "POSITION",     0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			{ "NORMAL",       0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			{ "COLOR",        0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			{ "TEXCOORD",     0, DXGI_FORMAT_R32G32_FLOAT,       0, 40, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			{ "BLENDINDICES", 0, DXGI_FORMAT_R32G32B32A32_UINT,  0, 48, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+			{ "BLENDWEIGHT",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 64, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		};
+		device->CreateInputLayout(layout, ARRAYSIZE(layout), code.data(), code.size(), &m_SkinLayout);
+
+		m_GpuReady = m_SkinVS && m_SkinLayout && m_BoneBuffer;
 	}
 
 

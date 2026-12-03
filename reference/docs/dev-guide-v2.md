@@ -4,7 +4,7 @@ Nov 25, 2026 · @Akkarin
 
 ## Status
 
-The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is built through C8 (bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor), plus smooth high-frame-rate drawing, resolution and window modes, and mouse aim. Next is C9, the options menu. This guide replaces the original starter guide as the description of the game as built.
+The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. This guide replaces the original starter guide as the description of the game as built.
 
 What changed from the original starter guide:
 
@@ -148,7 +148,7 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | F | Place a torch from the bag |
 | R | Open the restart prompt |
 | 1-4 | Pick a class or card; 1 / 2 at the stairs prompt |
-| Esc | Close a prompt or the craft menu (keep playing) |
+| Esc | Close a prompt or the craft menu; when nothing is open, open Options |
 | F1 | Debug panel |
 
 The F1 panel is for tuning while playing. Its sections:
@@ -203,18 +203,18 @@ Ideas that fit the systems already built:
 
 **Next steps, roughly in order:**
 
-1. C9: the options menu (language, brightness, quality, shadows, camera distance, shake, damage numbers, weakness markers; screen, mouse and frame-rate settings move there from F1; a UI scale).
+1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, weakness markers, UI scale, screen, frame rate and mouse aim.
 2. Pick the theme and decide on the 3D player model (Open decisions above).
 3. Fog-of-war polish: smooth fade at the edge, monster fade in and out, a tint for remembered tiles, clean wall edges; then a minimap.
 4. Real sprites and block textures in place of the SpriteDef placeholders.
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
-6. M9/M10: models and GPU skinning, if the 3D player stays.
+6. M9/M10: GPU skinning is done; new player models remain, if the 3D player stays.
 7. M11: audio and bloom.
 8. Small juice: block crack stages, card deal animation.
 
 **Known issues:**
 
-- **CPU skinning:** the player model is skinned on the CPU every frame. Fine for one model, slow for more.
+- **CPU skinning:** fixed: the player model is skinned on the GPU (skinnedLitVS, bone palette in b8). F1 → Player can switch back to CPU skinning to compare.
 - **UI does not scale:** HUD and menus keep their pixel size, so they look small at 2560x1440 and above (UI scale planned for C9).
 - **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
 - **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).

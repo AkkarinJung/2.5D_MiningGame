@@ -138,7 +138,7 @@ void Player::Init()
         if (const char* file = WeaponMeshTable()[i].file)
         {
             m_WeaponModel[i] = new ModelRenderer(this);     // not a component: drawn on the hand by DrawWeapons
-            m_WeaponModel[i]->Load(file);
+            m_WeaponModel[i]->Load(file, false);    // ordinary UVs (Tripo / Blender atlas)
         }
     }
     m_LegClip = ClipRun;

@@ -56,8 +56,8 @@ private:
 
 	static std::unordered_map<std::string, MODEL*> m_ModelPool;
 
-	static void LoadModel(const char *FileName, MODEL *Model);
-	static void LoadObj( const char *FileName, MODEL_OBJ *ModelObj );
+	static void LoadModel(const char *FileName, MODEL *Model, bool FlipU = true);
+	static void LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool FlipU = true );
 	static void LoadMaterial( const char *FileName, MODEL_MATERIAL **MaterialArray, unsigned int *MaterialNum );
 
 	MODEL* m_Model{};
@@ -72,7 +72,10 @@ public:
 
 	using Component::Component;
 
-	void Load( const char *FileName );
+	// FlipU = true (default) mirrors U the way this loader always has (older models rely on it).
+	// Pass false for OBJ files with ordinary UVs (Blender / Tripo exports with a texture atlas,
+	// such as the held weapons): flipping U there scrambles the texture.
+	void Load( const char *FileName, bool FlipU = true );
 	void Draw() override;
 
 	void SetFlash(bool Flash) { m_Flash = Flash; }

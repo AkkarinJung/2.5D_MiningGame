@@ -91,26 +91,28 @@ void ModelRenderer::UnloadAll()
 }
 
 
-void ModelRenderer::Load(const char *FileName)
+void ModelRenderer::Load(const char *FileName, bool FlipU)
 {
-	if (m_ModelPool.count(FileName) > 0)
+	// the same file loaded both ways is two different models in the pool
+	const std::string key = FlipU ? std::string(FileName) : std::string(FileName) + "|noflip";
+	if (m_ModelPool.count(key) > 0)
 	{
-		m_Model = m_ModelPool[FileName];
+		m_Model = m_ModelPool[key];
 		return;
 	}
 
 	m_Model = new MODEL;
-	LoadModel(FileName, m_Model);
+	LoadModel(FileName, m_Model, FlipU);
 
-	m_ModelPool[FileName] = m_Model;
+	m_ModelPool[key] = m_Model;
 
 }
 
-void ModelRenderer::LoadModel( const char *FileName, MODEL *Model)
+void ModelRenderer::LoadModel( const char *FileName, MODEL *Model, bool FlipU)
 {
 
 	MODEL_OBJ modelObj;
-	LoadObj( FileName, &modelObj );
+	LoadObj( FileName, &modelObj, FlipU );
 
 
 
@@ -189,7 +191,7 @@ void ModelRenderer::LoadModel( const char *FileName, MODEL *Model)
 
 
 //モデル読込////////////////////////////////////////////
-void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj )
+void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool FlipU )
 {
 
 	char dir[MAX_PATH];
@@ -347,7 +349,8 @@ void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj )
 			//テクスチャ座標
 			fscanf( file, "%f", &texcoord->x );
 			fscanf( file, "%f", &texcoord->y );
-			texcoord->x = 1.0f - texcoord->x;
+			if (FlipU)
+				texcoord->x = 1.0f - texcoord->x;
 			texcoord->y = 1.0f - texcoord->y;
 			texcoord++;
 		}

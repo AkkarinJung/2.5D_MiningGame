@@ -649,7 +649,12 @@ void DebugUI::EndFrame()
                     if (ImGui::Button("Test: explosion effects"))
                         Juice::Explosion(pos.x + 1.5f, pos.z);         // looks only: no damage
                 }
-                ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
+                ImGui::Text("Particles: %d / 320   Motes: %d", Juice::ParticleCount(), Juice::MoteCount());
+                ImGui::SeparatorText("Performance (P6)");
+                row("Instancing (one draw per batch)", &js.instancing, nullptr, 0.0f);
+                if (js.instancing && !Juice::InstancingReady())
+                    ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f), "instancedVS.cso missing: rebuild");
+                ImGui::Text("Debris + mote draw calls: %d", Juice::DrawCalls());
             }
 
             // ---- Post-processing (P5)

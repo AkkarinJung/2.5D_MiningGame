@@ -21,6 +21,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cfloat>
+#include <cstring>
 
 #include "imgui/imgui.h"
 
@@ -132,6 +133,22 @@ namespace
 
     ID3D11ShaderResourceView* g_SoftTexture = nullptr;      // round, soft-edged dot (white)
 
+    // ---- P6 instancing: many debris cubes / motes in one DrawInstanced. Each instance is a
+    // world matrix and a colour in g_InstanceVB (vertex buffer slot 1, stepped per instance).
+    struct Instance
+    {
+        XMFLOAT4X4 world;           // row-major, not transposed (instancedVS builds the matrix from rows)
+        XMFLOAT4 color;
+    };
+    const int kMaxInstances = 512;  // one batch; a bigger one is drawn in several
+    Instance g_Batch[kMaxInstances];
+    int g_BatchCount = 0;
+    UINT g_BatchVertices = 0;       // vertices of the mesh being batched (36 cube, 12 quad)
+    ID3D11VertexShader* g_InstancedVS = nullptr;
+    ID3D11InputLayout* g_InstancedLayout = nullptr;
+    ID3D11Buffer* g_InstanceVB = nullptr;
+    int g_DrawCalls = 0;            // Juice's draw calls in the last main pass (F1)
+
     float Rand(float a, float b)
     {
         return std::uniform_real_distribution<float>(a, b)(g_Rng);
@@ -175,11 +192,135 @@ namespace
         if (p) { p->Release(); p = nullptr; }
     }
 
+    bool InstancingOn()
+    {
+        return g_Settings.instancing && g_InstancedVS && g_InstancedLayout && g_InstanceVB;
+    }
+
+    // instancedVS with its two-buffer input layout (Renderer::CreateVertexShader only knows VERTEX_3D)
+    void CreateInstancing()
+    {
+        FILE* file = nullptr;
+        if (fopen_s(&file, "shader\\instancedVS.cso", "rb") != 0 || !file)
+        {
+            OutputDebugStringA("shader\\instancedVS.cso not found: instancing off\n");
+            return;
+        }
+        fseek(file, 0, SEEK_END);
+        const long size = ftell(file);
+        fseek(file, 0, SEEK_SET);
+        std::vector<char> code(size > 0 ? (size_t)size : 0);
+        const bool ok = size > 0 && fread(code.data(), 1, code.size(), file) == code.size();
+        fclose(file);
+        if (!ok)
+            return;
+        ID3D11Device* device = Renderer::GetDevice();
+        device->CreateVertexShader(code.data(), code.size(), nullptr, &g_InstancedVS);
+        const D3D11_INPUT_ELEMENT_DESC layout[] =
+        {
+            { "POSITION",  0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,      D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "NORMAL",    0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 4 * 3,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "COLOR",     0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 4 * 6,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "TEXCOORD",  0, DXGI_FORMAT_R32G32_FLOAT,       0, 4 * 10, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+            { "INSTWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,      D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+            { "INSTWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+            { "INSTWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+            { "INSTWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+            { "INSTCOLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 64,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        };
+        device->CreateInputLayout(layout, ARRAYSIZE(layout), code.data(), code.size(), &g_InstancedLayout);
+
+        D3D11_BUFFER_DESC bd{};
+        bd.Usage = D3D11_USAGE_DYNAMIC;
+        bd.ByteWidth = sizeof(Instance) * kMaxInstances;
+        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        device->CreateBuffer(&bd, nullptr, &g_InstanceVB);
+    }
+
+    // Start a batch of copies of mesh (vertices each); binds the instanced shader and both buffers.
+    // The pixel shader, material, texture and blend state are the caller's.
+    void BeginBatch(ID3D11Buffer* mesh, UINT vertices)
+    {
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        ctx->IASetInputLayout(g_InstancedLayout);
+        ctx->VSSetShader(g_InstancedVS, NULL, 0);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ID3D11Buffer* buffers[2] = { mesh, g_InstanceVB };
+        UINT strides[2] = { sizeof(VERTEX_3D), sizeof(Instance) };
+        UINT offsets[2] = { 0, 0 };
+        ctx->IASetVertexBuffers(0, 2, buffers, strides, offsets);
+        g_BatchCount = 0;
+        g_BatchVertices = vertices;
+    }
+
+    // Draw what is queued (call before changing blend state or texture, and at the end)
+    void FlushBatch(bool countIt = true)
+    {
+        if (g_BatchCount == 0)
+            return;
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(g_InstanceVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+        {
+            memcpy(mapped.pData, g_Batch, sizeof(Instance) * g_BatchCount);
+            ctx->Unmap(g_InstanceVB, 0);
+            ctx->DrawInstanced(g_BatchVertices, (UINT)g_BatchCount, 0, 0);
+            if (countIt)
+                g_DrawCalls++;
+        }
+        g_BatchCount = 0;
+    }
+
+    void AddInstance(const XMMATRIX& world, float r, float g, float b, float a, bool countIt = true)
+    {
+        if (g_BatchCount >= kMaxInstances)
+            FlushBatch(countIt);
+        Instance& i = g_Batch[g_BatchCount++];
+        XMStoreFloat4x4(&i.world, world);
+        i.color = XMFLOAT4(r, g, b, a);
+    }
+
+    // Leave slot 1 empty again so nothing else draws with a stale instance buffer bound
+    void EndBatch()
+    {
+        ID3D11Buffer* none = nullptr;
+        UINT zero = 0;
+        Renderer::GetDeviceContext()->IASetVertexBuffers(1, 1, &none, &zero, &zero);
+    }
+
     void DrawParticles(bool shadowPass)
     {
         if (g_ParticleCount == 0 || !g_CubeVB)
             return;
         ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+
+        if (InstancingOn())
+        {
+            // P6: every visible chunk in one batch (the colour rides along per instance)
+            MATERIAL material{};
+            material.Ambient = XMFLOAT4(1, 1, 1, 1);
+            material.Diffuse = XMFLOAT4(1, 1, 1, 1);
+            material.TextureEnable = FALSE;
+            if (!shadowPass)
+                Renderer::SetMaterial(material);
+            ctx->PSSetShader(shadowPass ? nullptr : g_PS, NULL, 0);
+            BeginBatch(g_CubeVB, 36);
+            for (int i = 0; i < g_ParticleCount; i++)
+            {
+                const Particle& p = g_Particles[i];
+                const float size = g_Settings.debrisSize * std::min(1.0f, p.life / 0.3f);
+                if (!Culling::SphereVisible(p.x, p.y, p.z, size))
+                    continue;
+                AddInstance(XMMatrixScaling(size, size, size) *
+                    XMMatrixRotationRollPitchYaw(p.angle, p.angle * 0.7f, 0.0f) *
+                    XMMatrixTranslation(p.x, p.y, p.z), p.r, p.g, p.b, 1.0f, !shadowPass);
+            }
+            FlushBatch(!shadowPass);
+            EndBatch();
+            return;
+        }
+
         ctx->IASetInputLayout(g_Layout);
         ctx->VSSetShader(g_VS, NULL, 0);
         ctx->PSSetShader(shadowPass ? nullptr : g_PS, NULL, 0);
@@ -205,6 +346,8 @@ namespace
                 XMMatrixRotationRollPitchYaw(p.angle, p.angle * 0.7f, 0.0f) *
                 XMMatrixTranslation(p.x, p.y, p.z));
             ctx->Draw(36, 0);
+            if (!shadowPass)
+                g_DrawCalls++;
         }
     }
 
@@ -478,10 +621,25 @@ namespace
         material.Ambient = XMFLOAT4(1, 1, 1, 1);
         material.TextureEnable = TRUE;
 
+        // P6: with instancing, motes are queued and drawn one batch per blend mode
+        const bool instanced = InstancingOn();
+        if (instanced)
+        {
+            material.Diffuse = XMFLOAT4(1, 1, 1, 1);
+            Renderer::SetMaterial(material);
+            BeginBatch(g_QuadVB, 12);
+        }
+
         auto draw = [&](float x, float y, float z, float size, float r, float g, float b, float a)
             {
                 if (a <= 0.004f || !Culling::SphereVisible(x, y, z, size))
                     return;
+                if (instanced)
+                {
+                    AddInstance(XMMatrixScaling(size, size, 1.0f) * invView * XMMatrixTranslation(x, y, z), r, g, b, a);
+                    return;
+                }
+                g_DrawCalls++;
                 material.Diffuse = XMFLOAT4(r, g, b, a);
                 Renderer::SetMaterial(material);
                 Renderer::SetWorldMatrix(XMMatrixScaling(size, size, 1.0f) * invView * XMMatrixTranslation(x, y, z));
@@ -490,6 +648,8 @@ namespace
 
         for (int pass = 0; pass < 2; pass++)
         {
+            if (instanced)
+                FlushBatch();               // the dust batch goes out with normal blending
             Renderer::SetAddBlendEnable(pass == 1);
             for (int i = 0; i < g_MoteCount; i++)
             {
@@ -536,6 +696,11 @@ namespace
                 draw(s.x, s.y, s.z, 0.05f, 1.0f, 0.85f, 0.62f, f * envelope * twinkle * 0.9f);
             }
         }
+        if (instanced)
+        {
+            FlushBatch();                   // embers, glow and specks: additive
+            EndBatch();
+        }
 
         Renderer::SetAddBlendEnable(false);
         Renderer::SetDepthEnable(true);
@@ -546,6 +711,9 @@ namespace
 
 Juice::Settings& Juice::GetSettings() { return g_Settings; }
 int Juice::ParticleCount() { return g_ParticleCount; }
+int Juice::MoteCount() { return g_MoteCount + g_SpeckCount; }
+int Juice::DrawCalls() { return g_DrawCalls; }
+bool Juice::InstancingReady() { return g_InstancedVS && g_InstancedLayout && g_InstanceVB; }
 
 void Juice::HitStop(float seconds)
 {
@@ -948,6 +1116,9 @@ void Juice::Init()
     // ---- P5b soft particles
     CreateSoftTextures();
     g_MoteCount = g_SpeckCount = 0;
+
+    // ---- P6 instancing (optional: without instancedVS.cso everything draws one by one)
+    CreateInstancing();
 }
 
 void Juice::Uninit()
@@ -963,6 +1134,9 @@ void Juice::Uninit()
     SafeRelease(g_QuadVB);
     SafeRelease(g_SlashVB);
     SafeRelease(g_SoftTexture);
+    SafeRelease(g_InstancedVS);
+    SafeRelease(g_InstancedLayout);
+    SafeRelease(g_InstanceVB);
     if (g_Instance == this)
         g_Instance = nullptr;
     HitStopTimer() = 0.0f;
@@ -1121,6 +1295,7 @@ void Juice::Update()
 
 void Juice::Draw()
 {
+    g_DrawCalls = 0;                    // P6: counted for F1 (debris and motes, main pass only)
     DrawParticles(false);
     DrawMotes();                        // P5b: soft embers, glow and dust, lamp specks
     DrawEffects();

@@ -12,6 +12,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "ModelCache.h"
+#include "Sfx.h"
 
 #include "GameObject.h"
 
@@ -32,6 +33,7 @@ void Manager::Init()
 	LoadTranslations();        // asset\text\ja.txt
 	Input::Init();
 	Audio::InitMaster();
+	Sfx::Init();               // hit, swing and mining sounds (asset\Audio\sfx)
 
 	ChangeScene<Title>(0.0f);
 }
@@ -53,6 +55,7 @@ void Manager::Uninit()
 	ModelCache::Clear();        // preloaded scenes no model took
 
 	DebugUI::Uninit();
+	Sfx::Uninit();
 	Audio::UninitMaster();
 	ShadowMap::Uninit();
 	Lighting::Uninit();

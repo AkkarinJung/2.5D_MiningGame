@@ -25,6 +25,8 @@ struct Monster
     float hp = 1.0f, maxHp = 1.0f;
     int   attack = 1;
     float flash = 0.0f;                 // > 0: drawn white (just got hit)
+    float punch = 0.0f;                 // P2 hit reaction: 1 on a hit, springs back to 0 (squash + tilt)
+    float punchX = 0.0f, punchZ = 0.0f; // direction the hit pushed it (away from the attacker)
     float timer = 0.0f;                 // slime hop timer
     float phase = 0.0f;                 // bat zigzag phase
     uint8_t state = 0;                  // brute: BruteWalk / BruteWindUp / BruteCharge / BruteRest

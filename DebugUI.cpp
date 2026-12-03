@@ -19,6 +19,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "Juice.h"
+#include "Sfx.h"
 #include "Pickups.h"
 #include "Crafting.h"
 #include "Elements.h"
@@ -623,6 +624,13 @@ void DebugUI::EndFrame()
                 row("Block wobble", &js.wobble, &js.wobbleStrength, 3.0f);
                 row("Dust ring", &js.dustRing, nullptr, 0.0f);
                 row("Level-up burst", &js.levelUpBurst, nullptr, 0.0f);
+                ImGui::SeparatorText("Impact (P2)");
+                row("Camera kick", &js.kick, &js.kickStrength, 3.0f);
+                row("Impact sparks", &js.sparks, &js.sparkSize, 3.0f);
+                row("Slash arc", &js.slash, &js.slashAlpha, 1.0f);
+                row("Hit lights", &js.hitLight, nullptr, 0.0f);
+                row("Number pop", &js.numberPop, nullptr, 0.0f);
+                row("Sound effects", &Sfx::Enabled(), &Sfx::Volume(), 1.0f);
                 ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
             }
 

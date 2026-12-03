@@ -433,6 +433,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         return;
     const Elements::Settings& es = Elements::GetSettings();
     m.flash -= dt;
+    m.punch = std::max(0.0f, m.punch - dt / 0.16f);    // hit squash springs back in 0.16 s
     m.slow -= dt;
     m.frozen -= dt;
     m.stun -= dt;
@@ -653,6 +654,10 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         m.knockX += dx / dist * knock * def.knockback;
         m.knockZ += dz / dist * knock * def.knockback;
     }
+    // P2 hit reaction: weapon hits squash it hard, burn / poison ticks only a little
+    m.punch = std::max(m.punch, (attack || chained) ? 1.0f : 0.45f);
+    m.punchX = dist > 0.0f ? dx / dist : 0.0f;
+    m.punchZ = dist > 0.0f ? dz / dist : 0.0f;
 
     if (m.hp > 0.0f)
         return false;
@@ -1059,6 +1064,11 @@ void Monsters::Draw()
     // Billboard: copy the camera's rotation so sprites always face it.
     XMMATRIX invView = XMMatrixInverse(nullptr, camera->GetViewMatrix());
     invView.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
+    // Camera right on the floor: which way a hit tilts a sprite on screen
+    const float rightX = XMVectorGetX(invView.r[0]), rightZ = XMVectorGetZ(invView.r[0]);
+    static unsigned int s_DrawFrame = 0;
+    s_DrawFrame++;
+    const bool frozenFrame = HitStopTimer() > 0.0f;
 
     UINT stride = sizeof(VERTEX_3D);
     UINT offset = 0;
@@ -1088,7 +1098,17 @@ void Monsters::Draw()
 
         // Brute wind-up: shakes and flickers white as a warning
         const bool windUp = m.type == MonsterType::Brute && m.state == BruteWindUp;
-        const float shakeX = windUp ? sinf(m_Time * 90.0f) * 0.04f : 0.0f;
+        float shakeX = windUp ? sinf(m_Time * 90.0f) * 0.04f : 0.0f;
+        // P2: during hit-stop a monster that was just hit vibrates (the world is frozen, it is not)
+        if (frozenFrame && m.flash > 0.0f)
+            shakeX += (s_DrawFrame & 1) ? 0.035f : -0.035f;
+        // P2 hit squash: wide and short, tilted away from the hit, springing back with a little
+        // overshoot (p * cos(...) dips below 0 near the end: a small stretch)
+        const float p = m.punch;
+        const float punch = p > 0.0f ? p * cosf((1.0f - p) * 2.5f) : 0.0f;
+        const float side = m.punchX * rightX + m.punchZ * rightZ;
+        const float squashX = 1.0f + 0.25f * punch, squashY = 1.0f - 0.2f * punch;
+        const float tilt = -side * 0.3f * punch;
         const bool flicker = windUp && ((int)(m_Time / 0.07f) % 2) == 0;
 
         const float bright = (m.flash > 0.0f || flicker) ? 4.0f : 1.0f;     // hit flash
@@ -1123,8 +1143,8 @@ void Monsters::Draw()
         Renderer::SetMaterial(material);
         if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
             continue;                   // frustum culling: off screen
-        Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height * squash, 1.0f) *
-            invView * XMMatrixTranslation(bx + shakeX, y, bz));
+        Renderer::SetWorldMatrix(XMMatrixScaling(def.height * squashX, def.height * squash * squashY, 1.0f) *
+            XMMatrixRotationZ(tilt) * invView * XMMatrixTranslation(bx + shakeX, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
         ctx->Draw(4, 0);
     }

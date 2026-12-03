@@ -53,6 +53,8 @@ private:
     int   m_Combo = 0;              // next combo swing: 0, 1, 2 = Attack1, 2, 3
     float m_ComboTimer = 0.0f;      // > 0: the next swing continues the combo
     float m_AttackBuffer = 0.0f;    // > 0: an attack press is waiting for the cooldown to end
+    float m_SlashDir = 1.0f;        // P2: which way the slash arc sweeps (alternates with the combo)
+    bool  m_SwingCrit = false;      // P2: the last melee swing's main hit was a crit
 
     enum STATE
     {
@@ -144,7 +146,7 @@ private:
 
     void StartAttack();             // aim, pick the clip (combo swing, mining swing or cast), start it
     void OnActionHit();             // the action's hit moment: damage, bolts, mining
-    void DoAttack(float angle, float damageScale);   // melee swing or bolt(s) toward angle
+    int  DoAttack(float angle, float damageScale);   // melee swing or bolt(s) toward angle; monsters hit
     void PlayAction(Action action, int clip, float duration, bool snappy);
     void UpdateAction();            // hit moment, playback speed, end of the action
     bool IsBusyAttacking() const { return m_Action == Action::Attack || m_Action == Action::Mine || m_Action == Action::Bolt; }

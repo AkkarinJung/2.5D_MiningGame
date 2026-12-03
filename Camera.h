@@ -7,8 +7,15 @@ private:
 	Vector3 m_Target{ 0.0f,0.0f,0.0f };
 	XMMATRIX m_ViewMatrix;
 	XMMATRIX m_projection;
-	Vector3 m_Shake;
-	float m_ShakeTime;
+	// Trauma shake (Juicing Your Cameras With Math, GDC 2016): events add trauma (0..1), it
+	// falls off linearly, and the camera moves by trauma^2 x smooth noise on three axes plus
+	// a little roll. Squaring keeps small hits subtle and makes big ones big.
+	float m_Trauma = 0.0f;
+	float m_ShakeTime = 0.0f;
+	float m_Roll = 0.0f;            // radians, applied to the up vector in Draw
+	// Kick: one push along a direction (the attack), springing back. Not noise.
+	Vector3 m_Kick{ 0.0f, 0.0f, 0.0f };
+	Vector3 m_KickVelocity{ 0.0f, 0.0f, 0.0f };
 
 public:
 	void Init() override;
@@ -39,11 +46,11 @@ public:
 
 	}
 
-	void Shake(Vector3 Shake)
-	{
-		m_Shake = Shake;
-		m_ShakeTime = 0;
-	}
+	// Shake by about amount tiles at its peak (old Shake values keep their size). Several
+	// shakes add up as amplitudes: trauma^2 grows by amount / kMaxShake.
+	void AddShake(float amount);
+	// Push the camera amount tiles along (dirX, dirZ); it springs back in about 0.15 s.
+	void Kick(float dirX, float dirZ, float amount);
 
 	bool CheckView(Vector3 Position, float Size);
 

@@ -7,6 +7,8 @@
 //   debris          chunks in the ore's colour that burst out, bounce and fade (they cast shadows)
 //   dust ring       spreads where a block broke
 //   level-up burst  a ring of light and particles around the player
+//   P2 impact       tiered hit-stop, trauma shake + camera kick, impact sparks, a slash arc
+//                   that sweeps through the swing, hit lights, popping numbers, sounds (Sfx)
 // (Block wobble lives in TileMap, which owns the blocks; its setting is here too.)
 // Game code calls the static functions; one Juice object in the Game scene does the work.
 
@@ -27,14 +29,26 @@ public:
         bool  wobble = true;         float wobbleStrength = 1.0f;
         bool  dustRing = true;
         bool  levelUpBurst = true;
+        // P2 impact
+        bool  kick = true;           float kickStrength = 1.0f;
+        bool  sparks = true;         float sparkSize = 1.0f;
+        bool  slash = true;          float slashAlpha = 0.8f;
+        bool  hitLight = true;
+        bool  numberPop = true;
         // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
         float optionShake = 1.0f;           // 0..1, multiplies shake
         bool  optionMonsterNumbers = true;  // monster damage numbers on / off
     };
 
     // ---- called from game code (safe to call when there is no Juice object)
-    static void HitStop(float seconds);                         // clamped to 60 ms x strength
-    static void Shake(float amount);
+    static void HitStop(float seconds);                         // clamped to 120 ms x strength
+    static void Shake(float amount);                            // peak offset in tiles (trauma shake)
+    static void Kick(float dirX, float dirZ, float amount);     // camera push along the hit
+    // Additive star flash at an impact (element / crit colour)
+    static void Spark(float x, float y, float z, uint32_t rgb, float size = 1.0f);
+    // A crescent that sweeps through the swing at about hand height: centred on (x, z), facing
+    // angle, out to reach, arc radians wide. dir = +1 / -1 sweeps one way or the other.
+    static void Slash(float x, float z, float angle, float reach, float arc, uint32_t rgb, float dir, bool big = false);
     static void Number(float x, float y, float z, const char* text, uint32_t rgb, bool big = false);
     static void Debris(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
 

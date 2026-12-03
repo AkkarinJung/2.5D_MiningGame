@@ -14,6 +14,7 @@
 #include "Lighting.h"
 #include "GameState.h"
 #include "Text.h"
+#include "Sfx.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -25,6 +26,12 @@ namespace
 {
     const int kMaxParticles = 320;
     const int kMaxNumbers = 48;
+    const int kMaxSparks = 32;
+    const int kMaxSlashes = 8;
+    const int kSlashSegments = 20;
+    const float kSparkLife = 0.14f;
+    const float kSlashSweep = 0.07f;    // seconds for the arc to sweep across
+    const float kSlashLife = 0.20f;     // then it fades out by here
 
     struct Particle
     {
@@ -40,7 +47,21 @@ namespace
         float life;                 // 1 -> 0
         float r, g, b;
         bool  big;
+        float drift;                // sideways speed (tiles/s) so stacked numbers separate
         char  text[40];
+    };
+
+    struct Spark
+    {
+        float x, y, z, size, life, angle;
+        float r, g, b;
+    };
+
+    struct SlashArc
+    {
+        float x, z, angle, reach, arc, dir, t;
+        float r, g, b;
+        bool  big;
     };
 
     Juice::Settings g_Settings;
@@ -54,6 +75,11 @@ namespace
     int g_NumberCount = 0;
     int g_NumberNext = 0;
 
+    Spark g_Sparks[kMaxSparks];
+    int g_SparkCount = 0;
+    SlashArc g_Slashes[kMaxSlashes];
+    int g_SlashCount = 0;
+
     float g_Time = 0.0f;
     float g_NeedPickTime = -10.0f;  // "Need a ... Pick" popups at most every 0.9 s
 
@@ -63,6 +89,14 @@ namespace
     ID3D11InputLayout* g_Layout = nullptr;
     ID3D11VertexShader* g_VS = nullptr;
     ID3D11PixelShader* g_PS = nullptr;
+    // P2: unlit additive effects (sparks, slash arcs)
+    ID3D11InputLayout* g_UnlitLayout = nullptr;
+    ID3D11VertexShader* g_UnlitVS = nullptr;
+    ID3D11PixelShader* g_UnlitPS = nullptr;
+    ID3D11ShaderResourceView* g_SparkTexture = nullptr;
+    ID3D11Buffer* g_QuadVB = nullptr;           // camera-facing unit quad (centred)
+    ID3D11Buffer* g_SlashVB = nullptr;          // dynamic: rebuilt for each arc
+    const int kSlashVertices = kSlashSegments * 12;     // 2 triangles x 2 sides per segment
 
     float Rand(float a, float b)
     {
@@ -139,6 +173,108 @@ namespace
             ctx->Draw(36, 0);
         }
     }
+
+    // Two triangles on both sides (the effects are seen from either side, so no culling issues)
+    void AddDoubleQuad(VERTEX_3D* v, int& n, const VERTEX_3D& a, const VERTEX_3D& b, const VERTEX_3D& c, const VERTEX_3D& d)
+    {
+        // a-b on one edge, c-d on the other (a next to c, b next to d)
+        v[n++] = a; v[n++] = b; v[n++] = c;
+        v[n++] = b; v[n++] = d; v[n++] = c;
+        v[n++] = a; v[n++] = c; v[n++] = b;
+        v[n++] = b; v[n++] = c; v[n++] = d;
+    }
+
+    // P2: slash arcs and impact sparks, additive, unlit, over everything near them (no depth
+    // test: they last a fifth of a second and are always at the fight)
+    void DrawEffects()
+    {
+        if ((g_SparkCount == 0 && g_SlashCount == 0) || !g_UnlitVS || !g_SlashVB || !g_QuadVB)
+            return;
+        Camera* camera = Manager::GetGameObj<Camera>();
+        if (!camera)
+            return;
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        ctx->IASetInputLayout(g_UnlitLayout);
+        ctx->VSSetShader(g_UnlitVS, NULL, 0);
+        ctx->PSSetShader(g_UnlitPS, NULL, 0);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        Renderer::SetAddBlendEnable(true);
+        Renderer::SetDepthEnable(false);
+        UINT stride = sizeof(VERTEX_3D), offset = 0;
+        MATERIAL material{};
+        material.Ambient = XMFLOAT4(1, 1, 1, 1);
+
+        // Slash arcs: a crescent whose head sweeps from one side of the swing to the other,
+        // brightest at the head, fading along the tail, then fading out as a whole
+        material.TextureEnable = FALSE;
+        material.Diffuse = XMFLOAT4(1, 1, 1, g_Settings.slashAlpha);
+        Renderer::SetMaterial(material);
+        Renderer::SetWorldMatrix(XMMatrixIdentity());
+        ctx->IASetVertexBuffers(0, 1, &g_SlashVB, &stride, &offset);
+        const XMFLOAT3 up(0, 1, 0);
+        for (int i = 0; i < g_SlashCount; i++)
+        {
+            const SlashArc& s = g_Slashes[i];
+            const float p = std::min(1.0f, s.t / kSlashSweep);                     // how far the head got
+            const float fade = s.t < kSlashSweep ? 1.0f : std::max(0.0f, 1.0f - (s.t - kSlashSweep) / (kSlashLife - kSlashSweep));
+            if (p <= 0.0f || fade <= 0.0f)
+                continue;
+            const float a0 = s.angle - s.dir * s.arc * 0.5f;
+            const float outer = s.reach * (s.big ? 1.1f : 1.0f);
+            const float y = 0.5f;
+            D3D11_MAPPED_SUBRESOURCE mapped;
+            if (FAILED(ctx->Map(g_SlashVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+                continue;
+            VERTEX_3D* v = (VERTEX_3D*)mapped.pData;
+            int n = 0;
+            auto edge = [&](float k, VERTEX_3D& o, VERTEX_3D& in)
+                {
+                    // k: 0 = tail (start of the swing) .. 1 = head
+                    const float a = a0 + s.dir * s.arc * p * k;
+                    const float alpha = powf(k, 1.5f) * fade;
+                    const float width = (s.big ? 0.55f : 0.42f) * outer * (0.35f + 0.65f * k);  // thin tail
+                    const float ca = cosf(a), sa = sinf(a);
+                    const XMFLOAT4 color(s.r, s.g, s.b, alpha);
+                    o = { XMFLOAT3(s.x + ca * outer, y, s.z + sa * outer), up, color, XMFLOAT2(0, 0) };
+                    in = { XMFLOAT3(s.x + ca * (outer - width), y, s.z + sa * (outer - width)), up,
+                           XMFLOAT4(s.r, s.g, s.b, alpha * 0.25f), XMFLOAT2(0, 0) };
+                };
+            VERTEX_3D o0, i0, o1, i1;
+            edge(0.0f, o0, i0);
+            for (int k = 1; k <= kSlashSegments; k++)
+            {
+                edge((float)k / kSlashSegments, o1, i1);
+                AddDoubleQuad(v, n, o0, o1, i0, i1);
+                o0 = o1; i0 = i1;
+            }
+            ctx->Unmap(g_SlashVB, 0);
+            ctx->Draw(n, 0);
+        }
+
+        // Sparks: a star that pops open and fades, facing the camera
+        if (g_SparkCount > 0 && g_SparkTexture)
+        {
+            XMMATRIX invView = XMMatrixInverse(nullptr, camera->GetViewMatrix());
+            invView.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
+            material.TextureEnable = TRUE;
+            ctx->PSSetShaderResources(0, 1, &g_SparkTexture);
+            ctx->IASetVertexBuffers(0, 1, &g_QuadVB, &stride, &offset);
+            for (int i = 0; i < g_SparkCount; i++)
+            {
+                const Spark& sp = g_Sparks[i];
+                const float k = 1.0f - sp.life / kSparkLife;       // 0 -> 1 over its life
+                const float scale = sp.size * (0.55f + 0.6f * sqrtf(k));
+                material.Diffuse = XMFLOAT4(sp.r, sp.g, sp.b, 1.0f - k * k);
+                Renderer::SetMaterial(material);
+                Renderer::SetWorldMatrix(XMMatrixScaling(scale, scale, 1.0f) * XMMatrixRotationZ(sp.angle) *
+                    invView * XMMatrixTranslation(sp.x, sp.y, sp.z));
+                ctx->Draw(12, 0);
+            }
+        }
+
+        Renderer::SetDepthEnable(true);
+        Renderer::SetAddBlendEnable(false);
+    }
 }
 
 // ---------------------------------------------------------------- static API
@@ -150,7 +286,7 @@ void Juice::HitStop(float seconds)
 {
     if (!g_Instance || !g_Settings.hitStop)
         return;
-    const float s = std::min(0.06f, seconds) * g_Settings.hitStopStrength;
+    const float s = std::min(0.12f, seconds) * g_Settings.hitStopStrength;
     HitStopTimer() = std::max(HitStopTimer(), s);
 }
 
@@ -162,8 +298,43 @@ void Juice::Shake(float amount)
     if (camera)
     {
         const float a = amount * g_Settings.shakeStrength * g_Settings.optionShake;   // C9: Options shake
-        camera->Shake(Vector3(a, 0.0f, a));
+        camera->AddShake(a);
     }
+}
+
+void Juice::Kick(float dirX, float dirZ, float amount)
+{
+    if (!g_Instance || !g_Settings.kick)
+        return;
+    Camera* camera = Manager::GetGameObj<Camera>();
+    if (camera)
+        camera->Kick(dirX, dirZ, amount * g_Settings.kickStrength * g_Settings.optionShake);   // Options shake covers it too
+}
+
+void Juice::Spark(float x, float y, float z, uint32_t rgb, float size)
+{
+    if (!g_Instance || !g_Settings.sparks)
+        return;
+    int slot = g_SparkCount < kMaxSparks ? g_SparkCount++ : (int)Rand(0.0f, kMaxSparks - 0.01f);
+    ::Spark& s = g_Sparks[slot];
+    s.x = x; s.y = y; s.z = z;
+    s.size = 0.55f * size * g_Settings.sparkSize;
+    s.life = kSparkLife;
+    s.angle = Rand(0.0f, 1.57f);
+    Rgb(rgb, s.r, s.g, s.b);
+}
+
+void Juice::Slash(float x, float z, float angle, float reach, float arc, uint32_t rgb, float dir, bool big)
+{
+    if (!g_Instance || !g_Settings.slash)
+        return;
+    int slot = g_SlashCount < kMaxSlashes ? g_SlashCount++ : 0;
+    SlashArc& s = g_Slashes[slot];
+    s.x = x; s.z = z; s.angle = angle;
+    s.reach = reach; s.arc = std::max(0.4f, std::min(arc, XM_2PI)); s.dir = dir >= 0.0f ? 1.0f : -1.0f;
+    s.t = 0.0f;
+    s.big = big;
+    Rgb(rgb, s.r, s.g, s.b);
 }
 
 void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bool big)
@@ -180,6 +351,7 @@ void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bo
     n.life = 1.0f;
     Rgb(rgb, n.r, n.g, n.b);
     n.big = big;
+    n.drift = Rand(-0.35f, 0.35f);
     snprintf(n.text, sizeof(n.text), "%s", text);
 }
 
@@ -213,6 +385,8 @@ void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
     Debris(x, 0.6f, z, oreRgb, 4, 0.7f);
     Debris(x, 0.6f, z, 0x6e6b71, 3, 0.6f);         // stone chips
     Shake(0.03f);
+    Spark(x, 0.6f, z, 0xffe2b0, 0.6f);
+    Sfx::Play(SfxId::Mine, 0.8f);
 }
 
 // C2: hitting ore the pickaxe cannot mine: a small shake, grey chips, and which pick is needed
@@ -221,6 +395,7 @@ void Juice::NeedPick(int tileX, int tileZ, const char* pickName)
     const float x = tileX + 0.5f, z = tileZ + 0.5f;
     Debris(x, 0.6f, z, 0x8a8a90, 3, 0.5f);
     Shake(0.02f);
+    Sfx::Play(SfxId::Mine, 0.6f, 0.05f, 0.75f);    // dull: the pick bounces off
     if (g_Time - g_NeedPickTime < 0.9f)
         return;
     g_NeedPickTime = g_Time;
@@ -236,6 +411,7 @@ void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade)
     Debris(x, 0.4f, z, Lighten(oreRgb), 6 + grade * 4, 1.3f);
     Debris(x, 0.4f, z, 0x5d5a5f, 10, 1.0f);
     Shake(0.06f + grade * 0.04f);                   // rarer ore, bigger shake
+    Sfx::Play(SfxId::Break, 0.9f, 0.1f, 1.0f - grade * 0.05f);    // rarer ore sounds a bit deeper
     if (grade >= 2)
         HitStop(0.04f);                             // gold and crystal feel weighty
     if (g_Instance && g_Settings.dustRing)
@@ -262,13 +438,22 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
         Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0);
     Debris(x, 0.5f, z, 0xd0554f, 4, 0.6f);
     if (crit || executed)
-        HitStop(0.05f);
+        HitStop(0.08f);
+    if (!direct)                                // weapon and chain hits (not burn / poison ticks)
+    {
+        const uint32_t flash = (crit || executed) ? 0xffd166 : (elemRgb != 0 ? elemRgb : 0xfff1d6);
+        Spark(x, std::min(height * 0.55f, 0.8f), z, flash, (crit || executed) ? 1.5f : 1.0f);
+        if (g_Instance && g_Settings.hitLight)
+            Lighting::Flash(x, 0.8f, z, 2.2f, flash, (crit || executed) ? 2.2f : 1.4f);
+        Sfx::Play((crit || executed) ? SfxId::HitCrit : SfxId::Hit, (crit || executed) ? 1.0f : 0.85f);
+    }
 }
 
 void Juice::MonsterKilled(float x, float z)
 {
     Debris(x, 0.5f, z, 0xd0554f, 12, 0.9f);
-    HitStop(0.045f);
+    HitStop(0.08f);
+    Sfx::Play(SfxId::Kill, 0.9f);
 }
 
 void Juice::PlayerHurt(float x, float z, int damage)
@@ -278,6 +463,8 @@ void Juice::PlayerHurt(float x, float z, int damage)
     Number(x, 1.3f, z, text, 0xff6b5e, true);
     Debris(x, 0.6f, z, 0xd0554f, 8, 0.8f);
     Shake(0.12f);
+    HitStop(0.07f);                     // getting hit must be undeniable
+    Sfx::Play(SfxId::Hurt, 1.0f);
 }
 
 void Juice::Heal(float x, float z, int amount)
@@ -292,7 +479,8 @@ void Juice::Explosion(float x, float z)
     Debris(x, 0.3f, z, 0xffb35a, 20, 1.4f);
     Debris(x, 0.3f, z, 0x5d5a5f, 14, 1.2f);
     Shake(0.25f);
-    HitStop(0.05f);
+    HitStop(0.06f);
+    Sfx::Play(SfxId::Explosion, 1.0f, 0.06f);      // (Projectiles already flashes the light)
 }
 
 void Juice::LevelUp(float x, float z, int level, bool mining)
@@ -337,6 +525,74 @@ void Juice::Init()
     D3D11_SUBRESOURCE_DATA sd{};
     sd.pSysMem = cube.data();
     Renderer::GetDevice()->CreateBuffer(&bd, &sd, &g_CubeVB);
+
+    // ---- P2: sparks and slash arcs (unlit, additive)
+    Renderer::CreateVertexShader(&g_UnlitVS, &g_UnlitLayout, "shader\\unlitTextureVS.cso");
+    Renderer::CreatePixelShader(&g_UnlitPS, "shader\\unlitTexturePS.cso");
+
+    // Spark texture: a soft glow with a four-point star through it (white; tinted per spark)
+    const int size = 64;
+    std::vector<uint32_t> pixels(size * size);
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            const float dx = (x + 0.5f) / (size * 0.5f) - 1.0f, dy = (y + 0.5f) / (size * 0.5f) - 1.0f;
+            const float d2 = dx * dx + dy * dy;
+            const float glow = expf(-d2 * 9.0f);
+            const float rays = expf(-fabsf(dx) * 16.0f) * expf(-fabsf(dy) * 2.6f) +
+                               expf(-fabsf(dy) * 16.0f) * expf(-fabsf(dx) * 2.6f);
+            const float edge = std::max(0.0f, 1.0f - sqrtf(d2));        // nothing reaches the corners
+            const float a = std::min(1.0f, (glow * 0.8f + rays) * edge);
+            pixels[y * size + x] = ((uint32_t)(a * 255.0f) << 24) | 0x00FFFFFFu;
+        }
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = td.Height = size;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA init{};
+    init.pSysMem = pixels.data();
+    init.SysMemPitch = size * 4;
+    ID3D11Texture2D* texture = nullptr;
+    Renderer::GetDevice()->CreateTexture2D(&td, &init, &texture);
+    if (texture)
+    {
+        Renderer::GetDevice()->CreateShaderResourceView(texture, nullptr, &g_SparkTexture);
+        texture->Release();
+    }
+
+    // Unit quad centred on the origin, both sides
+    {
+        const XMFLOAT3 n(0, 0, -1);
+        const XMFLOAT4 white(1, 1, 1, 1);
+        const VERTEX_3D tl = { XMFLOAT3(-0.5f, 0.5f, 0), n, white, XMFLOAT2(0, 0) };
+        const VERTEX_3D tr = { XMFLOAT3(0.5f, 0.5f, 0), n, white, XMFLOAT2(1, 0) };
+        const VERTEX_3D bl = { XMFLOAT3(-0.5f, -0.5f, 0), n, white, XMFLOAT2(0, 1) };
+        const VERTEX_3D br = { XMFLOAT3(0.5f, -0.5f, 0), n, white, XMFLOAT2(1, 1) };
+        VERTEX_3D quad[12];
+        int count = 0;
+        AddDoubleQuad(quad, count, tl, tr, bl, br);
+        D3D11_BUFFER_DESC qd{};
+        qd.Usage = D3D11_USAGE_IMMUTABLE;
+        qd.ByteWidth = sizeof(quad);
+        qd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA qs{};
+        qs.pSysMem = quad;
+        Renderer::GetDevice()->CreateBuffer(&qd, &qs, &g_QuadVB);
+    }
+    // Slash arc vertices, rewritten for every arc drawn
+    {
+        D3D11_BUFFER_DESC sb{};
+        sb.Usage = D3D11_USAGE_DYNAMIC;
+        sb.ByteWidth = sizeof(VERTEX_3D) * kSlashVertices;
+        sb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        sb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        Renderer::GetDevice()->CreateBuffer(&sb, nullptr, &g_SlashVB);
+    }
+    g_SparkCount = g_SlashCount = 0;
 }
 
 void Juice::Uninit()
@@ -345,6 +601,12 @@ void Juice::Uninit()
     SafeRelease(g_Layout);
     SafeRelease(g_VS);
     SafeRelease(g_PS);
+    SafeRelease(g_UnlitLayout);
+    SafeRelease(g_UnlitVS);
+    SafeRelease(g_UnlitPS);
+    SafeRelease(g_SparkTexture);
+    SafeRelease(g_QuadVB);
+    SafeRelease(g_SlashVB);
     if (g_Instance == this)
         g_Instance = nullptr;
     HitStopTimer() = 0.0f;
@@ -389,6 +651,24 @@ void Juice::Update()
     if (g_ParticleNext >= g_ParticleCount)
         g_ParticleNext = 0;
 
+    // Sparks and slash arcs (they keep playing through hit-stop, like the camera shake)
+    for (int i = 0; i < g_SparkCount;)
+    {
+        g_Sparks[i].life -= dt;
+        if (g_Sparks[i].life <= 0.0f)
+            g_Sparks[i] = g_Sparks[--g_SparkCount];
+        else
+            i++;
+    }
+    for (int i = 0; i < g_SlashCount;)
+    {
+        g_Slashes[i].t += dt;
+        if (g_Slashes[i].t >= kSlashLife)
+            g_Slashes[i] = g_Slashes[--g_SlashCount];
+        else
+            i++;
+    }
+
     // Floating numbers rise and fade (about 0.8 s); drawn here because the ImGui frame is open
     Camera* camera = Manager::GetGameObj<Camera>();
     TileMap* map = Manager::GetGameObj<TileMap>();
@@ -399,6 +679,7 @@ void Juice::Update()
         FloatingNumber& n = g_Numbers[i];
         n.life -= dt * 1.2f;
         n.y += dt * 0.8f;
+        n.x += dt * n.drift;
         if (n.life <= 0.0f)
         {
             g_Numbers[i] = g_Numbers[--g_NumberCount];
@@ -414,7 +695,10 @@ void Juice::Update()
             continue;
         const float sx = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
         const float sy = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
-        const float size = (n.big ? 24.0f : 19.0f) * g_Settings.numberSize;
+        // Pop: numbers appear at 1.6x and settle to normal size in 0.12 s
+        const float age = (1.0f - n.life) / 1.2f;
+        const float pop = g_Settings.numberPop ? 1.0f + 0.6f * std::max(0.0f, 1.0f - age / 0.12f) : 1.0f;
+        const float size = (n.big ? 24.0f : 19.0f) * g_Settings.numberSize * pop;
         const float alpha = std::min(1.0f, n.life * 2.0f);
         const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, n.text);
         const ImVec2 pos(sx - textSize.x * 0.5f, sy - textSize.y * 0.5f);
@@ -431,6 +715,7 @@ void Juice::Update()
 void Juice::Draw()
 {
     DrawParticles(false);
+    DrawEffects();
 }
 
 void Juice::DrawShadow()

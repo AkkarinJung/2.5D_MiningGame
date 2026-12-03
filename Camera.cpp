@@ -4,15 +4,55 @@
 #include "Camera.h"
 #include "Player.h"
 #include "input.h"
+#include <cmath>
+#include <algorithm>
+
+namespace
+{
+    const float kMaxShake = 0.45f;      // tiles of offset at trauma 1
+    const float kMaxRoll = 0.035f;      // radians of roll at trauma 1 (about 2 degrees)
+    const float kTraumaDecay = 1.4f;    // trauma lost per second (a full shake lasts ~0.7 s)
+    const float kShakeSpeed = 13.0f;    // how fast the noise wanders (Hz-ish)
+    const float kKickOmega = 25.0f;     // kick spring: critically damped, peaks after 1/omega s
+
+    // Smooth noise in -1..1: three sines at unrelated frequencies. Unlike cos(t * 100) sampled
+    // at 60 Hz (which jumps almost randomly each update), this moves smoothly, so the shake
+    // reads as a camera being knocked, not as jitter.
+    float Noise(float seed, float t)
+    {
+        return 0.55f * sinf(t * 1.00f + seed) + 0.30f * sinf(t * 2.31f + seed * 1.7f) +
+               0.15f * sinf(t * 4.13f + seed * 2.9f);
+    }
+}
+
+void Camera::AddShake(float amount)
+{
+    if (amount <= 0.0f)
+        return;
+    // amplitude = kMaxShake * trauma^2, and amplitudes add up
+    m_Trauma = std::min(1.0f, sqrtf(m_Trauma * m_Trauma + amount / kMaxShake));
+}
+
+void Camera::Kick(float dirX, float dirZ, float amount)
+{
+    const float len = sqrtf(dirX * dirX + dirZ * dirZ);
+    if (len < 0.0001f || amount <= 0.0f)
+        return;
+    // A critically damped spring started with speed v0 peaks at v0 / (omega * e): pick v0 so
+    // the peak is amount tiles
+    const float v0 = amount * kKickOmega * 2.71828f;
+    m_KickVelocity += Vector3(dirX / len * v0, 0.0f, dirZ / len * v0);
+}
 
 void Camera::Init()
 {
     m_Layer = 0;
     m_Position = { 0.0f, 10.2f, -6.4f };
     m_Target = { 0.0f, 0.0f, 0.0f };
-    m_Shake = { 0.0f, 0.0f, 0.0f };
-
+    m_Trauma = 0.0f;
     m_ShakeTime = 0.0f;
+    m_Roll = 0.0f;
+    m_Kick = m_KickVelocity = Vector3(0.0f, 0.0f, 0.0f);
 }
 void Camera::Uninit()
 {
@@ -35,9 +75,20 @@ void  Camera::Update()
     else
         m_Target += diff * std::min(1.0f, 8.0f * dt);
 
-    Vector3 shake = m_Shake * cosf(m_ShakeTime * 100.0f);
+    // Trauma shake: keeps running during hit-stop (this object is never paused), which is
+    // what makes a frozen frame still feel like an impact
     m_ShakeTime += dt;
-    m_Shake *= 0.9f;
+    const float amount = m_Trauma * m_Trauma;
+    const float t = m_ShakeTime * kShakeSpeed;
+    Vector3 shake(Noise(1.0f, t), Noise(7.0f, t) * 0.5f, Noise(13.0f, t));
+    shake *= kMaxShake * amount;
+    m_Roll = kMaxRoll * amount * Noise(23.0f, t);
+    m_Trauma = std::max(0.0f, m_Trauma - kTraumaDecay * dt);
+
+    // Kick spring (critically damped): x'' = -w^2 x - 2w x'
+    m_KickVelocity += (m_Kick * (-kKickOmega * kKickOmega) - m_KickVelocity * (2.0f * kKickOmega)) * dt;
+    m_Kick += m_KickVelocity * dt;
+    shake += m_Kick;
 
     // Top-down rig from the 2.5D prototype: about 58 degrees looking down
     // C9: Options camera distance scales the offset (75..135 %)
@@ -53,10 +104,13 @@ void  Camera::Draw()
     // Look slightly ahead of the player so they sit a bit below screen centre
     Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f) * DistanceScale();
 
-    XMFLOAT3 up = XMFLOAT3(0.0f, 1.0f, 0.0f);
-    m_ViewMatrix = XMMatrixLookAtLH(XMLoadFloat3((XMFLOAT3*)&m_Position),
-        XMLoadFloat3((XMFLOAT3*)&lookAt),
-        XMLoadFloat3(&up));
+    // Shake roll: turn the up vector around the view direction
+    const XMVECTOR eye = XMLoadFloat3((XMFLOAT3*)&m_Position);
+    const XMVECTOR at = XMLoadFloat3((XMFLOAT3*)&lookAt);
+    XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+    if (m_Roll != 0.0f)
+        up = XMVector3Rotate(up, XMQuaternionRotationAxis(XMVector3Normalize(at - eye), m_Roll));
+    m_ViewMatrix = XMMatrixLookAtLH(eye, at, up);
 
     Renderer::SetViewMatrix(m_ViewMatrix);
     Renderer::SetCameraPosition(m_Position);

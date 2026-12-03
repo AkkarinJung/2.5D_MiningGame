@@ -19,6 +19,7 @@ private:
 
 public:
 	static void InitMaster();
+	static IXAudio2* GetXAudio() { return m_Xaudio; }     // for Sfx (pooled one-shot sounds)
 	static void UninitMaster();
 
 	using Component::Component;

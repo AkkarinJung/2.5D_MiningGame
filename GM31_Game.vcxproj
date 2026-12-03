@@ -61,6 +61,7 @@
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="Polygon2D.cpp" />
     <ClCompile Include="Spinner.cpp" />
+    <ClCompile Include="Sfx.cpp" />
     <ClCompile Include="Projectiles.cpp" />
     <ClCompile Include="Prompts.cpp" />
     <ClCompile Include="renderer.cpp" />
@@ -131,6 +132,7 @@
     <ClInclude Include="Player.h" />
     <ClInclude Include="Polygon2D.h" />
     <ClInclude Include="Spinner.h" />
+    <ClInclude Include="Sfx.h" />
     <ClInclude Include="Projectiles.h" />
     <ClInclude Include="Prompts.h" />
     <ClInclude Include="renderer.h" />

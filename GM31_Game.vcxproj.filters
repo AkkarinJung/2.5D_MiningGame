@@ -138,6 +138,9 @@
     <ClCompile Include="audio.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Sfx.cpp">
+      <Filter>System\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Collision.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
@@ -333,6 +336,9 @@
       <Filter>Scenes</Filter>
     </ClInclude>
     <ClInclude Include="audio.h">
+      <Filter>System\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Sfx.h">
       <Filter>System\Core</Filter>
     </ClInclude>
     <ClInclude Include="Blend.h">

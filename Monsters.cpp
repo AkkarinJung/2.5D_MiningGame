@@ -21,6 +21,7 @@
 #include "Culling.h"
 #include "Projectiles.h"
 #include "Lighting.h"
+#include "Sfx.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -31,8 +32,35 @@ namespace
     const int kDX[4] = { 0, 1, 0, -1 };
     const int kDZ[4] = { -1, 0, 1, 0 };
     const float kPlayerRadius = 0.3f;
+    // P3 fairness: monsters hurt the player only inside 70% of the player's size, so a hit
+    // that looks like a near miss is a miss
+    const float kPlayerHurtRadius = kPlayerRadius * 0.7f;
 
     enum BruteState : uint8_t { BruteWalk, BruteWindUp, BruteCharge, BruteRest };
+
+    // P3 telegraphed attacks. Instead of hurting on touch, a monster close to the player stops,
+    // winds up (glows red, crouches, "!" pops), then lunges along the direction it locked at
+    // the start of the wind-up. Only the lunge hurts, once. Then it recovers before trying again.
+    enum AtkState : uint8_t { AtkReady, AtkWindUp, AtkLunge, AtkRecover };
+    struct AttackDef
+    {
+        float trigger;      // starts winding up within (its radius + player radius + this) tiles
+        float windUp;       // seconds of warning
+        float lunge;        // seconds of lunging
+        float lungeSpeed;   // tiles per second
+        float recover;      // seconds before it can start another
+    };
+    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat
+    const AttackDef kAttack[(int)MonsterType::Count] =
+    {
+        { 0.55f, 0.42f, 0.18f, 4.5f, 0.75f },
+        { 0.50f, 0.30f, 0.14f, 6.5f, 0.60f },
+        { 0.60f, 0.34f, 0.16f, 6.5f, 0.55f },
+        { 0.00f, 0.00f, 0.00f, 0.0f, 0.00f },
+        { 0.55f, 0.38f, 0.18f, 5.0f, 0.70f },
+        { 0.50f, 0.28f, 0.14f, 7.0f, 0.55f },
+    };
+    const float kLungeReach = 0.12f;    // a lunge hurts a little beyond touching
 
     const SpriteDef& SpriteFor(int k)
     {
@@ -389,16 +417,27 @@ void Monsters::Update()
             mb.x = pb.x; mb.z = pb.z;
         }
 
-    // Contact damage (the player handles armor, invincibility and knockback); Thorns hits back
+    // Attack damage (the player handles armor, invincibility and knockback); Thorns hits back.
+    // P3: only a lunge (after its wind-up) or a brute's charge hurts: touching is harmless,
+    // so every hit the player takes was telegraphed.
     for (Monster& m : m_List)
     {
         if (m.frozen > 0.0f || m.hp <= 0.0f)
-            continue;                   // C6: frozen monsters deal no contact damage
+            continue;                   // C6: frozen monsters deal no damage
+        const bool striking = m.type == MonsterType::Brute ? m.state == BruteCharge : m.atk == AtkLunge;
+        if (!striking)
+            continue;
         const float dx = p.x - m.x, dz = p.z - m.z;
-        const float r = kPlayerRadius + kMonster[(int)m.type].radius;
-        if (dx * dx + dz * dz < r * r &&
-            player->TakeDamage(m.attack, m.x, m.z, kMonster[(int)m.type].name) &&
-            player->GetThorns() > 0)
+        const float r = kPlayerHurtRadius + kMonster[(int)m.type].radius + (m.type == MonsterType::Brute ? 0.0f : kLungeReach);
+        if (dx * dx + dz * dz >= r * r)
+            continue;
+        const bool hurt = player->TakeDamage(m.attack, m.x, m.z, kMonster[(int)m.type].name);
+        if (m.type != MonsterType::Brute)
+        {
+            m.atk = AtkRecover;         // one hit per lunge
+            m.atkTimer = kAttack[(int)m.type].recover;
+        }
+        if (hurt && player->GetThorns() > 0)
             Damage(m, (float)player->GetThorns(), p.x, p.z, 3.0f, false);
     }
     RemoveDead();
@@ -545,7 +584,6 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         vz = m.velZ;
     }
 
-    Vector3 pos(m.x, 0.0f, m.z);
     // C6 speed factor: frozen or stunned 0, Frost Nova slow 0.3, chilled 0.55, else 1
     float speed = 1.0f;
     if (m.frozen > 0.0f || m.stun > 0.0f)
@@ -554,6 +592,61 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         speed = 0.3f;
     else if (m.chill > 0)
         speed = es.chillSpeed;
+
+    // P3 telegraphed attack (overrides the type's movement while it runs)
+    if (m.type != MonsterType::Brute)
+    {
+        const AttackDef& ad = kAttack[(int)m.type];
+        m.atkTimer -= dt;
+        if (speed == 0.0f && m.atk != AtkReady)
+        {
+            m.atk = AtkReady;           // frozen or stunned: the attack is lost
+            m.atkTimer = 0.4f;
+        }
+        switch (m.atk)
+        {
+        case AtkReady:
+            if (m.awake && speed > 0.0f && m.atkTimer <= 0.0f &&
+                d < def.radius + kPlayerRadius + ad.trigger && ClearLine(map, m.x, m.z, px, pz))
+            {
+                m.atk = AtkWindUp;
+                m.atkTimer = ad.windUp;
+                m.atkAngle = atan2f(dz, dx);
+                Juice::Number(m.x, def.height + 0.25f, m.z, "!", 0xff6a3a, true);
+            }
+            break;
+        case AtkWindUp:
+            vx = vz = 0.0f;             // plants itself: the warning
+            m.velX = m.velZ = 0.0f;
+            if (m.atkTimer <= 0.0f)
+            {
+                m.atk = AtkLunge;
+                m.atkTimer = ad.lunge;
+                Sfx::Play(SfxId::Swing, 0.35f, 0.1f, 0.65f);
+            }
+            break;
+        case AtkLunge:
+            vx = cosf(m.atkAngle) * ad.lungeSpeed;     // chill / slow still scale it below
+            vz = sinf(m.atkAngle) * ad.lungeSpeed;
+            if (m.atkTimer <= 0.0f)
+            {
+                m.atk = AtkRecover;
+                m.atkTimer = ad.recover;
+            }
+            break;
+        default:                        // AtkRecover: slow, open to counter-attacks
+            vx *= 0.3f;
+            vz *= 0.3f;
+            if (m.atkTimer <= 0.0f)
+            {
+                m.atk = AtkReady;
+                m.atkTimer = std::uniform_real_distribution<float>(0.1f, 0.4f)(m_Rng);
+            }
+            break;
+        }
+    }
+
+    Vector3 pos(m.x, 0.0f, m.z);
     Vector3 vel(vx * speed + m.knockX, 0.0f, vz * speed + m.knockZ);
     map.MoveAndSlide(pos, vel, dt, def.radius);
     if (vel.x == 0.0f) m.knockX = 0.0f;
@@ -1107,8 +1200,25 @@ void Monsters::Draw()
         const float p = m.punch;
         const float punch = p > 0.0f ? p * cosf((1.0f - p) * 2.5f) : 0.0f;
         const float side = m.punchX * rightX + m.punchZ * rightZ;
-        const float squashX = 1.0f + 0.25f * punch, squashY = 1.0f - 0.2f * punch;
+        float squashX = 1.0f + 0.25f * punch, squashY = 1.0f - 0.2f * punch;
         const float tilt = -side * 0.3f * punch;
+        // P3 attack telegraph: crouch and glow red more and more through the wind-up (shivering
+        // near the end), then stretch during the lunge
+        float warn = 0.0f;
+        if (m.type != MonsterType::Brute)
+        {
+            if (m.atk == AtkWindUp)
+                warn = 1.0f - std::max(0.0f, m.atkTimer) / std::max(0.01f, kAttack[(int)m.type].windUp);
+            else if (m.atk == AtkLunge)
+            {
+                squashX *= 0.9f;
+                squashY *= 1.12f;
+            }
+        }
+        squashX *= 1.0f + 0.12f * warn;
+        squashY *= 1.0f - 0.18f * warn;
+        if (warn > 0.6f)
+            shakeX += sinf(m_Time * 80.0f) * 0.02f * warn;
         const bool flicker = windUp && ((int)(m_Time / 0.07f) % 2) == 0;
 
         const float bright = (m.flash > 0.0f || flicker) ? 4.0f : 1.0f;     // hit flash
@@ -1136,6 +1246,14 @@ void Monsters::Draw()
                 material.Emission = XMFLOAT4(0.12f, 0.42f, 0.48f, 1.0f);       // chilled #1f6a7a
             else if (m.poison > 0.0f)
                 material.Emission = XMFLOAT4(0.16f, 0.29f, 0.06f, 1.0f);       // poisoned #2a4a10
+        }
+        if (warn > 0.0f && bright == 1.0f)
+        {
+            // flickers in the last third so the moment to dodge is readable
+            const float pulse = (warn > 0.66f && ((int)(m_Time / 0.05f) % 2) == 0) ? 0.6f : 1.0f;
+            const float g = warn * pulse;
+            material.Emission = XMFLOAT4(std::max(material.Emission.x, 0.95f * g),
+                std::max(material.Emission.y, 0.25f * g), std::max(material.Emission.z, 0.12f * g), 1.0f);
         }
         // Fade in / out of sight toward black, like the fog of war around it (w stays 1)
         material.Diffuse.x *= m.fade; material.Diffuse.y *= m.fade; material.Diffuse.z *= m.fade;

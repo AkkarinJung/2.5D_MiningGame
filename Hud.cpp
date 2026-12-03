@@ -42,11 +42,57 @@ namespace
         ImGui::ProgressBar(std::max(0.0f, std::min(1.0f, fraction)), ImVec2(width, 0.0f), overlay);
         ImGui::PopStyleColor();
     }
+
+    // P3 ghost HP bar: the HP just lost stays as a pale segment, holds for a moment, then
+    // drains away, so a hit reads clearly even in a busy fight
+    float g_GhostHp = 1.0f;         // fraction shown by the ghost
+    float g_GhostHold = 0.0f;       // seconds before it starts draining
+    float g_LastHp = 1.0f;
+
+    void HpBar(float fraction, float width, const char* overlay)
+    {
+        const float dt = std::min(0.1f, ImGui::GetIO().DeltaTime);   // drawn per frame, not per tick
+        fraction = std::max(0.0f, std::min(1.0f, fraction));
+        if (fraction >= g_GhostHp)
+        {
+            g_GhostHp = fraction;       // healing: no ghost
+            g_GhostHold = 0.0f;
+        }
+        else
+        {
+            if (fraction < g_LastHp)
+                g_GhostHold = 0.45f;    // a new hit restarts the hold
+            if (g_GhostHold > 0.0f)
+                g_GhostHold -= dt;
+            else
+                g_GhostHp = std::max(fraction, g_GhostHp - 0.6f * dt);
+        }
+        g_LastHp = fraction;
+
+        Bar(fraction, kBlood, width, "");
+        const ImVec2 p0 = ImGui::GetItemRectMin(), p1 = ImGui::GetItemRectMax();
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        if (g_GhostHp > fraction)
+        {
+            const float w = p1.x - p0.x;
+            // bright while holding, then the normal pale colour while it drains
+            const int alpha = g_GhostHold > 0.0f ? 230 : 160;
+            draw->AddRectFilled(ImVec2(p0.x + w * fraction, p0.y + 1.0f), ImVec2(p0.x + w * g_GhostHp, p1.y - 1.0f),
+                IM_COL32(255, 228, 200, alpha));
+        }
+        // the text on top (drawn here so the ghost never covers it)
+        const ImVec2 ts = ImGui::CalcTextSize(overlay);
+        const ImVec2 tp((p0.x + p1.x - ts.x) * 0.5f, (p0.y + p1.y - ts.y) * 0.5f);
+        draw->AddText(ImVec2(tp.x + 1.0f, tp.y + 1.0f), IM_COL32(0, 0, 0, 200), overlay);
+        draw->AddText(tp, ImGui::GetColorU32(ImGuiCol_Text), overlay);
+    }
 }
 
 void Hud::Init()
 {
     m_Layer = 4;
+    g_GhostHp = g_LastHp = 1.0f;
+    g_GhostHold = 0.0f;
 }
 
 void Hud::Update()
@@ -72,7 +118,7 @@ void Hud::Update()
     ImGui::SameLine(90.0f);
     char text[64];
     snprintf(text, sizeof(text), Tr("HP %d / %d"), std::max(0, player->GetHp()), player->GetMaxHp());
-    Bar((float)player->GetHp() / player->GetMaxHp(), kBlood, 230.0f, text);
+    HpBar((float)player->GetHp() / player->GetMaxHp(), 230.0f, text);    // P3: with the ghost of lost HP
     ImGui::SameLine();
     ImGui::Text(Tr("Potion x%d"), player->GetPotions());
 

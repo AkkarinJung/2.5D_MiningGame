@@ -230,6 +230,7 @@ void Player::Update()
     m_ComboTimer -= dt;
     m_AttackBuffer -= dt;
     m_Invincible -= dt;
+    m_HurtFlash -= dt;
     m_SkillTimer -= dt;
     UpdateVein(dt);                     // C6: Earth vein breaks
 
@@ -465,8 +466,25 @@ void Player::UpdateAttack()
 
 void Player::Draw()
 {
-    if (m_Invincible > 0.0f && m_DashTime <= 0.0f && !IsDead() && ((int)(m_Invincible * 14.0f) % 2) == 1)
+    // P3: i-frames show as a soft glow pulse, so the player never vanishes mid-fight. The old
+    // blink is still in the F1 Juice panel.
+    const bool blink = Juice::GetSettings().hurtBlink;
+    if (blink && m_Invincible > 0.0f && m_DashTime <= 0.0f && !IsDead() && ((int)(m_Invincible * 14.0f) % 2) == 1)
         return;
+
+    // Hurt flash: full red-white for 0.05 s, fading over the next 0.1 s; else the i-frame pulse
+    float glow[3] = { 0.0f, 0.0f, 0.0f };
+    if (m_HurtFlash > 0.0f)
+    {
+        const float f = std::min(1.0f, m_HurtFlash / 0.1f);
+        glow[0] = 1.0f * f; glow[1] = 0.32f * f; glow[2] = 0.28f * f;
+    }
+    else if (!blink && m_Invincible > 0.0f && m_DashTime <= 0.0f && !IsDead())
+    {
+        const float pulse = 0.16f * (0.5f + 0.5f * sinf(m_Invincible * 28.0f));
+        glow[0] = pulse * 1.1f; glow[1] = pulse; glow[2] = pulse * 0.9f;
+    }
+    m_AnimationModel->SetEmission(glow[0], glow[1], glow[2]);
 
     // 入力レイアウト設定
     Renderer::GetDeviceContext()->IASetInputLayout(m_VertexLayout);
@@ -492,7 +510,8 @@ void Player::DrawShadow()
     if (ShadowMap::IsLampPass())
         return;     // the lamp is inside the player: the player must not shadow its own lamp
 
-    if (m_Invincible > 0.0f && m_DashTime <= 0.0f && !IsDead() && ((int)(m_Invincible * 14.0f) % 2) == 1)
+    if (Juice::GetSettings().hurtBlink && m_Invincible > 0.0f && m_DashTime <= 0.0f && !IsDead() &&
+        ((int)(m_Invincible * 14.0f) % 2) == 1)
         return;     // blinking: no shadow on the hidden frames either
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -1099,13 +1118,17 @@ bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source
     m_Hp -= damage;
     m_Invincible = m_InvincibleTime;   // Warrior: 1 s
 
+    // P3: the same shove every time (set, not added: running into a hit no longer cancels it,
+    // running away from one no longer doubles it), about 1 tile with the normal friction
     const float dx = m_Position.x - fromX, dz = m_Position.z - fromZ;
     const float len = sqrtf(dx * dx + dz * dz);
     if (len > 0.0001f)
     {
-        m_Velocity.x += dx / len * 6.0f;
-        m_Velocity.z += dz / len * 6.0f;
+        m_Velocity.x = dx / len * 5.0f;
+        m_Velocity.z = dz / len * 5.0f;
     }
+    m_HurtFlash = 0.15f;
+    Juice::HurtFrom(m_Position.x, m_Position.z, fromX, fromZ);  // red edge flash + arc toward the attacker
 
     Camera* camera = Manager::GetGameObj<Camera>();
     if (camera)

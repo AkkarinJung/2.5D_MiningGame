@@ -86,6 +86,7 @@ private:
     int   m_Armor = 0;
     float m_Attack = 3.0f;          // base attack: class + Heavy Arm cards (AttackNow adds the weapon)
     float m_Invincible = 0.0f;
+    float m_HurtFlash = 0.0f;       // P3: > 0 = the model glows red-white (just got hit)
     bool  m_GodMode = false;
     Inventory m_Bag;            // C1: materials, potions, bombs, torches (starts with 1 potion)
     float m_LampBonus = 0.0f;   // C3: extra lamp radius from the lamp tier

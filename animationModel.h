@@ -92,6 +92,7 @@ private:
 	};
 	std::vector<MeshDetail> m_MeshDetail;
 	float m_DetailLevel = 1.0f;
+	XMFLOAT4 m_Emission{ 0.0f, 0.0f, 0.0f, 0.0f };   // glow added after lighting (hurt flash); w stays 0
 	void SetIndices(unsigned int m, const std::vector<uint32_t>& indices);
 
 	void CreateBone(aiNode* Node);
@@ -105,6 +106,8 @@ public:
 	// Loop = false: the clip plays once and then holds its last pose (attacks, hurt, throw).
 	// Clips loop by default.
 	void SetLoop(const char* Name, bool Loop) { if (Loop) m_NoLoop.erase(Name); else m_NoLoop.insert(Name); }
+	// Glow added on top of the lighting (pointLitPS Material.Emission): hurt flash, i-frame pulse
+	void SetEmission(float r, float g, float b) { m_Emission = XMFLOAT4(r, g, b, 0.0f); }
 	void Uninit() override;
 	void Update(const char* AnimationName1, float Frame1,
 				const char* AnimationName2, float Frame2, float Blend);

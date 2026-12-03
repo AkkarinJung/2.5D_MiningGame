@@ -631,6 +631,11 @@ void DebugUI::EndFrame()
                 row("Hit lights", &js.hitLight, nullptr, 0.0f);
                 row("Number pop", &js.numberPop, nullptr, 0.0f);
                 row("Sound effects", &Sfx::Enabled(), &Sfx::Volume(), 1.0f);
+                ImGui::SeparatorText("Getting hit (P3)");
+                row("Hurt vignette", &js.hurtVignette, &js.hurtVignetteStrength, 2.0f);
+                row("Low-HP pulse", &js.lowHpPulse, nullptr, 0.0f);
+                row("Hurt arrow", &js.hurtArrow, nullptr, 0.0f);
+                row("Blink i-frames (old)", &js.hurtBlink, nullptr, 0.0f);
                 ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
             }
 

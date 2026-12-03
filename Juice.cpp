@@ -15,6 +15,7 @@
 #include "GameState.h"
 #include "Text.h"
 #include "Sfx.h"
+#include "Player.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -81,6 +82,11 @@ namespace
     int g_SlashCount = 0;
 
     float g_Time = 0.0f;
+
+    // P3 hurt overlay
+    float g_HurtFlash = 0.0f;           // 1 -> 0 over 0.4 s: red screen edges
+    float g_HurtArrow = 0.0f;           // 1 -> 0 over 0.6 s: arc toward the attacker
+    float g_HurtPX = 0.0f, g_HurtPZ = 0.0f, g_HurtFX = 0.0f, g_HurtFZ = 0.0f;
     float g_NeedPickTime = -10.0f;  // "Need a ... Pick" popups at most every 0.9 s
 
     std::mt19937 g_Rng(1234);       // cosmetic only: never affects gameplay
@@ -467,6 +473,14 @@ void Juice::PlayerHurt(float x, float z, int damage)
     Sfx::Play(SfxId::Hurt, 1.0f);
 }
 
+void Juice::HurtFrom(float px, float pz, float fromX, float fromZ)
+{
+    g_HurtFlash = 1.0f;
+    g_HurtPX = px; g_HurtPZ = pz;
+    g_HurtFX = fromX; g_HurtFZ = fromZ;
+    g_HurtArrow = (fabsf(px - fromX) + fabsf(pz - fromZ) > 0.01f) ? 1.0f : 0.0f;
+}
+
 void Juice::Heal(float x, float z, int amount)
 {
     char text[16];
@@ -708,6 +722,54 @@ void Juice::Update()
     }
     if (g_NumberNext >= g_NumberCount)
         g_NumberNext = 0;
+
+    // ---- P3 hurt overlay: red screen edges (hit flash + low-HP pulse) and the arc toward the attacker
+    g_HurtFlash = std::max(0.0f, g_HurtFlash - dt / 0.4f);
+    g_HurtArrow = std::max(0.0f, g_HurtArrow - dt / 0.6f);
+    {
+        float edge = 0.0f;
+        if (g_Settings.hurtVignette)
+            edge += g_HurtFlash * g_HurtFlash * 0.55f * g_Settings.hurtVignetteStrength;
+        Player* player = Manager::GetGameObj<Player>();
+        if (player && g_Settings.lowHpPulse && !player->IsDead() && player->GetMaxHp() > 0)
+        {
+            const float frac = (float)player->GetHp() / player->GetMaxHp();
+            if (frac < 0.3f)            // a heartbeat: stronger the lower it gets
+                edge += (0.3f - frac) / 0.3f * (0.20f + 0.12f * sinf(g_Time * 6.5f));
+        }
+        edge = std::min(edge, 0.75f);
+        if (edge > 0.01f)
+        {
+            const float w = (float)SCREEN_WIDTH, h = (float)SCREEN_HEIGHT, t = 0.2f * std::min(w, h);
+            const ImU32 c = IM_COL32(190, 18, 14, (int)(edge * 255.0f)), z = IM_COL32(190, 18, 14, 0);
+            draw->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(w, t), c, c, z, z);          // top
+            draw->AddRectFilledMultiColor(ImVec2(0, h - t), ImVec2(w, h), z, z, c, c);      // bottom
+            draw->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(t, h), c, z, z, c);          // left
+            draw->AddRectFilledMultiColor(ImVec2(w - t, 0), ImVec2(w, h), z, c, c, z);      // right
+        }
+        if (g_HurtArrow > 0.0f && g_Settings.hurtArrow && camera)
+        {
+            auto toScreen = [&](float x, float z, ImVec2& out)
+                {
+                    const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(x, 0.5f, z, 1.0f), viewProj);
+                    out = ImVec2((XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH,
+                                 (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT);
+                };
+            ImVec2 sp, sa;
+            toScreen(g_HurtPX, g_HurtPZ, sp);
+            toScreen(g_HurtFX, g_HurtFZ, sa);
+            if (fabsf(sa.x - sp.x) + fabsf(sa.y - sp.y) > 0.5f)
+            {
+                const float a = atan2f(sa.y - sp.y, sa.x - sp.x);
+                const float radius = 0.12f * SCREEN_HEIGHT;
+                const int alpha = (int)(g_HurtArrow * 230.0f);
+                draw->PathArcTo(sp, radius, a - 0.45f, a + 0.45f, 16);
+                draw->PathStroke(IM_COL32(220, 30, 24, alpha), 0, 7.0f);
+                draw->PathArcTo(sp, radius, a - 0.25f, a + 0.25f, 10);
+                draw->PathStroke(IM_COL32(255, 150, 120, alpha), 0, 3.0f);
+            }
+        }
+    }
 
     GameObject::Update();
 }

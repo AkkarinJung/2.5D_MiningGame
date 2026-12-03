@@ -35,6 +35,11 @@ public:
         bool  slash = true;          float slashAlpha = 0.8f;
         bool  hitLight = true;
         bool  numberPop = true;
+        // P3 getting hit
+        bool  hurtVignette = true;   float hurtVignetteStrength = 1.0f;   // red screen-edge flash
+        bool  lowHpPulse = true;     // the edges pulse red below 30% HP
+        bool  hurtArrow = true;      // a red arc pointing at whatever hit you
+        bool  hurtBlink = false;     // old style: the model blinks during i-frames (else it glows)
         // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
         float optionShake = 1.0f;           // 0..1, multiplies shake
         bool  optionMonsterNumbers = true;  // monster damage numbers on / off
@@ -61,6 +66,8 @@ public:
                            uint32_t elemRgb = 0, int weakness = 0);
     static void MonsterKilled(float x, float z);
     static void PlayerHurt(float x, float z, int damage);
+    // P3: where the hit came from (player at px, pz; attacker at fromX, fromZ): edge flash + arc
+    static void HurtFrom(float px, float pz, float fromX, float fromZ);
     static void Heal(float x, float z, int amount);
     static void Explosion(float x, float z);
     static void LevelUp(float x, float z, int level, bool mining = true);  // C4: false = combat level

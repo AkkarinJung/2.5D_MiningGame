@@ -27,6 +27,11 @@ struct Monster
     float flash = 0.0f;                 // > 0: drawn white (just got hit)
     float punch = 0.0f;                 // P2 hit reaction: 1 on a hit, springs back to 0 (squash + tilt)
     float punchX = 0.0f, punchZ = 0.0f; // direction the hit pushed it (away from the attacker)
+    // P3 telegraphed attacks (every type but the brute, which has its own charge):
+    // ready -> wind-up (stops, crouches, glows red) -> lunge (the only time it hurts) -> recover
+    uint8_t atk = 0;                    // AtkReady / AtkWindUp / AtkLunge / AtkRecover (Monsters.cpp)
+    float atkTimer = 0.0f;              // time left in the current step (when ready: cooldown)
+    float atkAngle = 0.0f;              // locked when the wind-up starts: step aside to dodge
     float timer = 0.0f;                 // slime hop timer
     float phase = 0.0f;                 // bat zigzag phase
     uint8_t state = 0;                  // brute: BruteWalk / BruteWindUp / BruteCharge / BruteRest

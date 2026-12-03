@@ -64,6 +64,7 @@
 		material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
 		material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
 		material.TextureEnable = true;
+		material.Emission = m_Emission;     // w = 0: lit normally (1 would mean a camera-facing sprite)
 		Renderer::SetMaterial(material);
 
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)

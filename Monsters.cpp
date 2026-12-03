@@ -332,6 +332,15 @@ void Monsters::Update()
         return;
 
     const float dt = 1.0f / 60.0f;
+
+    // Fog-of-war polish: fade in when the tile comes into sight, out when it leaves (also while paused)
+    const float fadeSpeed = Lighting::GetSettings().objectFadeSpeed;
+    const float fadeStep = fadeSpeed > 0.0f ? fadeSpeed * dt : 1.0f;
+    for (Monster& m : m_List)
+    {
+        const float target = map->IsVisible((int)floorf(m.x), (int)floorf(m.z)) ? 1.0f : 0.0f;
+        m.fade = m.fade < target ? std::min(m.fade + fadeStep, target) : std::max(m.fade - fadeStep, target);
+    }
     if (GamePaused())
         return;                     // card pick open
     m_Time += dt;
@@ -1062,8 +1071,8 @@ void Monsters::Draw()
     const float alpha = Manager::GetRenderAlpha();
     for (const Monster& m : m_List)
     {
-        if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
-            continue;                   // fog of war: monsters out of sight are not drawn
+        if (m.fade <= 0.01f)
+            continue;                   // fog of war: out of sight (faded out)
         float bx, by, bz;               // where to draw it this frame (Blend.h)
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
         const MonsterDef& def = kMonster[(int)m.type];
@@ -1108,6 +1117,9 @@ void Monsters::Draw()
             else if (m.poison > 0.0f)
                 material.Emission = XMFLOAT4(0.16f, 0.29f, 0.06f, 1.0f);       // poisoned #2a4a10
         }
+        // Fade in / out of sight toward black, like the fog of war around it (w stays 1)
+        material.Diffuse.x *= m.fade; material.Diffuse.y *= m.fade; material.Diffuse.z *= m.fade;
+        material.Emission.x *= m.fade; material.Emission.y *= m.fade; material.Emission.z *= m.fade;
         Renderer::SetMaterial(material);
         if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
             continue;                   // frustum culling: off screen
@@ -1127,7 +1139,7 @@ void Monsters::Draw()
     {
         if (m.hp >= m.maxHp)
             continue;
-        if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
+        if (m.fade < 0.3f)
             continue;                   // no HP bars for monsters out of sight
         float bx, by, bz;
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
@@ -1140,12 +1152,12 @@ void Monsters::Draw()
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
 
         material.Diffuse = XMFLOAT4(0.05f, 0.03f, 0.03f, 1.0f);
-        Renderer::SetMaterial(material);
+        Renderer::SetMaterial(material);        // already dark: no fade needed
         Renderer::SetWorldMatrix(XMMatrixScaling(w, h, 1.0f) *
             invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
 
-        material.Diffuse = XMFLOAT4(0.82f, 0.33f, 0.31f, 1.0f);
+        material.Diffuse = XMFLOAT4(0.82f * m.fade, 0.33f * m.fade, 0.31f * m.fade, 1.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w * f, h, 1.0f) *
             XMMatrixTranslation(-(1.0f - f) * w * 0.5f, 0.0f, -0.01f) *
@@ -1186,7 +1198,7 @@ void Monsters::DrawShadow()
 
     for (const Monster& m : m_List)
     {
-        if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
+        if (m.fade < 0.5f)
             continue;                   // hidden monsters must not give themselves away by their shadow
         float bx, by, bz;
         m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);

@@ -45,6 +45,7 @@ struct Monster
     float chillTimer = 0.0f;            // stacks reset when it runs out
     float frozen = 0.0f;                // > 0: frozen solid: no movement, no contact damage
     float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
+    float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight (drawn while > 0)
 
     BlendPos blend;                     // smooth drawing between updates
 };

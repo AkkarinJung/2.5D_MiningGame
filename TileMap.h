@@ -40,12 +40,13 @@ private:
     // Fog of war
     std::vector<uint8_t> m_Visible;     // 1 = in sight right now
     std::vector<uint8_t> m_Seen;        // 1 = seen at some point on this floor
+    std::vector<float>   m_FogLevel;    // brightness now, fading toward 1 / seen level / 0 (polish)
+    std::vector<float>   m_FogMemory;   // 0..1: how "remembered" the tile looks (tint), fades too
     int   m_ViewTile = -1;              // tile and radius the visibility was last worked out for
     float m_ViewRadius = -1.0f;
     int   m_ViewBlocks = -1;            // blocks left at that time (a broken block opens the view)
     bool  m_FogDirty = true;            // the texture needs uploading
-    float m_FogSeenLevel = -1.0f;       // seen brightness the texture was built with
-    ID3D11Texture2D*          m_FogTexture = nullptr;   // one texel per tile, R8
+    ID3D11Texture2D*          m_FogTexture = nullptr;   // one texel per tile, R8G8 (brightness, remembered)
     ID3D11ShaderResourceView* m_FogSRV = nullptr;
     ID3D11SamplerState*       m_FogSampler = nullptr;
 
@@ -70,7 +71,7 @@ private:
     ID3D11ShaderResourceView* m_FloorTexture = nullptr;
 
     // C3: torches the player placed on this floor (cleared on every new floor)
-    struct TorchInstance { float x, z; };
+    struct TorchInstance { float x, z; float fade; };   // fade: 0..1, fades in / out of sight
     std::vector<TorchInstance> m_Torches;
 
     // Floor 0, the town (C8): grass and hedge textures made in code, trees, the dungeon gate
@@ -93,6 +94,7 @@ private:
     void BuildWallMesh();
     bool CanSee(float ax, float az, int tx, int tz) const;
     void UploadFog();
+    void AnimateFog(float dt);          // fade tile brightness and torches toward their targets
     void BindFog();                     // upload if needed and bind t3 / s2 for pointLitPS
     float WobbleOffset(int i) const;    // sideways shake of a block that was just hit
 

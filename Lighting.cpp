@@ -28,7 +28,7 @@ namespace
         float intensity;
     };
 
-    // Matches cbuffer PointLightBuffer in pointLitPS.hlsl (560 bytes, a multiple of 16)
+    // Matches cbuffer PointLightBuffer in pointLitPS.hlsl (576 bytes, a multiple of 16)
     struct PointLightBuffer
     {
         XMFLOAT4 posRadius[kMaxShaderLights];
@@ -37,6 +37,7 @@ namespace
         XMFLOAT4 fogColorStart;
         XMFLOAT4 fogEndEnabled;
         XMFLOAT4 fogOfWar;                  // x = on, y = 1 / map width, z = 1 / map height
+        XMFLOAT4 seenTint;                  // rgb = tint for remembered tiles, w = strength
     };
 
     Lighting::Settings g_Settings;
@@ -231,6 +232,8 @@ namespace Lighting
         const bool fogOfWar = g_Settings.fogOfWar && !g_Town && g_FogMapW > 0 && g_FogMapH > 0;
         cb.fogOfWar = XMFLOAT4(fogOfWar ? 1.0f : 0.0f, fogOfWar ? 1.0f / g_FogMapW : 0.0f,
                                fogOfWar ? 1.0f / g_FogMapH : 0.0f, 0.0f);
+        cb.seenTint = XMFLOAT4(g_Settings.seenTint[0], g_Settings.seenTint[1], g_Settings.seenTint[2],
+                               fogOfWar ? g_Settings.seenTintStrength : 0.0f);
 
         if (g_Buffer)
             Renderer::GetDeviceContext()->UpdateSubresource(g_Buffer, 0, nullptr, &cb, 0, 0);

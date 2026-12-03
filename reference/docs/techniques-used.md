@@ -51,8 +51,11 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Render-pass culling (disabled shadow passes skipped) | ShadowMap, Manager::Draw |
 | Linear distance fog (camera-relative) | pointLitPS |
 | Fog of war: grid ray-cast visibility baked to an R8 visibility texture, sampled in the pixel shader | TileMap::UpdateVisibility, UploadFog, pointLitPS |
-| Explored-area memory (seen vs visible tile states) | TileMap, pointLitPS |
+| Explored-area memory with a desaturated cool tint (R8G8 fog texture: brightness + remembered amount) | TileMap, pointLitPS |
 | Visibility culling from fog of war (CPU per-object test, a potentially visible set) | Monsters, Pickups, Projectiles, Elements |
+| Temporal fog fade (per-tile brightness eased toward its target each update) | TileMap::AnimateFog |
+| Wall-edge visibility expansion (walls touching visible floor count as visible) | TileMap::UpdateVisibility |
+| Per-object visibility fade (monsters, pickups, torches fade to black in and out of sight) | Monsters, Pickups, TileMap |
 
 ## Models and animation
 

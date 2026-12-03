@@ -205,7 +205,7 @@ Ideas that fit the systems already built:
 
 1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, weakness markers, UI scale, screen, frame rate and mouse aim.
 2. Pick the theme and decide on the 3D player model (Open decisions above).
-3. Fog-of-war polish: smooth fade at the edge, monster fade in and out, a tint for remembered tiles, clean wall edges; then a minimap.
+3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). No minimap (decided against).
 4. Real sprites and block textures in place of the SpriteDef placeholders.
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
 6. M9/M10: GPU skinning is done; new player models remain, if the 3D player stays.

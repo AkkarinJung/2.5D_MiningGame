@@ -646,6 +646,12 @@ void DebugUI::EndFrame()
                 ImGui::Checkbox("Fog of war", &ls.fogOfWar);
                 ImGui::SliderFloat("View = lamp +", &ls.viewExtra, 0.0f, 6.0f, "%.1f tiles");
                 ImGui::SliderFloat("Seen brightness", &ls.seenBrightness, 0.0f, 1.0f, "%.2f");
+                // Fog-of-war polish
+                ImGui::SliderFloat("Fog fade speed", &ls.fogFadeSpeed, 0.0f, 20.0f, "%.1f /s (0 = instant)");
+                ImGui::ColorEdit3("Remembered tint", ls.seenTint);
+                ImGui::SliderFloat("Tint strength", &ls.seenTintStrength, 0.0f, 1.0f, "%.2f");
+                ImGui::Checkbox("Clean wall edges", &ls.fogWallEdges);
+                ImGui::SliderFloat("Monster / loot fade", &ls.objectFadeSpeed, 0.0f, 20.0f, "%.1f /s (0 = instant)");
                 if (ImGui::Button("Reveal map") && map)
                 {
                     map->RevealAll();

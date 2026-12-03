@@ -276,7 +276,8 @@ void TileMap::Update()
         if (s > 0.0f)
             s -= dt;
 
-    // Fog of war: upload the visibility worked out last frame and bind it (t3, s2) for pointLitPS
+    // Fog of war: fade toward the visibility worked out last frame, upload it and bind it (t3, s2)
+    AnimateFog(dt);
     BindFog();
 
     if (IsTown())
@@ -412,9 +413,11 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     BuildWallMesh();
     PlaceOre(seed, floorNo);
 
-    // New floor: nothing seen yet
+    // New floor: nothing seen yet (and every tile starts black, then fades in)
     m_Visible.assign(W * H, 0);
     m_Seen.assign(W * H, 0);
+    m_FogLevel.assign(W * H, 0.0f);
+    m_FogMemory.assign(W * H, 0.0f);
     m_ViewTile = -1;
     m_FogDirty = true;
 }
@@ -505,6 +508,8 @@ void TileMap::GenerateTown(uint32_t seed)
     // Fully revealed: everything counts as seen and visible
     m_Visible.assign(W * H, 1);
     m_Seen.assign(W * H, 1);
+    m_FogLevel.assign(W * H, 1.0f);
+    m_FogMemory.assign(W * H, 0.0f);
     m_ViewTile = -1;
     m_FogDirty = true;
 }
@@ -727,7 +732,7 @@ bool TileMap::AddTorch(float x, float z)
     const Tile t = Get((int)floorf(x), (int)floorf(z));
     if (t == Tile::Wall || t == Tile::Block)
         return false;
-    m_Torches.push_back({ x, z });
+    m_Torches.push_back({ x, z, 0.0f });
     return true;
 }
 
@@ -842,17 +847,17 @@ void TileMap::Draw()
     for (size_t t = 0; t < m_Torches.size(); t++)
     {
         const TorchInstance& torch = m_Torches[t];
-        if (!IsVisible((int)floorf(torch.x), (int)floorf(torch.z)) ||
-            !Culling::SphereVisible(torch.x, 0.5f, torch.z, 0.5f))
-            continue;
-        material.Diffuse = XMFLOAT4(0.40f, 0.26f, 0.14f, 1.0f);
+        if (torch.fade <= 0.01f || !Culling::SphereVisible(torch.x, 0.5f, torch.z, 0.5f))
+            continue;                       // out of sight (fades out) or off screen
+        const float f = torch.fade;
+        material.Diffuse = XMFLOAT4(0.40f * f, 0.26f * f, 0.14f * f, 1.0f);
         material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.06f, 0.8f, 0.06f) * XMMatrixTranslation(torch.x, 0.4f, torch.z));
         ctx->Draw(m_CubeVertexCount, 0);
         const float flicker = Lighting::Flicker(10.0f + t * 2.3f);
-        material.Diffuse = XMFLOAT4(1.0f, 0.6f, 0.25f, 1.0f);
-        material.Emission = XMFLOAT4(0.9f * flicker, 0.5f * flicker, 0.15f, 0.0f);
+        material.Diffuse = XMFLOAT4(1.0f * f, 0.6f * f, 0.25f * f, 1.0f);
+        material.Emission = XMFLOAT4(0.9f * flicker * f, 0.5f * flicker * f, 0.15f * f, 0.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(0.12f, 0.16f, 0.12f) * XMMatrixTranslation(torch.x, 0.88f, torch.z));
         ctx->Draw(m_CubeVertexCount, 0);
@@ -1041,7 +1046,69 @@ void TileMap::UpdateVisibility(float x, float z, float radius)
             m_Visible[tz * W + tx] = 1;
             m_Seen[tz * W + tx] = 1;
         }
+
+    // Clean wall edges: a wall or ore block touching visible open floor counts as visible, so the
+    // outline of the room is lit evenly instead of half fading into the dark
+    if (Lighting::GetSettings().fogWallEdges)
+        for (int tz = pz - r - 1; tz <= pz + r + 1; tz++)
+            for (int tx = px - r - 1; tx <= px + r + 1; tx++)
+            {
+                if (tx < 0 || tz < 0 || tx >= W || tz >= H || m_Visible[tz * W + tx] || !Blocks(tx, tz))
+                    continue;
+                bool touches = false;
+                for (int dz = -1; dz <= 1 && !touches; dz++)
+                    for (int dx = -1; dx <= 1 && !touches; dx++)
+                    {
+                        const int nx = tx + dx, nz = tz + dz;
+                        touches = nx >= 0 && nz >= 0 && nx < W && nz < H &&
+                                  m_Visible[nz * W + nx] && !Blocks(nx, nz);
+                    }
+                if (touches)
+                {
+                    m_Visible[tz * W + tx] = 1;
+                    m_Seen[tz * W + tx] = 1;
+                }
+            }
     m_FogDirty = true;
+}
+
+// Fog-of-war polish: every tile's brightness moves toward its target (visible 1, remembered =
+// seen brightness, never seen 0) at fogFadeSpeed per second instead of snapping, and so does
+// its "remembered" tint. Torches fade with their tile. Marks the texture dirty while moving.
+void TileMap::AnimateFog(float dt)
+{
+    if (m_FogLevel.size() != m_Visible.size())
+    {
+        m_FogLevel.assign(m_Visible.size(), 0.0f);
+        m_FogMemory.assign(m_Visible.size(), 0.0f);
+    }
+    const Lighting::Settings& ls = Lighting::GetSettings();
+    const float seen = std::min(std::max(ls.seenBrightness, 0.0f), 1.0f);
+    const float step = ls.fogFadeSpeed > 0.0f ? ls.fogFadeSpeed * dt : 1.0f;
+    auto approach = [step](float& value, float target) -> bool
+        {
+            if (value == target)
+                return false;
+            value = value < target ? std::min(value + step, target) : std::max(value - step, target);
+            return true;
+        };
+    bool changed = false;
+    for (size_t i = 0; i < m_Visible.size(); i++)
+    {
+        const float target = m_Visible[i] ? 1.0f : (m_Seen[i] ? seen : 0.0f);
+        const float memory = (m_Seen[i] && !m_Visible[i]) ? 1.0f : 0.0f;
+        changed |= approach(m_FogLevel[i], target);
+        changed |= approach(m_FogMemory[i], memory);
+    }
+    if (changed)
+        m_FogDirty = true;
+
+    const float torchStep = ls.objectFadeSpeed > 0.0f ? ls.objectFadeSpeed * dt : 1.0f;
+    for (TorchInstance& t : m_Torches)
+    {
+        const float target = IsVisible((int)floorf(t.x), (int)floorf(t.z)) ? 1.0f : 0.0f;
+        t.fade = t.fade < target ? std::min(t.fade + torchStep, target) : std::max(t.fade - torchStep, target);
+    }
 }
 
 bool TileMap::IsVisible(int x, int z) const
@@ -1074,7 +1141,7 @@ void TileMap::UploadFog()
         td.Height = H;
         td.MipLevels = 1;
         td.ArraySize = 1;
-        td.Format = DXGI_FORMAT_R8_UNORM;
+        td.Format = DXGI_FORMAT_R8G8_UNORM;    // r = brightness, g = remembered amount
         td.SampleDesc.Count = 1;
         td.Usage = D3D11_USAGE_DYNAMIC;
         td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
@@ -1091,13 +1158,10 @@ void TileMap::UploadFog()
         m_FogDirty = true;
     }
 
-    const float seenLevel = Lighting::GetSettings().seenBrightness;
-    if (!m_FogDirty && seenLevel == m_FogSeenLevel)
-        return;
+    if (!m_FogDirty || m_FogLevel.size() != m_Visible.size())
+        return;                             // AnimateFog marks it dirty while anything is fading
     m_FogDirty = false;
-    m_FogSeenLevel = seenLevel;
 
-    const uint8_t seen = (uint8_t)(std::min(std::max(seenLevel, 0.0f), 1.0f) * 255.0f);
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(ctx->Map(m_FogTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
     {
@@ -1107,7 +1171,8 @@ void TileMap::UploadFog()
             for (int x = 0; x < W; x++)
             {
                 const int i = z * W + x;
-                row[x] = m_Visible[i] ? 255 : (m_Seen[i] ? seen : 0);
+                row[x * 2 + 0] = (uint8_t)(m_FogLevel[i] * 255.0f + 0.5f);
+                row[x * 2 + 1] = (uint8_t)(m_FogMemory[i] * 255.0f + 0.5f);
             }
         }
         ctx->Unmap(m_FogTexture, 0);

@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "Player.h"
 #include "TileMap.h"
+#include "Lighting.h"
 #include "Pickups.h"
 #include "Culling.h"
 #include "SpriteAtlas.h"
@@ -250,6 +251,20 @@ void Pickups::Update()
         if (item.active)
             item.blend.Save(item.x, item.y, item.z);
 
+    // Fog-of-war polish: fade in / out of sight (also while paused)
+    if (const TileMap* fogMap = Manager::GetGameObj<TileMap>())
+    {
+        const float speed = Lighting::GetSettings().objectFadeSpeed;
+        const float step = speed > 0.0f ? speed / 60.0f : 1.0f;
+        for (Item& item : m_Items)
+        {
+            if (!item.active)
+                continue;
+            const float target = fogMap->IsVisible((int)floorf(item.x), (int)floorf(item.z)) ? 1.0f : 0.0f;
+            item.fade = item.fade < target ? std::min(item.fade + step, target) : std::max(item.fade - step, target);
+        }
+    }
+
     if (GamePaused())
         return;
     const float dt = 1.0f / 60.0f;
@@ -361,15 +376,16 @@ void Pickups::Draw()
     {
         if (!item.active)
             continue;
-        if (map && !map->IsVisible((int)floorf(item.x), (int)floorf(item.z)))
-            continue;                       // fog of war hides pickups out of sight
+        if (item.fade <= 0.01f)
+            continue;                       // fog of war: out of sight (faded out)
 
         float r = 1.0f, g = 1.0f, b = 1.0f;
         if (Tinted(item.id))
             Rgb(kMat[(int)item.id].color, r, g, b);
-        material.Diffuse = XMFLOAT4(r, g, b, 1.0f);
+        const float f = item.fade;          // fades toward black in / out of sight
+        material.Diffuse = XMFLOAT4(r * f, g * f, b * f, 1.0f);
         // A faint glow so loot can be found in the dark; w = 1: camera-facing sprite
-        material.Emission = XMFLOAT4(r * 0.12f, g * 0.12f, b * 0.12f, 1.0f);
+        material.Emission = XMFLOAT4(r * 0.12f * f, g * 0.12f * f, b * 0.12f * f, 1.0f);
         Renderer::SetMaterial(material);
 
         const float bob = item.onGround ? 0.04f + sinf(m_Time * 4.5f + item.x * 3.0f) * 0.04f : 0.0f;
@@ -418,8 +434,8 @@ void Pickups::DrawShadow()
     {
         if (!item.active)
             continue;
-        if (map && !map->IsVisible((int)floorf(item.x), (int)floorf(item.z)))
-            continue;
+        if (item.fade < 0.5f)
+            continue;                       // no shadow while out of sight
         const float h = SpriteHeight(item.id);
         float bx, by, bz;
         item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);

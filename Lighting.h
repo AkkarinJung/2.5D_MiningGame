@@ -26,6 +26,12 @@ namespace Lighting
         bool  fogOfWar = true;
         float viewExtra = 0.0f;                        // view radius = lamp radius + this
         float seenBrightness = 0.2f;                   // remembered but out of sight
+        // Fog-of-war polish
+        float fogFadeSpeed = 7.0f;                     // tile brightness change per second (0 = instant)
+        float seenTint[3] = { 0.62f, 0.72f, 1.0f };    // remembered tiles lean cool blue-grey
+        float seenTintStrength = 0.6f;                 // 0 = only dimmed, 1 = fully tinted
+        bool  fogWallEdges = true;                     // walls / ore touching visible floor count as visible
+        float objectFadeSpeed = 6.0f;                  // monsters, pickups, torches fade in / out per second
 
         // Floor 0, the town (C8): daylight instead of the dark cave. The sun itself is the
         // moon light in ShadowMap (sun settings there); the player's lamp is off.

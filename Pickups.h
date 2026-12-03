@@ -34,6 +34,7 @@ private:
         float retry = 0.0f;                 // seconds until it may be picked up again
         bool  waitAway = false;             // dropped by the player: not until they step away
         float dropX = 0.0f, dropZ = 0.0f;
+        float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight
         BlendPos blend;                     // smooth drawing between updates
     };
 

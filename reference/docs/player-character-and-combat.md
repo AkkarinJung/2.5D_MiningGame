@@ -1,0 +1,175 @@
+# Deepvein: Player Character and Combat Feel
+
+Dec 3, 2026
+
+What was built to make the 3D player a reusable character for every class, and to make attacking and getting hit feel right. For each change: what it does, why it was added, where it lives in the code and how to switch or tune it in F1. The work ran in phases P1–P6; P5b and the fixes after feedback are listed with the phase they belong to.
+
+## Summary
+
+| Phase | What it gave the game | Purpose |
+| --- | --- | --- |
+| P1: Combat timing | Real attack clips, damage on the impact frame, combo, input buffer | The character visibly causes every hit |
+| P2: Impact | Sounds, hit-stop, camera shake and kick, monster hit reactions, sparks, slash arc | Hits feel heavy and readable |
+| P3: Getting hit | Monster attack warnings, hurt glow and clip, red screen edges, hurt arrow, ghost HP bar | Damage taken is fair, visible and never confusing |
+| P4: Character template | CharacterData table, weapons held in the hand, legs keep running while attacking, smooth turning | One setup for every class; adding a class is data, not code |
+| P5: Look | HDR and bloom, tone mapping, toon shading with outline, the player seen through walls | A clear, consistent art look; the player always readable |
+| P5b: Ambient | Soft embers and dust, dust in the lamp light, lamp sway, monster death dissolve, FXAA | The cave feels alive; deaths and explosions read better; smooth edges |
+| P6: Performance | Instanced debris and particles | Big fights stay fast |
+
+Every effect has an on/off switch, and most have a strength slider, in F1, so the feel can be tuned while playing.
+
+## Why combat felt off before
+
+These were the problems found in the old code. Each phase fixes some of them.
+
+| Problem | Fixed in |
+| --- | --- |
+| The "attack" animation was the idle clip: the character stood still while enemies took damage | P1 |
+| Damage landed on the button press, before any swing | P1 |
+| Clips always looped; no one-shot playback or speed control | P1 |
+| One slow blend for every transition, so attacks felt mushy | P1 |
+| The attack clip replaced the legs, so the feet slid when moving | P4 |
+| Facing snapped instantly between directions | P4 |
+| Getting hit only made the model blink | P3 |
+| Monsters hurt you by touching you, with no warning | P3 |
+| Camera shake was jittery and only moved along one diagonal | P2 |
+| Hit-stop only on big events | P2 |
+| No combat sounds | P2 |
+| The weapon was not held in the hand | P4 |
+
+## P1: Combat timing
+
+**Purpose:** the eye must see the cause of every hit. Damage now comes from the swing, at the moment the weapon connects.
+
+| Change | What it does | Where |
+| --- | --- | --- |
+| Real clips | Attack 1–3, mining swing, throw, hurt and drink clips from Mixamo (asset\\model\\Miner) | CharacterData.h `kMinerClips` |
+| One-shot playback and speed | Action clips play once, between a start and end time, at any speed | animationModel, Player::PlayAction |
+| Hit on the impact frame | Each clip has a measured hit time (the frame where the hand moves fastest); damage, bolts and mining happen there | Player (`m_HitPending`) |
+| Fitted timing | The wind-up is squeezed to 80–160 ms so the game stays responsive; the follow-through fills the rest of the weapon cooldown | Player::StartAttack |
+| Combo | Three swings in a row (Attack 1 → 2 → 3); the third does 1.2× damage | Player |
+| Input buffer | A press up to 150 ms before the cooldown ends is kept, so fast tapping never drops a swing | Player (`m_AttackBuffer`) |
+| Mining swing | When only blocks are in reach, the overhead pick swing plays instead of a combat slash | Player |
+| Per-clip blends | Smoothstep blends: about 0.05 s into an attack, 0.12–0.15 s between idle and run | CharacterData.h `blendIn` |
+| Run speed sync | The run clip plays at the speed the player actually moves, so the feet don't slide | `runClipSpeed` |
+
+## P2: Impact
+
+**Purpose:** a hit should be felt, not only seen. Sound, a short freeze, camera motion and the victim's reaction all land on the same frame.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| Combat sounds | Swing, heavy swing, hit, crit, mine, break, hurt, kill and cast sounds (asset\\Audio\\sfx), each with random pitch so repeats don't sound robotic | Sfx | Juice > Sound effects |
+| Tiered hit-stop | A short freeze only when a swing connects: 40 ms normal, 80 ms crit or kill, 100 ms combo finisher, 70 ms when hurt | Juice::HitStop | Juice > Hit-stop |
+| Trauma shake | Smooth noise shake with a little roll, fading by the second | Camera | Juice > Screen shake |
+| Camera kick | A spring push along the direction of the attack | Camera::Kick | Juice > Camera kick |
+| Monster hit reaction | The sprite squashes, tilts away from the hit, springs back, and vibrates during hit-stop | Monsters::Draw | — |
+| Impact spark | A star flash at the point of impact, in the element or crit colour | Juice::Spark | Juice > Impact sparks |
+| Slash arc | A crescent that sweeps through the swing | Juice::Slash | Juice > Slash arc |
+| Hit light | A short point light flash at the hit | Lighting::Flash | Juice > Hit lights |
+| Number pop | Damage numbers pop in and drift apart so stacked numbers stay readable | Juice::Number | Juice > Number pop |
+
+## P3: Getting hit
+
+**Purpose:** damage you take must never feel random. You can see an attack coming, and when it lands you know it happened and where it came from.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| Attack telegraphs | Monsters no longer hurt by touch. They crouch and glow red during a wind-up (flickering in the last third), then lunge; only the lunge hurts | Monsters (`kAttack`) | — |
+| Fair hurtbox | The player is hit by a circle at 70% of its size, so near misses stay misses | Monsters (`kPlayerHurtRadius`) | — |
+| Hurt glow | The model glows red-white for 0.15 s instead of blinking | Player::Draw | Juice > Blink i-frames (old) brings the blink back |
+| Hurt clip | A short flinch, which never cancels your own swing | Player::TakeDamage | — |
+| Red vignette | The screen edges flash red | Juice | Juice > Hurt vignette |
+| Low-HP pulse | Below 30% HP the edges pulse red | Juice | Juice > Low-HP pulse |
+| Hurt arrow | A red arc around the player points at whatever hit you | Juice | Juice > Hurt arrow |
+| Ghost HP bar | The lost part of the HP bar stays pale for 0.45 s, then drains, so you can see how much one hit took | Hud.cpp `HpBar` | — |
+
+## P4: Character template
+
+**Purpose:** one data-driven character setup that every class uses. Adding a class, or giving a class its own model, means editing a table, not Player.cpp.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| CharacterData table | One row per class: model, height, clip list, run speed, hand bones, grip points, class colour | CharacterData.h `CharacterTable()` | — |
+| Shared skeleton | Every class uses the Mixamo bone names, so any clip plays on any class. All four classes use the Miner model until their own are rigged | CharacterData.h | — |
+| Bone sockets | The game can ask where a bone is after animation (used for the hands) | AnimationModel::GetBoneMatrix | — |
+| Held weapons | Each weapon family shows a mesh in the right hand: pickaxe, sword, dagger or staff. Knives and the Rogue's daggers are held in both hands | CharacterData.h `WeaponMeshTable()`, Player::DrawWeapons | Character > weapon grip and rotation tuning |
+| Texture fix | Weapon OBJs load without the horizontal texture flip the old models needed | ModelRenderer::Load (`FlipU`) | — |
+| Leg layer | While you move during an attack, the legs keep running and only the upper body swings | AnimationModel::SetLowerLayer | Character > Leg layer |
+| Smooth turning | The player turns toward the move direction at 20 rad/s instead of snapping; attacks still snap to the aim | Player (`m_TurnAngle`) | Character > Smooth turn, Turn speed |
+
+**Adding a class model:** rig it in Mixamo (same bone names), put the FBX in asset\\model\\&lt;Class&gt;, and point that class's row in `CharacterTable()` at it. Clips can be shared or given their own `ClipFile` list.
+
+## P5: Look
+
+**Purpose:** a consistent art look with clear readability. The style chosen after testing is toon bands with a dark outline, no glow; the player can always be found, even behind walls.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| HDR scene | The 3D scene draws into a 16-bit float texture, so the lamp, ore and sparks can go brighter than white | PostFX, renderer | Post FX > Post-processing |
+| Bloom | Bright parts glow softly (blurred down and up a chain of smaller textures, the dual Kawase method) | PostFX, bloomDownPS / bloomUpPS | Post FX > Bloom, strength, threshold |
+| Tone mapping and grading | Brings the bright scene back to the screen range without harsh clipping; saturation and contrast | postCompositePS | Post FX > Tone map, exposure, saturation, contrast |
+| Vignette | Darker screen corners | postCompositePS | Post FX > Vignette |
+| Hurt colour split | A short red/blue split at the screen edges when hurt and on explosions | PostFX::Pulse | Post FX > Hurt colour split |
+| Toon shading | Light on the player falls into 3 hard bands (cel shading), with a minimum light so it never sinks into black | characterPS (pointLitPS + CHARACTER_SHADING) | Character > Shading |
+| Outline | A dark outline around the model and weapon (inverted hull: a slightly fatter copy drawn inside out) | skinnedOutlineVS | Character > Outline |
+| Rim light | A class-coloured glow on the model's edges. Off by default (not wanted after testing) | characterPS | Character > Rim |
+| Seen behind walls | Where a wall hides the player, the player shows through a checker of pixel holes (dither). A flat class-colour style is the alternative | Player::DrawSilhouette, characterDitherPS, flatColorPS | Character > See player behind walls, style |
+
+The depth buffer now has a stencil part (D24S8) for the behind-walls effect.
+
+## P5b: Ambient effects
+
+**Purpose:** the cave feels alive and lit by a real lamp; explosions and deaths read better.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| Soft particles | Round, soft-edged billboards: glowing embers and fireball flashes (bright enough to bloom) and see-through dust puffs that darken away from the lamp | Juice::Embers, Dust, Glow | Juice > Soft embers / dust |
+| Where they appear | Explosions (fireball, embers, smoke), weapon hits (a few embers), kills (dust), block breaks (dust cloud, a flash on rare ore), level-ups (embers), burning monsters (embers) | Juice, Monsters | — |
+| Lamp dust | Specks drift and twinkle in the lamp light, brighter near the lamp (off in the town) | Juice (`g_Specks`) | Juice > Lamp dust specks |
+| Lamp sway | The lamp follows the player on a spring: it lags when you start running, swings past when you stop and sways a little at rest, so light and shadows move | Player::Update | Juice > Lamp sway |
+| Death dissolve | A killed monster's sprite crumbles away pixel by pixel with a glowing edge in its colour, shedding embers | Monsters (`m_Corpses`), monsterDissolvePS | Juice > Death dissolve |
+| FXAA | Smooths jagged edges as the last post pass, including the toon outline (it also softens the pixel-art monsters slightly) | PostFX, fxaaPS | Post FX > FXAA |
+
+Floor decals (scorch marks and goo splats) were built and then removed after testing.
+
+## P6: Performance
+
+**Purpose:** keep the frame rate steady in big fights. The look does not change.
+
+| Change | What it does | Where | F1 |
+| --- | --- | --- | --- |
+| Instancing | All visible debris cubes go out in one draw call (also in every shadow pass), and all motes and lamp specks in two (see-through dust, then the glowing ones), instead of one call each. Up to several hundred calls become 1–3 | instancedVS, Juice (BeginBatch / AddInstance / FlushBatch) | Juice > Performance > Instancing, draw-call counter |
+
+Not built from the P6 list (left for later): colour grading LUTs, SSAO, dual-quaternion skinning, the 3D character showcase on class select.
+
+## Fixes along the way
+
+| Fix | Cause | Where |
+| --- | --- | --- |
+| Weapon textures scrambled | The model loader flips textures horizontally; the new weapon OBJs did not need it | modelRenderer (`FlipU`) |
+| Shaders failed to build (fxc X4000 "potentially uninitialized") | Early returns in helper functions; rewritten with one return each | pointLitPS, postCompositePS |
+| Z weapon skill sometimes did nothing | The press was read after the hit-stop pause check, so a press during any short freeze (every hit, kill or hurt) was lost, and the skill button vanished for those frames. Presses are now kept 0.2 s and used as soon as the freeze or cooldown ends; menus still block them | WeaponSkills::Update, GameState.h `MenuOpen()` |
+| Class skill and attack taps lost the same way | Same cause; same fix | Player::Update (`m_SkillBuffer`) |
+
+## Frame order now
+
+1. `Renderer::Begin` (binds the HDR scene texture when post-processing is on)
+2. Lights upload, then shadow passes (lamp cube, moon if on)
+3. Scene layers 0–3 (TileMap, Player with outline, Monsters, Juice...)
+4. `Player::DrawSilhouette`: the player where walls hide it
+5. `PostFX::Apply`: bloom, tone map, grading, vignette, colour split, FXAA, onto the back buffer
+6. Layer 4 (2D, fades) and ImGui (HUD, menus, F1)
+
+## New files
+
+| File | Job |
+| --- | --- |
+| CharacterData.h | Clip list, weapon meshes, class character rows, character settings |
+| Sfx.h / Sfx.cpp | Pooled one-shot sounds with pitch variation |
+| PostFX.h / PostFX.cpp | HDR target, bloom chain, composite, FXAA |
+| shader\\post.hlsl, character.hlsl | Shared shader code (excluded from the build, like common.hlsl) |
+| shader\\postVS, bloomDownPS, bloomUpPS, postCompositePS, fxaaPS | Post-processing passes |
+| shader\\characterPS, characterDitherPS, flatColorPS, skinnedOutlineVS | Player shading, behind-walls effect, outline |
+| shader\\monsterDissolvePS | Death dissolve |
+| shader\\instancedVS | Instanced debris and motes |

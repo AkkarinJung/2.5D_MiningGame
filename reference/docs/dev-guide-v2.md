@@ -4,7 +4,7 @@ Nov 25, 2026 · @Akkarin
 
 ## Status
 
-The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. This guide replaces the original starter guide as the description of the game as built.
+The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. The player character and combat feel work (P1–P6) is done: real attack clips with damage on the impact frame, combat sounds, hit-stop and camera kick, telegraphed monster attacks, the character template with held weapons, HDR post-processing with bloom and FXAA, toon shading with an outline, ambient particles and instancing (see `player-character-and-combat.md`). This guide replaces the original starter guide as the description of the game as built.
 
 What changed from the original starter guide:
 
@@ -12,7 +12,7 @@ What changed from the original starter guide:
 | --- | --- | --- |
 | Project base | New CMake project, single main.cpp | The existing GM31 school template (Manager / GameObject / Scene / Renderer), Visual Studio 2026 solution, toolset v145 |
 | Language | C++20 | C++14 (template default) |
-| Characters | Pixel-art billboards | Monsters and items are 8x8 billboards; the player is still the 3D Mixamo model (CPU skinning) |
+| Characters | Pixel-art billboards | Monsters and items are 8x8 billboards; the player is a 3D Mixamo model (GPU skinning, toon shaded, held weapons) |
 | Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select, cards, prompts |
 | Text | text\_ja.json / text\_en.json | Code is English; Japanese lines in asset\\text\\ja.txt (English, tab, Japanese) |
 | Save | nlohmann/json | Small hand-written JSON reader/writer, safe .tmp writes |
@@ -35,8 +35,9 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | Module | Job |
 | --- | --- |
 | TileMap | Floor generation (town floor 0, dungeon floors), ore and pickaxe gate, mining, torches, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
-| Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp, damage, Earth vein breaks, the 3D model |
-| Monsters / MonsterData.h | Six monster types, AI, element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, HP bars |
+| Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp (with sway), damage, Earth vein breaks, the 3D model: attack timing, combo, leg layer, turning, weapons, outline, behind-walls silhouette |
+| CharacterData.h | The character template: clip list, held weapon meshes, one row per class, character shading settings |
+| Monsters / MonsterData.h | Six monster types, AI, telegraphed attacks (wind-up, lunge), element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, hit reactions, death dissolve, HP bars |
 | Projectiles | Bolts (speed, pierce and burst from the weapon), slash waves, bombs, soft blasts, rings |
 | Cards / CardData.h | The 22 level-up cards, deals from kills and the pick screen |
 | ClassData.h | The four classes: HP, speed, base attack, class skill, trait |
@@ -49,7 +50,9 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | HUD | ImGui HUD (stats, weapon, bag strip, level, skill bar, key help), class select, card pick |
 | Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
-| Juice | Hit-stop, screen shake, damage numbers (element colours), debris, dust, level-up burst |
+| Juice | Hit-stop, screen shake and kick, damage numbers (element colours), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
+| Sfx | Combat sounds: pooled one-shots with random pitch |
+| PostFX | HDR scene texture, bloom, tone mapping, grading, vignette, hurt colour split, FXAA |
 | SaveData | records.json and settings.json (language, frame rate, screen) in %LOCALAPPDATA%\\Deepvein |
 | Text | `Tr()` lookup into asset\\text\\ja.txt |
 | DebugUI | The F1 tuning panel |
@@ -67,8 +70,10 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 4. Moon shadow pass, only if moon shadows are on
 5. Six lamp cube faces: every object's `DrawShadow`
 6. `ShadowMap::EndPass` binds the shadow textures
-7. Scene layers draw with the point-lit shader
-8. `DebugUI::Draw` (HUD and F1 panel)
+7. Scene layers 0–3 draw with the point-lit shader (into the HDR texture when post-processing is on)
+8. `Player::DrawSilhouette`: the player where walls hide it
+9. `PostFX::Apply`: bloom, tone map, grading, FXAA onto the back buffer
+10. Layer 4 (2D) and `DebugUI::Draw` (HUD and F1 panel)
 
 Update order matters for lighting: `Lighting::BeginFrame` runs at the start of `Manager::Update`, then objects add their lights, and the player sets the lamp and refreshes fog of war. Manager::Update runs as many fixed 1/60 s steps as real time needs, and each Manager::Draw blends objects between their last two updates. The game UI is built with ImGui during the update, so every drawn frame until the next update shows it.
 
@@ -131,7 +136,11 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | t2 | Lamp cube shadow map |
 | t3 / s2 | Fog-of-war texture, linear clamp sampler |
 
-**Juice.** Hit-stop pauses updates for a few frames on big hits. Screen shake, floating damage numbers, a pool of 320 debris cubes that cast shadows (size 0.06), block wobble, a dust ring on breaks and a level-up burst. Each effect has a switch and a strength in F1 Juice.
+**Juice.** Hit-stop pauses updates when a swing connects (40 ms, 80 ms crit or kill, 100 ms combo finisher, 70 ms when hurt). Trauma screen shake and a camera kick, impact sparks, slash arcs, hit lights, floating damage numbers, a pool of 320 debris cubes that cast shadows (size 0.06), soft embers, glow and dust (384), dust specks in the lamp light, block wobble, a dust ring on breaks and a level-up burst. Debris and motes are drawn instanced (one draw call per batch). Each effect has a switch and a strength in F1 Juice.
+
+**Post-processing.** The 3D scene draws into a 16-bit float texture. PostFX adds bloom (a 6-level dual Kawase chain), tone mapping (soft or ACES), saturation, contrast, a vignette and a red/blue split when hurt, then FXAA, and puts the result on the screen. If a post shader is missing, the scene draws straight to the back buffer.
+
+**Player shading.** The player uses characterPS: toon lighting in 3 bands with a minimum light, a dark inverted-hull outline (skinnedOutlineVS) and, where walls hide it, a dithered see-through silhouette drawn with the stencil buffer (depth buffer D24S8). A class-coloured rim light exists but is off. Killed monsters crumble away with monsterDissolvePS.
 
 ## Controls and F1 panel
 
@@ -163,7 +172,9 @@ The F1 panel is for tuning while playing. Its sections:
 - **Crafting:** free crafting, armor and lamp tiers, give one of each item
 - **Weapons:** equip, give all class weapons, ignore class lock, no / reset weapon-skill cooldown
 - **Cards:** add any card, force a level-up pick
-- **Juice:** every effect's switch and strength
+- **Juice:** every effect's switch and strength (impact, getting hit, ambient P5b, instancing and draw-call counter)
+- **Post FX:** HDR on / off, bloom, tone map, exposure, saturation, contrast, vignette, hurt colour split, FXAA
+- **Character:** held weapons and their grip tuning, leg layer, smooth turning, toon bands, rim, minimum light, outline, see player behind walls
 - **Lighting:** ambient, lamp, flicker, fog, fog of war, reveal map, test flash
 - **Shadows:** lamp shadows first; moon / sun in a sub-section
 - **Save:** status, open save folder, reset records
@@ -208,8 +219,8 @@ Ideas that fit the systems already built:
 3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). No minimap (decided against).
 4. Real sprites and block textures in place of the SpriteDef placeholders.
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
-6. M9/M10: GPU skinning is done; next a low-poly model (or texture) per class and weapon meshes attached to the hand bone.
-7. M11: audio and bloom.
+6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); next a rigged model per class (each class uses the Miner model until then).
+7. M11: done (combat sounds, bloom). Music per floor still to do.
 8. Small juice: block crack stages, card deal animation.
 
 **Known issues:**
@@ -218,4 +229,4 @@ Ideas that fit the systems already built:
 - **UI does not scale:** HUD and menus keep their pixel size, so they look small at 2560x1440 and above (UI scale planned for C9).
 - **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
 - **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
-- **Not built yet:** block crack stages, card deal animation, pixel UI, audio.
+- **Not built yet:** block crack stages, card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO, the 3D character showcase on class select.

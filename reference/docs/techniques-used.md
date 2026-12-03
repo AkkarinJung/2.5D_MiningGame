@@ -2,7 +2,7 @@
 
 Dec 1, 2026 · @Akkarin
 
-Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of the C0–C8 build plus frame rate, screen and mouse work. Each row gives the technique's name and where it lives in the code.
+Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of the C0–C8 build plus frame rate, screen and mouse work, and the player character and combat feel work (P1–P6). Each row gives the technique's name and where it lives in the code.
 
 ## Rendering
 
@@ -29,6 +29,20 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Back-face culling (rasterizer CULL\_BACK; off in shadow passes) | renderer, ShadowMap |
 | View-frustum culling: bounding sphere vs 6 planes extracted from view × projection (Gribb–Hartmann), for the camera and every shadow camera | Culling (fed by Renderer::SetViewMatrix / SetProjectionMatrix); TileMap, Monsters, Pickups, Projectiles, Juice |
 | Occlusion culling (skip objects hidden behind others) — not implemented | fog-of-war visibility culling covers most of this today |
+| HDR rendering to a 16-bit float render target | PostFX, Renderer::Begin |
+| Bloom: bright-pass with a soft knee, dual Kawase down / up sampling chain (6 levels) | PostFX, bloomDownPS, bloomUpPS |
+| Tone mapping (soft shoulder curve, ACES filmic fit), saturation and contrast grading | postCompositePS |
+| Vignette and chromatic aberration pulse | postCompositePS, PostFX::Pulse |
+| FXAA (fast approximate anti-aliasing, after FXAA 3.11) | fxaaPS |
+| Full-screen triangle generated from SV\_VertexID (no vertex buffer) | postVS |
+| Toon / cel shading (light quantised into bands with soft edges) | characterPS (pointLitPS + CHARACTER\_SHADING) |
+| Inverted-hull outline (normal push, front-face culling) | skinnedOutlineVS, Player::Draw |
+| Fresnel rim lighting (off by default) | characterPS |
+| Stencil-masked occluded silhouette (depth-equal mark, depth-greater draw), screen-door dither transparency | Player::DrawSilhouette, characterDitherPS |
+| Dissolve effect: per-texel hash noise threshold with an emissive edge | monsterDissolvePS, Monsters::Draw |
+| Soft billboard particles (procedural gaussian sprite; additive embers and glow, alpha-blended dust) | Juice |
+| Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced) | instancedVS, Juice |
+| Shader permutations by preprocessor define (one source, several compiled shaders) | pointLitPS, skinnedLitVS |
 
 ## Lighting and shadows
 
@@ -70,6 +84,13 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Bounds-based model normalization (scale to a target height, feet at y = 0) | AnimationModel::SetTargetHeight |
 | Normal orientation repair (normals vs triangle winding, flip if inverted) | animationModel (load) |
 | Bone lookup caching and bone-palette indexing (resolved once at load) | animationModel |
+| One-shot clips with start / end trims, playback speed and animation events (impact frame) | animationModel, Player, CharacterData.h |
+| Smoothstep cross-fades with per-clip blend times | Player::SetAnimation, CharacterData.h |
+| Animation layering: lower-body override by bone subtree mask (legs run under upper-body attacks) | AnimationModel::SetLowerLayer |
+| Bone sockets / attachment points (held weapons on the hand bones) | AnimationModel::GetBoneMatrix, Player::DrawWeapons |
+| Locomotion speed matching (run clip rate follows movement speed) | Player, CharacterData.h |
+| Data-driven character template (shared skeleton, clip and weapon tables per class) | CharacterData.h |
+| Angular smoothing of facing (rate-limited turn, snap on attack) | Player |
 | Mesh simplification: edge collapse with quadric error metrics (Garland & Heckbert) | MeshSimplify |
 | Seam, border, flip and skin-weight protection during simplification | MeshSimplify |
 | Progressive meshes / LOD (collapse sequence recorded once, any level replayed) | MeshSimplify, AnimationModel::SetDetail |
@@ -117,6 +138,9 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Timed event queue / scheduler (staggered blasts, quake breaks, cloud ticks) | WeaponSkills::UpdateEvents |
 | Global (shared) cooldown across weapons | WeaponSkills |
 | Dash with i-frames (invincibility frames) | Player::StartDash |
+| Attack state machine: wind-up, active (hit) frame, recovery, combo chain | Player::StartAttack, UpdateAttack |
+| Input buffering (presses kept through cooldowns and hit-stop) | Player, WeaponSkills |
+| Telegraphed enemy attacks (wind-up, lunge, recover) and a reduced player hurtbox | Monsters |
 | Swept teleport with step-wise collision probe (Blink) | Player::Blink |
 | Target acquisition / aim assist (nearest visible enemy) | Player::AimAngle, Monsters::FindTarget |
 | Critical-hit roll (Bernoulli trial, 2x damage) | Player::RollDamage |
@@ -163,7 +187,11 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Screen-space overlay rendering (polylines, quads, rings) | Elements, MouseAim |
 | Cooldown indicator (linear fill button) | WeaponSkills::DrawButton |
 | Hit-stop / hit-pause (frame freeze on impact) | Juice, GameState.h |
-| Camera shake (damped cosine oscillation, 10% decay per update) | Juice |
+| Trauma-based camera shake (smooth noise, roll, decay per second) and a spring camera kick | Camera, Juice |
+| Tiered hit-stop (freeze length by hit type) | Juice::HitStop |
+| One-shot sound pooling with random pitch variation | Sfx |
+| Damage feedback: emissive hurt glow, screen-edge vignette, direction arrow, ghost (delayed) HP bar | Player, Juice, Hud |
+| Spring-damper secondary motion (lamp sway) | Player::Update |
 | Floating damage numbers (crit, element, weakness colours) | Juice::Number, MonsterHit |
 | Pooled particle system (physics debris cubes that cast shadows) | Juice::Debris |
 | Procedural animation (squash and stretch, bobbing, wobble) | Monsters, Pickups, TileMap |

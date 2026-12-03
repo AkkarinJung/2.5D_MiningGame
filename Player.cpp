@@ -279,14 +279,62 @@ void Player::Update()
     {
         const Lighting::Settings& ls = Lighting::GetSettings();
         Lighting::SetFocus(m_Position.x, m_Position.z);
+        // P5b lamp sway: a damped spring pulls the lamp after the player, so it lags when you
+        // start running and swings past when you stop (shadows sway with it). Not while paused.
+        const Juice::Settings& js = Juice::GetSettings();
+        float lampX = m_Position.x, lampZ = m_Position.z, lampY = 1.7f;
+        if (js.lampSway && js.lampSwayStrength > 0.0f)
+        {
+            const float ox = m_LampX - m_Position.x, oz = m_LampZ - m_Position.z;
+            if (!m_LampReady || ox * ox + oz * oz > 4.0f)         // first frame or a teleport: snap
+            {
+                m_LampX = m_Position.x; m_LampZ = m_Position.z;
+                m_LampVX = m_LampVZ = 0.0f;
+                m_LampReady = true;
+            }
+            else if (!GamePaused())
+            {
+                const float dtl = 1.0f / 60.0f, k = 70.0f, c = 7.0f;   // stiffness, damping (a little bounce)
+                m_LampVX += (-k * ox - c * m_LampVX) * dtl;
+                m_LampVZ += (-k * oz - c * m_LampVZ) * dtl;
+                m_LampX += m_LampVX * dtl;
+                m_LampZ += m_LampVZ * dtl;
+            }
+            const float maxLag = 0.35f;
+            float lx = (m_LampX - m_Position.x) * js.lampSwayStrength, lz = (m_LampZ - m_Position.z) * js.lampSwayStrength;
+            const float lag = sqrtf(lx * lx + lz * lz);
+            if (lag > maxLag)
+            {
+                lx *= maxLag / lag;
+                lz *= maxLag / lag;
+            }
+            // plus a slow idle sway, as if the lamp hangs from the hand
+            static float s_SwayTime = 0.0f;
+            s_SwayTime += 1.0f / 60.0f;
+            lampX += lx + sinf(s_SwayTime * 1.7f) * 0.03f * js.lampSwayStrength;
+            lampZ += lz + cosf(s_SwayTime * 1.3f) * 0.03f * js.lampSwayStrength;
+            lampY -= std::min(0.08f, lag * 0.25f);                // swinging out dips it a touch
+        }
+        else
+            m_LampReady = false;
         if (!Lighting::IsTown())        // daylight in the town (floor 0): lamp off, no lamp shadows
-            Lighting::SetLamp(m_Position.x, 1.7f, m_Position.z, ls.lampRadius + m_LampBonus, 0xffb866,
+            Lighting::SetLamp(lampX, lampY, lampZ, ls.lampRadius + m_LampBonus, 0xffb866,
                 ls.lampIntensity * Lighting::Flicker(0.0f));   // light 0, casts shadows
 
         // Fog of war: you see a little further than your lamp reaches (lamp radius + 2)
         TileMap* map = Manager::GetGameObj<TileMap>();
         if (map)
             map->UpdateVisibility(m_Position.x, m_Position.z, ls.lampRadius + m_LampBonus + ls.viewExtra);
+    }
+
+    // Presses made during a hit-stop freeze would be lost (key triggers last one update and
+    // the update below is skipped), so keep them and act on them as soon as the freeze ends
+    if (HitStopTimer() > 0.0f && !MenuOpen())
+    {
+        if (Input::GetKeyTrigger('J') || Input::GetKeyTrigger(VK_SPACE) || Input::GetKeyTrigger(VK_LBUTTON))
+            m_AttackBuffer = kBufferTime;
+        if (Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON))
+            m_SkillBuffer = kBufferTime;
     }
 
     if (GamePaused())
@@ -310,6 +358,7 @@ void Player::Update()
     m_AttackCooldown -= dt;
     m_ComboTimer -= dt;
     m_AttackBuffer -= dt;
+    m_SkillBuffer -= dt;
     m_Invincible -= dt;
     m_HurtFlash -= dt;
     m_SkillTimer -= dt;
@@ -546,9 +595,12 @@ void Player::UpdateGround()
     }
 
     // K or Shift: class skill
-    if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON)) &&
-        m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
+    if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON) ||
+         m_SkillBuffer > 0.0f) && m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
+    {
+        m_SkillBuffer = 0.0f;
         UseSkill();
+    }
 
     // P4 lower-body layer: moving while an action plays, the legs keep running (the action
     // clips are whole-body and would otherwise slide the feet). It starts in step with the

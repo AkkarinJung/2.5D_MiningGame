@@ -94,6 +94,27 @@ namespace
     {
         if (p) { p->Release(); p = nullptr; }
     }
+
+    // P5b: the colour a monster splats and dissolves in (0xRRGGBB)
+    uint32_t GooColor(MonsterType type)
+    {
+        switch (type)
+        {
+        case MonsterType::Slime:      return 0x6fcf5a;
+        case MonsterType::Bat:        return 0x7a4f9a;
+        case MonsterType::Goblin:     return 0xb03a2e;
+        case MonsterType::Brute:      return 0x9a2a24;
+        case MonsterType::EmberSlime: return 0xff8a3a;
+        case MonsterType::FrostBat:   return 0x7ad0ff;
+        default:                      return 0xd0554f;
+        }
+    }
+
+    uint32_t Lighten2(uint32_t rgb)     // halfway to white (glow colours)
+    {
+        auto up = [](uint32_t c) { return (c + 255u) / 2u; };
+        return (up((rgb >> 16) & 0xFF) << 16) | (up((rgb >> 8) & 0xFF) << 8) | up(rgb & 0xFF);
+    }
 }
 
 // ---------------------------------------------------------------- setup
@@ -110,6 +131,7 @@ void Monsters::Init()
     Renderer::CreateVertexShader(&m_LitVS, &m_LitLayout, "shader\\pointLitVS.cso");  // sprites (M7)
     Renderer::CreatePixelShader(&m_LitPS, "shader\\pointLitPS.cso");
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
+    Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
 
     // Sprite atlas: every 8x8 monster sprite side by side in one texture.
     const int atlasW = 8 * kSpriteCount, atlasH = 8;
@@ -187,6 +209,7 @@ void Monsters::Uninit()
     SafeRelease(m_LitLayout);
     SafeRelease(m_LitVS);
     SafeRelease(m_LitPS);
+    SafeRelease(m_DissolvePS);
     SafeRelease(m_ShadowPS);
     SafeRelease(m_Atlas);
     SafeRelease(m_PointSampler);
@@ -234,6 +257,7 @@ void Monsters::PopulateFloor(const TileMap& map)
     m_Seed = map.GetSeed();
     m_FloorNo = map.GetFloor();
     m_List.clear();
+    m_Corpses.clear();
     m_FlowTile = -1;
     Pickups* pickups = Manager::GetGameObj<Pickups>();
     if (pickups)
@@ -373,6 +397,26 @@ void Monsters::Update()
         return;                     // card pick open
     m_Time += dt;
 
+    // P5b death dissolve: corpses burn away, shedding a few embers in their goo colour
+    {
+        const float step = dt / std::max(0.05f, Juice::GetSettings().dissolveTime);
+        for (size_t i = 0; i < m_Corpses.size();)
+        {
+            MonsterCorpse& c = m_Corpses[i];
+            c.t += step;
+            if (c.t >= 1.0f)
+            {
+                m_Corpses[i] = m_Corpses.back();
+                m_Corpses.pop_back();
+                continue;
+            }
+            if (std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.35f)
+                Juice::Embers(c.x, c.y + kMonster[(int)c.type].height * (0.2f + 0.6f * c.t), c.z,
+                    Lighten2(GooColor(c.type)), 1, 0.4f);
+            i++;
+        }
+    }
+
     // A new floor was generated (stairs, G key or debug panel): repopulate it.
     if (map->GetSeed() != m_Seed || map->GetFloor() != m_FloorNo)
         PopulateFloor(*map);
@@ -394,7 +438,12 @@ void Monsters::Update()
         return;
 
     for (Monster& m : m_List)
+    {
         UpdateOne(m, *map, p.x, p.z, dt);
+        // P5b: burning monsters shed embers
+        if (m.burn > 0.0f && m.fade > 0.3f && std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.15f)
+            Juice::Embers(m.x, kMonster[(int)m.type].height * 0.5f, m.z, 0xff7a2a, 1, 0.5f);
+    }
     RemoveDead();                   // poison can kill
 
     // Push overlapping monsters apart, half the overlap each (through MoveAndSlide, never into walls).
@@ -755,7 +804,19 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
     if (m.hp > 0.0f)
         return false;
     DebugUI::Log("You defeated the %s.", Tr(def.name));
-    Juice::MonsterKilled(m.x, m.z);
+    Juice::MonsterKilled(m.x, m.z, GooColor(m.type));
+    if (Juice::GetSettings().deathDissolve && m_DissolvePS && m.fade > 0.05f)
+    {
+        // P5b: keep the sprite for a moment and burn it away (drawn in Draw, see m_Corpses)
+        MonsterCorpse c;
+        c.type = m.type;
+        c.x = m.x; c.z = m.z;
+        c.y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
+        c.fade = m.fade;
+        c.t = 0.0f;
+        if (m_Corpses.size() < 32)
+            m_Corpses.push_back(c);
+    }
     OnDeathEffects(m);                  // C6: burning spreads, frozen shatters
     if (player)
     {
@@ -1110,6 +1171,7 @@ void Monsters::RemoveDead()
 void Monsters::KillAll()
 {
     m_List.clear();
+    m_Corpses.clear();
 }
 
 void Monsters::ApplyStatusAll(Elem elem)
@@ -1138,7 +1200,7 @@ int Monsters::AwakeCount() const
 void Monsters::Draw()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
-    if (!camera || m_List.empty())
+    if (!camera || (m_List.empty() && m_Corpses.empty()))
         return;
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -1265,6 +1327,33 @@ void Monsters::Draw()
             XMMatrixRotationZ(tilt) * invView * XMMatrixTranslation(bx + shakeX, y, bz));
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
         ctx->Draw(4, 0);
+    }
+    // P5b death dissolve: the sprite loses its pixels in random order, each one glowing in the
+    // monster's goo colour just before it goes. Rises a little and leans back as it burns.
+    if (!m_Corpses.empty() && m_DissolvePS)
+    {
+        ctx->PSSetShader(m_DissolvePS, NULL, 0);
+        for (const MonsterCorpse& c : m_Corpses)
+        {
+            const MonsterDef& def = kMonster[(int)c.type];
+            if (!Culling::SphereVisible(c.x, c.y + def.height * 0.5f, c.z, def.height * 0.75f))
+                continue;
+            float r, g, b;
+            const uint32_t goo = Lighten2(GooColor(c.type));
+            r = ((goo >> 16) & 0xFF) / 255.0f; g = ((goo >> 8) & 0xFF) / 255.0f; b = (goo & 0xFF) / 255.0f;
+            const float e = 2.5f * c.fade;          // edge glow, bright enough to bloom
+            material.Diffuse = XMFLOAT4(c.fade, c.fade, c.fade, 1.0f);
+            material.Emission = XMFLOAT4(0.25f * c.fade * (1.0f - c.t), 0.25f * c.fade * (1.0f - c.t),
+                0.25f * c.fade * (1.0f - c.t), 1.0f);   // starts with the white kill flash
+            material.Specular = XMFLOAT4(r * e, g * e, b * e, c.t);   // rgb = edge glow, w = how much is gone
+            Renderer::SetMaterial(material);
+            const float sx = 1.0f + 0.15f * c.t, sy = 1.0f - 0.1f * c.t;
+            Renderer::SetWorldMatrix(XMMatrixScaling(def.height * sx, def.height * sy, 1.0f) *
+                invView * XMMatrixTranslation(c.x, c.y + 0.12f * c.t, c.z));
+            ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)c.type], &stride, &offset);
+            ctx->Draw(4, 0);
+        }
+        material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
     }
     // HP bars over hurt monsters: dark background, red fill nudged toward the camera.
     // Unlit, so they stay readable in the dark.

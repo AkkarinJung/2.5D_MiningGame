@@ -40,6 +40,11 @@ public:
         bool  lowHpPulse = true;     // the edges pulse red below 30% HP
         bool  hurtArrow = true;      // a red arc pointing at whatever hit you
         bool  hurtBlink = false;     // old style: the model blinks during i-frames (else it glows)
+        // P5b ambient effects
+        bool  motes = true;          float moteAmount = 1.0f;    // soft embers, glow puffs and dust clouds
+        bool  lampDust = true;       float lampDustAmount = 1.0f;    // specks floating in the lamp light
+        bool  lampSway = true;       float lampSwayStrength = 1.0f;  // the lamp lags behind and swings
+        bool  deathDissolve = true;  float dissolveTime = 0.55f; // monsters burn away in pixel noise
         // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
         float optionShake = 1.0f;           // 0..1, multiplies shake
         bool  optionMonsterNumbers = true;  // monster damage numbers on / off
@@ -57,6 +62,13 @@ public:
     static void Number(float x, float y, float z, const char* text, uint32_t rgb, bool big = false);
     static void Debris(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
 
+    // P5b soft round particles (camera-facing). Embers and glow add light (bloom picks them
+    // up); dust is a normal see-through puff that grows and fades.
+    static void Embers(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
+    static void Dust(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
+    static void Glow(float x, float y, float z, uint32_t rgb, float size = 1.0f);
+    static void ClearAmbient();         // P5b: new floor (TileMap::Generate) drops motes and specks
+
     static void BlockHit(int tileX, int tileZ, uint32_t oreRgb);           // chips
     static void NeedPick(int tileX, int tileZ, const char* pickName);      // C2: locked ore: grey chips, "Need a X" at most every 0.9 s
     static void BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade);
@@ -64,7 +76,7 @@ public:
     // "..." (resisted). Crit gold and executed purple still win over the element colour.
     static void MonsterHit(float x, float height, float z, int damage, bool crit, bool executed, bool direct,
                            uint32_t elemRgb = 0, int weakness = 0);
-    static void MonsterKilled(float x, float z);
+    static void MonsterKilled(float x, float z, uint32_t gooRgb = 0xd0554f);   // P5b: splat colour
     static void PlayerHurt(float x, float z, int damage);
     // P3: where the hit came from (player at px, pz; attacker at fromX, fromZ): edge flash + arc
     static void HurtFrom(float px, float pz, float fromX, float fromZ);

@@ -336,6 +336,7 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     m_Seed = seed;
     m_FloorNo = floorNo;
     Lighting::ApplyFloorPreset(floorNo);    // town daylight or dungeon dark (C8)
+    Juice::ClearAmbient();                  // P5b: last floor's embers and dust specks
 
     m_Torches.clear();                      // torches stay behind on the old floor (C3)
     if (floorNo <= 0)

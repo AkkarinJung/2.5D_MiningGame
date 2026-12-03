@@ -133,6 +133,21 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     float4 base = In.Diffuse;
     if (Material.TextureEnable)
         base *= g_Texture.Sample(g_SamplerState, In.TexCoord);
+#ifdef MONSTER_DISSOLVE
+    // monsterDissolvePS (P5b): every texel of the sprite gets a random number; the ones below
+    // Material.Specular.w (0 -> 1 over the dissolve) are gone, the ones just above it glow in
+    // Material.Specular.rgb, so the sprite crumbles away pixel by pixel with a burning edge.
+    float dissolveEdge = 0.0f;
+    {
+        float texW, texH;
+        g_Texture.GetDimensions(texW, texH);
+        const float2 cell = floor(In.TexCoord * float2(texW, texH));
+        const float n = frac(sin(dot(cell, float2(12.9898f, 78.233f))) * 43758.5453f);
+        const float cut = Material.Specular.w;
+        clip(n - cut);
+        dissolveEdge = (1.0f - saturate((n - cut) / 0.18f)) * saturate(cut * 8.0f);
+    }
+#endif
 
     if (FogEndEnabled.y < 0.5f)
     {
@@ -169,6 +184,9 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     }
 
     float3 glow = Material.Emission.rgb;
+#ifdef MONSTER_DISSOLVE
+    glow += Material.Specular.rgb * dissolveEdge;
+#endif
 #ifdef CHARACTER_SHADING
     // Toon: the light falls into ToonParams.x hard bands (soft edges ToonParams.y wide), the
     // anime look that suits the chibi models. Same average brightness as smooth lighting.

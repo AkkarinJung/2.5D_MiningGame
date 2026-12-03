@@ -57,10 +57,20 @@ struct Monster
     BlendPos blend;                     // smooth drawing between updates
 };
 
+// P5b: a killed monster's sprite, kept for a moment so it can burn away (death dissolve)
+struct MonsterCorpse
+{
+    MonsterType type;
+    float x, y, z;
+    float fade;                         // fog-of-war brightness when it died
+    float t;                            // 0 -> 1 over Juice dissolveTime
+};
+
 class Monsters : public GameObject
 {
 private:
     std::vector<Monster> m_List;
+    std::vector<MonsterCorpse> m_Corpses;
     std::vector<int> m_Flow;            // steps to the player's tile (-1 = unreachable)
     std::mt19937 m_Rng;
 
@@ -82,7 +92,8 @@ private:
     ID3D11InputLayout*  m_LitLayout = nullptr;      // M7: sprites lit by the lamp and crystals
     ID3D11VertexShader* m_LitVS = nullptr;
     ID3D11PixelShader*  m_LitPS = nullptr;
-    ID3D11PixelShader*  m_ShadowPS = nullptr;       // M8: alpha-tested depth for sprite shadows
+    ID3D11PixelShader*  m_ShadowPS = nullptr;
+    ID3D11PixelShader*  m_DissolvePS = nullptr;     // P5b: pointLitPS that eats the sprite in pixel noise       // M8: alpha-tested depth for sprite shadows
     ID3D11ShaderResourceView* m_Atlas = nullptr;
     ID3D11SamplerState* m_PointSampler = nullptr;
 

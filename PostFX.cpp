@@ -32,12 +32,14 @@ namespace
     PostFX::Settings g_Settings;
     Target g_Scene;
     Target g_Bloom[kLevels];
+    Target g_Ldr;                       // P5b: the finished picture before FXAA (8 bits per channel)
     int g_Width = 0, g_Height = 0;
 
     ID3D11VertexShader* g_VS = nullptr;
     ID3D11PixelShader* g_DownPS = nullptr;
     ID3D11PixelShader* g_UpPS = nullptr;
     ID3D11PixelShader* g_CompositePS = nullptr;
+    ID3D11PixelShader* g_FxaaPS = nullptr;     // P5b (optional: without it, no anti-aliasing)
     ID3D11Buffer* g_Constants = nullptr;
     ID3D11SamplerState* g_Sampler = nullptr;
     ID3D11BlendState* g_Opaque = nullptr;
@@ -86,7 +88,7 @@ namespace
         return ps;
     }
 
-    bool CreateTarget(Target& t, int width, int height)
+    bool CreateTarget(Target& t, int width, int height, DXGI_FORMAT format = kFormat)
     {
         ID3D11Device* device = Renderer::GetDevice();
         t.width = std::max(1, width);
@@ -96,7 +98,7 @@ namespace
         desc.Height = (UINT)t.height;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
-        desc.Format = kFormat;
+        desc.Format = format;
         desc.SampleDesc.Count = 1;
         desc.Usage = D3D11_USAGE_DEFAULT;
         desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
@@ -156,6 +158,7 @@ void PostFX::Init()
     g_DownPS = LoadPS("shader\\bloomDownPS.cso");
     g_UpPS = LoadPS("shader\\bloomUpPS.cso");
     g_CompositePS = LoadPS("shader\\postCompositePS.cso");
+    g_FxaaPS = LoadPS("shader\\fxaaPS.cso");
 
     D3D11_BUFFER_DESC bd{};
     bd.ByteWidth = sizeof(PostConstants);
@@ -207,6 +210,7 @@ void PostFX::Uninit()
     Release(g_DownPS);
     Release(g_UpPS);
     Release(g_CompositePS);
+    Release(g_FxaaPS);
     Release(g_Constants);
     Release(g_Sampler);
     Release(g_Opaque);
@@ -229,6 +233,8 @@ void PostFX::CreateTargets(int width, int height)
         h = std::max(1, h / 2);
         ok = CreateTarget(g_Bloom[i], w, h) && ok;
     }
+    if (!CreateTarget(g_Ldr, width, height, DXGI_FORMAT_R8G8B8A8_UNORM))
+        ReleaseTarget(g_Ldr);           // no FXAA, everything else still works
     if (!ok)
         ReleaseTargets();
 }
@@ -236,6 +242,7 @@ void PostFX::CreateTargets(int width, int height)
 void PostFX::ReleaseTargets()
 {
     ReleaseTarget(g_Scene);
+    ReleaseTarget(g_Ldr);
     for (Target& t : g_Bloom)
         ReleaseTarget(t);
 }
@@ -243,6 +250,11 @@ void PostFX::ReleaseTargets()
 bool PostFX::Active()
 {
     return g_Settings.enabled && g_ShadersReady && g_Scene.rtv != nullptr;
+}
+
+bool PostFX::FxaaReady()
+{
+    return g_FxaaPS != nullptr && g_Ldr.rtv != nullptr;
 }
 
 ID3D11RenderTargetView* PostFX::SceneTarget()
@@ -332,7 +344,14 @@ void PostFX::Apply()
     back.rtv = Renderer::GetBackBuffer();
     back.width = g_Width;
     back.height = g_Height;
-    Pass(back, g_Scene.srv, g_Scene.width, g_Scene.height, g_CompositePS, c, g_Bloom[0].srv);
+    if (s.fxaa && g_FxaaPS && g_Ldr.rtv)
+    {
+        // P5b: composite into an 8-bit texture, then FXAA from it onto the screen
+        Pass(g_Ldr, g_Scene.srv, g_Scene.width, g_Scene.height, g_CompositePS, c, g_Bloom[0].srv);
+        Pass(back, g_Ldr.srv, g_Ldr.width, g_Ldr.height, g_FxaaPS, c);
+    }
+    else
+        Pass(back, g_Scene.srv, g_Scene.width, g_Scene.height, g_CompositePS, c, g_Bloom[0].srv);
     ctx->PSSetShaderResources(0, 2, none);
 
     // Back to normal drawing on the back buffer (layer 4 and ImGui), with the depth buffer

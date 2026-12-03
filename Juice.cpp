@@ -105,6 +105,33 @@ namespace
     ID3D11Buffer* g_SlashVB = nullptr;          // dynamic: rebuilt for each arc
     const int kSlashVertices = kSlashSegments * 12;     // 2 triangles x 2 sides per segment
 
+    // ---- P5b: soft particles and lamp dust
+    const int kMaxMotes = 384;
+    const int kMaxSpecks = 64;
+
+    enum MoteKind { MoteEmber, MoteGlow, MoteDust };
+
+    struct SoftMote
+    {
+        float x, y, z, vx, vy, vz;
+        float life, maxLife;
+        float size, grow;           // world units; growth per second
+        float r, g, b, seed;
+        int   kind;
+    };
+
+    struct LampSpeck                // a speck of dust drifting in the lamp light
+    {
+        float x, y, z, phase, life, maxLife;
+    };
+
+    SoftMote g_Motes[kMaxMotes];
+    int g_MoteCount = 0;
+    LampSpeck g_Specks[kMaxSpecks];
+    int g_SpeckCount = 0;
+
+    ID3D11ShaderResourceView* g_SoftTexture = nullptr;      // round, soft-edged dot (white)
+
     float Rand(float a, float b)
     {
         return std::uniform_real_distribution<float>(a, b)(g_Rng);
@@ -282,6 +309,237 @@ namespace
         Renderer::SetDepthEnable(true);
         Renderer::SetAddBlendEnable(false);
     }
+
+    // ---- P5b helpers
+
+    ID3D11ShaderResourceView* MakeTexture(const std::vector<uint32_t>& pixels, int size)
+    {
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = td.Height = size;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_IMMUTABLE;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA init{};
+        init.pSysMem = pixels.data();
+        init.SysMemPitch = size * 4;
+        ID3D11Texture2D* texture = nullptr;
+        ID3D11ShaderResourceView* srv = nullptr;
+        Renderer::GetDevice()->CreateTexture2D(&td, &init, &texture);
+        if (texture)
+        {
+            Renderer::GetDevice()->CreateShaderResourceView(texture, nullptr, &srv);
+            texture->Release();
+        }
+        return srv;
+    }
+
+    uint32_t Pack(float r, float g, float b, float a)
+    {
+        auto c = [](float v) { return (uint32_t)(std::min(1.0f, std::max(0.0f, v)) * 255.0f + 0.5f); };
+        return (c(a) << 24) | (c(b) << 16) | (c(g) << 8) | c(r);      // R8G8B8A8: r in the low byte
+    }
+
+    void CreateSoftTextures()
+    {
+        const int size = 64;
+        std::vector<uint32_t> pixels(size * size);
+
+        // Soft dot: a gaussian that reaches zero at the edge
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                const float dx = (x + 0.5f) / (size * 0.5f) - 1.0f, dy = (y + 0.5f) / (size * 0.5f) - 1.0f;
+                const float d2 = dx * dx + dy * dy;
+                const float a = expf(-d2 * 4.0f) * std::max(0.0f, 1.0f - d2);
+                pixels[y * size + x] = Pack(1.0f, 1.0f, 1.0f, a);
+            }
+        g_SoftTexture = MakeTexture(pixels, size);
+    }
+
+    SoftMote& NewMote()
+    {
+        const int slot = g_MoteCount < kMaxMotes ? g_MoteCount++ : (int)Rand(0.0f, kMaxMotes - 0.01f);
+        return g_Motes[slot];
+    }
+
+    // How much lamp light reaches a point: dust and specks are not lit by the shader, so they
+    // dim on the CPU (full brightness in the town's daylight)
+    float LampLightAt(float x, float y, float z)
+    {
+        if (Lighting::IsTown())
+            return 1.0f;
+        float lx, ly, lz, radius;
+        if (!Lighting::GetLamp(lx, ly, lz, radius) || radius <= 0.0f)
+            return 0.15f;
+        const float dx = x - lx, dy = y - ly, dz = z - lz;
+        const float f = std::max(0.0f, 1.0f - sqrtf(dx * dx + dy * dy + dz * dz) / radius);
+        return 0.15f + 0.85f * f * f;
+    }
+
+    void UpdateSoft(float dt)
+    {
+        // Motes
+        for (int i = 0; i < g_MoteCount;)
+        {
+            SoftMote& m = g_Motes[i];
+            m.life -= dt;
+            if (m.life <= 0.0f)
+            {
+                g_Motes[i] = g_Motes[--g_MoteCount];
+                continue;
+            }
+            switch (m.kind)
+            {
+            case MoteEmber:             // rise, slow down, flutter sideways
+            {
+                const float drag = expf(-2.2f * dt);
+                m.vx *= drag; m.vz *= drag;
+                m.vy = m.vy * expf(-1.2f * dt) + 0.9f * dt;
+                m.x += (m.vx + sinf(g_Time * 9.0f + m.seed) * 0.35f) * dt;
+                m.z += (m.vz + cosf(g_Time * 7.0f + m.seed) * 0.35f) * dt;
+                m.y += m.vy * dt;
+                break;
+            }
+            case MoteDust:              // a puff that spreads, drifts up a little and hangs
+            {
+                const float drag = expf(-3.5f * dt);
+                m.vx *= drag; m.vy *= drag; m.vz *= drag;
+                m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+                break;
+            }
+            default:
+                break;
+            }
+            m.size += m.grow * dt;
+            i++;
+        }
+
+        // Lamp specks: keep a cloud of them around the lamp, respawn the ones that drift out
+        float lx = 0.0f, ly = 0.0f, lz = 0.0f, radius = 0.0f;
+        const bool lamp = g_Settings.lampDust && !Lighting::IsTown() && Lighting::GetLamp(lx, ly, lz, radius);
+        if (!lamp)
+        {
+            g_SpeckCount = 0;
+            return;
+        }
+        const float area = std::min(radius * 0.6f, 3.5f);
+        const int want = std::min(kMaxSpecks, (int)(36.0f * g_Settings.lampDustAmount));
+        while (g_SpeckCount < want)
+        {
+            LampSpeck& s = g_Specks[g_SpeckCount++];
+            s.life = 0.0f;              // spawns below
+        }
+        g_SpeckCount = std::max(0, std::min(g_SpeckCount, want));
+        for (int i = 0; i < g_SpeckCount; i++)
+        {
+            LampSpeck& s = g_Specks[i];
+            s.life -= dt;
+            const float dx = s.x - lx, dz = s.z - lz;
+            if (s.life <= 0.0f || dx * dx + dz * dz > area * area * 1.3f)
+            {
+                const float a = Rand(0.0f, 6.283f), d = sqrtf(Rand(0.0f, 1.0f)) * area;
+                s.x = lx + cosf(a) * d;
+                s.z = lz + sinf(a) * d;
+                s.y = Rand(0.25f, 2.0f);
+                s.phase = Rand(0.0f, 100.0f);
+                s.maxLife = s.life = Rand(3.0f, 7.0f);
+                continue;
+            }
+            s.x += sinf(g_Time * 0.5f + s.phase) * 0.12f * dt;
+            s.z += cosf(g_Time * 0.43f + s.phase * 1.3f) * 0.12f * dt;
+            s.y += sinf(g_Time * 0.37f + s.phase * 2.0f) * 0.06f * dt;
+        }
+    }
+
+    // Soft motes and lamp specks: depth test, no depth write. Dust first (normal blending),
+    // then embers, glow and specks added on top
+    void DrawMotes()
+    {
+        if ((g_MoteCount == 0 && g_SpeckCount == 0) || !g_SoftTexture || !g_UnlitVS || !g_QuadVB)
+            return;
+        Camera* camera = Manager::GetGameObj<Camera>();
+        if (!camera)
+            return;
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        ctx->IASetInputLayout(g_UnlitLayout);
+        ctx->VSSetShader(g_UnlitVS, NULL, 0);
+        ctx->PSSetShader(g_UnlitPS, NULL, 0);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        UINT stride = sizeof(VERTEX_3D), offset = 0;
+        ctx->IASetVertexBuffers(0, 1, &g_QuadVB, &stride, &offset);
+        ctx->PSSetShaderResources(0, 1, &g_SoftTexture);
+        XMMATRIX invView = XMMatrixInverse(nullptr, camera->GetViewMatrix());
+        invView.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
+        Renderer::SetDepthEnable(false);
+        MATERIAL material{};
+        material.Ambient = XMFLOAT4(1, 1, 1, 1);
+        material.TextureEnable = TRUE;
+
+        auto draw = [&](float x, float y, float z, float size, float r, float g, float b, float a)
+            {
+                if (a <= 0.004f || !Culling::SphereVisible(x, y, z, size))
+                    return;
+                material.Diffuse = XMFLOAT4(r, g, b, a);
+                Renderer::SetMaterial(material);
+                Renderer::SetWorldMatrix(XMMatrixScaling(size, size, 1.0f) * invView * XMMatrixTranslation(x, y, z));
+                ctx->Draw(12, 0);
+            };
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Renderer::SetAddBlendEnable(pass == 1);
+            for (int i = 0; i < g_MoteCount; i++)
+            {
+                const SoftMote& m = g_Motes[i];
+                const float k = 1.0f - m.life / std::max(m.maxLife, 0.001f);      // 0 -> 1 over its life
+                if (m.kind == MoteDust)
+                {
+                    if (pass != 0)
+                        continue;
+                    const float light = LampLightAt(m.x, m.y, m.z);
+                    const float a = 0.45f * std::min(1.0f, k * 8.0f) * (1.0f - k) * (1.0f - k);
+                    draw(m.x, m.y, m.z, m.size, m.r * light, m.g * light, m.b * light, a);
+                }
+                else
+                {
+                    if (pass != 1)
+                        continue;
+                    if (m.kind == MoteEmber)
+                    {
+                        // bright and hot at first, cooling toward red, flickering
+                        const float flicker = 0.75f + 0.25f * sinf(g_Time * 31.0f + m.seed * 5.0f);
+                        const float heat = 1.8f * (1.0f - k * 0.6f);
+                        draw(m.x, m.y, m.z, m.size * (1.0f - 0.5f * k), m.r * heat, m.g * heat * (1.0f - 0.6f * k),
+                            m.b * heat * (1.0f - k), (1.0f - k * k) * flicker);
+                    }
+                    else                // glow: a big soft flash that opens and fades fast
+                        draw(m.x, m.y, m.z, m.size, m.r * 1.5f, m.g * 1.5f, m.b * 1.5f, (1.0f - k) * (1.0f - k));
+                }
+            }
+        }
+
+        // Lamp specks: tiny, twinkling, brighter close to the lamp
+        float lx, ly, lz, radius;
+        if (g_SpeckCount > 0 && Lighting::GetLamp(lx, ly, lz, radius))
+        {
+            for (int i = 0; i < g_SpeckCount; i++)
+            {
+                const LampSpeck& s = g_Specks[i];
+                const float dx = s.x - lx, dy = s.y - ly, dz = s.z - lz;
+                float f = std::max(0.0f, 1.0f - sqrtf(dx * dx + dy * dy + dz * dz) / std::max(radius, 0.01f));
+                f *= f;
+                const float envelope = std::min(1.0f, std::min(s.life, s.maxLife - s.life));   // 1 s fade in and out
+                const float twinkle = 0.6f + 0.4f * sinf(g_Time * 3.0f + s.phase);
+                draw(s.x, s.y, s.z, 0.05f, 1.0f, 0.85f, 0.62f, f * envelope * twinkle * 0.9f);
+            }
+        }
+
+        Renderer::SetAddBlendEnable(false);
+        Renderer::SetDepthEnable(true);
+    }
 }
 
 // ---------------------------------------------------------------- static API
@@ -386,6 +644,71 @@ void Juice::Debris(float x, float y, float z, uint32_t rgb, int count, float spe
     }
 }
 
+// ---- P5b soft particles
+
+void Juice::Embers(float x, float y, float z, uint32_t rgb, int count, float speed)
+{
+    if (!g_Instance || !g_Settings.motes)
+        return;
+    const int n = (int)roundf(count * g_Settings.moteAmount);
+    for (int k = 0; k < n; k++)
+    {
+        SoftMote& m = NewMote();
+        m.x = x + Rand(-0.1f, 0.1f); m.y = y; m.z = z + Rand(-0.1f, 0.1f);
+        m.vx = Rand(-1.4f, 1.4f) * speed;
+        m.vy = Rand(0.8f, 2.6f) * speed;
+        m.vz = Rand(-1.4f, 1.4f) * speed;
+        m.maxLife = m.life = Rand(0.5f, 1.2f);
+        m.size = Rand(0.06f, 0.11f);
+        m.grow = 0.0f;
+        m.seed = Rand(0.0f, 100.0f);
+        m.kind = MoteEmber;
+        Rgb(rgb, m.r, m.g, m.b);
+    }
+}
+
+void Juice::Dust(float x, float y, float z, uint32_t rgb, int count, float speed)
+{
+    if (!g_Instance || !g_Settings.motes)
+        return;
+    const int n = (int)roundf(count * g_Settings.moteAmount);
+    for (int k = 0; k < n; k++)
+    {
+        SoftMote& m = NewMote();
+        m.x = x + Rand(-0.15f, 0.15f); m.y = y + Rand(-0.05f, 0.1f); m.z = z + Rand(-0.15f, 0.15f);
+        m.vx = Rand(-1.0f, 1.0f) * speed;
+        m.vy = Rand(0.15f, 0.8f) * speed;
+        m.vz = Rand(-1.0f, 1.0f) * speed;
+        m.maxLife = m.life = Rand(0.8f, 1.6f);
+        m.size = Rand(0.22f, 0.38f);
+        m.grow = Rand(0.4f, 0.8f);
+        m.seed = Rand(0.0f, 100.0f);
+        m.kind = MoteDust;
+        Rgb(rgb, m.r, m.g, m.b);
+    }
+}
+
+void Juice::Glow(float x, float y, float z, uint32_t rgb, float size)
+{
+    if (!g_Instance || !g_Settings.motes)
+        return;
+    SoftMote& m = NewMote();
+    m.x = x; m.y = y; m.z = z;
+    m.vx = m.vy = m.vz = 0.0f;
+    m.maxLife = m.life = 0.3f;
+    m.size = 0.9f * size;
+    m.grow = 2.5f * size;
+    m.seed = 0.0f;
+    m.kind = MoteGlow;
+    Rgb(rgb, m.r, m.g, m.b);
+}
+
+void Juice::ClearAmbient()
+{
+    g_MoteCount = 0;
+    g_SpeckCount = 0;
+}
+
 void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
 {
     const float x = tileX + 0.5f, z = tileZ + 0.5f;
@@ -393,6 +716,7 @@ void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
     Debris(x, 0.6f, z, 0x6e6b71, 3, 0.6f);         // stone chips
     Shake(0.03f);
     Spark(x, 0.6f, z, 0xffe2b0, 0.6f);
+    Dust(x, 0.5f, z, 0x8a7d6e, 1, 0.5f);            // P5b: a little stone dust
     Sfx::Play(SfxId::Mine, 0.8f);
 }
 
@@ -417,6 +741,9 @@ void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade)
     Debris(x, 0.4f, z, oreRgb, 18 + grade * 8, 1.1f);
     Debris(x, 0.4f, z, Lighten(oreRgb), 6 + grade * 4, 1.3f);
     Debris(x, 0.4f, z, 0x5d5a5f, 10, 1.0f);
+    Dust(x, 0.35f, z, 0x8a7d6e, 7 + grade * 2, 1.0f);  // P5b: a dust cloud where the block stood
+    if (grade >= 2)
+        Glow(x, 0.5f, z, Lighten(oreRgb), 0.8f);    // rare ore flashes as it breaks
     Shake(0.06f + grade * 0.04f);                   // rarer ore, bigger shake
     Sfx::Play(SfxId::Break, 0.9f, 0.1f, 1.0f - grade * 0.05f);    // rarer ore sounds a bit deeper
     if (grade >= 2)
@@ -450,15 +777,17 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
     {
         const uint32_t flash = (crit || executed) ? 0xffd166 : (elemRgb != 0 ? elemRgb : 0xfff1d6);
         Spark(x, std::min(height * 0.55f, 0.8f), z, flash, (crit || executed) ? 1.5f : 1.0f);
+        Embers(x, std::min(height * 0.55f, 0.8f), z, flash, (crit || executed) ? 6 : 3, 0.8f);   // P5b
         if (g_Instance && g_Settings.hitLight)
             Lighting::Flash(x, 0.8f, z, 2.2f, flash, (crit || executed) ? 2.2f : 1.4f);
         Sfx::Play((crit || executed) ? SfxId::HitCrit : SfxId::Hit, (crit || executed) ? 1.0f : 0.85f);
     }
 }
 
-void Juice::MonsterKilled(float x, float z)
+void Juice::MonsterKilled(float x, float z, uint32_t gooRgb)
 {
-    Debris(x, 0.5f, z, 0xd0554f, 12, 0.9f);
+    Debris(x, 0.5f, z, gooRgb, 12, 0.9f);
+    Dust(x, 0.2f, z, 0x7a6e64, 3, 0.6f);
     HitStop(0.08f);
     Sfx::Play(SfxId::Kill, 0.9f);
 }
@@ -494,6 +823,10 @@ void Juice::Explosion(float x, float z)
 {
     Debris(x, 0.3f, z, 0xffb35a, 20, 1.4f);
     Debris(x, 0.3f, z, 0x5d5a5f, 14, 1.2f);
+    // P5b: a soft fireball, embers rising out of it, and smoke
+    Glow(x, 0.45f, z, 0xffa040, 2.0f);
+    Embers(x, 0.35f, z, 0xff8a3a, 18, 1.3f);
+    Dust(x, 0.3f, z, 0x5a524c, 10, 1.4f);
     Shake(0.25f);
     HitStop(0.06f);
     Sfx::Play(SfxId::Explosion, 1.0f, 0.06f);      // (Projectiles already flashes the light)
@@ -508,6 +841,7 @@ void Juice::LevelUp(float x, float z, int level, bool mining)
     if (!g_Instance || !g_Settings.levelUpBurst)
         return;
     Debris(x, 0.3f, z, 0xb9e07a, 22, 1.0f);
+    Embers(x, 0.3f, z, 0xb9e07a, 14, 1.0f);         // P5b
     Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
     if (projectiles)
         projectiles->AddRing(x, z, 1.4f, 0xb9e07a, 0.4f);
@@ -610,6 +944,10 @@ void Juice::Init()
         Renderer::GetDevice()->CreateBuffer(&sb, nullptr, &g_SlashVB);
     }
     g_SparkCount = g_SlashCount = 0;
+
+    // ---- P5b soft particles
+    CreateSoftTextures();
+    g_MoteCount = g_SpeckCount = 0;
 }
 
 void Juice::Uninit()
@@ -624,6 +962,7 @@ void Juice::Uninit()
     SafeRelease(g_SparkTexture);
     SafeRelease(g_QuadVB);
     SafeRelease(g_SlashVB);
+    SafeRelease(g_SoftTexture);
     if (g_Instance == this)
         g_Instance = nullptr;
     HitStopTimer() = 0.0f;
@@ -667,6 +1006,9 @@ void Juice::Update()
     }
     if (g_ParticleNext >= g_ParticleCount)
         g_ParticleNext = 0;
+
+    // P5b soft motes and lamp specks (they keep moving through hit-stop too)
+    UpdateSoft(dt);
 
     // Sparks and slash arcs (they keep playing through hit-stop, like the camera shake)
     for (int i = 0; i < g_SparkCount;)
@@ -780,6 +1122,7 @@ void Juice::Update()
 void Juice::Draw()
 {
     DrawParticles(false);
+    DrawMotes();                        // P5b: soft embers, glow and dust, lamp specks
     DrawEffects();
 }
 

@@ -37,6 +37,12 @@ inline bool& OptionsOpen()
     return open;
 }
 
+// A menu or prompt is open (GamePaused without the hit-stop freeze)
+inline bool MenuOpen()
+{
+    return CardPickOpen() || PromptOpen() || CraftMenuOpen() || OptionsOpen();
+}
+
 inline bool GamePaused()
 {
     return CardPickOpen() || PromptOpen() || CraftMenuOpen() || OptionsOpen() || HitStopTimer() > 0.0f;

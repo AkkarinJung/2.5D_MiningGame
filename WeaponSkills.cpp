@@ -70,9 +70,18 @@ void WeaponSkills::Update()
         m_Events.clear();
     }
 
+    // The button stays up through hit-stop (it used to vanish for those frames)
     bool clicked = false;
-    if (!GamePaused() && !player->IsDead())
+    if (!MenuOpen() && !player->IsDead())
         DrawButton(*player, clicked);
+
+    // Read the press before the pause check: during a hit-stop freeze (every hit, kill and
+    // hurt) this update stops early, and a Z press made then used to be lost. It is kept for a
+    // moment and used as soon as the freeze ends (or the cooldown runs out).
+    if (MenuOpen())
+        m_Buffer = 0.0f;
+    else if (Input::GetKeyTrigger('Z') || Input::GetKeyTrigger(VK_MBUTTON) || clicked)
+        m_Buffer = 0.2f;
 
     if (GamePaused())
         return;
@@ -80,9 +89,12 @@ void WeaponSkills::Update()
     m_Timer -= dt;
     UpdateEvents(*player, dt);
 
-    const bool pressed = Input::GetKeyTrigger('Z') || Input::GetKeyTrigger(VK_MBUTTON) || clicked;
-    if (pressed && (m_Timer <= 0.0f || g_Settings.noCooldown) && !player->IsDead() && !player->IsDashing())
+    if (m_Buffer > 0.0f && (m_Timer <= 0.0f || g_Settings.noCooldown) && !player->IsDead() && !player->IsDashing())
+    {
+        m_Buffer = 0.0f;
         Use(*player);
+    }
+    m_Buffer -= dt;
 }
 
 // ---------------------------------------------------------------- the skills

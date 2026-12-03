@@ -53,6 +53,7 @@ private:
     int   m_Combo = 0;              // next combo swing: 0, 1, 2 = Attack1, 2, 3
     float m_ComboTimer = 0.0f;      // > 0: the next swing continues the combo
     float m_AttackBuffer = 0.0f;    // > 0: an attack press is waiting for the cooldown to end
+    float m_SkillBuffer = 0.0f;     // > 0: a class skill press made during hit-stop, used right after
     float m_SlashDir = 1.0f;        // P2: which way the slash arc sweeps (alternates with the combo)
     bool  m_SwingCrit = false;      // P2: the last melee swing's main hit was a crit
 
@@ -111,6 +112,9 @@ private:
     bool  m_GodMode = false;
     Inventory m_Bag;            // C1: materials, potions, bombs, torches (starts with 1 potion)
     float m_LampBonus = 0.0f;   // C3: extra lamp radius from the lamp tier
+    // P5b lamp sway: the lamp trails the player on a spring and swings past when you stop
+    float m_LampX = 0.0f, m_LampZ = 0.0f, m_LampVX = 0.0f, m_LampVZ = 0.0f;
+    bool  m_LampReady = false;
     bool  m_LastCrit = false;   // the last RollDamage was a crit (for yellow damage numbers)
 
     // Class (M5): filled from kClass in Init

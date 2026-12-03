@@ -638,6 +638,17 @@ void DebugUI::EndFrame()
                 row("Low-HP pulse", &js.lowHpPulse, nullptr, 0.0f);
                 row("Hurt arrow", &js.hurtArrow, nullptr, 0.0f);
                 row("Blink i-frames (old)", &js.hurtBlink, nullptr, 0.0f);
+                ImGui::SeparatorText("Ambient (P5b)");
+                row("Soft embers / dust", &js.motes, &js.moteAmount, 3.0f);
+                row("Lamp dust specks", &js.lampDust, &js.lampDustAmount, 1.75f);
+                row("Lamp sway", &js.lampSway, &js.lampSwayStrength, 2.0f);
+                row("Death dissolve", &js.deathDissolve, &js.dissolveTime, 1.5f);
+                if (Player* p = Manager::GetGameObj<Player>())
+                {
+                    const Vector3 pos = p->GetPosition();
+                    if (ImGui::Button("Test: explosion effects"))
+                        Juice::Explosion(pos.x + 1.5f, pos.z);         // looks only: no damage
+                }
                 ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
             }
 
@@ -664,6 +675,9 @@ void DebugUI::EndFrame()
                 ImGui::SliderFloat("##chroma", &ps.chromaStrength, 0.0f, 3.0f, "%.2f");
                 if (ImGui::Button("Test pulse"))
                     PostFX::Pulse(6.0f);
+                ImGui::Checkbox("FXAA anti-aliasing (P5b)", &ps.fxaa);
+                if (ps.fxaa && PostFX::Active() && !PostFX::FxaaReady())
+                    ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f), "fxaaPS.cso missing: rebuild");
             }
 
             // ---- Character template (P4)

@@ -29,6 +29,7 @@ namespace PostFX
         float vignette = 0.28f;         // 0 = none, 1 = black corners
         bool  chroma = true;            // chromatic split pulse on hurt / explosions
         float chromaStrength = 1.0f;
+        bool  fxaa = true;              // P5b: smooth jagged edges (last pass)
     };
 
     void Init();                        // after Renderer::Init (loads the shaders)
@@ -37,6 +38,7 @@ namespace PostFX
     void ReleaseTargets();
 
     bool Active();                      // enabled and everything was created
+    bool FxaaReady();                   // P5b: the FXAA shader and its texture exist
     ID3D11RenderTargetView* SceneTarget();      // where the 3D scene draws while Active
     void Apply();                       // scene -> back buffer (Manager::Draw, before layer 4)
 

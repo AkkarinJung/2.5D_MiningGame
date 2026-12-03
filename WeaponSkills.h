@@ -33,6 +33,7 @@ private:
     };
 
     float m_Timer = 0.0f;                   // > 0: skills on cooldown
+    float m_Buffer = 0.0f;                  // > 0: a press is waiting (hit-stop freeze, or cooldown about to end)
     std::vector<Event> m_Events;
     uint32_t m_Seed = 0;                    // floor the queued events belong to
 

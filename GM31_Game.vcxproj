@@ -133,6 +133,7 @@
     <ClInclude Include="Polygon2D.h" />
     <ClInclude Include="Spinner.h" />
     <ClInclude Include="Sfx.h" />
+    <ClInclude Include="CharacterData.h" />
     <ClInclude Include="Projectiles.h" />
     <ClInclude Include="Prompts.h" />
     <ClInclude Include="renderer.h" />

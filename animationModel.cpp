@@ -5,6 +5,7 @@
 	#include <algorithm>
 	#include <cfloat>
 	#include <cmath>
+	#include <cstring>
 	#include <fstream>
 	#include <iterator>
 
@@ -467,6 +468,22 @@
 		const bool loop1 = m_NoLoop.count(AnimationName1) == 0;
 		const bool loop2 = m_NoLoop.count(AnimationName2) == 0;
 
+		// P4 lower-body layer (legs keep running under an attack)
+		aiAnimation* lower = nullptr;
+		double lowerTicks = 0.0;
+		bool lowerLoop = true;
+		if (m_LowerWeight > 0.0f && m_Animation.count(m_LowerClip) && m_Animation[m_LowerClip]->HasAnimations())
+		{
+			if (!m_UpperBodyFound)
+			{
+				FindUpperBody(m_AiScene->mRootNode, false);
+				m_UpperBodyFound = true;
+			}
+			lower = m_Animation[m_LowerClip]->mAnimations[0];
+			lowerTicks = AnimationTicks(lower, m_LowerFrame);
+			lowerLoop = m_NoLoop.count(m_LowerClip) == 0;
+		}
+
 		for (auto pair : m_Bone)
 		{
 			BONE* bone = &m_Bone[pair.first];
@@ -496,9 +513,27 @@
 			SampleBone(nodeAnim1, ticks1, loop1, pos1, rot1);
 			SampleBone(nodeAnim2, ticks2, loop2, pos2, rot2);
 
-			const aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
+			aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
 			aiQuaternion rot;
 			aiQuaternion::Interpolate(rot, rot1, rot2, Blend);
+
+			if (lower && m_UpperBody.count(pair.first) == 0)
+			{
+				aiNodeAnim* nodeLower = nullptr;
+				for (unsigned int c = 0; c < lower->mNumChannels; c++)
+					if (lower->mChannels[c]->mNodeName == aiString(pair.first))
+					{
+						nodeLower = lower->mChannels[c];
+						break;
+					}
+				aiVector3D posL;
+				aiQuaternion rotL;
+				SampleBone(nodeLower, lowerTicks, lowerLoop, posL, rotL);
+				pos = pos * (1.0f - m_LowerWeight) + posL * m_LowerWeight;
+				aiQuaternion mixed;
+				aiQuaternion::Interpolate(mixed, rot.Normalize(), rotL, m_LowerWeight);
+				rot = mixed;
+			}
 
 			bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot.Normalize(), pos);
 		}
@@ -734,6 +769,7 @@
 
 		aiMatrix4x4 worldMatrix;
 		worldMatrix = matrix * bone->AnimationMatrix;
+		bone->World = worldMatrix;
 
 		bone->Matrix = worldMatrix * bone->OffsetMatrix;
 		for (unsigned int n = 0; n < node->mNumChildren; n++)
@@ -742,6 +778,38 @@
 		}
 	}
 
+
+	// P4: the upper body is the first node named "...Spine..." (in a Mixamo rig the importer's
+	// Spine helper node) and everything under it; the hips and legs are the lower body
+	void AnimationModel::FindUpperBody(aiNode* node, bool upper)
+	{
+		if (!upper && strstr(node->mName.C_Str(), "Spine"))
+			upper = true;
+		if (upper)
+			m_UpperBody.insert(node->mName.C_Str());
+		for (unsigned int n = 0; n < node->mNumChildren; n++)
+			FindUpperBody(node->mChildren[n], upper);
+	}
+
+	// P4 bone socket. Assimp matrices are column-vector (translation in a4/b4/c4); DirectX
+	// uses row vectors, so the axes go in as rows. Axes are normalized so a held item keeps
+	// its own size whatever the model's import scale.
+	bool AnimationModel::GetBoneMatrix(const char* Name, XMMATRIX& Socket) const
+	{
+		auto it = m_Bone.find(Name);
+		if (it == m_Bone.end())
+			return false;
+		const aiMatrix4x4& m = it->second.World;
+		XMVECTOR x = XMVector3Normalize(XMVectorSet(m.a1, m.b1, m.c1, 0.0f));
+		XMVECTOR y = XMVector3Normalize(XMVectorSet(m.a2, m.b2, m.c2, 0.0f));
+		XMVECTOR z = XMVector3Normalize(XMVectorSet(m.a3, m.b3, m.c3, 0.0f));
+		XMVECTOR p = XMVectorSet(m.a4 * m_FitScale, m.b4 * m_FitScale + m_FitOffsetY, m.c4 * m_FitScale, 1.0f);
+		Socket.r[0] = x;
+		Socket.r[1] = y;
+		Socket.r[2] = z;
+		Socket.r[3] = p;
+		return true;
+	}
 
 	// ---- Level of detail ----
 

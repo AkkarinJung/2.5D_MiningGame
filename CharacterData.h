@@ -1,0 +1,143 @@
+#pragma once
+// CharacterData: the 3D character template (P4). One table row per class says which model it
+// uses, which clips it plays and where held weapons sit, so adding a class (or giving a class
+// its own model) means editing this file, not Player.cpp.
+//
+// Every class shares the same Mixamo skeleton (mixamorig:Hips, mixamorig:RightHand...), so
+// any clip plays on any class. Right now only the Miner is rigged; the other classes use the
+// Miner's model and clips until theirs are rigged. Then point their row at the new files.
+//
+// Held weapons are the OBJ meshes in asset\model\<Class>\<Weapon>. Each is drawn on the hand
+// bone (AnimationModel::GetBoneMatrix) with the grip below. The numbers were measured from the
+// rig and the meshes (the grip runs diagonally across the fist, the head of a pick or the edge
+// of a blade leads the swing); fine-tune them live in F1 > Character.
+
+#include "ClassData.h"
+#include "WeaponData.h"
+
+// The standard clip set. Every class lists its files in this order.
+enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink, ClipCount };
+
+// One clip. Times are seconds into the clip file. One-shot clips play only start..end (the
+// Mixamo files stand idle for a while before the real wind-up), and hit is the moment the
+// swing lands: damage, bolts and mining happen there. Hit times were measured from the
+// clips themselves: the frame where the right hand moves fastest (the impact).
+struct ClipFile
+{
+    const char* file;
+    const char* name;
+    bool  loop;
+    float start, hit, end;      // one-shot clips only
+    float blendIn;              // seconds to fade into this clip
+};
+
+static const ClipFile kMinerClips[ClipCount] =
+{
+    //  file                                                                 name       loop   start  hit    end    blend
+    { "asset\\model\\Miner\\Neutral_Idle.fbx",                              "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
+    { "asset\\model\\Miner\\Standing_Walk_Forward.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
+    { "asset\\model\\Miner\\Standing_Melee_Attack_Downward_Attack1.fbx",    "Attack1", false, 0.40f, 0.83f, 1.15f, 0.05f },
+    { "asset\\model\\Miner\\Stable_Sword_Outward_Slash_Attack2.fbx",        "Attack2", false, 0.35f, 0.78f, 1.15f, 0.05f },
+    { "asset\\model\\Miner\\Stable_Sword_Inward_Slash_Attack3.fbx",         "Attack3", false, 0.75f, 1.17f, 1.50f, 0.05f },
+    { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                 "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
+    { "asset\\model\\Miner\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
+    { "asset\\model\\Miner\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
+    { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+};
+
+// ---- Held weapon meshes ----
+enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Count };
+
+struct WeaponMeshDef
+{
+    const char* file;           // OBJ, 1 unit tall, handle at the bottom
+    float grip[3];              // the point held in the fist, in the mesh's own units
+    float length;               // drawn this long (world units; the player is 1 tall)
+    float right[3];             // rotation in the right hand: pitch, yaw, roll in degrees
+    float left[3];              // and in the left hand (dual daggers)
+};
+
+// Mutable so F1 > Character can tune it live (copy the numbers back here when happy). A
+// function-local static in an inline function is one table for the whole program (a plain
+// static array in a header would be a separate copy in every .cpp).
+inline WeaponMeshDef* WeaponMeshTable()
+{
+    static WeaponMeshDef table[(int)WeaponMesh::Count] =
+    {
+        { nullptr, {}, 0.0f, {}, {} },
+        { "asset\\model\\Miner\\Pickaxe\\pickaxe.obj",       { -0.195f, 0.14f, 0.359f }, 0.42f, { 30.2f, -141.9f, 57.7f }, { 32.3f, 38.6f, 57.4f } },
+        { "asset\\model\\Warrior\\Sword\\Sword\\sword.obj",  {  0.0f,   0.08f, 0.0f   }, 0.55f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
+        { "asset\\model\\Rogue\\Dagger\\Dagger\\dagger.obj", {  0.0f,   0.10f, 0.0f   }, 0.30f, { -0.4f,  179.2f, 35.8f }, {  1.1f, -0.2f, 34.3f } },
+        { "asset\\model\\Mage\\Staff\\Staff\\staff.obj",     { -0.032f, 0.45f, 0.0f   }, 0.80f, { -0.4f,  179.3f, 79.1f }, {  1.1f, -0.1f, 77.6f } },
+    };
+    return table;
+}
+
+// Which mesh a weapon shows, and whether the left hand holds a second one
+inline WeaponMesh WeaponMeshFor(WeaponId id, bool* dual = nullptr)
+{
+    const WeaponDef& w = kWeapon[(int)id];
+    if (dual)
+        *dual = (w.fam == WFam::Knife) || id == WeaponId::RogueDaggers;
+    switch (w.fam)
+    {
+    case WFam::Class:
+        switch (id)
+        {
+        case WeaponId::WarriorSword: return WeaponMesh::Sword;
+        case WeaponId::MinerMattock: return WeaponMesh::Pickaxe;
+        case WeaponId::MageStaff:    return WeaponMesh::Staff;
+        default:                     return WeaponMesh::Dagger;
+        }
+    case WFam::Blade: return WeaponMesh::Sword;
+    case WFam::Heavy: return WeaponMesh::Pickaxe;    // axe and hammer: the closest mesh we have
+    case WFam::Pole:  return WeaponMesh::Staff;      // spear and maul
+    case WFam::Magic: return WeaponMesh::Staff;
+    case WFam::Knife: return WeaponMesh::Dagger;
+    default:          return WeaponMesh::None;       // crossbow and blowgun: no mesh yet
+    }
+}
+
+// ---- Characters ----
+struct CharacterDef
+{
+    const char* model;          // skinned FBX (Mixamo skeleton)
+    float height;               // world units (the model scales itself to this)
+    const ClipFile* clips;      // ClipCount entries in Clip order
+    float runClipSpeed;         // tiles per second the run clip's feet move at 1x (foot sliding)
+    const char* rightHand;      // bone the weapon is held in
+    const char* leftHand;       // bone of the off-hand (dual daggers)
+    float rightGrip[3];         // grip point in the hand bone's space (world units)
+    float leftGrip[3];
+};
+
+// Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
+inline CharacterDef* CharacterTable()
+{
+    static CharacterDef table[(int)PlayerClass::Count] =
+    {
+        // Warrior (the Miner's rig until its own model is rigged in Mixamo)
+        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+        // Miner
+        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+        // Mage (Miner's rig for now)
+        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+        // Rogue (Miner's rig for now)
+        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+    };
+    return table;
+}
+
+// Template switches (F1 > Character)
+struct CharacterSettings
+{
+    bool  weapons = true;       // draw held weapons
+    bool  legLayer = true;      // legs keep running under attacks while moving
+    bool  smoothTurn = true;    // turn toward the move direction instead of snapping
+    float turnSpeed = 20.0f;    // radians per second
+};
+inline CharacterSettings& GetCharacterSettings() { static CharacterSettings s; return s; }

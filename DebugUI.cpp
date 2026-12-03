@@ -20,6 +20,7 @@
 #include "ShadowMap.h"
 #include "Juice.h"
 #include "Sfx.h"
+#include "CharacterData.h"
 #include "Pickups.h"
 #include "Crafting.h"
 #include "Elements.h"
@@ -637,6 +638,44 @@ void DebugUI::EndFrame()
                 row("Hurt arrow", &js.hurtArrow, nullptr, 0.0f);
                 row("Blink i-frames (old)", &js.hurtBlink, nullptr, 0.0f);
                 ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
+            }
+
+            // ---- Character template (P4)
+            if (ImGui::CollapsingHeader("Character"))
+            {
+                CharacterSettings& cs = GetCharacterSettings();
+                ImGui::Checkbox("Held weapons", &cs.weapons);
+                ImGui::Checkbox("Legs run under attacks", &cs.legLayer);
+                ImGui::Checkbox("Smooth turning", &cs.smoothTurn);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##turn", &cs.turnSpeed, 4.0f, 40.0f, "%.0f rad/s");
+
+                Player* player = Manager::GetGameObj<Player>();
+                if (player)
+                {
+                    // Live tuning of the held weapon; copy the numbers into CharacterData.h when happy
+                    bool dual = false;
+                    const WeaponMesh mesh = WeaponMeshFor(player->GetWeapon(), &dual);
+                    if (mesh == WeaponMesh::None)
+                        ImGui::TextDisabled("This weapon has no mesh yet.");
+                    else
+                    {
+                        WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
+                        CharacterDef& ch = CharacterTable()[(int)player->GetClass()];
+                        ImGui::SeparatorText(player->GetWeaponDef().name);
+                        ImGui::SliderFloat("Length", &wm.length, 0.1f, 1.5f, "%.2f");
+                        ImGui::DragFloat3("Grip (mesh)", wm.grip, 0.005f, -1.0f, 1.0f, "%.3f");
+                        ImGui::DragFloat3("Right rot", wm.right, 0.5f, -180.0f, 180.0f, "%.1f");
+                        ImGui::DragFloat3("Right palm", ch.rightGrip, 0.001f, -0.2f, 0.2f, "%.4f");
+                        if (dual)
+                        {
+                            ImGui::DragFloat3("Left rot", wm.left, 0.5f, -180.0f, 180.0f, "%.1f");
+                            ImGui::DragFloat3("Left palm", ch.leftGrip, 0.001f, -0.2f, 0.2f, "%.4f");
+                        }
+                        ImGui::TextDisabled("rot = pitch, yaw, roll (degrees)");
+                    }
+                }
             }
 
             // ---- Lighting (M7)

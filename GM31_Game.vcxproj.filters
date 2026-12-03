@@ -248,6 +248,9 @@
     <ClInclude Include="WeaponData.h">
       <Filter>Data</Filter>
     </ClInclude>
+    <ClInclude Include="CharacterData.h">
+      <Filter>Data</Filter>
+    </ClInclude>
     <ClInclude Include="Explosion.h">
       <Filter>Game\Combat</Filter>
     </ClInclude>

@@ -44,6 +44,7 @@ struct BONE
 	aiMatrix4x4 Matrix;
 	aiMatrix4x4 AnimationMatrix;
 	aiMatrix4x4 OffsetMatrix;
+	aiMatrix4x4 World;			// P4: the bone's pose in model space (before the fit scale), for sockets
 };
 
 class AnimationModel : public Component
@@ -93,6 +94,15 @@ private:
 	std::vector<MeshDetail> m_MeshDetail;
 	float m_DetailLevel = 1.0f;
 	XMFLOAT4 m_Emission{ 0.0f, 0.0f, 0.0f, 0.0f };   // glow added after lighting (hurt flash); w stays 0
+
+	// P4 lower-body layer: the legs and hips can play another clip (run) while the upper body
+	// plays the main one (an attack), so you can swing while walking without the feet sliding
+	std::string m_LowerClip;
+	float m_LowerFrame = 0.0f;
+	float m_LowerWeight = 0.0f;
+	std::unordered_set<std::string> m_UpperBody;    // the spine and everything above it
+	bool m_UpperBodyFound = false;
+	void FindUpperBody(aiNode* node, bool upper);
 	void SetIndices(unsigned int m, const std::vector<uint32_t>& indices);
 
 	void CreateBone(aiNode* Node);
@@ -108,6 +118,15 @@ public:
 	void SetLoop(const char* Name, bool Loop) { if (Loop) m_NoLoop.erase(Name); else m_NoLoop.insert(Name); }
 	// Glow added on top of the lighting (pointLitPS Material.Emission): hurt flash, i-frame pulse
 	void SetEmission(float r, float g, float b) { m_Emission = XMFLOAT4(r, g, b, 0.0f); }
+	// P4: below the spine, blend toward clip Name at Frame by Weight (0 = off). Call before Update.
+	void SetLowerLayer(const char* Name, float Frame, float Weight)
+	{
+		m_LowerClip = Name ? Name : ""; m_LowerFrame = Frame; m_LowerWeight = Weight;
+	}
+	// P4 bone socket: bone Name's pose after the last Update, in the model's own space (fit scale
+	// applied, axes unit length), so Socket x owner world matrix puts a held item in the hand.
+	// False if the model has no such bone.
+	bool GetBoneMatrix(const char* Name, XMMATRIX& Socket) const;
 	void Uninit() override;
 	void Update(const char* AnimationName1, float Frame1,
 				const char* AnimationName2, float Frame2, float Blend);

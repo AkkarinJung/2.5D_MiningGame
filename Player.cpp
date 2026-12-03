@@ -34,41 +34,17 @@
 
 #include "ModelCache.h"
 #include "Sfx.h"
+#include "CharacterData.h"
+#include "modelRenderer.h"
 #include <random>
 
-// The player's model and clips. Init loads them; LoadAssets imports the same files ahead of
-// time on the loading screen's thread, so Init only has to take them (ModelCache).
+// The player's model and clips come from the class's row in CharacterData.h (P4 template).
+// Init loads them; LoadAssets imports the same files ahead of time on the loading screen's
+// thread, so Init only has to take them (ModelCache).
 namespace
 {
-    const char* const kPlayerModel = "asset\\model\\Miner\\Neutral_Idle.fbx";
-
-    enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink, ClipCount };
-
-    // One clip. Times are seconds into the clip file. One-shot clips play only start..end (the
-    // Mixamo files stand idle for a while before the real wind-up), and hit is the moment the
-    // swing lands: damage, bolts and mining happen there. Hit times were measured from the
-    // clips themselves: the frame where the right hand moves fastest (the impact).
-    struct ClipFile
-    {
-        const char* file;
-        const char* name;
-        bool  loop;
-        float start, hit, end;      // one-shot clips only
-        float blendIn;              // seconds to fade into this clip
-    };
-    const ClipFile kPlayerClips[ClipCount] =
-    {
-        //  file                                                                 name       loop   start  hit    end    blend
-        { "asset\\model\\Miner\\Neutral_Idle.fbx",                              "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
-        { "asset\\model\\Miner\\Standing_Walk_Forward.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
-        { "asset\\model\\Miner\\Standing_Melee_Attack_Downward_Attack1.fbx",    "Attack1", false, 0.40f, 0.83f, 1.15f, 0.05f },
-        { "asset\\model\\Miner\\Stable_Sword_Outward_Slash_Attack2.fbx",        "Attack2", false, 0.35f, 0.78f, 1.15f, 0.05f },
-        { "asset\\model\\Miner\\Stable_Sword_Inward_Slash_Attack3.fbx",         "Attack3", false, 0.75f, 1.17f, 1.50f, 0.05f },
-        { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                 "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
-        { "asset\\model\\Miner\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
-        { "asset\\model\\Miner\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
-        { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
-    };
+    const ClipFile* g_Clips = kMinerClips;      // the current class's clips (set in Init)
+    float g_RunClipSpeed = 0.85f;               // and how fast its run clip's feet move
 
     // Impact feel (P2, tune here): only when the swing actually hit a monster
     const float kHitStopNormal = 0.04f;     // seconds of freeze on an ordinary hit
@@ -86,18 +62,26 @@ namespace
     const float kBufferTime = 0.15f;        // a press this early is kept until the cooldown ends
     const float kComboFinisherDamage = 1.2f;    // third combo swing
     const float kAttackMoveScale = 0.55f;   // walk speed during the wind-up (the swing plants the feet)
-    // Run clip: how fast (tiles per second) its feet move at 1x speed. The walk clip used now
-    // is slow (about 0.85); an in-place run clip would be about 2.5-3. Playback follows the
-    // player's speed, clamped, so the feet slide less.
-    const float kRunClipSpeed = 0.85f;
+    // Run clip playback follows the player's speed (CharacterDef::runClipSpeed), clamped, so
+    // the feet slide less. The walk clip used now is slow (about 0.85 tiles/s at 1x); an
+    // in-place run clip would be about 2.5-3.
     const float kRunPlaybackMin = 0.8f, kRunPlaybackMax = 2.0f;
+    const float kLegBlendTime = 0.12f;      // P4: seconds for the legs to take over / hand back
+
+    float RunPlayback(float speed)
+    {
+        return std::max(kRunPlaybackMin, std::min(kRunPlaybackMax, speed / g_RunClipSpeed));
+    }
+    float Smooth(float t) { t = std::max(0.0f, std::min(1.0f, t)); return t * t * (3.0f - 2.0f * t); }
 }
+static_assert((int)WeaponMesh::Count == 5, "Player::m_WeaponModel has one slot per WeaponMesh");
 
 void Player::LoadAssets()
 {
-    ModelCache::Preload(kPlayerModel, ModelCache::kModelFlags);
-    for (const ClipFile& clip : kPlayerClips)
-        ModelCache::Preload(clip.file, ModelCache::kAnimationFlags);
+    const CharacterDef& ch = CharacterTable()[(int)SelectedClass()];
+    ModelCache::Preload(ch.model, ModelCache::kModelFlags);
+    for (int i = 0; i < ClipCount; i++)
+        ModelCache::Preload(ch.clips[i].file, ModelCache::kAnimationFlags);
 }
 
 void Player::Init()
@@ -136,14 +120,32 @@ void Player::Init()
     //ModelRenderer* m_ModelRenderer = AddGameComponent<ModelRenderer>(this);
     //m_ModelRenderer->Load("asset\\model\\player.obj");
     m_AnimationModel = AddGameComponent<AnimationModel>(this);
-    m_AnimationModel->Load(kPlayerModel);
-    m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
+    // P4: the class's model, clips and held weapons from CharacterData.h
+    const CharacterDef& ch = CharacterTable()[(int)m_Class];
+    g_Clips = ch.clips;
+    g_RunClipSpeed = std::max(0.1f, ch.runClipSpeed);
+    m_AnimationModel->Load(ch.model);
+    m_AnimationModel->SetTargetHeight(ch.height);   // player height in world units, any model
 
-    for (const ClipFile& clip : kPlayerClips)
+    for (int i = 0; i < ClipCount; i++)
     {
-        m_AnimationModel->LoadAnimation(clip.file, clip.name);
-        m_AnimationModel->SetLoop(clip.name, clip.loop);
+        m_AnimationModel->LoadAnimation(g_Clips[i].file, g_Clips[i].name);
+        m_AnimationModel->SetLoop(g_Clips[i].name, g_Clips[i].loop);
     }
+    for (int i = 0; i < (int)WeaponMesh::Count; i++)
+    {
+        m_WeaponModel[i] = nullptr;
+        if (const char* file = WeaponMeshTable()[i].file)
+        {
+            m_WeaponModel[i] = new ModelRenderer(this);     // not a component: drawn on the hand by DrawWeapons
+            m_WeaponModel[i]->Load(file);
+        }
+    }
+    m_LegClip = ClipRun;
+    m_LegTime = 0.0f;
+    m_LegSpeed = 1.0f;
+    m_LegWeight = 0.0f;
+    m_SnapTurn = true;
 
     m_AnimClip = m_NextClip = ClipIdle;
     m_AnimTime = m_NextAnimTime = 0.0f;
@@ -181,6 +183,11 @@ void Player::Uninit()
     m_VertexLayout->Release();
     m_VertexShader->Release();
     m_PixelShader->Release();
+    for (ModelRenderer*& model : m_WeaponModel)
+    {
+        delete model;       // the mesh itself stays in ModelRenderer's pool
+        model = nullptr;
+    }
 
     GameObject::Uninit();
 }
@@ -248,7 +255,23 @@ void Player::Update()
     bool oldGround = m_Ground;
     m_Ground = false;
 
-    m_Rotation.y = atan2f(m_Facing.x, m_Facing.z);   // face the last move direction
+    // Face the last move direction. P4: the model turns toward it (about 20 rad/s, so a
+    // full about-face takes 0.15 s) instead of snapping; attacks snap so the swing faces the aim.
+    {
+        const float target = atan2f(m_Facing.x, m_Facing.z);
+        const CharacterSettings& cs = GetCharacterSettings();
+        if (!cs.smoothTurn || m_SnapTurn || m_DashTime > 0.0f)
+            m_TurnAngle = target;
+        else
+        {
+            const float diff = atan2f(sinf(target - m_TurnAngle), cosf(target - m_TurnAngle));   // the short way round
+            const float maxStep = cs.turnSpeed * dt;
+            m_TurnAngle += std::max(-maxStep, std::min(maxStep, diff));
+            m_TurnAngle = atan2f(sinf(m_TurnAngle), cosf(m_TurnAngle));
+        }
+        m_SnapTurn = false;
+        m_Rotation.y = m_TurnAngle;
+    }
 
     //return scale to original
     //m_Scale.x += (1.0f - m_Scale.x) * 0.1f;
@@ -363,6 +386,7 @@ void Player::Update()
         m_AnimAdvanced = true;
         m_AnimTime += dt * m_AnimSpeed;
         m_NextAnimTime += dt * m_NextAnimSpeed;
+        m_LegTime += dt * m_LegSpeed;
         m_Blend = std::min(1.0f, m_Blend + m_BlendRate);
     }
     UpdateAction();                     // the swing's hit moment lands here
@@ -419,7 +443,7 @@ void Player::UpdateGround()
         if (move)
         {
             const float speed = sqrtf(m_Velocity.x * m_Velocity.x + m_Velocity.z * m_Velocity.z);
-            SetAnimation(ClipRun, std::max(kRunPlaybackMin, std::min(kRunPlaybackMax, speed / kRunClipSpeed)));
+            SetAnimation(ClipRun, RunPlayback(speed));
         }
         else
             SetAnimation(ClipIdle);
@@ -451,6 +475,19 @@ void Player::UpdateGround()
     if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON)) &&
         m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
         UseSkill();
+
+    // P4 lower-body layer: moving while an action plays, the legs keep running (the action
+    // clips are whole-body and would otherwise slide the feet). It starts in step with the
+    // run that was playing, and hands back in step when the action ends (SetAnimation).
+    const bool legs = GetCharacterSettings().legLayer && m_Action != Action::None && move;
+    if (legs)
+    {
+        if (m_LegWeight <= 0.01f)
+            m_LegTime = (m_AnimClip == ClipRun) ? m_AnimTime : 0.0f;
+        m_LegClip = ClipRun;
+        m_LegSpeed = RunPlayback(sqrtf(m_Velocity.x * m_Velocity.x + m_Velocity.z * m_Velocity.z));
+    }
+    m_LegWeight = std::max(0.0f, std::min(1.0f, m_LegWeight + (legs ? dt : -dt) / kLegBlendTime));
 }
 
 void Player::UpdateAttack()
@@ -499,9 +536,49 @@ void Player::Draw()
     const float linear = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? m_BlendRate * between : 0.0f));
     const float blend = linear * linear * (3.0f - 2.0f * linear);      // smoothstep: eases in and out
     // AnimationModel counts time in 1/60 s frames
-    m_AnimationModel->Update(kPlayerClips[m_AnimClip].name, (m_AnimTime + step * m_AnimSpeed) * 60.0f,
-        kPlayerClips[m_NextClip].name, (m_NextAnimTime + step * m_NextAnimSpeed) * 60.0f, blend);
+    m_AnimationModel->SetLowerLayer(m_LegWeight > 0.0f ? g_Clips[m_LegClip].name : nullptr,
+        (m_LegTime + step * m_LegSpeed) * 60.0f, Smooth(m_LegWeight));
+    m_AnimationModel->Update(g_Clips[m_AnimClip].name, (m_AnimTime + step * m_AnimSpeed) * 60.0f,
+        g_Clips[m_NextClip].name, (m_NextAnimTime + step * m_NextAnimSpeed) * 60.0f, blend);
     GameObject::Draw();
+    DrawWeapons(false);
+}
+
+// P4: the held weapon on the hand bone (and a second one in the left hand for dual daggers).
+// Mesh space -> grip at the origin, scaled to its length, turned to sit in the fist, moved to
+// the palm -> hand bone -> the player. Uses the pose the model was just drawn with.
+void Player::DrawWeapons(bool shadow)
+{
+    if (!GetCharacterSettings().weapons)
+        return;
+    bool dual = false;
+    const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
+    ModelRenderer* model = m_WeaponModel[(int)mesh];
+    if (mesh == WeaponMesh::None || !model)
+        return;
+    const WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
+    const CharacterDef& ch = CharacterTable()[(int)m_Class];
+
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->IASetInputLayout(m_VertexLayout);              // the skinned model switched these
+    ctx->VSSetShader(m_VertexShader, NULL, 0);
+    ctx->PSSetShader(shadow ? nullptr : m_PixelShader, NULL, 0);
+    const XMMATRIX world = GetMatrx();
+    for (int hand = 0; hand < (dual ? 2 : 1); hand++)
+    {
+        XMMATRIX socket;
+        if (!m_AnimationModel->GetBoneMatrix(hand ? ch.leftHand : ch.rightHand, socket))
+            continue;
+        const float* rot = hand ? wm.left : wm.right;
+        const float* grip = hand ? ch.leftGrip : ch.rightGrip;
+        const XMMATRIX local =
+            XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
+            XMMatrixScaling(wm.length, wm.length, wm.length) *
+            XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
+            XMMatrixTranslation(grip[0], grip[1], grip[2]);
+        Renderer::SetWorldMatrix(local * socket * world);
+        model->Draw();
+    }
 }
 
 // Shadow pass (M8): the character model, depth only. Uses last frame's animated pose.
@@ -520,6 +597,7 @@ void Player::DrawShadow()
     ctx->PSSetShader(nullptr, NULL, 0);
     Renderer::SetWorldMatrix(GetMatrx());
     m_AnimationModel->Draw();
+    DrawWeapons(true);      // P4: the weapon casts a shadow too
 }
 
 void Player::SetAnimation(int clip, float speed, bool restart)
@@ -534,9 +612,10 @@ void Player::SetAnimation(int clip, float speed, bool restart)
     m_AnimTime = m_NextAnimTime;
     m_AnimSpeed = m_NextAnimSpeed;
 
-    const ClipFile& c = kPlayerClips[clip];
+    const ClipFile& c = g_Clips[clip];
     m_NextClip = clip;
-    m_NextAnimTime = c.loop ? 0.0f : c.start;
+    // P4: a looping clip the leg layer is already playing continues in step (no foot pop)
+    m_NextAnimTime = c.loop ? ((clip == m_LegClip && m_LegWeight > 0.01f) ? m_LegTime : 0.0f) : c.start;
     m_NextAnimSpeed = speed;
     m_Blend = 0.0f;
     m_BlendRate = (1.0f / 60.0f) / std::max(c.blendIn, 1.0f / 60.0f);
@@ -550,7 +629,7 @@ void Player::PlayAction(Action action, int clip, float duration, bool snappy)
     if (m_HitPending)
         OnActionHit();                  // a swing cut short still lands: never lose its damage
 
-    const ClipFile& c = kPlayerClips[clip];
+    const ClipFile& c = g_Clips[clip];
     duration = std::max(duration, 0.05f);
     const float windUp = c.hit - c.start, followThrough = c.end - c.hit;
     if (snappy)
@@ -584,7 +663,7 @@ void Player::UpdateAction()
         m_ActionClip = -1;
         return;
     }
-    const ClipFile& c = kPlayerClips[m_ActionClip];
+    const ClipFile& c = g_Clips[m_ActionClip];
     if (m_HitPending && m_NextAnimTime >= c.hit)
         OnActionHit();
     m_NextAnimSpeed = m_NextAnimTime < c.hit ? m_ActionSpeed1 : m_ActionSpeed2;
@@ -604,6 +683,7 @@ void Player::StartAttack()
     const WeaponDef& w = GetWeaponDef();
     const float duration = m_AttackRate / m_AttackSpeed;        // the swing fills the cooldown
     m_ActionDamageScale = 1.0f;
+    m_SnapTurn = true;          // P4: the swing faces the aim at once (no smooth turn)
 
     if (w.bolt)
     {

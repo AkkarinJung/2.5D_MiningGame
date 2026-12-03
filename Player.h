@@ -56,6 +56,16 @@ private:
     float m_SlashDir = 1.0f;        // P2: which way the slash arc sweeps (alternates with the combo)
     bool  m_SwingCrit = false;      // P2: the last melee swing's main hit was a crit
 
+    // P4 character template (CharacterData.h)
+    class ModelRenderer* m_WeaponModel[5] = {};     // one per WeaponMesh (None has none)
+    int   m_LegClip = 1;            // lower-body layer: the clip the legs play (Run)...
+    float m_LegTime = 0.0f;         // ...its time in seconds, playback speed...
+    float m_LegSpeed = 1.0f;
+    float m_LegWeight = 0.0f;       // ...and how much it overrides the hips and legs (0..1)
+    float m_TurnAngle = 0.0f;       // the yaw the model shows; turns toward m_Facing
+    bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
+    void DrawWeapons(bool shadow);  // the held weapon on the hand bone
+
     enum STATE
     {
         STATE_GROUND,

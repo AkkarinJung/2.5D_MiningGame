@@ -17,6 +17,7 @@
 #include "Sfx.h"
 #include "PostFX.h"
 #include "Player.h"
+#include "Elements.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -146,6 +147,16 @@ namespace
         VfxLight,                                   // explosion flash
         VfxDirt,                                    // rock spray
         VfxTrailSoft, VfxTrailWisp,                 // sword swing (horizontal streaks)
+        VfxFlare,                                   // bright point at the blade tip
+        VfxGlint,                                   // small four-point twinkle
+        VfxScratch,                                 // three claw lines across a hit
+        VfxStreak,                                  // thin line (pointing +x): spark streaks
+        VfxGlow,                                    // soft round glow
+        VfxHitRing,                                 // thick ring (crits)
+        VfxBolt1, VfxBolt2,                         // lightning (Shock hits)
+        VfxDirtBurst, VfxDirtSmall,                 // rock bursts (breaks, mining)
+        VfxTwirl,                                   // swirl (level-up, healing)
+        VfxCrystal,                                 // star with a halo (Frost hits)
         VfxCount
     };
     const wchar_t* const kVfxFile[VfxCount] =
@@ -167,6 +178,18 @@ namespace
         L"asset\\VFX\\particle_pack\\dirt_02.png",
         L"asset\\VFX\\particle_pack\\Rotated\\trace_06_rotated.png",
         L"asset\\VFX\\particle_pack\\Rotated\\trace_03_rotated.png",
+        L"asset\\VFX\\particle_pack\\flare_01.png",
+        L"asset\\VFX\\particle_pack\\star_04.png",
+        L"asset\\VFX\\particle_pack\\scratch_01.png",
+        L"asset\\VFX\\particle_pack\\Rotated\\trace_01_rotated.png",
+        L"asset\\VFX\\particle_pack\\circle_05.png",
+        L"asset\\VFX\\particle_pack\\circle_03.png",
+        L"asset\\VFX\\particle_pack\\spark_01.png",
+        L"asset\\VFX\\particle_pack\\spark_02.png",
+        L"asset\\VFX\\particle_pack\\dirt_01.png",
+        L"asset\\VFX\\particle_pack\\dirt_03.png",
+        L"asset\\VFX\\particle_pack\\twirl_01.png",
+        L"asset\\VFX\\particle_pack\\star_02.png",
     };
     const float kVfxBoost = 2.6f;
     ID3D11ShaderResourceView* g_VfxTex[VfxCount] = {};
@@ -183,8 +206,9 @@ namespace
         int   tex;
         bool  additive, flat, lit, base;    // base: the quad's left edge sits on the point (flame tongues)
         bool  cools;                    // fire: shifts from yellow toward red as it fades
+        float fadeIn;                   // seconds to fade in (0 = full from the first frame)
     };
-    const int kMaxSprites = 160;
+    const int kMaxSprites = 384;
     VfxSprite g_Sprites[kMaxSprites];
     int g_SpriteCount = 0;
 
@@ -462,6 +486,15 @@ namespace
             const float a0 = s.angle - s.dir * s.arc * 0.5f;
             const float outer = s.reach * (s.big ? 1.1f : 1.0f);
             const float y = 0.5f;
+            // VFX: an afterimage first (a fainter copy, a little inside and behind the swing),
+            // then the swing itself
+            for (int layer = textured ? 0 : 1; layer < 2; layer++)
+            {
+            const bool ghost = layer == 0;
+            const float pl = ghost ? std::max(0.0f, std::min(1.0f, (s.t - 0.03f) / kSlashSweep)) : p;
+            const float rl = ghost ? outer * 0.9f : outer;
+            if (pl <= 0.0f)
+                continue;
             D3D11_MAPPED_SUBRESOURCE mapped;
             if (FAILED(ctx->Map(g_SlashVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
                 continue;
@@ -470,8 +503,9 @@ namespace
             auto edge = [&](float k, VERTEX_3D& o, VERTEX_3D& in)
                 {
                     // k: 0 = tail (start of the swing) .. 1 = head
-                    const float a = a0 + s.dir * s.arc * p * k;
-                    const float alpha = powf(k, 1.5f) * fade;
+                    const float a = a0 + s.dir * s.arc * pl * k;
+                    const float alpha = powf(k, 1.5f) * fade * (ghost ? 0.35f : 1.0f);
+                    const float outer = rl;
                     float width = (s.big ? 0.55f : 0.42f) * outer * (0.35f + 0.65f * k);  // thin tail
                     if (textured)
                         width *= 1.3f;                  // the texture fades the inner edge itself
@@ -492,6 +526,16 @@ namespace
                 o0 = o1; i0 = i1;
             }
             ctx->Unmap(g_SlashVB, 0);
+            if (textured && ghost)
+            {
+                material.TextureEnable = TRUE;
+                material.Diffuse = XMFLOAT4(1.4f, 1.4f, 1.4f, g_Settings.slashAlpha);
+                Renderer::SetMaterial(material);
+                ctx->PSSetShaderResources(0, 1, &g_VfxTex[VfxTrailSoft]);
+                ctx->Draw(n, 0);
+                material.TextureEnable = FALSE;
+                continue;
+            }
             if (textured)
             {
                 const float glow = s.big ? 2.2f : 1.8f, edgeLine = s.big ? 3.6f : 3.0f;   // above 1: blooms
@@ -510,6 +554,7 @@ namespace
             }
             else
                 ctx->Draw(n, 0);
+            }
         }
 
         // Sparks: a star that pops open and fades, facing the camera
@@ -636,7 +681,98 @@ namespace
         s.tex = tex;
         s.additive = additive;
         s.flat = s.lit = s.base = s.cools = false;
+        s.fadeIn = additive ? 0.0f : 0.06f;     // flashes are full at once; smoke and dirt ease in
         return s;
+    }
+
+    uint32_t ToRgb(float r, float g, float b)
+    {
+        auto c = [](float v) { return (uint32_t)(std::min(1.0f, std::max(0.0f, v)) * 255.0f); };
+        return (c(r) << 16) | (c(g) << 8) | c(b);
+    }
+
+    // Small twinkles that drift off (blade tip, crystals, level-up, healing)
+    void Glints(float x, float y, float z, uint32_t rgb, int count, float speed, float rise, float life)
+    {
+        if (!VfxOn(VfxGlint))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            VfxSprite& g = NewSprite(VfxGlint, true, x + Rand(-0.08f, 0.08f), y + Rand(-0.08f, 0.08f),
+                z + Rand(-0.08f, 0.08f), Rand(0.16f, 0.26f), 0.04f, life * Rand(0.7f, 1.3f), rgb, 1.0f);
+            g.vx = Rand(-1.0f, 1.0f) * speed;
+            g.vz = Rand(-1.0f, 1.0f) * speed;
+            g.vy = rise + Rand(-0.3f, 0.3f) * speed;
+            g.drag = 2.5f;
+            g.spin = Rand(-4.0f, 4.0f);
+        }
+    }
+
+    // A weapon hit: glow, claw scratch, streaks bursting out, a ring on crits, and a touch of
+    // the element (fire puff, lightning, frost crystal, venom cloud, rock burst)
+    void ImpactSprites(float x, float y, float z, uint32_t rgb, bool big, Elem elem)
+    {
+        const uint32_t light = Lighten(rgb);
+        if (VfxOn(VfxGlow))
+            NewSprite(VfxGlow, true, x, y, z, 0.3f, big ? 1.3f : 0.9f, 0.16f, rgb, 0.9f);
+        if (VfxOn(VfxScratch))
+        {
+            VfxSprite& sc = NewSprite(VfxScratch, true, x, y, z, big ? 0.7f : 0.5f, big ? 0.95f : 0.7f, 0.18f, light, 1.0f);
+            sc.angle = Rand(-0.6f, 0.6f);
+        }
+        if (VfxOn(VfxStreak))
+        {
+            const int n = big ? 9 : 5;
+            for (int k = 0; k < n; k++)
+            {
+                VfxSprite& st = NewSprite(VfxStreak, true, x, y, z, 0.08f, big ? 0.32f : 0.24f, Rand(0.1f, 0.18f), light, 1.0f);
+                st.angle = k * 6.283f / n + Rand(-0.35f, 0.35f);
+                st.stretch = 4.0f;
+                st.base = true;
+            }
+        }
+        if (big && VfxOn(VfxHitRing))
+            NewSprite(VfxHitRing, true, x, y, z, 0.3f, 1.5f, 0.22f, rgb, 0.8f);
+
+        switch (elem)
+        {
+        case Elem::Fire:
+            for (int k = 0; k < 2 && VfxOn(VfxFire1); k++)
+            {
+                VfxSprite& f = NewSprite(k ? VfxFire2 : VfxFire1, true, x, y, z, 0.3f, 0.8f, 0.3f, 0xffb050, 0.9f);
+                f.vy = 0.8f;
+                f.spin = Rand(-3.0f, 3.0f);
+                f.cools = true;
+            }
+            break;
+        case Elem::Shock:
+            for (int k = 0; k < 2 && VfxOn(VfxBolt1); k++)
+                NewSprite(k ? VfxBolt2 : VfxBolt1, true, x, y, z, 0.6f, 0.85f, 0.12f, light, 1.0f);
+            break;
+        case Elem::Frost:
+            if (VfxOn(VfxCrystal))
+                NewSprite(VfxCrystal, true, x, y, z, 0.4f, 0.75f, 0.3f, light, 1.0f);
+            Glints(x, y, z, light, 4, 1.2f, -0.2f, 0.4f);
+            break;
+        case Elem::Venom:
+            if (VfxOn(VfxSmoke3))
+            {
+                VfxSprite& v = NewSprite(VfxSmoke3, false, x, y, z, 0.4f, 1.0f, 0.7f, rgb, 0.7f);
+                v.vy = 0.3f;
+                v.spin = Rand(-1.0f, 1.0f);
+                v.lit = true;
+            }
+            break;
+        case Elem::Earth:
+            if (VfxOn(VfxDirtSmall))
+            {
+                VfxSprite& d = NewSprite(VfxDirtSmall, false, x, y, z, 0.4f, 1.0f, 0.4f, 0x7a6450, 0.9f);
+                d.lit = true;
+            }
+            break;
+        default:
+            break;
+        }
     }
 
     // The textured explosion: flash, fireball, flame tongues, floor shockwave, dirt spray, smoke
@@ -887,7 +1023,7 @@ namespace
                         const float size = sp.size0 + (sp.size1 - sp.size0) * ease;
                         if (!Culling::SphereVisible(sp.x, sp.y, sp.z, size * std::max(1.0f, sp.stretch)))
                             continue;
-                        const float fadeIn = std::min(1.0f, (sp.maxLife - sp.life) / 0.06f);
+                        const float fadeIn = sp.fadeIn > 0.0f ? std::min(1.0f, (sp.maxLife - sp.life) / sp.fadeIn) : 1.0f;
                         float a = sp.a * fadeIn * (additive ? (1.0f - k) * (1.0f - k) : (1.0f - k));
                         if (a <= 0.004f)
                             continue;
@@ -1059,6 +1195,12 @@ void Juice::Slash(float x, float z, float angle, float reach, float arc, uint32_
     s.t = 0.0f;
     s.big = big;
     Rgb(rgb, s.r, s.g, s.b);
+    if (big && VfxOn(VfxRing))
+    {
+        // Combo finisher: a shockwave on the floor out to the swing's reach
+        VfxSprite& ring = NewSprite(VfxRing, true, x, 0.05f, z, 0.4f, reach * 2.3f, 0.3f, Lighten(rgb), 0.7f);
+        ring.flat = true;
+    }
 }
 
 void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bool big)
@@ -1177,6 +1319,11 @@ void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
     Shake(0.03f);
     Spark(x, 0.6f, z, 0xffe2b0, 0.6f);
     Dust(x, 0.5f, z, 0x8a7d6e, 1, 0.5f);            // P5b: a little stone dust
+    if (g_Instance && VfxOn(VfxDirtSmall))          // VFX: a puff of grit off the rock
+    {
+        VfxSprite& d = NewSprite(VfxDirtSmall, false, x, 0.6f, z, 0.25f, 0.65f, 0.35f, 0x7a6a5a, 0.75f);
+        d.lit = true;
+    }
     Sfx::Play(SfxId::Mine, 0.8f);
 }
 
@@ -1204,6 +1351,26 @@ void Juice::BlockBreak(int tileX, int tileZ, uint32_t oreRgb, int grade)
     Dust(x, 0.35f, z, 0x8a7d6e, 7 + grade * 2, 1.0f);  // P5b: a dust cloud where the block stood
     if (grade >= 2)
         Glow(x, 0.5f, z, Lighten(oreRgb), 0.8f);    // rare ore flashes as it breaks
+    if (g_Instance && VfxOn(VfxDirtBurst))
+    {
+        // VFX: a burst of rock, a cloud of stone dust, and on rare ore a flare and twinkles
+        VfxSprite& d = NewSprite(VfxDirtBurst, false, x, 0.5f, z, 0.6f, 1.7f, 0.5f, 0x6e6258, 0.9f);
+        d.lit = true;
+        for (int k = 0; k < 2 && VfxOn(VfxSmoke3); k++)
+        {
+            VfxSprite& c = NewSprite(VfxSmoke3, false, x + Rand(-0.2f, 0.2f), 0.5f, z + Rand(-0.2f, 0.2f),
+                0.5f, 1.4f, Rand(0.9f, 1.3f), 0x8a8078, 0.55f);
+            c.vy = 0.35f;
+            c.spin = Rand(-0.8f, 0.8f);
+            c.lit = true;
+        }
+        if (grade >= 2)
+        {
+            if (VfxOn(VfxCrystal))
+                NewSprite(VfxCrystal, true, x, 0.6f, z, 0.5f, 1.5f, 0.3f, Lighten(oreRgb), 1.0f);
+            Glints(x, 0.5f, z, Lighten(oreRgb), 4 + grade * 2, 1.4f, 0.8f, 0.7f);
+        }
+    }
     Shake(0.06f + grade * 0.04f);                   // rarer ore, bigger shake
     Sfx::Play(SfxId::Break, 0.9f, 0.1f, 1.0f - grade * 0.05f);    // rarer ore sounds a bit deeper
     if (grade >= 2)
@@ -1238,6 +1405,14 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
         const uint32_t flash = (crit || executed) ? 0xffd166 : (elemRgb != 0 ? elemRgb : 0xfff1d6);
         Spark(x, std::min(height * 0.55f, 0.8f), z, flash, (crit || executed) ? 1.5f : 1.0f);
         Embers(x, std::min(height * 0.55f, 0.8f), z, flash, (crit || executed) ? 6 : 3, 0.8f);   // P5b
+        if (g_Instance && g_Settings.vfxTextures)
+        {
+            Elem elem = Elem::None;                 // which element coloured the hit
+            for (int e = 1; e < (int)Elem::Count && elemRgb != 0; e++)
+                if (Elements::Color((Elem)e) == elemRgb)
+                    elem = (Elem)e;
+            ImpactSprites(x, std::min(height * 0.55f, 0.8f), z, flash, crit || executed, elem);
+        }
         if (g_Instance && g_Settings.hitLight)
             Lighting::Flash(x, 0.8f, z, 2.2f, flash, (crit || executed) ? 2.2f : 1.4f);
         Sfx::Play((crit || executed) ? SfxId::HitCrit : SfxId::Hit, (crit || executed) ? 1.0f : 0.85f);
@@ -1248,6 +1423,18 @@ void Juice::MonsterKilled(float x, float z, uint32_t gooRgb)
 {
     Debris(x, 0.5f, z, gooRgb, 12, 0.9f);
     Dust(x, 0.2f, z, 0x7a6e64, 3, 0.6f);
+    if (g_Instance && VfxOn(VfxGlow))
+    {
+        // VFX: a glow and a puff in the monster's colour as it goes
+        NewSprite(VfxGlow, true, x, 0.4f, z, 0.3f, 1.3f, 0.25f, gooRgb, 0.9f);
+        if (VfxOn(VfxSmoke3))
+        {
+            VfxSprite& c = NewSprite(VfxSmoke3, false, x, 0.4f, z, 0.5f, 1.3f, 0.8f, gooRgb, 0.6f);
+            c.vy = 0.4f;
+            c.spin = Rand(-1.0f, 1.0f);
+            c.lit = true;
+        }
+    }
     HitStop(0.08f);
     Sfx::Play(SfxId::Kill, 0.9f);
 }
@@ -1277,6 +1464,14 @@ void Juice::Heal(float x, float z, int amount)
     char text[16];
     snprintf(text, sizeof(text), "+%d", amount);
     Number(x, 1.3f, z, text, 0xffb3a8, true);
+    if (g_Instance && VfxOn(VfxTwirl))
+    {
+        // VFX: a soft swirl at the feet and twinkles rising around the player
+        VfxSprite& t = NewSprite(VfxTwirl, true, x, 0.06f, z, 0.6f, 1.6f, 0.6f, 0xff9c8c, 0.7f);
+        t.flat = true;
+        t.spin = 5.0f;
+        Glints(x, 0.4f, z, 0xffc2b8, 8, 0.5f, 1.4f, 0.8f);
+    }
 }
 
 void Juice::Explosion(float x, float z, float radius)
@@ -1308,6 +1503,16 @@ void Juice::LevelUp(float x, float z, int level, bool mining)
         return;
     Debris(x, 0.3f, z, 0xb9e07a, 22, 1.0f);
     Embers(x, 0.3f, z, 0xb9e07a, 14, 1.0f);         // P5b
+    if (VfxOn(VfxTwirl))
+    {
+        // VFX: a spinning swirl on the floor, a flash and a column of twinkles
+        VfxSprite& t = NewSprite(VfxTwirl, true, x, 0.06f, z, 0.8f, 2.6f, 0.9f, 0xb9e07a, 0.8f);
+        t.flat = true;
+        t.spin = 6.0f;
+        if (VfxOn(VfxGlow))
+            NewSprite(VfxGlow, true, x, 0.8f, z, 0.5f, 2.2f, 0.35f, 0xd8f0a8, 0.8f);
+        Glints(x, 0.3f, z, 0xd8f0a8, 14, 0.7f, 2.2f, 1.0f);
+    }
     Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
     if (projectiles)
         projectiles->AddRing(x, z, 1.4f, 0xb9e07a, 0.4f);
@@ -1501,6 +1706,19 @@ void Juice::Update()
     }
     for (int i = 0; i < g_SlashCount;)
     {
+        // VFX: while the swing sweeps, a flare rides the blade tip and sheds twinkles
+        const SlashArc& sa = g_Slashes[i];
+        if (sa.t < kSlashSweep && g_Settings.vfxTextures)
+        {
+            const float p = std::min(1.0f, sa.t / kSlashSweep);
+            const float a = sa.angle - sa.dir * sa.arc * 0.5f + sa.dir * sa.arc * p;
+            const float outer = sa.reach * (sa.big ? 1.1f : 1.0f);
+            const float hx = sa.x + cosf(a) * outer, hz = sa.z + sinf(a) * outer;
+            const uint32_t tip = ToRgb(sa.r * 0.5f + 0.5f, sa.g * 0.5f + 0.5f, sa.b * 0.5f + 0.5f);
+            if (VfxOn(VfxFlare))
+                NewSprite(VfxFlare, true, hx, 0.5f, hz, sa.big ? 0.9f : 0.65f, sa.big ? 0.7f : 0.5f, 0.05f, tip, 1.0f);
+            Glints(hx, 0.5f, hz, tip, sa.big ? 3 : 2, 0.6f, 0.3f, 0.25f);
+        }
         g_Slashes[i].t += dt;
         if (g_Slashes[i].t >= kSlashLife)
             g_Slashes[i] = g_Slashes[--g_SlashCount];

@@ -17,6 +17,7 @@ public:
     struct Settings
     {
         float magnetRadius = 1.7f;          // pulled toward the player within this distance
+        float dropAwayMargin = 0.5f;        // dropped items: walk this far past the magnet before they can come back
         float collectRadius = 0.45f;        // picked up within this distance
         float retryDelay = 1.2f;            // full bag: wait this long before trying again
         float bagFullMessageGap = 1.5f;     // "Bag full" at most this often
@@ -67,7 +68,8 @@ public:
     void Spawn(MatId id, int count, float x, float z);
     // Lies still on the floor (floor loot)
     void Place(MatId id, int count, float x, float z);
-    // Dropped by the player: not picked up again until they move 1.1 tiles away
+    // Dropped by the player: not picked up again until they walk out of magnet range (magnetRadius
+    // + dropAwayMargin); coming back within the magnet then pulls it in as usual
     void DropFromPlayer(MatId id, int count, float x, float z);
 
     void Clear();                           // new floor

@@ -200,18 +200,18 @@ main.cpp WinMain loop
 | `FindTarget` | Nearest visible monster in reach. | Auto-aim. |
 | `RemoveDead`, `KillAll`, `ApplyStatusAll`, `Count`, `AwakeCount`, `Frozen` | Upkeep and F1 tools. | |
 | `Draw`, `DrawShadow` | Billboards from the sprite atlas, hit flash and status tints, HP bars, death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
-| file-private `SpriteFor`, `AngleDiff`, `ClearLine`, `GooColor` | Sprite lookup, signed angle difference, line of sight (walls block, ore does not), splat colour. | |
+| file-private `SpriteFor`, `AngleDiff`, `ClearLine`, `GooColor` | Sprite lookup, signed angle difference, line of sight (walls block, ore does not), splat colour. | Slimes and bats take their splat colour from their own sprite, so the splat always matches the body. |
 
 ### Projectiles (Projectiles.h / .cpp)
 
 | Function | What it does | Why this way |
 | --- | --- | --- |
-| `FireBolt` | A bolt with the weapon's speed, pierce, burst and colour; starts a VFX trail. | Bolt behaviour comes from the weapon table. |
-| `FireWave` | Sword Wave: pierces every monster once, stops at walls; starts a VFX trail. | |
+| `FireBolt` | A bolt with the weapon's speed, pierce, burst and colour. | Bolt behaviour comes from the weapon table. |
+| `FireWave` | Sword Wave: pierces every monster once, stops at walls. | |
 | `ThrowBomb`, `QueueExplosion`, `Explode`, `SoftBlast` | Dynamite (arc to the target), Chain Blast delays, full and soft explosions. | Soft blasts hurt but do not mine (bolt bursts, shockwaves) unless the skill says so. |
 | `AddRing` | A growing ring (visual only). | |
 | `EndBolt` | The bolt's burst where it stops. | |
-| `Update`, `Draw`, `Count` | Movement, hits, trail points; billboards hidden in fog and off screen. | Ribbon heads are set in Draw at the blended position so the trail meets the bolt exactly. |
+| `Update`, `Draw`, `Count` | Movement and hits; billboards hidden in fog and off screen. | Moving in substeps stops fast bolts from skipping through thin walls. |
 
 ### Pickups, Inventory, Crafting, Cards, WeaponSkills, Elements
 
@@ -249,12 +249,11 @@ The textured looks. Full design notes are in player-character-and-combat.md, "VF
 | --- | --- | --- |
 | `Texture`, `TexturesLoaded` | The particle-pack textures (DirectXTex, with mipmaps); a soft dot stands in for missing files. | Juice reuses them, so each file is loaded once. |
 | `Impact`, `Explosion`, `BlockHit`, `BlockBreak`, `MonsterKilled`, `Heal`, `LevelUp`, `SwingTip`, `FinisherRing`, `Clear` | World effects made of sprites (384-sprite pool). `Explosion` returns false when its textures are missing, so Juice draws its fallback. | |
-| `RibbonStart`, `RibbonPoint`, `RibbonHead`, `RibbonStop`, `BoltTrail`, `WaveTrail` | Trails for bolts and waves: a handle (index + generation) the owner keeps. | The generation number makes a stale handle harmless after the ribbon was reused. |
 | `Hit`, `TestHit` | Element hit sparks at a hit point. Many hits in one update shrink each burst and only the first few flash. | Area attacks would otherwise fill the 768-particle pool and wash the screen out. |
 | `Swing`, `ReplacesSlash`, `TestSwing` | The sword trail, aura, blade glow and crescents. | |
 | `DrawDebugUI`, `SpriteCount`, `ParticleCount`, `DrawCalls` | The F1 VFX page and stats. | |
 | internal: `DrawClock`, `Rand`, `Boost`, `On`, `Quad`, `Flush`, `Billboard`, `Lerp3` | The shared quad builder and clock. | `DrawClock` adds the part of an update drawn ahead, so ribbons move smoothly at any frame rate. The clock holds still in menus and (optionally) in hit-stop. |
-| internal ribbons: `RibbonNew`, `RibbonEdge`, `RibbonCut`, `RibbonRelease`, `RibbonSetLook`, `RibbonSetLife`, `RibbonAlive`, `RibbonBegin`, `RibbonMaterial`, `DrawRibbons` | A pool of 48 ribbons x 96 points, smoothed with Catmull-Rom; two-edged (sword) or camera-facing (bolts). Facing ribbons skip points over unseen tiles. | One shader (`vfxRibbonPS`) draws every look from u (age) and v (across), so a new element is one function in the shader, not new textures. |
+| internal ribbons: `RibbonNew`, `RibbonEdge`, `RibbonCut`, `RibbonRelease`, `RibbonSetLook`, `RibbonSetLife`, `RibbonAlive`, `RibbonBegin`, `RibbonMaterial`, `DrawRibbons` | A pool of 48 two-edged ribbons x 96 points (the sword trail), smoothed with Catmull-Rom. Handles are index + generation, so a stale handle is harmless after its ribbon was reused. | One shader (`vfxRibbonPS`) draws every look from u (age) and v (across), so a new element is one function in the shader, not new textures. |
 | internal particles: `NewPart`, `PartsUpdate`, `PartsBuild`, `HitBurst`, `SparkColor`, `RibbonColor` | 768 particles of ten kinds (flame, ember, spark, flash, smoke, mist, shard, arc, drop, chip). | Kinds share one struct and one update loop; each kind only changes how it moves and is drawn. |
 | internal sword: `SwordUpdate`, `SwordSample`, `SwordDrawCrescents`, `SwordBuild` | Samples the blade from `Player::GetBlade` after the pose is drawn. | Sampling in Draw (not Update) puts the trail on the blade the player actually sees. |
 
@@ -330,7 +329,7 @@ All game numbers live in headers as `static const` arrays indexed by an enum, so
 - Shared helpers moved into Util.h (`SafeRelease`, `Rgb`, `PackRgb`, `Lighten`) and `Lighting::LampLightAt`, instead of copies in six files.
 - `Player::WeaponMatrix` shared by `DrawWeapons` and `GetBlade`.
 - `Crafting::Draw(Player&)` renamed `DrawMenu` so it no longer hides `GameObject::Draw`.
-- VFX: bolt and wave trails hide over unseen tiles; hit bursts shrink in crowds (F1 > VFX > Hit sparks).
+- VFX: hit bursts shrink in crowds (F1 > VFX > Hit sparks). Bolt and Sword Wave trails removed (not needed); ribbons now only draw the sword trail.
 - Unused variables and shadowed names fixed; stale comments updated.
 
 Still open: `Player::m_BlocksBroken` and `m_KilledBy` are recorded but no screen shows them yet (meant for the death screen).

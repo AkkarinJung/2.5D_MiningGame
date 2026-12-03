@@ -91,17 +91,15 @@ namespace
     }
 
     // P5b: the colour a monster splats and dissolves in (0xRRGGBB)
+    // Slimes and bats splat in their own body colour (the sprite's first palette entry, so a
+    // recoloured sprite splats to match); goblins and the brute bleed red.
     uint32_t GooColor(MonsterType type)
     {
         switch (type)
         {
-        case MonsterType::Slime:      return 0x6fcf5a;
-        case MonsterType::Bat:        return 0x7a4f9a;
         case MonsterType::Goblin:     return 0xb03a2e;
         case MonsterType::Brute:      return 0x9a2a24;
-        case MonsterType::EmberSlime: return 0xff8a3a;
-        case MonsterType::FrostBat:   return 0x7ad0ff;
-        default:                      return 0xd0554f;
+        default:                      return kMonster[(int)type].sprite.palette[0].rgb;
         }
     }
 

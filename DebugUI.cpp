@@ -488,6 +488,7 @@ void DebugUI::EndFrame()
                     bag.SetSlotCount(slots);
                 Pickups::Settings& ps = Pickups::GetSettings();
                 ImGui::SliderFloat("Magnet radius", &ps.magnetRadius, 0.5f, 5.0f, "%.2f");
+                ImGui::SliderFloat("Dropped: walk past magnet by", &ps.dropAwayMargin, 0.0f, 3.0f, "%.2f tiles");
                 ImGui::SliderFloat("Retry delay (bag full)", &ps.retryDelay, 0.2f, 3.0f, "%.1f s");
             }
 

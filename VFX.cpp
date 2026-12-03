@@ -384,14 +384,6 @@ int VFX::LookFor(Elem elem)
     }
 }
 
-int VFX::LookForColor(uint32_t rgb)
-{
-    for (int e = 1; e < kElemCount; e++)
-        if (kElem[e].color == rgb)
-            return LookFor((Elem)e);
-    return LookSteel;
-}
-
 const char* VFX::LookName(int look)
 {
     static const char* const kName[LookCount] = { "Steel", "Fire", "Frost", "Shock", "Venom", "Earth" };
@@ -804,7 +796,7 @@ void VFX::Draw()
         Renderer::SetAddBlendEnable(additive);
         if (additive)
         {
-            DrawRibbons(material, view);    // trails: their own shader, one draw per ribbon
+            DrawRibbons(material);          // sword trails: their own shader, one draw per ribbon
             SwordDrawCrescents(material);
             ctx->PSSetShader(g_PS, NULL, 0);
             Renderer::SetMaterial(material);

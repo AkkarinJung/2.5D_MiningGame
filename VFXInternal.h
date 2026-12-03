@@ -47,9 +47,8 @@ namespace vfx
     void RibbonUninit();
     void RibbonClear();
     void RibbonUpdate();                // expire old points, free released ribbons, F1 previews
-    // Two-edged ribbon (sword trail): a = inner edge (v 0), b = outer edge / tip (v 1). Facing
-    // ribbons (bolts) are camera-facing around one centre line instead.
-    int  RibbonNew(int look, float life, bool facing, float width, float brightness);
+    // A two-edged ribbon (sword trail): a = inner edge (v 0), b = outer edge / tip (v 1)
+    int  RibbonNew(int look, float life, float brightness);
     void RibbonEdge(int h, const XMFLOAT3& a, const XMFLOAT3& b, float now);  // same time: replaces the last point
     void RibbonCut(int h);              // the next point starts a new strip (no line to the old one)
     void RibbonRelease(int h);          // no more points: it fades out and frees itself
@@ -60,7 +59,7 @@ namespace vfx
     // Binds the ribbon shader and its material for a look (crescents use it too)
     void RibbonBegin(const MATERIAL& base);
     void RibbonMaterial(const MATERIAL& base, int look, float brightness);
-    void DrawRibbons(const MATERIAL& base, const View& view);
+    void DrawRibbons(const MATERIAL& base);
     int  RibbonsLive();
     int  RibbonPoints();
     void RibbonDebugUI();

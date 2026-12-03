@@ -74,7 +74,7 @@ namespace
     {
         if (!RibbonAlive(t.h))
         {
-            t.h = RibbonNew(look, S().trailLife, false, 0.0f, 1.0f);
+            t.h = RibbonNew(look, S().trailLife, 1.0f);
             t.active = false;
         }
         return t.h;

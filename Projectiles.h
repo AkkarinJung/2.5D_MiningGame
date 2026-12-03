@@ -19,7 +19,6 @@ struct Bolt
     int   hitId;        // piercing bolts hit each monster once
     float burst;        // > 0: soft explosion of this radius where it stops (70% damage)
     float r, g, b;      // tint (the weapon's element colour)
-    int   ribbon;       // VFX trail in the element's look (0 = none)
     BlendPos blend;     // smooth drawing between updates
 };
 
@@ -29,7 +28,6 @@ struct Wave             // Sword Wave: pierces monsters, stops at walls and bloc
     float life;
     float damage, mine;
     int   hitId;
-    int   ribbon;       // VFX trail (0 = none)
     BlendPos blend;
 };
 

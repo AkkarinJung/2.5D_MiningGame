@@ -157,7 +157,7 @@ VFX has four parts, all in the one class.
 - Level-up and heal swirls.
 - The old slash band's tip flare and finisher ring.
 
-**Ribbons** (`VFXRibbon.cpp`): general trails drawn by one shader, `vfxRibbonPS`. There is one look per element, each built from one F1 colour:
+**Ribbons** (`VFXRibbon.cpp`): the sword trail, drawn by one shader, `vfxRibbonPS`; the crescents use the same shader. There is one look per element, each built from one F1 colour:
 - **Steel** (no element): a clean blue sheet with a white edge.
 - **Fire:** licking fbm flames with a hot line.
 - **Frost:** crisp ice facets and twinkling glitter.
@@ -165,11 +165,7 @@ VFX has four parts, all in the one class.
 - **Venom:** slow goo with popping bubbles.
 - **Earth:** gritty sand with rock specks.
 
-There are two kinds:
-- **Two-edged** (the sword trail): a hilt edge and a tip edge.
-- **Camera-facing** (bolts, Sword Waves, anything that calls `VFX::RibbonStart`): one centre line with a hot core.
-
-Points are smoothed with Catmull-Rom and fade by age. The pool holds 48 ribbons with generation-checked handles, so a stale handle does nothing.
+Each ribbon has a hilt edge and a tip edge. (Bolts and Sword Waves had trails too; they were removed on Dec 3, 2026 as not needed. The bolt sprites and hit sparks are enough.) Points are smoothed with Catmull-Rom and fade by age. The pool holds 48 ribbons with generation-checked handles, so a stale handle does nothing.
 
 **Particles and hit sparks** (`VFXParticles.cpp`): one particle pool, shared with the sword aura. Every player hit on a monster, melee or bolt, gets:
 - Spark streaks: a white-hot core that cools into a coloured glow, with gravity and a floor bounce.
@@ -188,7 +184,6 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 
 **Crowds:** an area attack can hit many monsters in the same update. From the third hit in one update each burst shrinks (1/sqrt of the count, down to 30%), and only the first few hits (4 by default) get a flash and a light, so the particle pool does not fill and the screen does not wash out.
 
-**Fog of war:** bolt and wave trails are unlit, like the bolts, so the parts over unseen tiles are left out, the same way Projectiles hides the bolt itself.
 
 **Sword** (`VFXSword.cpp`):
 - **Trail:** a two-edged ribbon that follows the real blade. `Player::GetBlade` gives the hand bone plus the weapon mesh. The trail starts above a minimum tip speed and uses the weapon element's look (or a look forced in F1).
@@ -211,7 +206,6 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 
 **Why:**
 - Effects were spread through Juice. In one class they share textures, one renderer, the ribbon shader and one F1 page.
-- The ribbon shader works for anything that moves, not just the sword.
 - Element looks make each weapon read differently at a glance.
 
 **Where:**
@@ -219,7 +213,6 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 - `VFX.cpp`: textures, clock, renderer, world effects, F1 page.
 - `VFXRibbon.cpp`, `VFXParticles.cpp`, `VFXSword.cpp`: the parts above.
 - `VFXInternal.h`: shared between the VFX .cpp files only.
-- `Projectiles`: each bolt and wave holds a ribbon handle (start, point each update, head each draw, stop).
 - `Juice::MonsterHit`: calls `VFX::Hit`.
 - `Player::OnActionHit`: calls `VFX::Swing`.
 
@@ -228,8 +221,7 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 - **World effects:** a toggle per family, and test buttons.
 - **Trails (ribbons):**
   - Brightness and scroll speed.
-  - A colour per element, each with a Preview button that fires a fake bolt.
-  - Bolt and Sword Wave trails: on/off, width and life.
+  - A colour per element, each with a Preview button that plays a test swing in that look.
 - **Hit sparks:**
   - Melee and bolt toggles, element extras, smoke/mist, light.
   - Amount, glow (HDR), gravity, bounce, flash size.
@@ -247,7 +239,7 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 | File | What |
 |---|---|
 | VFX.h / VFX.cpp | VFX class: textures, clock, quad renderer, world effects, F1 page |
-| VFXRibbon.cpp | Ribbons (trails) for the sword, bolts, waves and anything else |
+| VFXRibbon.cpp | Ribbons: the sword trail |
 | VFXParticles.cpp | Particle pool and the element hit sparks |
 | VFXSword.cpp | Sword: blade trail, element aura, crescent |
 | VFXInternal.h | Shared by the VFX .cpp files only |
@@ -261,9 +253,10 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 | Shaders failed to build (fxc X4000 "potentially uninitialized") | Early returns in helper functions; rewritten with one return each | pointLitPS, postCompositePS |
 | Z weapon skill sometimes did nothing | The press was read after the hit-stop pause check, so a press during any short freeze (every hit, kill or hurt) was lost, and the skill button vanished for those frames. Presses are now kept 0.2 s and used as soon as the freeze or cooldown ends; menus still block them | WeaponSkills::Update, GameState.h `MenuOpen()` |
 | Class skill and attack taps lost the same way | Same cause; same fix | Player::Update (`m_SkillBuffer`) |
-| Bolt trails visible in the fog of war | Ribbons are unlit and did not check visibility | VFXRibbon (`BuildRibbon`) |
 | Sword trail and drawn blade could drift apart after tuning | `GetBlade` copied the weapon matrix chain from `DrawWeapons` | Player (`WeaponMatrix`, shared) |
 | Memory leak on every scene change | `GameObject` had no virtual destructor, so derived members were never destroyed | GameObject.h |
+| Dropped items flew straight back into the bag | They were released at 1.1 tiles, inside the 1.7-tile magnet | Pickups (`dropAwayMargin`: walk out past the magnet first) |
+| Purple slime splatted green (red bat splatted purple) | Hard-coded splat colours | Monsters (`GooColor` reads the sprite's body colour) |
 
 ## Frame order now
 

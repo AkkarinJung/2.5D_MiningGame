@@ -43,7 +43,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Soft billboard particles (procedural gaussian sprite; additive embers and glow, alpha-blended dust) | Juice |
 | Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced) | instancedVS, Juice |
 | Shader permutations by preprocessor define (one source, several compiled shaders) | pointLitPS, skinnedLitVS |
-| Ribbon trails: point history smoothed with Catmull-Rom splines, two-edged (sword) or camera-facing (bolts), tapered by age | VFXRibbon |
+| Ribbon trails: point history smoothed with Catmull-Rom splines, two-edged (hilt and tip), faded by age | VFXRibbon (sword trail) |
 | Procedural effect shader: value noise and fBm with per-element colour ramps from u (age) and v (across), no textures | vfxRibbonPS |
 | CPU-built quad batching into one dynamic vertex buffer (Map WRITE\_DISCARD), one draw call per texture | VFX::Flush, Juice |
 | Velocity-aligned spark streaks with a cooling colour ramp (white-hot core, coloured glow) | VFXParticles (KSpark) |

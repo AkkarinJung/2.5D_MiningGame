@@ -137,7 +137,7 @@ struct DropDef { MatId id; uint8_t min, max; float chance; };   // per monster t
 - Fixed array of slots, no heap: `struct Slot { MatId id; uint8_t n; bool used; }; Slot slots[20]; int slotCount = 12;` (20 = max after two Bigger Bag upgrades).
 - `int Count(MatId)`, `int Room(MatId)`, `int Add(MatId, int n)` returns how many fit (fills existing stacks, then empty slots), `void Take(MatId, int n)`, `bool CanPay(const Cost&)`, `void Pay(const Cost&)`.
 - `int RoomAfterPay(const Cost&, MatId)` for crafting: copy the 20 slots to a local array, pay, measure, discard the copy.
-- Drop a stack: removes the slot and spawns a pickup at the player that cannot be grabbed until the player has moved 1.1 tiles away.
+- Drop a stack: removes the slot and spawns a pickup at the player that cannot be grabbed until the player has walked out of magnet range (1.7 + 0.5 = 2.2 tiles; it used to be 1.1, inside the magnet, so dropped items flew straight back). Coming back within 1.7 tiles pulls it in again.
 
 ### Pickups (`Pickups.h/.cpp`, C1)
 

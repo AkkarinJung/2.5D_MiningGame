@@ -189,7 +189,7 @@ void Crafting::DrawMenu(Player& player)
             ImGui::Text("%d", s.n);
             ImGui::SameLine();
             if (ImGui::SmallButton("x"))
-                player.DropBagSlot(i);          // lands at your feet; not picked up until you step away
+                player.DropBagSlot(i);          // lands at your feet; not picked up until you walk out of magnet range
         }
         else
         {

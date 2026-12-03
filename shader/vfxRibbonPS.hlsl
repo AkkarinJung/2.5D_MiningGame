@@ -1,7 +1,6 @@
-// VFX ribbons: sword trails, bolt and wave trails, sword crescents. Drawn additive.
+// VFX ribbons: sword trails and sword crescents. Drawn additive.
 //   TexCoord.x = u: age along the ribbon, 0 = newest .. 1 = about to vanish
-//   TexCoord.y = v: across it, 0 = inner / outer edge .. 1 = the hot line (blade tip, or the
-//                centre line of a camera-facing bolt trail)
+//   TexCoord.y = v: across it, 0 = the inner edge .. 1 = the hot line (the blade tip)
 //   Material.Specular: x = time in seconds, y = look (0 steel, 1 fire, 2 frost, 3 shock,
 //                      4 venom, 5 earth), z = brightness, w = scroll speed
 //   Material.Emission: rgb = the look's colour (F1 > VFX > Trails)

@@ -304,8 +304,11 @@ void Pickups::Update()
         }
         if (item.waitAway)
         {
+            // Released only once the player is clearly outside the magnet: released any closer,
+            // the magnet would pull it straight back into the bag as they walk away
+            const float away = g_Settings.magnetRadius + g_Settings.dropAwayMargin;
             const float ax = p.x - item.dropX, az = p.z - item.dropZ;
-            if (ax * ax + az * az < 1.1f * 1.1f)
+            if (ax * ax + az * az < away * away)
                 continue;
             item.waitAway = false;
         }

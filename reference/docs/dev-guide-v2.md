@@ -51,7 +51,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
 | Juice | Hit-stop, screen shake and kick, damage numbers (element colours), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
-| VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, ribbon trails for bolts and waves, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
+| VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
 | Sfx | Combat sounds: pooled one-shots with random pitch |
 | PostFX | HDR scene texture, bloom, tone mapping, grading, vignette, hurt colour split, FXAA |
 | SaveData | records.json and settings.json (language, frame rate, screen) in %LOCALAPPDATA%\\Deepvein |

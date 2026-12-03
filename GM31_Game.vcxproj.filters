@@ -493,6 +493,9 @@
     <FxCompile Include="shader\characterPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="shader\characterDitherPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="shader\flatColorPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>

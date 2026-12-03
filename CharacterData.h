@@ -141,13 +141,17 @@ struct CharacterSettings
     bool  smoothTurn = true;    // turn toward the move direction instead of snapping
     float turnSpeed = 20.0f;    // radians per second
     // P5 character shading
-    bool  rim = true;           // class-coloured rim light on the model's edges
+    bool  toon = true;          // light in hard bands (cel shading) instead of a smooth gradient
+    float toonBands = 3.0f;
+    float toonSoftness = 0.06f; // width of the soft edge between bands (0..0.5)
+    bool  rim = false;          // class-coloured rim light on the model's edges (glow)
     float rimStrength = 0.55f;
     float rimPower = 3.0f;      // higher = thinner rim
     float minLight = 0.16f;     // the model never gets darker than this (outside the lamp)
     bool  outline = true;       // dark inverted-hull outline
     float outlineWidth = 0.006f;    // world units (the player is 1 tall)
-    bool  silhouette = true;    // class-coloured silhouette where walls hide the player
-    float silhouetteAlpha = 0.45f;
+    bool  silhouette = true;    // show the player where walls hide it
+    int   silhouetteStyle = 0;  // 0 = dither (the real character through pixel holes), 1 = flat class colour
+    float silhouetteAlpha = 0.45f;  // flat style only
 };
 inline CharacterSettings& GetCharacterSettings() { static CharacterSettings s; return s; }

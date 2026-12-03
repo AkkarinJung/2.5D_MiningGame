@@ -185,7 +185,9 @@ void Player::Init()
     {
         ID3D11Device* device = Renderer::GetDevice();
         std::vector<char> code;
-        m_CharacterPS = nullptr; m_FlatPS = nullptr; m_OutlineVS = nullptr;
+        m_CharacterPS = nullptr; m_FlatPS = nullptr; m_OutlineVS = nullptr; m_DitherPS = nullptr;
+        if (ReadShader("shader\\characterDitherPS.cso", code))
+            device->CreatePixelShader(code.data(), code.size(), nullptr, &m_DitherPS);
         if (ReadShader("shader\\characterPS.cso", code))
             device->CreatePixelShader(code.data(), code.size(), nullptr, &m_CharacterPS);
         if (ReadShader("shader\\flatColorPS.cso", code))
@@ -194,7 +196,7 @@ void Player::Init()
             device->CreateVertexShader(code.data(), code.size(), nullptr, &m_OutlineVS);
 
         D3D11_BUFFER_DESC bd{};
-        bd.ByteWidth = sizeof(float) * 16;
+        bd.ByteWidth = sizeof(float) * 20;     // CharacterBuffer: 5 float4
         bd.Usage = D3D11_USAGE_DEFAULT;
         bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         device->CreateBuffer(&bd, nullptr, &m_CharacterBuffer);
@@ -249,6 +251,7 @@ void Player::Uninit()
     auto release = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
     release(m_CharacterPS);
     release(m_FlatPS);
+    release(m_DitherPS);
     release(m_OutlineVS);
     release(m_CharacterBuffer);
     release(m_CullFront);
@@ -647,12 +650,13 @@ void Player::UploadCharacterBuffer(const float flat[4])
     const uint32_t rgb = CharacterTable()[(int)m_Class].color;
     const float r = ((rgb >> 16) & 0xff) / 255.0f, g = ((rgb >> 8) & 0xff) / 255.0f, b = (rgb & 0xff) / 255.0f;
     const float rim = cs.rim ? cs.rimStrength : 0.0f;
-    const float data[16] =
+    const float data[20] =
     {
         r * rim, g * rim, b * rim, cs.rimPower,                 // RimColor
         cs.minLight, cs.minLight, cs.minLight * 1.05f, 0.0f,    // CharLight (a touch cool)
         flat[0], flat[1], flat[2], flat[3],                     // FlatColor
         cs.outlineWidth, 0.0f, 0.0f, 0.0f,                      // OutlineParams
+        cs.toonBands, cs.toonSoftness, cs.toon ? 1.0f : 0.0f, 0.0f,     // ToonParams
     };
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->UpdateSubresource(m_CharacterBuffer, 0, nullptr, data, 0, 0);
@@ -663,7 +667,8 @@ void Player::UploadCharacterBuffer(const float flat[4])
 // P5: where walls (or anything) hide the player, draw it as a see-through class-coloured shape.
 // Runs after the whole world is drawn. Step 1 draws the player again with depth EQUAL and no
 // colour: wherever the player is what you see, stencil becomes 1. Step 2 draws it with depth
-// GREATER (behind something) where stencil != 1, so its own arms and body never get tinted.
+// GREATER (behind something) where stencil != 1, so its own arms and body are never affected.
+// Style (F1): dither = the real character through a checker of pixel holes, or a flat colour.
 void Player::DrawSilhouette()
 {
     const CharacterSettings& cs = GetCharacterSettings();
@@ -690,14 +695,26 @@ void Player::DrawSilhouette()
     const float flat[4] = { ((rgb >> 16) & 0xff) / 255.0f, ((rgb >> 8) & 0xff) / 255.0f, (rgb & 0xff) / 255.0f, cs.silhouetteAlpha };
     UploadCharacterBuffer(flat);
     ctx->OMSetDepthStencilState(m_BehindWalls, 1);
-    m_AnimationModel->Draw();
+    if (cs.silhouetteStyle == 0 && m_DitherPS)
+    {
+        // Dither: the real, lit character (and its weapon) through every other pixel
+        ctx->PSSetShader(m_DitherPS, NULL, 0);
+        m_AnimationModel->Draw();
+        DrawWeapons(false, m_DitherPS);
+    }
+    else
+    {
+        // Flat: a see-through shape in the class colour
+        ctx->PSSetShader(m_FlatPS, NULL, 0);
+        m_AnimationModel->Draw();
+    }
     Renderer::SetDepthEnable(true);
 }
 
 // P4: the held weapon on the hand bone (and a second one in the left hand for dual daggers).
 // Mesh space -> grip at the origin, scaled to its length, turned to sit in the fist, moved to
 // the palm -> hand bone -> the player. Uses the pose the model was just drawn with.
-void Player::DrawWeapons(bool shadow)
+void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
 {
     if (!GetCharacterSettings().weapons)
         return;
@@ -712,7 +729,9 @@ void Player::DrawWeapons(bool shadow)
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_VertexLayout);              // the skinned model switched these
     ctx->VSSetShader(m_VertexShader, NULL, 0);
-    ctx->PSSetShader(shadow ? nullptr : (m_CharacterPS ? m_CharacterPS : m_PixelShader), NULL, 0);     // P5: rim on the weapon too
+    if (!ps)
+        ps = shadow ? nullptr : (m_CharacterPS ? m_CharacterPS : m_PixelShader);   // P5: toon / rim on the weapon too
+    ctx->PSSetShader(ps, NULL, 0);
     const XMMATRIX world = GetMatrx();
     for (int hand = 0; hand < (dual ? 2 : 1); hand++)
     {

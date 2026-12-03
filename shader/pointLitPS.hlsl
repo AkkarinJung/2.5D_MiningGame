@@ -125,6 +125,11 @@ float ShadowFactor(float3 P)
 
 void main(in PS_IN In, out float4 outDiffuse : SV_Target)
 {
+#ifdef DITHER_SILHOUETTE
+    // characterDitherPS: the player behind a wall shows through every other pixel (checker)
+    if ((((uint)In.Position.x + (uint)In.Position.y) & 1u) != 0u)
+        discard;
+#endif
     float4 base = In.Diffuse;
     if (Material.TextureEnable)
         base *= g_Texture.Sample(g_SamplerState, In.TexCoord);
@@ -165,6 +170,16 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
 
     float3 glow = Material.Emission.rgb;
 #ifdef CHARACTER_SHADING
+    // Toon: the light falls into ToonParams.x hard bands (soft edges ToonParams.y wide), the
+    // anime look that suits the chibi models. Same average brightness as smooth lighting.
+    {
+        const float lum = max(dot(light, float3(0.299f, 0.587f, 0.114f)), 1e-4f);
+        const float bands = max(ToonParams.x, 1.0f);
+        const float t = lum * bands;
+        const float w = clamp(ToonParams.y, 0.001f, 0.5f);
+        const float banded = (floor(t) + smoothstep(0.5f - w, 0.5f + w, frac(t))) / bands;
+        light *= lerp(1.0f, banded / lum, saturate(ToonParams.z));
+    }
     light = max(light, CharLight.rgb);
     const float3 V = normalize(CameraPosition.xyz - P);
     glow += RimColor.rgb * pow(1.0f - saturate(dot(N, V)), max(RimColor.w, 0.5f));

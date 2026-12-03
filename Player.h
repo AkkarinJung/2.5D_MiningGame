@@ -64,11 +64,12 @@ private:
     float m_LegWeight = 0.0f;       // ...and how much it overrides the hips and legs (0..1)
     float m_TurnAngle = 0.0f;       // the yaw the model shows; turns toward m_Facing
     bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
-    void DrawWeapons(bool shadow);  // the held weapon on the hand bone
+    void DrawWeapons(bool shadow, ID3D11PixelShader* ps = nullptr);  // held weapon on the hand bone (ps: override)
 
     // P5 character shading: rim light (characterPS), outline, silhouette behind walls
     ID3D11PixelShader*  m_CharacterPS = nullptr;    // pointLitPS + rim light (else m_PixelShader)
     ID3D11PixelShader*  m_FlatPS = nullptr;         // one flat colour (outline, silhouette)
+    ID3D11PixelShader*  m_DitherPS = nullptr;       // characterPS through a checker of holes (behind walls)
     ID3D11VertexShader* m_OutlineVS = nullptr;      // skinning + push out along the normal
     ID3D11Buffer*       m_CharacterBuffer = nullptr;    // b9, see shader\character.hlsl
     ID3D11RasterizerState*   m_CullFront = nullptr; // outline: only the back shell shows

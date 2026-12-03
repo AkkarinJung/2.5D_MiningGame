@@ -677,6 +677,11 @@ void DebugUI::EndFrame()
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##turn", &cs.turnSpeed, 4.0f, 40.0f, "%.0f rad/s");
                 ImGui::SeparatorText("Shading (P5)");
+                ImGui::Checkbox("Toon bands", &cs.toon);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##bands", &cs.toonBands, 1.0f, 6.0f, "%.0f bands");
+                ImGui::SliderFloat("Band softness", &cs.toonSoftness, 0.0f, 0.5f, "%.2f");
                 ImGui::Checkbox("Rim light", &cs.rim);
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(-1.0f);
@@ -687,10 +692,11 @@ void DebugUI::EndFrame()
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##outline", &cs.outlineWidth, 0.001f, 0.02f, "%.3f");
-                ImGui::Checkbox("Silhouette behind walls", &cs.silhouette);
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(-1.0f);
-                ImGui::SliderFloat("##sil", &cs.silhouetteAlpha, 0.0f, 1.0f, "%.2f");
+                ImGui::Checkbox("See player behind walls", &cs.silhouette);
+                const char* styles[] = { "Dither (pixel holes)", "Flat class colour" };
+                ImGui::Combo("Behind-wall style", &cs.silhouetteStyle, styles, 2);
+                if (cs.silhouetteStyle == 1)
+                    ImGui::SliderFloat("Flat opacity", &cs.silhouetteAlpha, 0.0f, 1.0f, "%.2f");
 
                 Player* player = Manager::GetGameObj<Player>();
                 if (player)

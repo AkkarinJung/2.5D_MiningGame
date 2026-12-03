@@ -55,7 +55,7 @@
 		{
 			ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
 			ctx->IASetInputLayout(m_SkinLayout);
-			ctx->VSSetShader(m_SkinVS, nullptr, 0);
+			ctx->VSSetShader(m_SkinVSOverride ? m_SkinVSOverride : m_SkinVS, nullptr, 0);
 			ctx->VSSetConstantBuffers(8, 1, &m_BoneBuffer);
 		}
 

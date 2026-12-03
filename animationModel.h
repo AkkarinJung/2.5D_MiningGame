@@ -75,6 +75,7 @@ private:
 	ID3D11Buffer**      m_SkinVertexBuffer = nullptr;
 	ID3D11Buffer*       m_BoneBuffer = nullptr;
 	ID3D11VertexShader* m_SkinVS = nullptr;
+	ID3D11VertexShader* m_SkinVSOverride = nullptr;   // P5: e.g. the outline shader for one Draw
 	ID3D11InputLayout*  m_SkinLayout = nullptr;
 	std::vector<BONE*>  m_SkinBones;          // the bone palette, in BoneIndex order
 	bool                m_GpuReady = false;   // all of the above were created
@@ -127,6 +128,9 @@ public:
 	// applied, axes unit length), so Socket x owner world matrix puts a held item in the hand.
 	// False if the model has no such bone.
 	bool GetBoneMatrix(const char* Name, XMMATRIX& Socket) const;
+	// P5: draw with another skinning vertex shader (same input as skinnedLitVS), e.g. the
+	// outline. nullptr = the normal one. GPU skinning only.
+	void SetSkinShaderOverride(ID3D11VertexShader* VS) { m_SkinVSOverride = VS; }
 	void Uninit() override;
 	void Update(const char* AnimationName1, float Frame1,
 				const char* AnimationName2, float Frame2, float Blend);

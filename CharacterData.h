@@ -109,6 +109,7 @@ struct CharacterDef
     const char* leftHand;       // bone of the off-hand (dual daggers)
     float rightGrip[3];         // grip point in the hand bone's space (world units)
     float leftGrip[3];
+    uint32_t color;             // P5: class colour (rim light, silhouette behind walls), 0xRRGGBB
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -118,16 +119,16 @@ inline CharacterDef* CharacterTable()
     {
         // Warrior (the Miner's rig until its own model is rigged in Mixamo)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xff7a52 },
         // Miner
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a },
         // Mage (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff },
         // Rogue (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f } },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070 },
     };
     return table;
 }
@@ -139,5 +140,14 @@ struct CharacterSettings
     bool  legLayer = true;      // legs keep running under attacks while moving
     bool  smoothTurn = true;    // turn toward the move direction instead of snapping
     float turnSpeed = 20.0f;    // radians per second
+    // P5 character shading
+    bool  rim = true;           // class-coloured rim light on the model's edges
+    float rimStrength = 0.55f;
+    float rimPower = 3.0f;      // higher = thinner rim
+    float minLight = 0.16f;     // the model never gets darker than this (outside the lamp)
+    bool  outline = true;       // dark inverted-hull outline
+    float outlineWidth = 0.006f;    // world units (the player is 1 tall)
+    bool  silhouette = true;    // class-coloured silhouette where walls hide the player
+    float silhouetteAlpha = 0.45f;
 };
 inline CharacterSettings& GetCharacterSettings() { static CharacterSettings s; return s; }

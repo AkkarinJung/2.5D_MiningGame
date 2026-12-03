@@ -37,6 +37,8 @@
 #include "CharacterData.h"
 #include "modelRenderer.h"
 #include <random>
+#include <vector>
+#include <cstdio>
 
 // The player's model and clips come from the class's row in CharacterData.h (P4 template).
 // Init loads them; LoadAssets imports the same files ahead of time on the loading screen's
@@ -73,6 +75,21 @@ namespace
         return std::max(kRunPlaybackMin, std::min(kRunPlaybackMax, speed / g_RunClipSpeed));
     }
     float Smooth(float t) { t = std::max(0.0f, std::min(1.0f, t)); return t * t * (3.0f - 2.0f * t); }
+
+    // P5: a compiled shader file, or false if it is missing (the effect is then skipped)
+    bool ReadShader(const char* fileName, std::vector<char>& code)
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, fileName, "rb") != 0 || !f)
+            return false;
+        fseek(f, 0, SEEK_END);
+        const long size = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        code.resize(size > 0 ? (size_t)size : 0);
+        const bool ok = size > 0 && fread(code.data(), 1, code.size(), f) == code.size();
+        fclose(f);
+        return ok;
+    }
 }
 static_assert((int)WeaponMesh::Count == 5, "Player::m_WeaponModel has one slot per WeaponMesh");
 
@@ -164,6 +181,52 @@ void Player::Init()
     Renderer::CreatePixelShader(&m_PixelShader,
         "shader\\pointLitPS.cso");
 
+    // P5 character shading (each part is skipped if its shader file is missing)
+    {
+        ID3D11Device* device = Renderer::GetDevice();
+        std::vector<char> code;
+        m_CharacterPS = nullptr; m_FlatPS = nullptr; m_OutlineVS = nullptr;
+        if (ReadShader("shader\\characterPS.cso", code))
+            device->CreatePixelShader(code.data(), code.size(), nullptr, &m_CharacterPS);
+        if (ReadShader("shader\\flatColorPS.cso", code))
+            device->CreatePixelShader(code.data(), code.size(), nullptr, &m_FlatPS);
+        if (ReadShader("shader\\skinnedOutlineVS.cso", code))
+            device->CreateVertexShader(code.data(), code.size(), nullptr, &m_OutlineVS);
+
+        D3D11_BUFFER_DESC bd{};
+        bd.ByteWidth = sizeof(float) * 16;
+        bd.Usage = D3D11_USAGE_DEFAULT;
+        bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        device->CreateBuffer(&bd, nullptr, &m_CharacterBuffer);
+
+        D3D11_RASTERIZER_DESC rs{};
+        rs.FillMode = D3D11_FILL_SOLID;
+        rs.CullMode = D3D11_CULL_FRONT;
+        rs.DepthClipEnable = TRUE;
+        device->CreateRasterizerState(&rs, &m_CullFront);
+
+        // Silhouette step 1: depth EQUAL (the player is what is visible there) -> stencil 1
+        D3D11_DEPTH_STENCIL_DESC ds{};
+        ds.DepthEnable = TRUE;
+        ds.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        ds.DepthFunc = D3D11_COMPARISON_EQUAL;
+        ds.StencilEnable = TRUE;
+        ds.StencilReadMask = ds.StencilWriteMask = 0xff;
+        ds.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+        ds.FrontFace.StencilPassOp = D3D11_STENCIL_OP_REPLACE;
+        ds.FrontFace.StencilFailOp = ds.FrontFace.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+        ds.BackFace = ds.FrontFace;
+        device->CreateDepthStencilState(&ds, &m_StencilWrite);
+
+        // Step 2: only where something is in front (depth GREATER) and the player itself is not
+        // visible there (stencil != 1), so it never tints the player's own arms or body
+        ds.DepthFunc = D3D11_COMPARISON_GREATER;
+        ds.FrontFace.StencilFunc = D3D11_COMPARISON_NOT_EQUAL;
+        ds.FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
+        ds.BackFace = ds.FrontFace;
+        device->CreateDepthStencilState(&ds, &m_BehindWalls);
+    }
+
     //BGM
     m_JumpSE = AddGameComponent<Audio>(this);
     m_JumpSE->Load("asset\\Audio\\wan.wav");
@@ -183,6 +246,14 @@ void Player::Uninit()
     m_VertexLayout->Release();
     m_VertexShader->Release();
     m_PixelShader->Release();
+    auto release = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
+    release(m_CharacterPS);
+    release(m_FlatPS);
+    release(m_OutlineVS);
+    release(m_CharacterBuffer);
+    release(m_CullFront);
+    release(m_StencilWrite);
+    release(m_BehindWalls);
     for (ModelRenderer*& model : m_WeaponModel)
     {
         delete model;       // the mesh itself stays in ModelRenderer's pool
@@ -530,6 +601,13 @@ void Player::Draw()
     Renderer::GetDeviceContext()->VSSetShader(m_VertexShader, NULL, 0);
     Renderer::GetDeviceContext()->PSSetShader(m_PixelShader, NULL, 0);
 
+    // P5: rim light, minimum light and outline constants (b9)
+    const CharacterSettings& cs = GetCharacterSettings();
+    const float outlineColor[4] = { 0.05f, 0.035f, 0.04f, 1.0f };
+    UploadCharacterBuffer(outlineColor);
+    if (m_CharacterPS)
+        Renderer::GetDeviceContext()->PSSetShader(m_CharacterPS, NULL, 0);
+
     // Smooth drawing between updates: move each clip on by the part of an update that has passed
     const float between = m_AnimAdvanced ? Manager::GetRenderAlpha() : 0.0f;
     const float step = between / 60.0f;
@@ -541,7 +619,79 @@ void Player::Draw()
     m_AnimationModel->Update(g_Clips[m_AnimClip].name, (m_AnimTime + step * m_AnimSpeed) * 60.0f,
         g_Clips[m_NextClip].name, (m_NextAnimTime + step * m_NextAnimSpeed) * 60.0f, blend);
     GameObject::Draw();
+
+    // P5 outline: the model again, pushed out along its normals, front faces culled, flat dark
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    if (cs.outline && m_OutlineVS && m_FlatPS && m_CullFront && m_AnimationModel->UsesGpu())
+    {
+        ID3D11RasterizerState* saved = nullptr;
+        ctx->RSGetState(&saved);
+        ctx->RSSetState(m_CullFront);
+        ctx->PSSetShader(m_FlatPS, NULL, 0);
+        m_AnimationModel->SetSkinShaderOverride(m_OutlineVS);
+        m_AnimationModel->Draw();           // world matrix: still the player's (GameObject::Draw)
+        m_AnimationModel->SetSkinShaderOverride(nullptr);
+        ctx->RSSetState(saved);
+        if (saved)
+            saved->Release();
+    }
     DrawWeapons(false);
+}
+
+// P5: b9 for characterPS / skinnedOutlineVS / flatColorPS. flat = the flat colour for this pass.
+void Player::UploadCharacterBuffer(const float flat[4])
+{
+    if (!m_CharacterBuffer)
+        return;
+    const CharacterSettings& cs = GetCharacterSettings();
+    const uint32_t rgb = CharacterTable()[(int)m_Class].color;
+    const float r = ((rgb >> 16) & 0xff) / 255.0f, g = ((rgb >> 8) & 0xff) / 255.0f, b = (rgb & 0xff) / 255.0f;
+    const float rim = cs.rim ? cs.rimStrength : 0.0f;
+    const float data[16] =
+    {
+        r * rim, g * rim, b * rim, cs.rimPower,                 // RimColor
+        cs.minLight, cs.minLight, cs.minLight * 1.05f, 0.0f,    // CharLight (a touch cool)
+        flat[0], flat[1], flat[2], flat[3],                     // FlatColor
+        cs.outlineWidth, 0.0f, 0.0f, 0.0f,                      // OutlineParams
+    };
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->UpdateSubresource(m_CharacterBuffer, 0, nullptr, data, 0, 0);
+    ctx->PSSetConstantBuffers(9, 1, &m_CharacterBuffer);
+    ctx->VSSetConstantBuffers(9, 1, &m_CharacterBuffer);
+}
+
+// P5: where walls (or anything) hide the player, draw it as a see-through class-coloured shape.
+// Runs after the whole world is drawn. Step 1 draws the player again with depth EQUAL and no
+// colour: wherever the player is what you see, stencil becomes 1. Step 2 draws it with depth
+// GREATER (behind something) where stencil != 1, so its own arms and body never get tinted.
+void Player::DrawSilhouette()
+{
+    const CharacterSettings& cs = GetCharacterSettings();
+    if (!cs.silhouette || !m_BehindWalls || !m_FlatPS || !m_AnimationModel || !m_AnimationModel->UsesGpu() || IsDead())
+        return;
+    if (!m_StencilWrite || (Juice::GetSettings().hurtBlink && m_Invincible > 0.0f && m_DashTime <= 0.0f &&
+        ((int)(m_Invincible * 14.0f) % 2) == 1))
+        return;     // hidden on this blink frame
+
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    Renderer::SetAddBlendEnable(false);     // normal alpha blending
+    ctx->PSSetShader(m_FlatPS, NULL, 0);
+    Renderer::SetWorldMatrix(GetMatrx());
+
+    const float invisible[4] = { 0.0f, 0.0f, 0.0f, 0.0f };     // alpha 0: marks stencil only
+    UploadCharacterBuffer(invisible);
+    ctx->OMSetDepthStencilState(m_StencilWrite, 1);
+    m_AnimationModel->Draw();               // the pose from this frame's Draw
+    DrawWeapons(true);                      // depth only: the body behind the weapon is not "hidden"
+    ctx->PSSetShader(m_FlatPS, NULL, 0);
+    Renderer::SetWorldMatrix(GetMatrx());
+
+    const uint32_t rgb = CharacterTable()[(int)m_Class].color;
+    const float flat[4] = { ((rgb >> 16) & 0xff) / 255.0f, ((rgb >> 8) & 0xff) / 255.0f, (rgb & 0xff) / 255.0f, cs.silhouetteAlpha };
+    UploadCharacterBuffer(flat);
+    ctx->OMSetDepthStencilState(m_BehindWalls, 1);
+    m_AnimationModel->Draw();
+    Renderer::SetDepthEnable(true);
 }
 
 // P4: the held weapon on the hand bone (and a second one in the left hand for dual daggers).
@@ -562,7 +712,7 @@ void Player::DrawWeapons(bool shadow)
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_VertexLayout);              // the skinned model switched these
     ctx->VSSetShader(m_VertexShader, NULL, 0);
-    ctx->PSSetShader(shadow ? nullptr : m_PixelShader, NULL, 0);
+    ctx->PSSetShader(shadow ? nullptr : (m_CharacterPS ? m_CharacterPS : m_PixelShader), NULL, 0);     // P5: rim on the weapon too
     const XMMATRIX world = GetMatrx();
     for (int hand = 0; hand < (dual ? 2 : 1); hand++)
     {

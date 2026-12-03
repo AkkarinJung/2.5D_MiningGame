@@ -3,6 +3,9 @@
 // and every vertex blends the matrices of its bones by their weights. Used for the main pass
 // (with pointLitPS) and the shadow passes (no pixel shader).
 #include "common.hlsl"
+#ifdef SKINNED_OUTLINE
+#include "character.hlsl"
+#endif
 
 #define MAX_BONES 128
 
@@ -39,6 +42,11 @@ void main(in VS_SKIN_IN In, out PS_IN Out)
     Out.Position = mul(position, wvp);
     Out.WorldPosition = mul(position, World);
     Out.Normal = normalize(mul(float4(normal, 0.0f), World));
+#ifdef SKINNED_OUTLINE
+    // P5 outline: push out along the normal in world space (same width whatever the model's scale)
+    Out.WorldPosition.xyz += Out.Normal.xyz * OutlineParams.x;
+    Out.Position = mul(mul(Out.WorldPosition, View), Projection);
+#endif
     Out.TexCoord = In.TexCoord;
     Out.Diffuse = In.Diffuse * Material.Diffuse;
 }

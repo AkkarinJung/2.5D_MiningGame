@@ -66,6 +66,16 @@ private:
     bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
     void DrawWeapons(bool shadow);  // the held weapon on the hand bone
 
+    // P5 character shading: rim light (characterPS), outline, silhouette behind walls
+    ID3D11PixelShader*  m_CharacterPS = nullptr;    // pointLitPS + rim light (else m_PixelShader)
+    ID3D11PixelShader*  m_FlatPS = nullptr;         // one flat colour (outline, silhouette)
+    ID3D11VertexShader* m_OutlineVS = nullptr;      // skinning + push out along the normal
+    ID3D11Buffer*       m_CharacterBuffer = nullptr;    // b9, see shader\character.hlsl
+    ID3D11RasterizerState*   m_CullFront = nullptr; // outline: only the back shell shows
+    ID3D11DepthStencilState* m_StencilWrite = nullptr;  // depth EQUAL -> stencil 1 (player visible here)
+    ID3D11DepthStencilState* m_BehindWalls = nullptr;   // depth GREATER where stencil != 1
+    void UploadCharacterBuffer(const float flat[4]);
+
     enum STATE
     {
         STATE_GROUND,
@@ -178,6 +188,9 @@ public:
     void Update() override;
     void Draw() override;
     void DrawShadow() override;     // the character model (M8)
+    // P5: the parts of the player hidden by walls, as a flat class-coloured silhouette.
+    // Manager::Draw calls it after the whole world is drawn (so every wall is in the depth buffer).
+    void DrawSilhouette();
 
     void UpdateGround();
     void UpdateAttack();

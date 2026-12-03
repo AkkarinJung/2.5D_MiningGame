@@ -13,6 +13,8 @@
 #include "ShadowMap.h"
 #include "ModelCache.h"
 #include "Sfx.h"
+#include "PostFX.h"
+#include "Player.h"
 
 #include "GameObject.h"
 
@@ -26,6 +28,7 @@ float Manager::m_RenderAlpha = 1.0f;
 void Manager::Init()
 {
 	Renderer::Init();
+	PostFX::Init();             // P5: HDR scene, bloom, tone mapping (shader\post*.cso)
 	Lighting::Init();           // point-light constant buffer (b6)
 	ShadowMap::Init();          // moon shadow map (t1, s1, b7)
 	DebugUI::Init();
@@ -58,6 +61,7 @@ void Manager::Uninit()
 	Sfx::Uninit();
 	Audio::UninitMaster();
 	ShadowMap::Uninit();
+	PostFX::Uninit();
 	Lighting::Uninit();
 	Renderer::Uninit();
 	Input::Uninit();
@@ -167,6 +171,14 @@ void Manager::Draw(float Alpha)
 
 	for (int layer = 0; layer < 5; layer++)
 	{
+		if (layer == 4)
+		{
+			// P5: the world (layers 0..3) is done. The player's silhouette behind walls, then
+			// bloom + tone mapping to the screen.
+			if (Player* player = GetGameObj<Player>())
+				player->DrawSilhouette();
+			PostFX::Apply();
+		}
 		for (GameObject* obj : m_GameObjects) {
 			if (obj->GetLayer() == layer)
 			{

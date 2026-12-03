@@ -15,6 +15,7 @@
 #include "GameState.h"
 #include "Text.h"
 #include "Sfx.h"
+#include "PostFX.h"
 #include "Player.h"
 #include <random>
 #include <cmath>
@@ -471,6 +472,7 @@ void Juice::PlayerHurt(float x, float z, int damage)
     Shake(0.12f);
     HitStop(0.07f);                     // getting hit must be undeniable
     Sfx::Play(SfxId::Hurt, 1.0f);
+    PostFX::Pulse(6.0f);                // P5: a quick red/blue split at the screen edges
 }
 
 void Juice::HurtFrom(float px, float pz, float fromX, float fromZ)
@@ -495,6 +497,7 @@ void Juice::Explosion(float x, float z)
     Shake(0.25f);
     HitStop(0.06f);
     Sfx::Play(SfxId::Explosion, 1.0f, 0.06f);      // (Projectiles already flashes the light)
+    PostFX::Pulse(3.5f);
 }
 
 void Juice::LevelUp(float x, float z, int level, bool mining)

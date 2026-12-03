@@ -2,6 +2,7 @@
 #include "renderer.h"
 #include "Culling.h"
 #include "FrameRate.h"
+#include "PostFX.h"
 #include <io.h>
 
 
@@ -242,6 +243,7 @@ void Renderer::Uninit()
 
 	m_DeviceContext->ClearState();
 	m_DeviceContext->Flush();
+	PostFX::ReleaseTargets();
 	if (m_DepthStencilView) m_DepthStencilView->Release();
 	m_RenderTargetView->Release();
 	m_SwapChain->Release();
@@ -279,7 +281,7 @@ void Renderer::CreateTargets(int width, int height)
 	textureDesc.Height = (UINT)height;
 	textureDesc.MipLevels = 1;
 	textureDesc.ArraySize = 1;
-	textureDesc.Format = DXGI_FORMAT_D16_UNORM;
+	textureDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;  // P5: + stencil (the player silhouette behind walls)
 	textureDesc.SampleDesc.Count = 1;
 	textureDesc.SampleDesc.Quality = 0;
 	textureDesc.Usage = D3D11_USAGE_DEFAULT;
@@ -307,6 +309,8 @@ void Renderer::CreateTargets(int width, int height)
 	viewport.TopLeftX = 0;
 	viewport.TopLeftY = 0;
 	m_DeviceContext->RSSetViewports( 1, &viewport );
+
+	PostFX::CreateTargets(width, height);   // P5: the HDR scene texture and bloom chain, same size
 }
 
 void Renderer::Resize(int width, int height)
@@ -329,7 +333,12 @@ void Renderer::Begin()
 {
 	Culling::BeginFrame();              // last frame's culling numbers for F1
 	m_DeviceContext->ClearRenderTargetView(m_RenderTargetView, m_ClearColor);
-	m_DeviceContext->ClearDepthStencilView( m_DepthStencilView, D3D11_CLEAR_DEPTH, 1.0f, 0);
+	m_DeviceContext->ClearDepthStencilView( m_DepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+	// P5: the 3D scene draws into the HDR texture; PostFX::Apply puts it on the back buffer
+	ID3D11RenderTargetView* target = PostFX::Active() ? PostFX::SceneTarget() : m_RenderTargetView;
+	if (target != m_RenderTargetView)
+		m_DeviceContext->ClearRenderTargetView(target, m_ClearColor);
+	m_DeviceContext->OMSetRenderTargets(1, &target, m_DepthStencilView);
 }
 
 

@@ -141,6 +141,9 @@
     <ClCompile Include="Sfx.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
+    <ClCompile Include="PostFX.cpp">
+      <Filter>System\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Collision.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
@@ -344,6 +347,9 @@
     <ClInclude Include="Sfx.h">
       <Filter>System\Core</Filter>
     </ClInclude>
+    <ClInclude Include="PostFX.h">
+      <Filter>System\Core</Filter>
+    </ClInclude>
     <ClInclude Include="Blend.h">
       <Filter>System\Core</Filter>
     </ClInclude>
@@ -464,6 +470,33 @@
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\skinnedLitVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\post.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\character.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\postVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\bloomDownPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\bloomUpPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\postCompositePS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\characterPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\flatColorPS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\skinnedOutlineVS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\unlitTexturePS.hlsl">

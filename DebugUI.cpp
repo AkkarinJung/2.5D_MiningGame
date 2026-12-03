@@ -21,6 +21,7 @@
 #include "Juice.h"
 #include "Sfx.h"
 #include "CharacterData.h"
+#include "PostFX.h"
 #include "Pickups.h"
 #include "Crafting.h"
 #include "Elements.h"
@@ -640,6 +641,31 @@ void DebugUI::EndFrame()
                 ImGui::Text("Particles: %d / 320", Juice::ParticleCount());
             }
 
+            // ---- Post-processing (P5)
+            if (ImGui::CollapsingHeader("Post FX"))
+            {
+                PostFX::Settings& ps = PostFX::GetSettings();
+                ImGui::Checkbox("Post-processing (HDR)", &ps.enabled);
+                if (ps.enabled && !PostFX::Active())
+                    ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f), "Shaders missing: rebuild (shader\\post*.hlsl)");
+                ImGui::Checkbox("Bloom", &ps.bloom);
+                ImGui::SliderFloat("Bloom strength", &ps.bloomIntensity, 0.0f, 3.0f, "%.2f");
+                ImGui::SliderFloat("Bloom threshold", &ps.bloomThreshold, 0.3f, 2.0f, "%.2f");
+                ImGui::SliderFloat("Bloom knee", &ps.bloomKnee, 0.0f, 1.0f, "%.2f");
+                const char* toneMaps[] = { "Off (clip)", "Soft (keeps the look)", "ACES filmic" };
+                ImGui::Combo("Tone map", &ps.toneMap, toneMaps, 3);
+                ImGui::SliderFloat("Exposure", &ps.exposure, 0.3f, 3.0f, "%.2f");
+                ImGui::SliderFloat("Saturation", &ps.saturation, 0.0f, 2.0f, "%.2f");
+                ImGui::SliderFloat("Contrast", &ps.contrast, 0.5f, 1.5f, "%.2f");
+                ImGui::SliderFloat("Vignette", &ps.vignette, 0.0f, 1.0f, "%.2f");
+                ImGui::Checkbox("Hurt colour split", &ps.chroma);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##chroma", &ps.chromaStrength, 0.0f, 3.0f, "%.2f");
+                if (ImGui::Button("Test pulse"))
+                    PostFX::Pulse(6.0f);
+            }
+
             // ---- Character template (P4)
             if (ImGui::CollapsingHeader("Character"))
             {
@@ -650,6 +676,21 @@ void DebugUI::EndFrame()
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##turn", &cs.turnSpeed, 4.0f, 40.0f, "%.0f rad/s");
+                ImGui::SeparatorText("Shading (P5)");
+                ImGui::Checkbox("Rim light", &cs.rim);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##rim", &cs.rimStrength, 0.0f, 2.0f, "%.2f");
+                ImGui::SliderFloat("Rim thinness", &cs.rimPower, 1.0f, 8.0f, "%.1f");
+                ImGui::SliderFloat("Minimum light", &cs.minLight, 0.0f, 0.6f, "%.2f");
+                ImGui::Checkbox("Outline", &cs.outline);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##outline", &cs.outlineWidth, 0.001f, 0.02f, "%.3f");
+                ImGui::Checkbox("Silhouette behind walls", &cs.silhouette);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##sil", &cs.silhouetteAlpha, 0.0f, 1.0f, "%.2f");
 
                 Player* player = Manager::GetGameObj<Player>();
                 if (player)

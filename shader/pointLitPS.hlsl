@@ -6,6 +6,13 @@
 //                         so they pick up the lamp like the floor around them.
 #include "common.hlsl"
 
+#ifdef CHARACTER_SHADING
+// characterPS (P5): the player model compiles this file with CHARACTER_SHADING defined and
+// gets a rim light in the class colour (the model's edges glow, so it stands out against the
+// dark dungeon) and a minimum light level (it never sinks into black outside the lamp).
+#include "character.hlsl"
+#endif
+
 #define MAX_LIGHTS 16
 
 cbuffer PointLightBuffer : register(b6)
@@ -24,11 +31,14 @@ cbuffer PointLightBuffer : register(b6)
 Texture2D<float2> g_FogOfWar : register(t3);    // r = brightness (fades over time), g = remembered amount
 SamplerState g_FogOfWarSampler : register(s2);
 
+// (Single return in these helpers: fxc's X4000 "potentially uninitialized" check rejects
+// early returns once the function is inlined into a bigger shader such as characterPS.)
 float2 FogOfWarSample(float3 P)
 {
-    if (FogOfWar.x < 0.5f)
-        return float2(1.0f, 0.0f);
-    return g_FogOfWar.SampleLevel(g_FogOfWarSampler, float2(P.x * FogOfWar.y, P.z * FogOfWar.z), 0.0f);
+    float2 result = float2(1.0f, 0.0f);
+    if (FogOfWar.x >= 0.5f)
+        result = g_FogOfWar.SampleLevel(g_FogOfWarSampler, float2(P.x * FogOfWar.y, P.z * FogOfWar.z), 0.0f);
+    return result;
 }
 
 // Remembered tiles: dimmed by r, then pulled toward a cool, desaturated tint by g
@@ -62,50 +72,55 @@ TextureCube<float> g_LampShadow : register(t2); // the lamp's 6-face shadow cube
 // that face's view, so it converts to the same depth value the face's projection wrote.
 float LampShadow(float3 P)
 {
-    if (LampParams.x < 0.5f)
-        return 1.0f;
+    float result = 1.0f;
     const float3 d = P - LampPosFar.xyz;
     const float3 a = abs(d);
     const float z = max(a.x, max(a.y, a.z));
     const float n = LampParams.w, f = LampPosFar.w;
-    if (z >= f || z <= n)
-        return 1.0f;
-    const float zb = z * (1.0f - LampParams.y); // bias: pull slightly toward the lamp
-    const float depth = f / (f - n) - (f * n / (f - n)) / zb;
-
-    // 8 taps around the direction (about one texel apart at this distance) for soft edges
-    const float o = LampParams.z * z;
-    float sum = 0.0f;
-    [unroll]
-    for (int i = 0; i < 8; i++)
+    if (LampParams.x >= 0.5f && z < f && z > n)
     {
-        const float3 offset = float3((i & 1) ? o : -o, (i & 2) ? o : -o, (i & 4) ? o : -o);
-        sum += g_LampShadow.SampleCmpLevelZero(g_ShadowSampler, d + offset, depth);
+        const float zb = z * (1.0f - LampParams.y); // bias: pull slightly toward the lamp
+        const float depth = f / (f - n) - (f * n / (f - n)) / zb;
+
+        // 8 taps around the direction (about one texel apart at this distance) for soft edges
+        const float o = LampParams.z * z;
+        float sum = 0.0f;
+        [unroll]
+        for (int i = 0; i < 8; i++)
+        {
+            const float3 offset = float3((i & 1) ? o : -o, (i & 2) ? o : -o, (i & 4) ? o : -o);
+            sum += g_LampShadow.SampleCmpLevelZero(g_ShadowSampler, d + offset, depth);
+        }
+        result = sum / 8.0f;
     }
-    return sum / 8.0f;
+    return result;
 }
 
 // 1 = fully lit by the moon, 0 = fully in shadow
 float ShadowFactor(float3 P)
 {
-    if (ShadowParams.w < 0.5f)
-        return 1.0f;
+    float result = 1.0f;
     const float4 lp = mul(float4(P, 1.0f), LightViewProj);
     const float3 ndc = lp.xyz / lp.w;
     const float2 uv = float2(ndc.x * 0.5f + 0.5f, -ndc.y * 0.5f + 0.5f);
-    if (uv.x < 0.0f || uv.x > 1.0f || uv.y < 0.0f || uv.y > 1.0f || ndc.z > 1.0f)
-        return 1.0f; // outside the light's box: lit
-    const float depth = ndc.z - ShadowParams.y;
-    if (ShadowParams.z < 0.5f)
-        return g_ShadowMap.SampleCmpLevelZero(g_ShadowSampler, uv, depth);
-
-    float sum = 0.0f; // 3x3 PCF: soft edges
-    [unroll]
-    for (int y = -1; y <= 1; y++)
-        [unroll]
-        for (int x = -1; x <= 1; x++)
-            sum += g_ShadowMap.SampleCmpLevelZero(g_ShadowSampler, uv + float2(x, y) * ShadowParams.x, depth);
-    return sum / 9.0f;
+    const bool inside = uv.x >= 0.0f && uv.x <= 1.0f && uv.y >= 0.0f && uv.y <= 1.0f && ndc.z <= 1.0f;
+    if (ShadowParams.w >= 0.5f && inside)     // outside the light's box: lit
+    {
+        const float depth = ndc.z - ShadowParams.y;
+        if (ShadowParams.z < 0.5f)
+            result = g_ShadowMap.SampleCmpLevelZero(g_ShadowSampler, uv, depth);
+        else
+        {
+            float sum = 0.0f; // 3x3 PCF: soft edges
+            [unroll]
+            for (int y = -1; y <= 1; y++)
+                [unroll]
+                for (int x = -1; x <= 1; x++)
+                    sum += g_ShadowMap.SampleCmpLevelZero(g_ShadowSampler, uv + float2(x, y) * ShadowParams.x, depth);
+            result = sum / 9.0f;
+        }
+    }
+    return result;
 }
 
 void main(in PS_IN In, out float4 outDiffuse : SV_Target)
@@ -148,7 +163,13 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
         light += LightColor[i].rgb * falloff * ndl * blocked;
     }
 
-    float3 color = ApplyFogOfWar(base.rgb * light + Material.Emission.rgb, P); // unseen: black, glow too
+    float3 glow = Material.Emission.rgb;
+#ifdef CHARACTER_SHADING
+    light = max(light, CharLight.rgb);
+    const float3 V = normalize(CameraPosition.xyz - P);
+    glow += RimColor.rgb * pow(1.0f - saturate(dot(N, V)), max(RimColor.w, 0.5f));
+#endif
+    float3 color = ApplyFogOfWar(base.rgb * light + glow, P); // unseen: black, glow too
 
     const float d = length(P - CameraPosition.xyz);
     const float fog = saturate((d - FogColorStart.w) / max(FogEndEnabled.x - FogColorStart.w, 0.001f));

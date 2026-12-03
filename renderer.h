@@ -88,6 +88,9 @@ public:
 
 	static ID3D11Device* GetDevice( void ){ return m_Device; }
 	static ID3D11DeviceContext* GetDeviceContext( void ){ return m_DeviceContext; }
+	// P5 PostFX: the swap chain's back buffer and the shared depth buffer
+	static ID3D11RenderTargetView* GetBackBuffer() { return m_RenderTargetView; }
+	static ID3D11DepthStencilView* GetDepthView() { return m_DepthStencilView; }
 
 
 

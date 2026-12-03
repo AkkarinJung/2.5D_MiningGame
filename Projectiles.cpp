@@ -237,7 +237,7 @@ void Projectiles::Explode(float x, float z, float radius, float damage, float mi
     AddRing(x, z, radius, 0xffb35a);
     Lighting::Flash(x, 1.2f, z, radius * 4.0f, 0xffa050, 5.0f);     // M7: explosion flash
 
-    Juice::Explosion(x, z);                         // debris, shake, hit-stop
+    Juice::Explosion(x, z, radius);                 // flash, fire, smoke, debris, shake, hit-stop
 
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (monsters)

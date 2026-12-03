@@ -643,6 +643,9 @@ void DebugUI::EndFrame()
                 row("Lamp dust specks", &js.lampDust, &js.lampDustAmount, 1.75f);
                 row("Lamp sway", &js.lampSway, &js.lampSwayStrength, 2.0f);
                 row("Death dissolve", &js.deathDissolve, &js.dissolveTime, 1.5f);
+                row("VFX textures (sparks, explosions, swing)", &js.vfxTextures, nullptr, 0.0f);
+                ImGui::SameLine();
+                ImGui::TextDisabled("%d/17 loaded", Juice::VfxTexturesLoaded());
                 if (Player* p = Manager::GetGameObj<Player>())
                 {
                     const Vector3 pos = p->GetPosition();

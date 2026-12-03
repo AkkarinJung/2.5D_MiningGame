@@ -47,6 +47,8 @@ public:
         bool  deathDissolve = true;  float dissolveTime = 0.55f; // monsters burn away in pixel noise
         // P6: debris and motes in one draw call per batch (same look, faster in big fights)
         bool  instancing = true;
+        // VFX textures (asset\VFX): star sparks, layered explosions, textured sword swing
+        bool  vfxTextures = true;
         // C9 Options (separate from the F1 tuning above, so neither overwrites the other)
         float optionShake = 1.0f;           // 0..1, multiplies shake
         bool  optionMonsterNumbers = true;  // monster damage numbers on / off
@@ -83,7 +85,7 @@ public:
     // P3: where the hit came from (player at px, pz; attacker at fromX, fromZ): edge flash + arc
     static void HurtFrom(float px, float pz, float fromX, float fromZ);
     static void Heal(float x, float z, int amount);
-    static void Explosion(float x, float z);
+    static void Explosion(float x, float z, float radius = 1.6f);     // radius: shockwave size
     static void LevelUp(float x, float z, int level, bool mining = true);  // C4: false = combat level
 
     static Settings& GetSettings();
@@ -91,6 +93,7 @@ public:
     static int MoteCount();             // P5b soft motes + lamp specks
     static int DrawCalls();             // P6: Juice's debris + mote draw calls last frame
     static bool InstancingReady();      // P6: instancedVS.cso loaded
+    static int VfxTexturesLoaded();     // how many of the VFX textures were found
 
     void Init() override;
     void Uninit() override;

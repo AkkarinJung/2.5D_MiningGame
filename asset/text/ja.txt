@@ -329,3 +329,6 @@ Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug	Q 回
 Back to game	ゲームに戻る
 Restart run	やり直す
 Reset settings	設定をリセット
+Quit game	ゲームを終了
+Yes, quit	終了する
+Cancel	キャンセル

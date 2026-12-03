@@ -27,6 +27,7 @@
 namespace
 {
     PlayerOptions g_Options;
+    bool g_ConfirmQuit = false;             // "Quit game" was clicked once: ask Yes / Cancel
 
     const ImVec4 kGold(0.88f, 0.66f, 0.23f, 1.0f);
     const ImVec4 kDim(0.61f, 0.55f, 0.48f, 1.0f);
@@ -133,6 +134,7 @@ void OptionsMenu::Open()
 void OptionsMenu::Close()
 {
     OptionsOpen() = false;
+    g_ConfirmQuit = false;
     if (m_Dirty)
         SaveData::SaveSettings();       // sliders save once, when the menu closes
     m_Dirty = false;
@@ -181,7 +183,7 @@ void OptionsMenu::DrawMenu()
 {
     PlayerOptions& o = g_Options;
     const float s = UiScale();
-    const ImVec2 size(std::min(560.0f * s, SCREEN_WIDTH - 20.0f), std::min(660.0f * s, SCREEN_HEIGHT - 20.0f));
+    const ImVec2 size(std::min(560.0f * s, SCREEN_WIDTH - 20.0f), std::min(710.0f * s, SCREEN_HEIGHT - 20.0f));
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##options", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -341,6 +343,29 @@ void OptionsMenu::DrawMenu()
         MouseAim::GetSettings().enabled = true;
         ApplyOptions();
         SaveData::SaveSettings();                   // language stays as it is
+    }
+
+    // Quit: needed in borderless fullscreen, which has no title bar to close. Asks once first.
+    // WM_CLOSE goes through the normal message loop, so the game shuts down cleanly (Alt+F4 too).
+    if (!g_ConfirmQuit)
+    {
+        if (ImGui::Button(Tr("Quit game"), ImVec2(-1.0f, 34.0f * s)))
+            g_ConfirmQuit = true;
+    }
+    else
+    {
+        const float hw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.18f, 0.15f, 1.0f));
+        if (ImGui::Button(Tr("Yes, quit"), ImVec2(hw, 34.0f * s)))
+        {
+            if (m_Dirty)
+                SaveData::SaveSettings();
+            PostMessage(GetWindow(), WM_CLOSE, 0, 0);
+        }
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+        if (ImGui::Button(Tr("Cancel"), ImVec2(hw, 34.0f * s)))
+            g_ConfirmQuit = false;
     }
 
     ImGui::PopFont();

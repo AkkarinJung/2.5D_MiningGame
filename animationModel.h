@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <unordered_map>
+#include <unordered_set>
 
 #include "assimp/cimport.h"
 #include "assimp/scene.h"
@@ -50,6 +51,7 @@ class AnimationModel : public Component
 private:
 	const aiScene* m_AiScene = nullptr;
 	std::unordered_map<std::string, const aiScene*> m_Animation;
+	std::unordered_set<std::string> m_NoLoop;   // clips that play once and hold their last pose
 
 	ID3D11Buffer**	m_VertexBuffer;
 	ID3D11Buffer**	m_IndexBuffer;
@@ -100,6 +102,9 @@ public:
 
 	void Load( const char *FileName );
 	void LoadAnimation( const char *FileName, const char *Name );
+	// Loop = false: the clip plays once and then holds its last pose (attacks, hurt, throw).
+	// Clips loop by default.
+	void SetLoop(const char* Name, bool Loop) { if (Loop) m_NoLoop.erase(Name); else m_NoLoop.insert(Name); }
 	void Uninit() override;
 	void Update(const char* AnimationName1, float Frame1,
 				const char* AnimationName2, float Frame2, float Blend);

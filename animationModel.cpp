@@ -406,19 +406,21 @@
 		return lo;
 	}
 
-	static aiVector3D SampleVector(const aiVectorKey* keys, unsigned int count, double ticks)
+	// loop = false: a one-shot clip (attacks, hurt): before the first key it holds the first
+	// pose, after the last key it holds the last one (FindKey clamps), instead of wrapping.
+	static aiVector3D SampleVector(const aiVectorKey* keys, unsigned int count, double ticks, bool loop)
 	{
 		float t;
-		const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
+		const unsigned int k = FindKey(keys, count, loop ? LoopTicks(keys, count, ticks) : ticks, t);
 		if (t <= 0.0f)
 			return keys[k].mValue;
 		return keys[k].mValue * (1.0f - t) + keys[k + 1].mValue * t;
 	}
 
-	static aiQuaternion SampleRotation(const aiQuatKey* keys, unsigned int count, double ticks)
+	static aiQuaternion SampleRotation(const aiQuatKey* keys, unsigned int count, double ticks, bool loop)
 	{
 		float t;
-		const unsigned int k = FindKey(keys, count, LoopTicks(keys, count, ticks), t);
+		const unsigned int k = FindKey(keys, count, loop ? LoopTicks(keys, count, ticks) : ticks, t);
 		if (t <= 0.0f)
 			return keys[k].mValue;
 		aiQuaternion out;
@@ -429,16 +431,16 @@
 	// One bone's pose in one animation. A bone the animation does not move stays at
 	// identity, as before: the importer already folds each bone's pre-rotation into its
 	// animated keys, so also applying the node's rest transform would apply it twice.
-	static void SampleBone(const aiNodeAnim* nodeAnim, double ticks, aiVector3D& pos, aiQuaternion& rot)
+	static void SampleBone(const aiNodeAnim* nodeAnim, double ticks, bool loop, aiVector3D& pos, aiQuaternion& rot)
 	{
 		pos = aiVector3D(0.0f, 0.0f, 0.0f);
 		rot = aiQuaternion();
 		if (!nodeAnim)
 			return;
 		if (nodeAnim->mNumPositionKeys > 0)
-			pos = SampleVector(nodeAnim->mPositionKeys, nodeAnim->mNumPositionKeys, ticks);
+			pos = SampleVector(nodeAnim->mPositionKeys, nodeAnim->mNumPositionKeys, ticks, loop);
 		if (nodeAnim->mNumRotationKeys > 0)
-			rot = SampleRotation(nodeAnim->mRotationKeys, nodeAnim->mNumRotationKeys, ticks);
+			rot = SampleRotation(nodeAnim->mRotationKeys, nodeAnim->mNumRotationKeys, ticks, loop);
 	}
 
 	void AnimationModel::Update(const char* AnimationName1, float Frame1, const char* AnimationName2, float Frame2, float Blend)
@@ -461,6 +463,8 @@
 		aiAnimation* animation2 = m_Animation[AnimationName2]->mAnimations[0];
 		const double ticks1 = AnimationTicks(animation1, Frame1);
 		const double ticks2 = AnimationTicks(animation2, Frame2);
+		const bool loop1 = m_NoLoop.count(AnimationName1) == 0;
+		const bool loop2 = m_NoLoop.count(AnimationName2) == 0;
 
 		for (auto pair : m_Bone)
 		{
@@ -488,8 +492,8 @@
 
 			aiVector3D pos1, pos2;
 			aiQuaternion rot1, rot2;
-			SampleBone(nodeAnim1, ticks1, pos1, rot1);
-			SampleBone(nodeAnim2, ticks2, pos2, rot2);
+			SampleBone(nodeAnim1, ticks1, loop1, pos1, rot1);
+			SampleBone(nodeAnim2, ticks2, loop2, pos2, rot2);
 
 			const aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
 			aiQuaternion rot;

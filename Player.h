@@ -28,14 +28,31 @@ private:
     GameObject* m_Shadow;
 
     class AnimationModel* m_AnimationModel;
-    int m_AnimationFrame = 0;
-    std::string m_AnimationName;
-
-    int m_NextAnimationFrame = 0;
-    std::string m_NextAnimationName;
-
-    float m_Blend = 0.0f;
+    // Animation: two clips (indices into kPlayerClips in Player.cpp), the one fading out and
+    // the one fading in, each with its own time (seconds into the clip) and playback speed.
+    int   m_AnimClip = 0;           // fading out
+    float m_AnimTime = 0.0f;
+    float m_AnimSpeed = 1.0f;
+    int   m_NextClip = 0;           // fading in (the one that is "playing")
+    float m_NextAnimTime = 0.0f;
+    float m_NextAnimSpeed = 1.0f;
+    float m_Blend = 1.0f;           // 0 = all m_AnimClip .. 1 = all m_NextClip
+    float m_BlendRate = 0.1f;       // blend added per update (from the clip's blend-in time)
     bool  m_AnimAdvanced = false;   // the animation moved on in the last update (smooth drawing)
+
+    // Actions (attack system): a one-shot clip with an optional hit moment. Attacks deal their
+    // damage when the clip reaches its hit time, not when the button is pressed.
+    enum class Action { None, Attack, Mine, Bolt, Throw, Hurt, Drink };
+    Action m_Action = Action::None;
+    int   m_ActionClip = -1;
+    float m_ActionSpeed1 = 1.0f;    // playback speed before the hit (fast wind-up)
+    float m_ActionSpeed2 = 1.0f;    // and after it (follow-through)
+    bool  m_HitPending = false;     // the action's hit has not happened yet
+    float m_AttackAngle = 0.0f;     // aim taken when the swing started (the hit uses it)
+    float m_ActionDamageScale = 1.0f;   // combo finisher bonus
+    int   m_Combo = 0;              // next combo swing: 0, 1, 2 = Attack1, 2, 3
+    float m_ComboTimer = 0.0f;      // > 0: the next swing continues the combo
+    float m_AttackBuffer = 0.0f;    // > 0: an attack press is waiting for the cooldown to end
 
     enum STATE
     {
@@ -125,8 +142,12 @@ private:
     int   m_BlocksBroken = 0;
     const char* m_KilledBy = "";
 
-    void Attack();                  // DoAttack + Twin Strike roll
-    void DoAttack();                // melee swing or Mage bolt(s)
+    void StartAttack();             // aim, pick the clip (combo swing, mining swing or cast), start it
+    void OnActionHit();             // the action's hit moment: damage, bolts, mining
+    void DoAttack(float angle, float damageScale);   // melee swing or bolt(s) toward angle
+    void PlayAction(Action action, int clip, float duration, bool snappy);
+    void UpdateAction();            // hit moment, playback speed, end of the action
+    bool IsBusyAttacking() const { return m_Action == Action::Attack || m_Action == Action::Mine || m_Action == Action::Bolt; }
     void UseSkill();
     float AimAngle(float reach);    // nearest visible monster in reach, else facing
     float Reach() const { return m_AttackRange * m_Area; }
@@ -148,7 +169,9 @@ public:
     void UpdateGround();
     void UpdateAttack();
 
-    void SetAnimation(const char* AnimationName);
+    // Fade to clip (index into kPlayerClips) at the given playback speed. A clip already
+    // playing only changes speed, unless restart is true (the next swing of the same clip).
+    void SetAnimation(int clip, float speed = 1.0f, bool restart = false);
     // C2: the pickaxe. Its tier decides which ore can be mined and adds mining power.
     int  GetPickTier() const { return m_PickTier; }
     void SetPickTier(int tier);

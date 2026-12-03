@@ -40,13 +40,48 @@
 namespace
 {
     const char* const kPlayerModel = "asset\\model\\Miner\\Neutral_Idle.fbx";
-    struct ClipFile { const char* file; const char* name; };
-    const ClipFile kPlayerClips[] =
+
+    enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink, ClipCount };
+
+    // One clip. Times are seconds into the clip file. One-shot clips play only start..end (the
+    // Mixamo files stand idle for a while before the real wind-up), and hit is the moment the
+    // swing lands: damage, bolts and mining happen there. Hit times were measured from the
+    // clips themselves: the frame where the right hand moves fastest (the impact).
+    struct ClipFile
     {
-        { "asset\\model\\Miner\\Neutral_Idle.fbx",          "Idle" },
-        { "asset\\model\\Miner\\Standing_Walk_Forward.fbx", "Run" },
-        { "asset\\model\\Miner\\Neutral_Idle.fbx",          "Attack" },
+        const char* file;
+        const char* name;
+        bool  loop;
+        float start, hit, end;      // one-shot clips only
+        float blendIn;              // seconds to fade into this clip
     };
+    const ClipFile kPlayerClips[ClipCount] =
+    {
+        //  file                                                                 name       loop   start  hit    end    blend
+        { "asset\\model\\Miner\\Neutral_Idle.fbx",                              "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
+        { "asset\\model\\Miner\\Standing_Walk_Forward.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
+        { "asset\\model\\Miner\\Standing_Melee_Attack_Downward_Attack1.fbx",    "Attack1", false, 0.40f, 0.83f, 1.15f, 0.05f },
+        { "asset\\model\\Miner\\Stable_Sword_Outward_Slash_Attack2.fbx",        "Attack2", false, 0.35f, 0.78f, 1.15f, 0.05f },
+        { "asset\\model\\Miner\\Stable_Sword_Inward_Slash_Attack3.fbx",         "Attack3", false, 0.75f, 1.17f, 1.50f, 0.05f },
+        { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                 "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
+        { "asset\\model\\Miner\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
+        { "asset\\model\\Miner\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
+        { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+    };
+
+    // Attack feel (tune here)
+    const float kStartupShare = 0.3f;       // wind-up takes this share of the swing time...
+    const float kStartupMin = 0.08f;        // ...but at least this (seconds)
+    const float kStartupMax = 0.16f;        // ...and at most this: the hit never feels late
+    const float kComboWindow = 0.6f;        // seconds after a swing ends in which the next continues the combo
+    const float kBufferTime = 0.15f;        // a press this early is kept until the cooldown ends
+    const float kComboFinisherDamage = 1.2f;    // third combo swing
+    const float kAttackMoveScale = 0.55f;   // walk speed during the wind-up (the swing plants the feet)
+    // Run clip: how fast (tiles per second) its feet move at 1x speed. The walk clip used now
+    // is slow (about 0.85); an in-place run clip would be about 2.5-3. Playback follows the
+    // player's speed, clamped, so the feet slide less.
+    const float kRunClipSpeed = 0.85f;
+    const float kRunPlaybackMin = 0.8f, kRunPlaybackMax = 2.0f;
 }
 
 void Player::LoadAssets()
@@ -96,10 +131,20 @@ void Player::Init()
     m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
 
     for (const ClipFile& clip : kPlayerClips)
+    {
         m_AnimationModel->LoadAnimation(clip.file, clip.name);
+        m_AnimationModel->SetLoop(clip.name, clip.loop);
+    }
 
-    m_AnimationName = "Idle";
-    m_NextAnimationName = "Idle";
+    m_AnimClip = m_NextClip = ClipIdle;
+    m_AnimTime = m_NextAnimTime = 0.0f;
+    m_AnimSpeed = m_NextAnimSpeed = 1.0f;
+    m_Blend = 1.0f;
+    m_Action = Action::None;
+    m_ActionClip = -1;
+    m_HitPending = false;
+    m_Combo = 0;
+    m_ComboTimer = m_AttackBuffer = 0.0f;
 
     // シェーダー読込
     Renderer::CreateVertexShader(&m_VertexShader, &m_VertexLayout,
@@ -173,6 +218,8 @@ void Player::Update()
     }
 
     m_AttackCooldown -= dt;
+    m_ComboTimer -= dt;
+    m_AttackBuffer -= dt;
     m_Invincible -= dt;
     m_SkillTimer -= dt;
     UpdateVein(dt);                     // C6: Earth vein breaks
@@ -181,7 +228,7 @@ void Player::Update()
     {
         m_TwinTimer -= dt;
         if (m_TwinTimer <= 0.0f && !IsDead())
-            DoAttack();             // Twin Strike: the second attack, 0.1 s later
+            DoAttack(m_AttackAngle, 1.0f);  // Twin Strike: the second attack, 0.1 s after the hit
     }
 
     Vector3 rot = m_Child->GetRotation();
@@ -304,12 +351,11 @@ void Player::Update()
     if (!m_HitStop)
     {
         m_AnimAdvanced = true;
-        m_AnimationFrame++;
-        m_NextAnimationFrame++;
-        m_Blend += 0.1f;
-        if (m_Blend > 1.0f)
-            m_Blend = 1.0f;
+        m_AnimTime += dt * m_AnimSpeed;
+        m_NextAnimTime += dt * m_NextAnimSpeed;
+        m_Blend = std::min(1.0f, m_Blend + m_BlendRate);
     }
+    UpdateAction();                     // the swing's hit moment lands here
 
     GameObject::Update();
 }
@@ -340,14 +386,16 @@ void Player::UpdateGround()
     if (move)
     {
         input /= length;                        // diagonals are not faster
-        m_Velocity += input * (m_Speed * 5.0f * dt);   // friction is 5/s, so top speed = m_Speed
-        m_Facing = input;
+        const float scale = m_HitPending ? kAttackMoveScale : 1.0f;   // the wind-up plants the feet
+        m_Velocity += input * (m_Speed * scale * 5.0f * dt);   // friction is 5/s, so top speed = m_Speed
+        if (!m_HitPending)
+            m_Facing = input;           // during a wind-up the model keeps facing the swing
     }
 
     // Facing: the move direction. While an attack is playing with mouse aim, face the cursor
     // instead (you can walk backwards while swinging); when the attack ends, back to the move direction.
     float mouseX, mouseZ;
-    if (m_State == STATE_ATTACK && MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ) && m_DashTime <= 0.0f)
+    if (m_State == STATE_ATTACK && !m_HitPending && MouseAim::Active() && MouseAim::GetPoint(mouseX, mouseZ) && m_DashTime <= 0.0f)
     {
         const float dx = mouseX - m_Position.x, dz = mouseZ - m_Position.z;
         const float d = sqrtf(dx * dx + dz * dz);
@@ -355,8 +403,17 @@ void Player::UpdateGround()
             m_Facing = Vector3(dx / d, 0.0f, dz / d);
     }
 
-    if (m_State == STATE_GROUND)
-        SetAnimation(move ? "Run" : "Idle");
+    // Idle / run whenever no action clip is playing. The run clip follows the player's speed.
+    if (m_Action == Action::None)
+    {
+        if (move)
+        {
+            const float speed = sqrtf(m_Velocity.x * m_Velocity.x + m_Velocity.z * m_Velocity.z);
+            SetAnimation(ClipRun, std::max(kRunPlaybackMin, std::min(kRunPlaybackMax, speed / kRunClipSpeed)));
+        }
+        else
+            SetAnimation(ClipIdle);
+    }
 
     if (Input::GetKeyTrigger('Q'))
         DrinkPotion();
@@ -367,13 +424,17 @@ void Player::UpdateGround()
 
     // Hold J or Space to attack; the cooldown sets the pace
     // Hold left click too (clicks on ImGui windows never count: see Input)
-    if ((Input::GetKeyPress('J') || Input::GetKeyPress(VK_SPACE) || Input::GetKeyPress(VK_LBUTTON)) &&
-        m_AttackCooldown <= 0.0f && m_DashTime <= 0.0f)
+    // A press shortly before the cooldown ends is buffered, so quick tapping never drops a swing.
+    if (Input::GetKeyTrigger('J') || Input::GetKeyTrigger(VK_SPACE) || Input::GetKeyTrigger(VK_LBUTTON))
+        m_AttackBuffer = kBufferTime;
+    const bool attackHeld = Input::GetKeyPress('J') || Input::GetKeyPress(VK_SPACE) || Input::GetKeyPress(VK_LBUTTON);
+    if ((attackHeld || m_AttackBuffer > 0.0f) && m_AttackCooldown <= 0.0f && m_DashTime <= 0.0f)
     {
+        m_AttackBuffer = 0.0f;
         m_State = STATE_ATTACK;
         m_StateTime = 0.0f;
         m_AttackCooldown = m_AttackRate / m_AttackSpeed;   // Quick Hands
-        Attack();
+        StartAttack();
     }
 
     // K or Shift: class skill
@@ -386,8 +447,7 @@ void Player::UpdateAttack()
 {
     const float dt = 1.0f / 60.0f;
 
-    UpdateGround();             // you can still walk while swinging
-    SetAnimation("Attack");
+    UpdateGround();             // you can still walk while swinging (the action plays the clip)
 
     m_StateTime += dt;
     if (m_StateTime >= m_AttackRate / m_AttackSpeed)
@@ -406,10 +466,14 @@ void Player::Draw()
     Renderer::GetDeviceContext()->VSSetShader(m_VertexShader, NULL, 0);
     Renderer::GetDeviceContext()->PSSetShader(m_PixelShader, NULL, 0);
 
+    // Smooth drawing between updates: move each clip on by the part of an update that has passed
     const float between = m_AnimAdvanced ? Manager::GetRenderAlpha() : 0.0f;
-    const float blend = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? 0.1f * between : 0.0f));
-    m_AnimationModel->Update(m_AnimationName.c_str(), (float)m_AnimationFrame + between,
-        m_NextAnimationName.c_str(), (float)m_NextAnimationFrame + between, blend);
+    const float step = between / 60.0f;
+    const float linear = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? m_BlendRate * between : 0.0f));
+    const float blend = linear * linear * (3.0f - 2.0f * linear);      // smoothstep: eases in and out
+    // AnimationModel counts time in 1/60 s frames
+    m_AnimationModel->Update(kPlayerClips[m_AnimClip].name, (m_AnimTime + step * m_AnimSpeed) * 60.0f,
+        kPlayerClips[m_NextClip].name, (m_NextAnimTime + step * m_NextAnimSpeed) * 60.0f, blend);
     GameObject::Draw();
 }
 
@@ -430,18 +494,134 @@ void Player::DrawShadow()
     m_AnimationModel->Draw();
 }
 
-void Player::SetAnimation(const char* AnimationName)
+void Player::SetAnimation(int clip, float speed, bool restart)
 {
-    if (m_NextAnimationName != AnimationName)
+    if (clip == m_NextClip && !restart)
     {
-        m_AnimationName = m_NextAnimationName;
-        m_AnimationFrame = m_NextAnimationFrame;
-
-        m_NextAnimationName = AnimationName;
-        m_NextAnimationFrame = 0;
-
-        m_Blend = 0.0f;
+        m_NextAnimSpeed = speed;
+        return;
     }
+    // The clip playing now fades out from where it is; the new one starts at its start time
+    m_AnimClip = m_NextClip;
+    m_AnimTime = m_NextAnimTime;
+    m_AnimSpeed = m_NextAnimSpeed;
+
+    const ClipFile& c = kPlayerClips[clip];
+    m_NextClip = clip;
+    m_NextAnimTime = c.loop ? 0.0f : c.start;
+    m_NextAnimSpeed = speed;
+    m_Blend = 0.0f;
+    m_BlendRate = (1.0f / 60.0f) / std::max(c.blendIn, 1.0f / 60.0f);
+}
+
+// Start a one-shot clip that lasts duration seconds. snappy (attacks, throws): the wind-up is
+// squeezed into kStartupMin..kStartupMax so the hit lands quickly, and the follow-through
+// fills the rest. Otherwise the clip just plays at one speed.
+void Player::PlayAction(Action action, int clip, float duration, bool snappy)
+{
+    if (m_HitPending)
+        OnActionHit();                  // a swing cut short still lands: never lose its damage
+
+    const ClipFile& c = kPlayerClips[clip];
+    duration = std::max(duration, 0.05f);
+    const float windUp = c.hit - c.start, followThrough = c.end - c.hit;
+    if (snappy)
+    {
+        const float startup = std::max(kStartupMin, std::min(kStartupMax, duration * kStartupShare));
+        m_ActionSpeed1 = std::max(1.0f, std::min(4.5f, windUp / startup));
+        const float recovery = std::max(0.05f, duration - windUp / m_ActionSpeed1);
+        m_ActionSpeed2 = std::max(0.6f, std::min(3.0f, followThrough / recovery));
+    }
+    else
+        m_ActionSpeed1 = m_ActionSpeed2 = std::max(0.25f, std::min(4.0f, (c.end - c.start) / duration));
+
+    m_Action = action;
+    m_ActionClip = clip;
+    m_HitPending = action == Action::Attack || action == Action::Mine || action == Action::Bolt;
+    SetAnimation(clip, m_ActionSpeed1, true);
+}
+
+// Each update, after the animation moved on: land the hit when the clip reaches it, switch to
+// the follow-through speed, and end the action at the clip's end.
+void Player::UpdateAction()
+{
+    if (m_Action == Action::None)
+        return;
+    if (m_ActionClip < 0 || m_NextClip != m_ActionClip)
+    {
+        // something else took over the animation: finish the action now
+        if (m_HitPending)
+            OnActionHit();
+        m_Action = Action::None;
+        m_ActionClip = -1;
+        return;
+    }
+    const ClipFile& c = kPlayerClips[m_ActionClip];
+    if (m_HitPending && m_NextAnimTime >= c.hit)
+        OnActionHit();
+    m_NextAnimSpeed = m_NextAnimTime < c.hit ? m_ActionSpeed1 : m_ActionSpeed2;
+    if (m_NextAnimTime >= c.end)
+    {
+        m_Action = Action::None;        // UpdateGround fades back to idle / run next update
+        m_ActionClip = -1;
+    }
+}
+
+// The button was pressed (or held) and the cooldown is over: aim now, then pick the swing.
+//   bolt weapons    the throw clip; the bolt leaves the hand at its release
+//   blocks only     the overhead mining swing (no monster within reach)
+//   otherwise       the next combo swing: Attack1 -> 2 -> 3, the third hitting harder
+void Player::StartAttack()
+{
+    const WeaponDef& w = GetWeaponDef();
+    const float duration = m_AttackRate / m_AttackSpeed;        // the swing fills the cooldown
+    m_ActionDamageScale = 1.0f;
+
+    if (w.bolt)
+    {
+        m_AttackAngle = AimAngle(7.0f);
+        PlayAction(Action::Bolt, ClipThrow, duration, true);
+        return;
+    }
+
+    m_AttackAngle = AimAngle(Reach() + 1.3f);   // also turns the model to face the swing
+
+    bool mining = false;
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    float targetAngle = m_AttackAngle;
+    if (!monsters || !monsters->FindTarget(m_Position.x, m_Position.z, Reach() + 0.3f, targetAngle))
+    {
+        TileMap* map = Manager::GetGameObj<TileMap>();
+        int hits[16];
+        mining = map && map->BlocksInArc(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), hits, 16) > 0;
+    }
+    if (mining)
+    {
+        m_Combo = 0;
+        PlayAction(Action::Mine, ClipMine, duration, true);
+        return;
+    }
+
+    if (m_ComboTimer <= 0.0f)
+        m_Combo = 0;                    // too long since the last swing: start over
+    const int clip = ClipAttack1 + m_Combo;
+    if (m_Combo == 2)
+        m_ActionDamageScale = kComboFinisherDamage;
+    m_Combo = (m_Combo + 1) % 3;
+    m_ComboTimer = duration + kComboWindow;
+    PlayAction(Action::Attack, clip, duration, true);
+}
+
+// The swing lands (or the bolt leaves the hand), plus a Twin Strike roll for a second hit 0.1 s later.
+void Player::OnActionHit()
+{
+    m_HitPending = false;
+    if (IsDead())
+        return;
+    DoAttack(m_AttackAngle, m_ActionDamageScale);
+    static std::mt19937 rng(std::random_device{}());
+    if (m_Twin > 0.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < m_Twin)
+        m_TwinTimer = 0.1f;
 }
 
 float Player::RollDamage(float base)
@@ -485,19 +665,10 @@ float Player::Arc() const
     return std::min(XM_PI * 1.4f, m_AttackArc * (1.0f + (m_Area - 1.0f) * 0.6f));
 }
 
-// One attack, plus a Twin Strike roll for a second one 0.1 s later.
-void Player::Attack()
-{
-    DoAttack();
-    static std::mt19937 rng(std::random_device{}());
-    if (m_Twin > 0.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < m_Twin)
-        m_TwinTimer = 0.1f;
-}
-
 // C5: bolt weapons fire a bolt (three with Split Bolt); melee weapons swing at monsters and
 // blocks in the arc (plus a slash wave with Sword Wave or the Crystal Blade, and the Thunder
 // Hammer's shockwave 1.1 tiles ahead).
-void Player::DoAttack()
+void Player::DoAttack(float angle, float damageScale)
 {
     const WeaponDef& w = GetWeaponDef();
     const uint32_t rgb = w.elem == Elem::None ? 0xb090ff : kElem[(int)w.elem].color;   // no element: violet
@@ -505,23 +676,22 @@ void Player::DoAttack()
 
     if (w.bolt)
     {
-        const float angle = AimAngle(7.0f);
         if (projectiles)
         {
             const int shots = m_SplitBolt ? 3 : 1;          // Split Bolt fans any bolt weapon into 3
             const float spread[3] = { 0.0f, -0.28f, 0.28f };
             for (int k = 0; k < shots; k++)
-                projectiles->FireBolt(m_Position.x, m_Position.z, angle + spread[k], RollDamage(AttackNow()),
+                projectiles->FireBolt(m_Position.x, m_Position.z, angle + spread[k], RollDamage(AttackNow() * damageScale),
                     GetMinePower(), w.boltSpeed, w.pierce, w.burst, rgb);
         }
         return;
     }
 
-    const float facing = AimAngle(Reach() + 1.3f);
+    const float facing = angle;         // aimed when the swing started (StartAttack)
 
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (monsters)
-        monsters->HitInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), RollDamage(AttackNow()));
+        monsters->HitInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), RollDamage(AttackNow() * damageScale));
 
     if ((m_SwordWave || w.wave) && projectiles)
         projectiles->FireWave(m_Position.x, m_Position.z, facing,
@@ -545,6 +715,8 @@ void Player::UseSkill()
 {
     if (IsDead())
         return;
+    if (m_HitPending)
+        OnActionHit();                      // a swing still winding up lands first, then the skill
 
     m_SkillTimer = GetSkillCooldown();      // Focus shortens it
 
@@ -844,6 +1016,8 @@ void Player::ThrowBombItem()
         return;
     m_Bag.Take(MatId::Bomb, 1);
     const float angle = AimAngle(5.0f);
+    if (!IsBusyAttacking())             // the throw clip, from just before its release
+        PlayAction(Action::Throw, ClipThrow, 0.45f, true);
     const float x = m_Position.x, z = m_Position.z;
     projectiles->ThrowBomb(x, z, x + cosf(angle) * kBombThrowRange, z + sinf(angle) * kBombThrowRange,
         kBombRadius * m_Blast, RollDamage(AttackNow() * kBombDamageScale), GetMinePower() * kBombMiningScale);
@@ -895,6 +1069,10 @@ bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source
     Camera* camera = Manager::GetGameObj<Camera>();
     if (camera)
         Juice::PlayerHurt(m_Position.x, m_Position.z, damage);   // red number, debris, shake
+
+    // Hurt reaction clip, unless a swing is playing: getting hit never cancels your attack
+    if (!IsBusyAttacking() && !IsDead())
+        PlayAction(Action::Hurt, ClipHurt, 0.55f, false);
 
     DebugUI::Log("The %s hits you for %d. (HP %d/%d)", Tr(source), damage, std::max(0, m_Hp), m_MaxHp);
     if (IsDead())
@@ -988,6 +1166,8 @@ void Player::DrinkPotion()
     m_Hp += heal;
     m_Bag.Take(MatId::Potion, 1);
     DebugUI::Log("You drink a potion. +%d HP (%d left)", heal, GetPotions());
+    if (!IsBusyAttacking())
+        PlayAction(Action::Drink, ClipDrink, 1.0f, false);
     Juice::Heal(m_Position.x, m_Position.z, heal);
 }
 

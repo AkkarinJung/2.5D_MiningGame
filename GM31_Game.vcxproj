@@ -32,6 +32,8 @@
     <ClCompile Include="Elements.cpp" />
     <ClCompile Include="Explosion.cpp" />
     <ClCompile Include="Fade.cpp" />
+    <ClCompile Include="Loading.cpp" />
+    <ClCompile Include="ModelCache.cpp" />
     <ClCompile Include="field.cpp" />
     <ClCompile Include="FrameRate.cpp" />
     <ClCompile Include="Game.cpp" />
@@ -58,6 +60,7 @@
     <ClCompile Include="Pickups.cpp" />
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="Polygon2D.cpp" />
+    <ClCompile Include="Spinner.cpp" />
     <ClCompile Include="Projectiles.cpp" />
     <ClCompile Include="Prompts.cpp" />
     <ClCompile Include="renderer.cpp" />
@@ -93,6 +96,8 @@
     <ClInclude Include="Elements.h" />
     <ClInclude Include="Explosion.h" />
     <ClInclude Include="Fade.h" />
+    <ClInclude Include="Loading.h" />
+    <ClInclude Include="ModelCache.h" />
     <ClInclude Include="field.h" />
     <ClInclude Include="FrameRate.h" />
     <ClInclude Include="Game.h" />
@@ -125,6 +130,7 @@
     <ClInclude Include="Pickups.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="Polygon2D.h" />
+    <ClInclude Include="Spinner.h" />
     <ClInclude Include="Projectiles.h" />
     <ClInclude Include="Prompts.h" />
     <ClInclude Include="renderer.h" />

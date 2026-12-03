@@ -11,6 +11,7 @@
 #include "Text.h"
 #include "Lighting.h"
 #include "ShadowMap.h"
+#include "ModelCache.h"
 
 #include "GameObject.h"
 
@@ -49,6 +50,7 @@ void Manager::Uninit()
 		}
 	}
 	m_GameObjects.clear();
+	ModelCache::Clear();        // preloaded scenes no model took
 
 	DebugUI::Uninit();
 	Audio::UninitMaster();

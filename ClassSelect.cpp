@@ -10,6 +10,7 @@
 #include "ClassData.h"
 #include "Game.h"
 #include "Fade.h"
+#include "Loading.h"
 #include "Text.h"
 #include "GameObject.h"
 #include "GameState.h"
@@ -35,7 +36,7 @@ void ClassSelect::Choose(int index)
         return;
     m_Chosen = true;
     SelectedClass() = (PlayerClass)index;
-    Manager::AddGameObj<Fade>()->Init(true, new Game());
+    Manager::AddGameObj<Fade>()->Init(true, new Loading(new Game(), Game::LoadAssets));
 }
 
 void ClassSelect::Update()

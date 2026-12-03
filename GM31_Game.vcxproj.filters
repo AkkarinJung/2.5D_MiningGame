@@ -132,6 +132,9 @@
     <ClCompile Include="Title.cpp">
       <Filter>Scenes</Filter>
     </ClCompile>
+    <ClCompile Include="Loading.cpp">
+      <Filter>Scenes</Filter>
+    </ClCompile>
     <ClCompile Include="audio.cpp">
       <Filter>System\Core</Filter>
     </ClCompile>
@@ -168,6 +171,9 @@
     <ClCompile Include="animationModel.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="ModelCache.cpp">
+      <Filter>System\Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="Camera.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
@@ -190,6 +196,9 @@
       <Filter>System\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Polygon2D.cpp">
+      <Filter>System\Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Spinner.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
     <ClCompile Include="renderer.cpp">
@@ -320,6 +329,9 @@
     <ClInclude Include="Title.h">
       <Filter>Scenes</Filter>
     </ClInclude>
+    <ClInclude Include="Loading.h">
+      <Filter>Scenes</Filter>
+    </ClInclude>
     <ClInclude Include="audio.h">
       <Filter>System\Core</Filter>
     </ClInclude>
@@ -371,6 +383,9 @@
     <ClInclude Include="animationModel.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="ModelCache.h">
+      <Filter>System\Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Camera.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
@@ -393,6 +408,9 @@
       <Filter>System\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Polygon2D.h">
+      <Filter>System\Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Spinner.h">
       <Filter>System\Rendering</Filter>
     </ClInclude>
     <ClInclude Include="renderer.h">

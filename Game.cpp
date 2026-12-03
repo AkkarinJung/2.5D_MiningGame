@@ -23,6 +23,11 @@
 #include "SaveData.h"
 #include "Lighting.h"
 
+void Game::LoadAssets()
+{
+    Player::LoadAssets();               // the FBX imports: the slowest part of starting a run
+}
+
 void Game::Init()
 {
     CurrentRun() = RunStats();          // fresh kill / craft counts for the new run

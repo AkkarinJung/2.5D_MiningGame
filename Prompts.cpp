@@ -11,6 +11,7 @@
 #include "TileMap.h"
 #include "Cards.h"
 #include "Fade.h"
+#include "Loading.h"
 #include "Game.h"
 #include "ClassSelect.h"
 #include "GameState.h"
@@ -167,7 +168,7 @@ void Prompts::RestartRun(bool sameClass)
     m_State = State::None;
     m_Leaving = true;
     if (sameClass)
-        Manager::AddGameObj<Fade>()->Init(true, new Game());         // SelectedClass() is unchanged
+        Manager::AddGameObj<Fade>()->Init(true, new Loading(new Game(), Game::LoadAssets));   // SelectedClass() is unchanged
     else
         Manager::AddGameObj<Fade>()->Init(true, new ClassSelect());
 }

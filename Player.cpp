@@ -32,7 +32,29 @@
 #include "Elements.h"
 #include "MouseAim.h"
 
+#include "ModelCache.h"
 #include <random>
+
+// The player's model and clips. Init loads them; LoadAssets imports the same files ahead of
+// time on the loading screen's thread, so Init only has to take them (ModelCache).
+namespace
+{
+    const char* const kPlayerModel = "asset\\model\\Miner\\Neutral_Idle.fbx";
+    struct ClipFile { const char* file; const char* name; };
+    const ClipFile kPlayerClips[] =
+    {
+        { "asset\\model\\Miner\\Neutral_Idle.fbx",          "Idle" },
+        { "asset\\model\\Miner\\Standing_Walk_Forward.fbx", "Run" },
+        { "asset\\model\\Miner\\Neutral_Idle.fbx",          "Attack" },
+    };
+}
+
+void Player::LoadAssets()
+{
+    ModelCache::Preload(kPlayerModel, ModelCache::kModelFlags);
+    for (const ClipFile& clip : kPlayerClips)
+        ModelCache::Preload(clip.file, ModelCache::kAnimationFlags);
+}
 
 void Player::Init()
 {
@@ -70,12 +92,11 @@ void Player::Init()
     //ModelRenderer* m_ModelRenderer = AddGameComponent<ModelRenderer>(this);
     //m_ModelRenderer->Load("asset\\model\\player.obj");
     m_AnimationModel = AddGameComponent<AnimationModel>(this);
-    m_AnimationModel->Load("asset\\model\\Miner\\Neutral_Idle.fbx");
+    m_AnimationModel->Load(kPlayerModel);
     m_AnimationModel->SetTargetHeight(1.00f);   // player height in world units, any model
 
-    m_AnimationModel->LoadAnimation("asset\\model\\Miner\\Neutral_Idle.fbx", "Idle");
-    m_AnimationModel->LoadAnimation("asset\\model\\Miner\\Standing_Walk_Forward.fbx", "Run");
-    m_AnimationModel->LoadAnimation("asset\\model\\Miner\\Neutral_Idle.fbx", "Attack");
+    for (const ClipFile& clip : kPlayerClips)
+        m_AnimationModel->LoadAnimation(clip.file, clip.name);
 
     m_AnimationName = "Idle";
     m_NextAnimationName = "Idle";

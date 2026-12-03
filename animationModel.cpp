@@ -1,6 +1,7 @@
 ﻿	#include "main.h"
 	#include "renderer.h"
 	#include "animationModel.h"
+	#include "ModelCache.h"
 	#include <algorithm>
 	#include <cfloat>
 	#include <cmath>
@@ -134,7 +135,10 @@
 	{
 		const std::string modelPath(FileName);
 
-		m_AiScene = aiImportFile(FileName, aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded);
+		// Already imported on the loading screen (ModelCache)? Then take that copy; else import now.
+		m_AiScene = ModelCache::Take(FileName, ModelCache::kModelFlags);
+		if (!m_AiScene)
+			m_AiScene = aiImportFile(FileName, ModelCache::kModelFlags);
 		assert(m_AiScene);
 
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
@@ -286,7 +290,10 @@
 	void AnimationModel::LoadAnimation(const char* FileName, const char* Name)
 	{
 
-		m_Animation[Name] = aiImportFile(FileName, aiProcess_ConvertToLeftHanded);
+		const aiScene* scene = ModelCache::Take(FileName, ModelCache::kAnimationFlags);   // preloaded?
+		if (!scene)
+			scene = aiImportFile(FileName, ModelCache::kAnimationFlags);
+		m_Animation[Name] = scene;
 		assert(m_Animation[Name]);
 
 	}

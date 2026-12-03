@@ -332,3 +332,5 @@ Reset settings	設定をリセット
 Quit game	ゲームを終了
 Yes, quit	終了する
 Cancel	キャンセル
+# --- loading screen
+Loading	ロード中

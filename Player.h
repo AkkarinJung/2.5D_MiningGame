@@ -136,6 +136,9 @@ private:
 
 
 public:
+    // Import the model and clips ahead of time (loading screen thread; no Direct3D, see ModelCache)
+    static void LoadAssets();
+
     void Init() override;
     void Uninit() override;
     void Update() override;

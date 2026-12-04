@@ -265,11 +265,9 @@ void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool Fli
 			}
 			while( c != '\n' && c!= '\r' );
 
-			//ŽlŠp‚ÍŽOŠp‚É•ªŠ„
-			if( in == 4 )
-				in = 6;
-
-			indexNum += in;
+			// Any polygon becomes a fan of in - 2 triangles (Blender exports can have 5+ sides)
+			if( in >= 3 )
+				indexNum += ( in - 2 ) * 3;
 		}
 	}
 
@@ -384,6 +382,7 @@ void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool Fli
 		{
 			//–Ê
 			in = 0;
+			const unsigned int first = vc;	// this polygon's first vertex
 
 			do
 			{
@@ -402,8 +401,6 @@ void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool Fli
 
 				ModelObj->VertexArray[vc].Diffuse = XMFLOAT4( 1.0f, 1.0f, 1.0f, 1.0f );
 
-				ModelObj->IndexArray[ic] = vc;
-				ic++;
 				vc++;
 
 				in++;
@@ -411,13 +408,12 @@ void ModelRenderer::LoadObj( const char *FileName, MODEL_OBJ *ModelObj, bool Fli
 			}
 			while( c != '\n' && c != '\r' );
 
-			//ŽlŠp‚ÍŽOŠp‚É•ªŠ„
-			if( in == 4 )
+			// Fan triangulation: (0,1,2), (0,2,3), (0,3,4)... Quads come out as before.
+			for( unsigned int k = 1; k + 1 < in; k++ )
 			{
-				ModelObj->IndexArray[ic] = vc - 4;
-				ic++;
-				ModelObj->IndexArray[ic] = vc - 2;
-				ic++;
+				ModelObj->IndexArray[ic++] = first;
+				ModelObj->IndexArray[ic++] = first + k;
+				ModelObj->IndexArray[ic++] = first + k + 1;
 			}
 		}
 	}

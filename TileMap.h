@@ -113,6 +113,9 @@ public:
 
     // Move on the floor plane one axis at a time so bodies slide along walls.
     void MoveAndSlide(Vector3& pos, Vector3& vel, float dt, float half) const;
+    // Throws: walk from (ax, az) toward (bx, bz) in small steps and pull (bx, bz) back to the last
+    // open spot before the first wall or block, so nothing lands behind a wall.
+    void StopAtWall(float ax, float az, float& bx, float& bz) const;
 
     // Tiles hit by a melee swing: rays fanned across the arc, each stopping at the
     // first wall or block. Writes up to maxOut tile indices (z * W + x), returns the count.

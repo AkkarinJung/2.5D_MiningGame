@@ -150,9 +150,11 @@ main.cpp WinMain loop
 | `DoAttack(angle, scale)` | Melee: `Monsters::HitInArc` + `TileMap::BlocksInArc`; bolt weapons: `Projectiles::FireBolt`. | The weapon table decides melee or bolt, so one function serves all 15 weapons. |
 | `RollDamage`, `AttackNow`, `GetAttack`, `GetCrit` | Base + weapon attack, crit roll (double damage). | |
 | `AimAngle` / `AimAt` | Mouse aim point, else the nearest visible monster in reach, else facing. | Keyboard players keep auto-aim; mouse players aim exactly. |
+| `AimPoint`, `ThrowTarget` | Targeted throws (bombs, Dynamite, Meteor, Toxic Cloud): the cursor point clamped to the reach, or with the keyboard a set distance toward the auto-aim target. `ThrowTarget` then pulls the point back with `TileMap::StopAtWall`. | One place decides where every thrown thing lands, so the preview circle and the real throw always agree. The wall check stops bombs from hopping over thin walls (the arc only checked where the bomb was each frame). |
+| `UpdateThrowAim`, `DrawAimPreview` | Hold E (or the Miner's skill key) to aim, release to throw; while held, `MouseAim::DrawThrowPreview` shows the reach and the landing area. A menu or death cancels the throw. | The preview is drawn before the pause check, so it stays up during hit-stop; a tap made during hit-stop and already released throws at once, so no press is lost. |
 | `Reach`, `Arc` | Weapon reach and arc after cards. | |
 | `UseSkill` | The class skill (Shadow Dash, Frost Nova, Dynamite, Whirlwind...). | One switch on the class. |
-| `StartDash`, `Blink` | One dash routine for all dash skills; blink stops at the last free spot before a wall. | Dashes move in 4 substeps per update so fast dashes cannot skip through monsters or walls. |
+| `StartDash`, `Blink`, `BlinkTarget` | One dash routine for all dash skills; blink stops at the last free spot before a wall. `BlinkTarget` only works out that spot (used by the Blink preview). | Dashes move in 4 substeps per update so fast dashes cannot skip through monsters or walls. |
 | `MineTile`, `GetMinePower` | Mining through `TileMap::MineBlock`; pickaxe tier gate; drops ore as pickups. | |
 | `QueueVein`, `UpdateVein` | Earth weapons: ore of the same tier next to a broken block breaks a moment later. | A queue with timers gives the chain its ripple; it is dropped on a new floor (seed check). |
 | `TakeDamage` | Armor, i-frames, god mode, hurt flash, Juice hurt feedback, death. | Returns whether it hurt so callers (Thorns) know. |
@@ -179,6 +181,7 @@ main.cpp WinMain loop
 | `GenerateTown`, `BuildTreeMesh`, `DrawTown` | Floor 0: grass, hedges, trees, the gate. | Textures and trees are made in code (no art files yet). |
 | `Get`, `Set`, `Blocks`, `IsStairs`, `GetOreGrade` | Tile queries. Outside the map counts as Wall. | Treating outside as wall removes every bounds check from callers. |
 | `MoveAndSlide`, `BoxHits` | Moves on X, then on Z, each blocked by solid tiles. | Moving one axis at a time makes bodies slide along walls instead of sticking. |
+| `StopAtWall(ax, az, bx, bz)` | Walks from a to b in 0.1-tile steps and moves b back to the last spot that is not a wall or block. | Used for throw targets: a point test is enough for a bomb (Blink uses the player's box instead). |
 | `BlocksInArc` | Rays fanned across a swing; each stops at the first wall or block. | A swing mines only what it can actually reach, never through a wall. |
 | `MineBlock` | One mining hit; returns a `MineResult` (hit, locked, broken, grade). | Returning a struct lets the caller pick feedback (chips, "Need a pick", break). |
 | `AddTorch`, `TorchCount` | Placed torches. | |
@@ -221,7 +224,7 @@ main.cpp WinMain loop
 | Inventory | `Clear`, `SlotCount`, `SetSlotCount`, `GetSlot`, `UsedSlots`, `Count`, `Room`, `Add`, `Take`, `CanPay`, `Pay`, `RoomAfterPay`, `RemoveSlot` | The bag as a fixed array (no heap). `RoomAfterPay` works on a copy so the craft menu can check "will the result fit after paying?" without changing the bag. |
 | Crafting | `Init`, `Update`, `GetSettings`; private `DrawMenu`, `Row`, `WeaponRows`, `CanAfford`, `Pay`, `Crafted` | The craft menu (C). `Row` draws one recipe and returns true when pressed, so every recipe is one `if (Row(...))`. |
 | Cards | `QueueKillLevelUp`, `Grant`, `Owned`, `TotalOwned`, `IsPicking`, `OddsFor`; private `DealHand`, `Choose` | Level-ups queue picks; the pick screen deals 3 cards with rarity odds from the monster's tier, shifted by level and Prospector. |
-| WeaponSkills | `Init`, `Update`, `GetTimer`, `GetCooldown`, `ResetCooldown`, `GetSettings`; private `Use`, `UpdateEvents`, `DrawButton` | The weapon's Z skill. One shared cooldown across weapons (no free cast by swapping). Delayed parts of a skill wait in an event queue. |
+| WeaponSkills | `Init`, `Update`, `GetTimer`, `GetCooldown`, `ResetCooldown`, `GetSettings`; private `Use`, `UpdateEvents`, `DrawButton`, `DrawAimPreview` | The weapon's Z skill. One shared cooldown across weapons (no free cast by swapping). Delayed parts of a skill wait in an event queue. Meteor, Toxic Cloud and Blink are targeted (table `Targeted`: reach, keyboard distance, radius): hold Z / middle click to see where they land, release to cast. The on-screen button casts at once with auto-aim, because the cursor is on the button, not the floor. |
 | Elements | `Multiplier`, `Color`, `AddLightning`, `GetSettings`; private `DrawLines`, `DrawMarkers` | Weakness multipliers, chain-lightning lines and weakness markers, drawn with ImGui's background draw list (no shaders needed). |
 
 ## Effects
@@ -273,7 +276,7 @@ The textured looks. Full design notes are in player-character-and-combat.md, "VF
 | ShadowMap | `Init`, `Uninit`, `BeginPass`, `MoonShadowsActive`, `LampShadowsActive`, `BeginLampFace`, `IsLampPass`, `EndPass`, `GetSettings`, `GetSRV` | Moon / sun: one 2048 map with 3x3 PCF; its box follows the player, snapped to whole texels so shadows do not shimmer. Lamp: a cube map (6 faces at 90°) for shadows in every direction. Passes are skipped when they would not show. |
 | PostFX | `Init`, `Uninit`, `CreateTargets`, `ReleaseTargets`, `Active`, `FxaaReady`, `SceneTarget`, `Apply`, `Pulse`, `GetSettings` | The world draws into a 16-bit float texture so the lamp, ore and sparks can be brighter than white; `Apply` adds bloom (dual Kawase: a wide glow for few samples), tone maps, grades, vignettes, then FXAA. If a shader is missing it draws straight to the back buffer. |
 | Camera | `Init`, `Update`, `Draw`, `AddShake`, `Kick`, `GetViewMatrix`, `GetProjectionMatrix`, `DistanceScale`, `GetFoward`, `GetRight` | Follows the player at a fixed angle; trauma shake (noise on three axes plus roll) and a spring kick. |
-| MouseAim | `Update`, `Active`, `GetPoint`, `DrawMarker`, `GetSettings` | Projects the cursor onto the floor plane (y = 0). Falls back to keyboard auto-aim after a few idle seconds, so both play styles work without a setting. |
+| MouseAim | `Update`, `Active`, `GetPoint`, `DrawMarker`, `DrawFloorCircle`, `DrawThrowPreview`, `GetSettings` | Projects the cursor onto the floor plane (y = 0). Falls back to keyboard auto-aim after a few idle seconds, so both play styles work without a setting. `DrawFloorCircle` projects a ring of floor points to the screen and draws it on ImGui's background list (no 3D mesh needed); `DrawThrowPreview` uses it for the faint reach ring, a dotted line and the pulsing landing disc. Settings `holdToAim` and `showRange` (F1 > Mouse; hold-to-aim also in Options and settings.json). |
 
 ### Shaders (shader\)
 

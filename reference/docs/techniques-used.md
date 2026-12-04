@@ -192,6 +192,8 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Immediate-mode GUI (Dear ImGui) for HUD, menus, prompts, F1 panel | Hud, Crafting, Cards, Prompts, DebugUI |
 | World-to-screen projection (clip space to viewport) for labels and markers | Hud, Juice, Elements, MouseAim |
 | Screen-space overlay rendering (polylines, quads, rings) | Elements, MouseAim |
+| Ground-targeted ability preview (reach ring + area-of-effect indicator, hold-to-aim / release-to-cast) | MouseAim::DrawThrowPreview, Player::UpdateThrowAim, WeaponSkills |
+| Line-of-fire clamp: ray-march a throw to the last free spot before a wall | TileMap::StopAtWall |
 | Cooldown indicator (linear fill button) | WeaponSkills::DrawButton |
 | Hit-stop / hit-pause (frame freeze on impact) | Juice, GameState.h |
 | Trauma-based camera shake (smooth noise, roll, decay per second) and a spring camera kick | Camera, Juice |

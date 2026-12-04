@@ -881,6 +881,10 @@ void DebugUI::EndFrame()
                 ImGui::Checkbox("Mouse aim", &ms.enabled);
                 ImGui::SliderFloat("Back to auto-aim after", &ms.idleSeconds, 0.5f, 10.0f, "%.1f s idle");
                 ImGui::Checkbox("Show aim ring", &ms.showMarker);
+                ImGui::Checkbox("Hold to aim throws", &ms.holdToAim);
+                ImGui::SetItemTooltip("Bombs (E), Dynamite, Meteor, Toxic Cloud, Blink: hold the key, release to throw.\nOff: thrown the moment you press.");
+                ImGui::Checkbox("Show throw range", &ms.showRange);
+                ImGui::SetItemTooltip("While aiming: a ring of how far you can throw, and the landing area at the cursor.");
                 float ax = 0.0f, az = 0.0f;
                 const bool hit = MouseAim::GetPoint(ax, az);
                 ImGui::Text("Cursor %d, %d   floor %s %.1f, %.1f   %s", Input::GetMouseX(), Input::GetMouseY(),

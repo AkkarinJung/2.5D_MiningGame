@@ -323,6 +323,8 @@ Screen shake	画面の揺れ
 Damage numbers	ダメージ表示
 Weakness markers	弱点マーカー
 Mouse aim	マウス照準
+Hold to aim throws	長押しで投てき照準
+Hold E, the Miner skill or Z to aim a throw, release to throw	E・マイナーのスキル・Z を長押しで狙い、離して投げる
 Controls	操作方法
 Q potion   C craft   E bomb   F torch   R restart   Esc options	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定
 Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定   F1 デバッグ

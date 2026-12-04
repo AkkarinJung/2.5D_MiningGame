@@ -151,11 +151,11 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | W A S D | Move (the player faces the move direction) |
 | Mouse | Aim: attacks, skills, bombs and dashes go toward the cursor on the floor (gold ring); the player turns to the cursor while an attack plays. After 3 s without mouse use, aiming falls back to auto-aim at the nearest monster |
 | J / Space / left click (hold) | Attack and mine |
-| K / Shift / right click | Class skill |
-| Z / middle click | Weapon skill (or click the skill button at the bottom) |
+| K / Shift / right click | Class skill. The Miner's Dynamite is aimed: hold to see the reach ring and the landing area at the cursor, release to throw |
+| Z / middle click | Weapon skill (or click the skill button at the bottom, which uses auto-aim). Meteor, Toxic Cloud and Blink are aimed the same way: hold, then release |
 | Q | Drink a potion |
 | C | Craft menu (pauses; C or Esc closes) |
-| E | Throw a bomb from the bag |
+| E | Throw a bomb from the bag: hold to aim (up to 4.5 tiles, never over a wall), release to throw |
 | F | Place a torch from the bag |
 | R | Open the restart prompt |
 | 1-4 | Pick a class or card; 1 / 2 at the stairs prompt |
@@ -181,7 +181,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Shadows:** lamp shadows first; moon / sun in a sub-section
 - **Save:** status, open save folder, reset records
 - **Screen:** window mode, resolution (saved)
-- **Mouse:** mouse aim on / off, idle time before auto-aim, aim ring
+- **Mouse:** mouse aim on / off, idle time before auto-aim, aim ring, hold to aim throws (off: thrown on the press), show throw range circles
 - **Frame rate:** FPS limit, VSync (saved), measured FPS
 - **Render:** language button, clear colour
 - **Log:** recent game events

@@ -19,6 +19,7 @@
 #include "Elements.h"
 #include "WeaponSkills.h"
 #include "OptionsMenu.h"
+#include "MouseAim.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -33,6 +34,22 @@ namespace
     {
         return e == Elem::None ? none : kElem[(int)e].color;
     }
+
+    // Skills cast at a spot on the floor: the farthest the cursor can put it (reach), how far
+    // keyboard auto-aim puts it, and the size of the area (for the preview)
+    struct TargetDef { float reach, autoDistance, radius; };
+    bool Targeted(WeaponId id, TargetDef& t)
+    {
+        switch (id)
+        {
+        case WeaponId::FireStaff:    t = { 6.0f, 4.0f, 2.0f }; return true;    // Meteor
+        case WeaponId::VenomBlowgun: t = { 5.0f, 3.0f, 1.7f }; return true;    // Toxic Cloud
+        case WeaponId::MageStaff:    t = { 3.2f, 3.2f, 0.3f }; return true;    // Blink (radius: the player's size)
+        default: return false;
+        }
+    }
+
+    bool SkillKeyHeld() { return Input::GetKeyPress('Z') || Input::GetKeyPress(VK_MBUTTON); }
 }
 
 WeaponSkills::Settings& WeaponSkills::GetSettings() { return g_Settings; }
@@ -78,10 +95,47 @@ void WeaponSkills::Update()
     // Read the press before the pause check: during a hit-stop freeze (every hit, kill and
     // hurt) this update stops early, and a Z press made then used to be lost. It is kept for a
     // moment and used as soon as the freeze ends (or the cooldown runs out).
+    // Targeted skills with hold-to-aim: the press starts aiming and the release casts.
+    // The button casts at once with auto-aim (the cursor is on the button, not the floor).
+    TargetDef target;
+    const bool aimable = MouseAim::GetSettings().holdToAim && Targeted(player->GetWeapon(), target);
     if (MenuOpen())
+    {
         m_Buffer = 0.0f;
-    else if (Input::GetKeyTrigger('Z') || Input::GetKeyTrigger(VK_MBUTTON) || clicked)
-        m_Buffer = 0.2f;
+        m_Aiming = false;
+    }
+    else
+    {
+        if (Input::GetKeyTrigger('Z') || Input::GetKeyTrigger(VK_MBUTTON))
+        {
+            if (aimable)
+                m_Aiming = true;
+            else
+            {
+                m_Buffer = 0.2f;
+                m_AutoAim = false;
+            }
+        }
+        if (clicked)
+        {
+            m_Buffer = 0.2f;
+            m_AutoAim = true;
+            m_Aiming = false;
+        }
+        if (m_Aiming)
+        {
+            if (!aimable || player->IsDead())
+                m_Aiming = false;       // weapon swapped, option turned off, or dead: no cast
+            else if (!SkillKeyHeld())
+            {
+                m_Aiming = false;       // released: cast at the spot
+                m_Buffer = 0.2f;
+                m_AutoAim = false;
+            }
+            else
+                DrawAimPreview(*player);
+        }
+    }
 
     if (GamePaused())
         return;
@@ -93,8 +147,29 @@ void WeaponSkills::Update()
     {
         m_Buffer = 0.0f;
         Use(*player);
+        m_AutoAim = false;
     }
     m_Buffer -= dt;
+}
+
+void WeaponSkills::DrawAimPreview(Player& player)
+{
+    TargetDef t;
+    if (!Targeted(player.GetWeapon(), t))
+        return;
+    const WeaponDef& w = kWeapon[(int)player.GetWeapon()];
+    const uint32_t rgb = ElemColor(w.elem, 0xb090ff);
+    const Vector3 p = player.GetPosition();
+    float tx, tz;
+    if (player.GetWeapon() == WeaponId::MageStaff)
+    {
+        float d;
+        const float a = player.AimPoint(t.reach, t.autoDistance, d);
+        player.BlinkTarget(a, d, tx, tz);       // where the box test stops you
+    }
+    else
+        player.ThrowTarget(t.reach, t.autoDistance, tx, tz);
+    MouseAim::DrawThrowPreview(p.x, p.z, t.reach, tx, tz, t.radius, rgb);
 }
 
 // ---------------------------------------------------------------- the skills
@@ -112,6 +187,9 @@ void WeaponSkills::Use(Player& player)
     const Vector3 p = player.GetPosition();
     const float x = p.x, z = p.z;
     const uint32_t rgb = ElemColor(w.elem, 0xb090ff);
+    const bool useMouse = !m_AutoAim;   // the button casts with auto-aim
+    TargetDef target{};
+    Targeted(id, target);
     DebugUI::Log("%s!", Tr(skill.name));
 
     switch (id)
@@ -125,9 +203,13 @@ void WeaponSkills::Use(Player& player)
             projectiles->QueueExplosion(x, z, 0.01f, 1.7f, player.RollSkillDamage(1.2f), player.GetMinePower() * 3.0f);
         break;
 
-    case WeaponId::MageStaff:           // Blink: up to 3.2 tiles toward the aim, 0.3 s invincible
-        player.Blink(player.AimAt(6.0f), 3.2f, 0.3f);
+    case WeaponId::MageStaff:           // Blink: to the aim, up to 3.2 tiles, 0.3 s invincible
+    {
+        float d;
+        const float a = player.AimPoint(target.reach, target.autoDistance, d, useMouse);
+        player.Blink(a, d, 0.3f);
         break;
+    }
 
     case WeaponId::RogueDaggers:        // Fan of Knives: 10 bolts in a circle, speed 12, life 0.35 s, 80%
         if (projectiles)
@@ -234,10 +316,10 @@ void WeaponSkills::Use(Player& player)
         break;
     }
 
-    case WeaponId::FireStaff:           // Meteor: warning ring 4 tiles ahead, 0.45 s later r 2, 250%, mining x2
+    case WeaponId::FireStaff:           // Meteor: warning ring at the aim (up to 6 tiles; 4 auto), 0.45 s later r 2, 250%, mining x2
     {
-        const float a = player.AimAt(6.0f);
-        const float mx = x + cosf(a) * 4.0f, mz = z + sinf(a) * 4.0f;
+        float mx, mz;
+        player.ThrowTarget(target.reach, target.autoDistance, mx, mz, useMouse);
         if (projectiles)
         {
             projectiles->AddRing(mx, mz, 2.0f, rgb, 0.45f);
@@ -268,14 +350,12 @@ void WeaponSkills::Use(Player& player)
         }
         break;
 
-    case WeaponId::VenomBlowgun:        // Toxic Cloud: r 1.7, 3 tiles ahead, 6 ticks every 0.5 s, 35% + poison
+    case WeaponId::VenomBlowgun:        // Toxic Cloud: r 1.7 at the aim (up to 5 tiles; 3 auto), 6 ticks every 0.5 s, 35% + poison
     {
-        const float a = player.AimAt(5.0f);
         Event e{};
         e.kind = EventKind::CloudTick;
         e.timer = 0.0f;                 // first tick right away
-        e.x = x + cosf(a) * 3.0f;
-        e.z = z + sinf(a) * 3.0f;
+        player.ThrowTarget(target.reach, target.autoDistance, e.x, e.z, useMouse);
         e.radius = 1.7f;
         e.damage = player.RollSkillDamage(0.35f);
         e.ticksLeft = 5;

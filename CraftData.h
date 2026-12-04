@@ -85,7 +85,8 @@ static const UpgradeDef kUpgrade[kUpgradeCount] =
 };
 
 // Item numbers used in C3
-static const float kBombThrowRange = 3.4f;      // tiles toward the aim
+static const float kBombThrowRange = 4.5f;      // farthest a bomb (or Dynamite) can be aimed with the mouse
+static const float kBombAutoDistance = 3.4f;    // keyboard auto-aim: thrown this far toward the target
 static const float kBombRadius = 1.5f;          // x the Big Bomb blast multiplier
 static const float kBombDamageScale = 2.0f;     // x attack
 static const float kBombMiningScale = 2.0f;

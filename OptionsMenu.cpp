@@ -303,7 +303,8 @@ void OptionsMenu::DrawMenu()
     const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
     const bool markers = ImGui::Checkbox(Tr("Weakness markers"), &o.weaknessMarkers);
     const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
-    if (numbers || markers || mouse)
+    const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
+    if (numbers || markers || mouse || holdAim)
     {
         ApplyOptions();
         SaveData::SaveSettings();
@@ -316,6 +317,7 @@ void OptionsMenu::DrawMenu()
     ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
     ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
     ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options"));
+    ImGui::TextColored(kDim, "%s", Tr("Hold E, the Miner skill or Z to aim a throw, release to throw"));
     ImGui::PopFont();
 
     // ---- Buttons
@@ -341,6 +343,7 @@ void OptionsMenu::DrawMenu()
         Screen::RequestApply();
         FrameRate::GetSettings() = FrameRate::Settings();
         MouseAim::GetSettings().enabled = true;
+        MouseAim::GetSettings().holdToAim = true;
         ApplyOptions();
         SaveData::SaveSettings();                   // language stays as it is
     }

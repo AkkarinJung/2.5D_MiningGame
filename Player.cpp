@@ -324,6 +324,9 @@ void Player::Update()
             m_SkillBuffer = kBufferTime;
     }
 
+    // A throw being aimed: its circles show during hit-stop too (a menu cancels it)
+    DrawAimPreview();
+
     if (GamePaused())
         return;     // card pick open: freeze in place
 
@@ -489,8 +492,7 @@ void Player::UpdateGround()
 
     if (Input::GetKeyTrigger('Q'))
         DrinkPotion();
-    if (Input::GetKeyTrigger('E'))
-        ThrowBombItem();                // C3: crafted bombs
+    UpdateThrowAim();                   // C3 bombs (E) and Dynamite: hold to aim, release to throw
     if (Input::GetKeyTrigger('F'))
         PlaceTorch();                   // C3: crafted torches
 
@@ -509,8 +511,9 @@ void Player::UpdateGround()
         StartAttack();
     }
 
-    // K or Shift: class skill
-    if ((Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON) ||
+    // K or Shift: class skill (the Miner's Dynamite is aimed in UpdateThrowAim)
+    const bool aimsSkill = m_Class == PlayerClass::Miner && MouseAim::GetSettings().holdToAim;
+    if (!aimsSkill && (Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON) ||
          m_SkillBuffer > 0.0f) && m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
     {
         m_SkillBuffer = 0.0f;
@@ -963,6 +966,108 @@ float Player::AimAngle(float reach)
     return angle;
 }
 
+namespace
+{
+    const float kDynamiteRadius = 1.9f;         // x the Big Bomb blast multiplier
+    const uint32_t kBombAimColor = 0xffb050;
+    const uint32_t kDynamiteAimColor = 0xff6040;
+
+    bool SkillKeyHeld() { return Input::GetKeyPress('K') || Input::GetKeyPress(VK_SHIFT) || Input::GetKeyPress(VK_RBUTTON); }
+    bool SkillKeyTrigger() { return Input::GetKeyTrigger('K') || Input::GetKeyTrigger(VK_SHIFT) || Input::GetKeyTrigger(VK_RBUTTON); }
+}
+
+float Player::AimPoint(float reach, float autoDistance, float& distance, bool useMouse)
+{
+    const float px = m_Position.x, pz = m_Position.z;
+    float mx, mz;
+    if (useMouse && MouseAim::Active() && MouseAim::GetPoint(mx, mz))
+    {
+        const float dx = mx - px, dz = mz - pz;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (d > 0.05f)
+        {
+            const float a = atan2f(dz, dx);
+            m_Facing = Vector3(cosf(a), 0.0f, sinf(a));
+            distance = std::min(d, reach);
+            return a;
+        }
+        distance = 0.0f;                // the cursor is on the player: at your feet
+        return atan2f(m_Facing.z, m_Facing.x);
+    }
+    // Keyboard: toward the nearest visible monster (else facing), a set distance
+    float angle = atan2f(m_Facing.z, m_Facing.x);
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    if (monsters && monsters->FindTarget(px, pz, reach + 0.5f, angle))
+        m_Facing = Vector3(cosf(angle), 0.0f, sinf(angle));
+    distance = std::min(reach, autoDistance);
+    return angle;
+}
+
+void Player::ThrowTarget(float reach, float autoDistance, float& tx, float& tz, bool useMouse)
+{
+    float d;
+    const float a = AimPoint(reach, autoDistance, d, useMouse);
+    tx = m_Position.x + cosf(a) * d;
+    tz = m_Position.z + sinf(a) * d;
+    if (const TileMap* map = Manager::GetGameObj<TileMap>())
+        map->StopAtWall(m_Position.x, m_Position.z, tx, tz);
+}
+
+// Hold E (or the Miner's skill key) to aim, release to throw. With holdToAim off, a press
+// throws at once (still at the cursor while the mouse is in use).
+void Player::UpdateThrowAim()
+{
+    const bool hold = MouseAim::GetSettings().holdToAim;
+
+    // Bombs
+    if (Input::GetKeyTrigger('E'))
+    {
+        if (!hold)
+            ThrowBombItem();
+        else if (m_Aiming == Aim::None && m_Bag.Count(MatId::Bomb) > 0)
+            m_Aiming = Aim::Bomb;
+    }
+    if (m_Aiming == Aim::Bomb && !Input::GetKeyPress('E'))
+    {
+        m_Aiming = Aim::None;
+        ThrowBombItem();
+    }
+
+    // Dynamite (of the class skills only the Miner's is a throw)
+    if (m_Class != PlayerClass::Miner || !hold)
+        return;
+    if ((SkillKeyTrigger() || m_SkillBuffer > 0.0f) && m_Aiming == Aim::None && m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
+    {
+        m_SkillBuffer = 0.0f;
+        if (SkillKeyHeld())
+            m_Aiming = Aim::Dynamite;
+        else
+            UseSkill();                 // tapped during hit-stop and already let go: throw now
+    }
+    if (m_Aiming == Aim::Dynamite && !SkillKeyHeld())
+    {
+        m_Aiming = Aim::None;
+        if (m_SkillTimer <= 0.0f && m_DashTime <= 0.0f)
+            UseSkill();
+    }
+}
+
+void Player::DrawAimPreview()
+{
+    if (m_Aiming == Aim::None)
+        return;
+    if (MenuOpen() || IsDead() || !MouseAim::GetSettings().holdToAim)
+    {
+        m_Aiming = Aim::None;           // a menu, death or the option turned off: no throw
+        return;
+    }
+    const bool bomb = m_Aiming == Aim::Bomb;
+    float tx, tz;
+    ThrowTarget(kBombThrowRange, kBombAutoDistance, tx, tz);
+    MouseAim::DrawThrowPreview(m_Position.x, m_Position.z, kBombThrowRange, tx, tz,
+        (bomb ? kBombRadius : kDynamiteRadius) * m_Blast, bomb ? kBombAimColor : kDynamiteAimColor);
+}
+
 float Player::Arc() const
 {
     // Broad Blade widens the swing a little too, up to 1.4 pi
@@ -1052,12 +1157,13 @@ void Player::UseSkill()
         DebugUI::Log("Whirlwind!");
         break;
     }
-    case PlayerClass::Miner:        // Dynamite: thrown 3.4 tiles, radius 1.9, 3x attack and mining
+    case PlayerClass::Miner:        // Dynamite: thrown at the aim (up to 4.5 tiles), radius 1.9, 3x attack and mining
     {
-        const float angle = AimAngle(5.0f);
+        float tx, tz;
+        ThrowTarget(kBombThrowRange, kBombAutoDistance, tx, tz);
         if (projectiles)
-            projectiles->ThrowBomb(x, z, x + cosf(angle) * 3.4f, z + sinf(angle) * 3.4f,
-                1.9f * m_Blast, RollDamage(AttackNow() * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
+            projectiles->ThrowBomb(x, z, tx, tz,
+                kDynamiteRadius * m_Blast, RollDamage(AttackNow() * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
         DebugUI::Log("Dynamite!");
         break;
     }
@@ -1167,14 +1273,15 @@ void Player::StartDash(float angle, float time, float speed, float damage, float
     m_Invincible = std::max(m_Invincible, invincible);
 }
 
-void Player::Blink(float angle, float distance, float invincible)
+void Player::BlinkTarget(float angle, float distance, float& x, float& z) const
 {
+    x = m_Position.x;
+    z = m_Position.z;
     const TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)
         return;
     // Walk forward in small steps; stop at the first step that would touch a wall or block
     const float dx = cosf(angle), dz = sinf(angle);
-    float x = m_Position.x, z = m_Position.z;
     for (float d = 0.1f; d <= distance + 0.001f; d += 0.1f)
     {
         const float nx = m_Position.x + dx * d, nz = m_Position.z + dz * d;
@@ -1189,6 +1296,14 @@ void Player::Blink(float angle, float distance, float invincible)
         x = nx;
         z = nz;
     }
+}
+
+void Player::Blink(float angle, float distance, float invincible)
+{
+    if (!Manager::GetGameObj<TileMap>())
+        return;
+    float x, z;
+    BlinkTarget(angle, distance, x, z);
     Juice::Debris(m_Position.x, 0.5f, m_Position.z, 0xb090ff, 10, 0.8f);
     m_Position.x = x;
     m_Position.z = z;
@@ -1311,7 +1426,7 @@ void Player::ApplyUpgrade(UpgradeId id)
     }
 }
 
-// E: a crafted bomb, thrown 3.4 tiles toward the aim. Shares Dynamite's projectile:
+// E: a crafted bomb, thrown at the aim (up to 4.5 tiles; 3.4 with keyboard auto-aim). Shares Dynamite's projectile:
 // radius 1.5 x Big Bomb, damage 2x attack, mining 2x.
 void Player::ThrowBombItem()
 {
@@ -1321,11 +1436,12 @@ void Player::ThrowBombItem()
     if (!projectiles)
         return;
     m_Bag.Take(MatId::Bomb, 1);
-    const float angle = AimAngle(5.0f);
+    float tx, tz;
+    ThrowTarget(kBombThrowRange, kBombAutoDistance, tx, tz);
     if (!IsBusyAttacking())             // the throw clip, from just before its release
         PlayAction(Action::Throw, ClipThrow, 0.45f, true);
     const float x = m_Position.x, z = m_Position.z;
-    projectiles->ThrowBomb(x, z, x + cosf(angle) * kBombThrowRange, z + sinf(angle) * kBombThrowRange,
+    projectiles->ThrowBomb(x, z, tx, tz,
         kBombRadius * m_Blast, RollDamage(AttackNow() * kBombDamageScale), GetMinePower() * kBombMiningScale);
     DebugUI::Log("You throw a bomb. (%d left)", m_Bag.Count(MatId::Bomb));
 }

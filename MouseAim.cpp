@@ -10,6 +10,7 @@
 #include "GameState.h"
 #include "MouseAim.h"
 #include <cmath>
+#include <algorithm>
 
 #include "imgui/imgui.h"
 
@@ -65,28 +66,81 @@ bool MouseAim::GetPoint(float& x, float& z)
     return g_HasPoint;
 }
 
-// A flat ring (radius 0.28) on the floor at the aim point, drawn as a projected polygon
+namespace
+{
+    // A point on the floor -> screen pixels; false if it is behind the camera
+    bool ToScreen(const XMMATRIX& viewProj, float x, float z, ImVec2& out)
+    {
+        const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(x, 0.02f, z, 1.0f), viewProj);
+        const float cz = XMVectorGetZ(clip);
+        if (cz < 0.0f || cz > 1.0f)
+            return false;
+        out.x = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
+        out.y = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
+        return true;
+    }
+
+    ImU32 Col(uint32_t rgb, float alpha)
+    {
+        const int a = (int)(std::max(0.0f, std::min(1.0f, alpha)) * 255.0f);
+        return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, a);
+    }
+}
+
+// A flat ring on the floor: the circle projected point by point (it shows as an ellipse,
+// tilted like the floor), more points for bigger circles
+bool MouseAim::DrawFloorCircle(float x, float z, float radius, uint32_t rgb, float alpha, float thickness, float fill)
+{
+    Camera* camera = Manager::GetGameObj<Camera>();
+    if (!camera || radius <= 0.0f)
+        return false;
+    const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
+    const int n = std::max(20, std::min(64, (int)(radius * 16.0f)));
+    ImVec2 pts[64];
+    for (int k = 0; k < n; k++)
+    {
+        const float a = k * XM_2PI / n;
+        if (!ToScreen(viewProj, x + cosf(a) * radius, z + sinf(a) * radius, pts[k]))
+            return false;
+    }
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    if (fill > 0.0f)
+        draw->AddConvexPolyFilled(pts, n, Col(rgb, fill));
+    draw->AddPolyline(pts, n, IM_COL32(0, 0, 0, (int)(120 * alpha)), ImDrawFlags_Closed, thickness + 2.0f);
+    draw->AddPolyline(pts, n, Col(rgb, alpha), ImDrawFlags_Closed, thickness);
+    return true;
+}
+
+// A small ring (radius 0.28) at the aim point
 void MouseAim::DrawMarker()
 {
     if (!g_Settings.showMarker || !Active() || GamePaused())
         return;
+    DrawFloorCircle(g_X, g_Z, 0.28f, 0xffdc96, 0.86f, 2.0f);
+}
+
+void MouseAim::DrawThrowPreview(float px, float pz, float reach, float tx, float tz, float radius, uint32_t rgb)
+{
+    if (!g_Settings.showRange)
+        return;
     Camera* camera = Manager::GetGameObj<Camera>();
     if (!camera)
         return;
+    DrawFloorCircle(px, pz, reach, 0xffffff, 0.35f, 1.5f);             // how far it can go
+    // dotted line from the player to the landing spot
     const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
-    ImVec2 pts[20];
-    for (int k = 0; k < 20; k++)
-    {
-        const float a = k * XM_2PI / 20.0f;
-        const XMVECTOR clip = XMVector3TransformCoord(
-            XMVectorSet(g_X + cosf(a) * 0.28f, 0.02f, g_Z + sinf(a) * 0.28f, 1.0f), viewProj);
-        const float cz = XMVectorGetZ(clip);
-        if (cz < 0.0f || cz > 1.0f)
-            return;
-        pts[k].x = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
-        pts[k].y = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
-    }
+    const float dx = tx - px, dz = tz - pz;
+    const float len = sqrtf(dx * dx + dz * dz);
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
-    draw->AddPolyline(pts, 20, IM_COL32(0, 0, 0, 120), ImDrawFlags_Closed, 4.0f);
-    draw->AddPolyline(pts, 20, IM_COL32(255, 220, 150, 220), ImDrawFlags_Closed, 2.0f);
+    for (float d = 0.35f; d + 0.15f < len - radius * 0.3f; d += 0.35f)
+    {
+        ImVec2 a, b;
+        if (ToScreen(viewProj, px + dx / len * d, pz + dz / len * d, a) &&
+            ToScreen(viewProj, px + dx / len * (d + 0.15f), pz + dz / len * (d + 0.15f), b))
+            draw->AddLine(a, b, Col(rgb, 0.7f), 2.0f);
+    }
+    // where it lands and what it covers: a pulsing see-through disc, a solid edge, a centre dot
+    const float pulse = 0.5f + 0.5f * sinf((float)ImGui::GetTime() * 6.0f);
+    DrawFloorCircle(tx, tz, radius, rgb, 0.9f, 2.5f, 0.12f + 0.08f * pulse);
+    DrawFloorCircle(tx, tz, 0.08f, rgb, 1.0f, 2.0f, 0.9f);
 }

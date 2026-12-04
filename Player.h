@@ -51,6 +51,10 @@ private:
     float m_SkillBuffer = 0.0f;     // > 0: a class skill press made during hit-stop, used right after
     float m_SlashDir = 1.0f;        // P2: which way the slash arc sweeps (alternates with the combo)
     bool  m_SwingCrit = false;      // P2: the last melee swing's main hit was a crit
+    // Hold-to-aim throws (MouseAim::Settings::holdToAim): while the key is held the landing
+    // area is shown; releasing it throws there
+    enum class Aim { None, Bomb, Dynamite };
+    Aim   m_Aiming = Aim::None;
 
     // P4 character template (CharacterData.h)
     class ModelRenderer* m_WeaponModel[5] = {};     // one per WeaponMesh (None has none)
@@ -173,6 +177,8 @@ private:
     bool IsBusyAttacking() const { return m_Action == Action::Attack || m_Action == Action::Mine || m_Action == Action::Bolt; }
     void UseSkill();
     float AimAngle(float reach);    // nearest visible monster in reach, else facing
+    void  UpdateThrowAim();         // E and the Miner's skill key: start aiming, throw on release
+    void  DrawAimPreview();         // the reach and landing circles while a throw is aimed
     float Reach() const { return m_AttackRange * m_Area; }
     float Arc() const;
     float RollDamage(float base);   // crit: double damage
@@ -269,6 +275,13 @@ public:
     // C7: helpers for weapon skills (WeaponSkills.cpp)
     float RollSkillDamage(float scale) { return RollDamage(AttackNow() * scale); }    // one crit roll
     float AimAt(float reach) { return AimAngle(reach); }        // nearest visible monster, else facing
+    // Targeted throws: the mouse point clamped to reach (turns the player to it), or with the
+    // keyboard (or useMouse false) autoDistance toward the auto-aim target. Returns the angle;
+    // distance is how far from the player.
+    float AimPoint(float reach, float autoDistance, float& distance, bool useMouse = true);
+    // The same point as a spot on the floor, pulled back to the last free spot before a wall,
+    // so throws never hop over walls.
+    void  ThrowTarget(float reach, float autoDistance, float& tx, float& tz, bool useMouse = true);
     float GetArea() const { return m_Area; }                    // Broad Blade
     float GetBlastScale() const { return m_Blast; }             // Big Bomb
     float GetCooldownScale() const { return m_CooldownScale; }  // Focus
@@ -278,6 +291,7 @@ public:
     void StartDash(float angle, float time, float speed, float damage, float freezeSeconds, float invincible);
     // Blink: jump up to distance tiles along angle, to the last free spot before a wall or block.
     void Blink(float angle, float distance, float invincible);
+    void BlinkTarget(float angle, float distance, float& x, float& z) const;   // where Blink would land
 
     // Cards
     void ApplyCard(CardId id);

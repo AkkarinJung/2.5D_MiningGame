@@ -753,6 +753,27 @@ bool TileMap::BoxHits(float x, float z, float half) const
     return false;
 }
 
+void TileMap::StopAtWall(float ax, float az, float& bx, float& bz) const
+{
+    const float dx = bx - ax, dz = bz - az;
+    const float len = sqrtf(dx * dx + dz * dz);
+    if (len < 1e-4f)
+        return;
+    float lastX = ax, lastZ = az;
+    const int steps = (int)ceilf(len / 0.1f);
+    for (int s = 1; s <= steps; s++)
+    {
+        const float t = (float)s / steps;
+        const float x = ax + dx * t, z = az + dz * t;
+        if (Blocks((int)floorf(x), (int)floorf(z)))
+            break;
+        lastX = x;
+        lastZ = z;
+    }
+    bx = lastX;
+    bz = lastZ;
+}
+
 void TileMap::MoveAndSlide(Vector3& pos, Vector3& vel, float dt, float half) const
 {
     const float dx = vel.x * dt;

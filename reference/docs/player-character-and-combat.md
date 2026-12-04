@@ -245,6 +245,24 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 | VFXInternal.h | Shared by the VFX .cpp files only |
 | shader\\vfxRibbonPS | Ribbon shader: steel, fire, frost, shock, venom and earth looks |
 
+## Aimed throws
+
+Bombs (E), the Miner's Dynamite, and the Meteor, Toxic Cloud and Blink weapon skills land at a spot you choose:
+
+- **Hold** the key (E, K / Shift / right click, or Z / middle click). A faint white ring around the player shows how far you can throw. A pulsing disc in the skill's colour sits at the cursor at the size of the blast (Blink: the player's size, where you would land), joined to you by a dotted line.
+- **Release** to throw there. The spot is clamped to the reach and pulled back before the first wall, so the circle always shows the real landing spot.
+- With the keyboard (no mouse use for 3 s) the circle sits on the auto-aim spot instead.
+- The on-screen skill button casts straight away with auto-aim. Opening a menu or dying cancels the throw.
+- F1 > Mouse: "Hold to aim throws" (off: thrown the moment you press) and "Show throw range" (the circles). Hold to aim is also in Options and saved.
+
+| Throw | Reach (mouse) | Keyboard distance | Radius |
+| --- | --- | --- | --- |
+| Bomb | 4.5 | 3.4 | 1.5 x Big Bomb |
+| Dynamite | 4.5 | 3.4 | 1.9 x Big Bomb |
+| Meteor | 6 | 4 | 2 |
+| Toxic Cloud | 5 | 3 | 1.7 |
+| Blink | 3.2 | 3.2 | - |
+
 ## Fixes along the way
 
 | Fix | Cause | Where |
@@ -257,6 +275,7 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
 | Memory leak on every scene change | `GameObject` had no virtual destructor, so derived members were never destroyed | GameObject.h |
 | Dropped items flew straight back into the bag | They were released at 1.1 tiles, inside the 1.7-tile magnet | Pickups (`dropAwayMargin`: walk out past the magnet first) |
 | Purple slime splatted green (red bat splatted purple) | Hard-coded splat colours | Monsters (`GooColor` reads the sprite's body colour) |
+| Bombs and Dynamite could land on the far side of a thin wall | The arc only checked the tile under the bomb each frame, so it could hop a one-tile wall | TileMap::StopAtWall, used by Player::ThrowTarget |
 
 ## Frame order now
 

@@ -186,6 +186,7 @@ namespace SaveData
                     if (ReadInt(text, "weaknessMarkers", v, opt)) o.weaknessMarkers = v != 0;
                     if (ReadInt(text, "uiScale", v, opt))        o.uiScale = v;
                     if (ReadInt(text, "mouseAim", v, opt))       MouseAim::GetSettings().enabled = v != 0;
+                    if (ReadInt(text, "holdToAim", v, opt))      MouseAim::GetSettings().holdToAim = v != 0;
                 }
                 ApplyOptions();                 // clamps bad values and pushes them into the systems
             }
@@ -255,7 +256,8 @@ namespace SaveData
             ", \"damageNumbers\": " + std::string(o.damageNumbers ? "1" : "0") +
             ", \"weaknessMarkers\": " + std::string(o.weaknessMarkers ? "1" : "0") +
             ", \"uiScale\": " + std::to_string(o.uiScale) +
-            ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") + " }";
+            ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") +
+            ", \"holdToAim\": " + std::string(MouseAim::GetSettings().holdToAim ? "1" : "0") + " }";
         text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");

@@ -58,6 +58,7 @@ namespace
     {
         float x, z, angle, reach, arc, dir, t, life;
         bool big;
+        bool thrust;                    // an arrow-like streak shooting forward instead of an arc
         int look;
     };
     const int kMaxCrescents = 8;
@@ -254,7 +255,7 @@ namespace
         }
     }
 
-    void AddCrescent(float x, float z, float angle, float reach, float arc, float dir, bool big, int look, float delay)
+    Crescent& AddCrescent(float x, float z, float angle, float reach, float arc, float dir, bool big, int look, float delay)
     {
         const int slot = g_CrescentCount < kMaxCrescents ? g_CrescentCount++ : 0;
         Crescent& c = g_Crescents[slot];
@@ -262,7 +263,86 @@ namespace
         c.t = -delay;
         c.life = big ? 0.2f : 0.16f;
         c.big = big;
+        c.thrust = false;
         c.look = look;
+        return c;
+    }
+
+    // Thrust: a spear of light that shoots out along the stab (a glowing shaft with an arrowhead,
+    // two speed lines beside it), plus a flash and a few sparks flying on from the tip
+    void AddThrust(float x, float z, float angle, float reach, bool big, int look)
+    {
+        Crescent& c = AddCrescent(x, z, angle, reach, 0.0f, 1.0f, big, look, 0.0f);
+        c.thrust = true;
+        c.life = big ? 0.24f : 0.2f;
+
+        const float dx = cosf(angle), dz = sinf(angle);
+        const float size = S().crescentSize * (big ? 1.15f : 1.0f);
+        const XMFLOAT3 tip(x + dx * reach * size, 0.55f, z + dz * reach * size);
+        const XMFLOAT3 sc = SparkColor(look);
+        Part& flash = NewPart(KFlash, VFX::TexLight, tip, 0.14f, 0.15f * size, 0.6f * size);
+        flash.r = sc.x; flash.g = sc.y; flash.b = sc.z;
+        for (int i = 0; i < (big ? 7 : 5); i++)
+        {
+            Part& q = NewPart(KSpark, VFX::TexStreak, tip, Rand(0.12f, 0.22f), Rand(0.02f, 0.03f), 0.0f);
+            const float spd = Rand(3.5f, 6.0f), side = Rand(-0.35f, 0.35f);
+            q.v = XMFLOAT3((dx - dz * side) * spd, Rand(0.0f, 0.6f), (dz + dx * side) * spd);
+            q.len = Rand(0.12f, 0.22f);
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+    }
+
+    void BuildThrust(const Crescent& c)
+    {
+        const float f = c.t / c.life;                       // 0 .. 1 over its life
+        const float ease = 1.0f - (1.0f - f) * (1.0f - f) * (1.0f - f);
+        const float size = S().crescentSize * (c.big ? 1.15f : 1.0f);
+        const float reach = c.reach * size;
+        const float dx = cosf(c.angle), dz = sinf(c.angle);
+        const XMFLOAT3 side(-dz, 0.0f, dx);
+        const float y = 0.55f;
+        const XMFLOAT4 white(1, 1, 1, 1);
+        // the head flies out past the reach; the tail follows, so the shaft stretches then thins
+        const float head = reach * (0.35f + 0.75f * ease);
+        const float tail = std::max(0.15f, head - reach * (0.45f + 0.4f * f));
+        const float shaftW = reach * 0.07f * (c.big ? 1.3f : 1.0f);
+
+        auto at = [&](float d, float w) { return XMFLOAT3(c.x + dx * d + side.x * w, y, c.z + dz * d + side.z * w); };
+        // one streak from d0 to d1: centre line bright (v 1), edges dark (v 0); width(k) per point
+        auto streak = [&](float off, float d0, float d1, float uAdd, auto width)
+        {
+            const int kSegs = 18;
+            XMFLOAT3 pl{}, pc{}, pr{};
+            float uPrev = 0.0f;
+            for (int s = 0; s <= kSegs; s++)
+            {
+                const float k = (float)s / kSegs;           // 0 tail .. 1 head
+                const float d = d0 + (d1 - d0) * k;
+                const float w = width(k);
+                const XMFLOAT3 l = at(d, off + w), m = at(d, off), r = at(d, off - w);
+                const float u = std::min(1.0f, f * 0.8f + (1.0f - k) * 0.55f + uAdd);   // the head burns longest
+                if (s > 0)
+                {
+                    Quad(m, pc, l, pl, XMFLOAT2(u, 1.0f), XMFLOAT2(uPrev, 1.0f), XMFLOAT2(u, 0.0f), XMFLOAT2(uPrev, 0.0f),
+                         white, white, white, white);
+                    Quad(m, pc, r, pr, XMFLOAT2(u, 1.0f), XMFLOAT2(uPrev, 1.0f), XMFLOAT2(u, 0.0f), XMFLOAT2(uPrev, 0.0f),
+                         white, white, white, white);
+                }
+                pl = l; pc = m; pr = r; uPrev = u;
+            }
+        };
+        // the shaft, widening toward the arrowhead (barbs at 78%, point at the head)
+        streak(0.0f, tail, head, 0.0f, [&](float k)
+            {
+                if (k < 0.78f)
+                    return shaftW * (0.25f + 0.75f * k / 0.78f);
+                return shaftW * 2.4f * (1.0f - k) / 0.22f + 0.002f;
+            });
+        // two thin speed lines either side, shorter and a little behind
+        const float len = head - tail;
+        for (int sgn = -1; sgn <= 1; sgn += 2)
+            streak(sgn * shaftW * 2.6f, tail + len * 0.1f, head - len * 0.3f, 0.2f,
+                   [&](float k) { return shaftW * 0.3f * sinf(3.14159f * k) + 0.002f; });
     }
 
     void BuildCrescent(const Crescent& c)
@@ -401,7 +481,10 @@ namespace vfx
             if (c.t < 0.0f)
                 continue;
             RibbonMaterial(base, c.look, c.big ? 1.3f : 1.0f);
-            BuildCrescent(c);
+            if (c.thrust)
+                BuildThrust(c);
+            else
+                BuildCrescent(c);
             Flush();
         }
     }
@@ -483,6 +566,13 @@ void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddCrescent(x, z, angle, reach, arc, dir, finisher, LookOf(elem), 0.0f);
+}
+
+void VFX::Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem)
+{
+    if (!SwordOn() || !S().crescent || !RibbonShaderReady())
+        return;
+    AddThrust(x, z, angle, reach, finisher, LookOf(elem));
 }
 
 void VFX::TestSwing(int look)

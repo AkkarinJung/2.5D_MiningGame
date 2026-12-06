@@ -4,8 +4,9 @@
 // its own model) means editing this file, not Player.cpp.
 //
 // Every class shares the same Mixamo skeleton (mixamorig:Hips, mixamorig:RightHand...), so
-// any clip plays on any class. Right now only the Miner is rigged; the other classes use the
-// Miner's model and clips until theirs are rigged. Then point their row at the new files.
+// any clip plays on any class. The Miner and the Warrior have their own models; the Mage and
+// Rogue use the Miner's model and clips until theirs are rigged. Then point their row at the
+// new files.
 //
 // Held weapons are the OBJ meshes in asset\model\<Class>\<Weapon>. Each is drawn on the hand
 // bone (AnimationModel::GetBoneMatrix) with the grip below. The numbers were measured from the
@@ -29,6 +30,7 @@ struct ClipFile
     bool  loop;
     float start, hit, end;      // one-shot clips only
     float blendIn;              // seconds to fade into this clip
+    bool  thrust = false;       // attack clips: a stab (narrow, longer hit area) instead of a slash
 };
 
 static const ClipFile kMinerClips[ClipCount] =
@@ -43,6 +45,25 @@ static const ClipFile kMinerClips[ClipCount] =
     { "asset\\model\\Miner\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Miner\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+};
+
+// The Warrior (chibi knight, Great Sword set). Great_Sword_Idle.fbx carries the skinned model and
+// its 50 embedded textures as well as the idle. There is no Warrior mining or throw clip yet, so
+// those two borrow the Miner's (same skeleton). Hit times measured like the Miner's (fastest hand
+// frame: 1.00, 0.50 s; the second attack is a thrust: wind-up back to 0.27 s, the lunge's hands
+// meet low in front at 0.50 s). Start and end bracket the swing; fine-tune in F1 > Character.
+static const ClipFile kWarriorClips[ClipCount] =
+{
+    //  file                                                                   name       loop   start  hit    end    blend
+    { "asset\\model\\Warrior\\Great_Sword_Idle.fbx",                          "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
+    { "asset\\model\\Warrior\\Great_Sword_Walk_Idle.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
+    { "asset\\model\\Warrior\\Great_Sword_Slash_Attack1.fbx",                 "Attack1", false, 0.55f, 1.00f, 1.35f, 0.05f },
+    { "asset\\model\\Warrior\\Great_Sword_Attack_Attack2.fbx",                "Attack2", false, 0.15f, 0.50f, 0.85f, 0.05f, true },  // thrust
+    { "asset\\model\\Warrior\\Great Sword Slash_Attack3.fbx",                 "Attack3", false, 0.12f, 0.50f, 0.88f, 0.05f },
+    { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                   "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
+    { "asset\\model\\Miner\\Throw.fbx",                                       "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
+    { "asset\\model\\Warrior\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
+    { "asset\\model\\Warrior\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
 };
 
 // ---- Held weapon meshes ----
@@ -117,8 +138,8 @@ inline CharacterDef* CharacterTable()
 {
     static CharacterDef table[(int)PlayerClass::Count] =
     {
-        // Warrior (the Miner's rig until its own model is rigged in Mixamo)
-        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
+        // Warrior (its own chibi knight model; grip starts from the Miner's, tune in F1 > Character)
+        { "asset\\model\\Warrior\\Great_Sword_Idle.fbx", 1.0f, kWarriorClips, 0.95f, "mixamorig:RightHand", "mixamorig:LeftHand",
           { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xff7a52 },
         // Miner
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",

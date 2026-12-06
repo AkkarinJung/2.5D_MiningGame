@@ -60,6 +60,8 @@ namespace
     const float kComboWindow = 0.6f;        // seconds after a swing ends in which the next continues the combo
     const float kBufferTime = 0.15f;        // a press this early is kept until the cooldown ends
     const float kComboFinisherDamage = 1.2f;    // third combo swing
+    const float kThrustArc = 0.55f;             // a stab's hit area: about 30 degrees wide...
+    const float kThrustReach = 1.3f;            // ...and 30% longer than the slash
     const float kAttackMoveScale = 0.55f;   // walk speed during the wind-up (the swing plants the feet)
     // Run clip playback follows the player's speed (CharacterDef::runClipSpeed), clamped, so
     // the feet slide less. The walk clip used now is slow (about 0.85 tiles/s at 1x); an
@@ -846,6 +848,11 @@ void Player::UpdateAction()
 //   otherwise       the next combo swing: Attack1 -> 2 -> 3, the third hitting harder
 void Player::StartAttack()
 {
+    // A swing cut short by this one (spamming) lands now, with its own shape, direction and damage,
+    // before any of them are changed for the new swing below. (PlayAction would land it too, but
+    // only after m_Thrust, m_SlashDir and m_ActionDamageScale already belong to the next swing.)
+    if (m_HitPending)
+        OnActionHit();
     const WeaponDef& w = GetWeaponDef();
     const float duration = m_AttackRate / m_AttackSpeed;        // the swing fills the cooldown
     m_ActionDamageScale = 1.0f;
@@ -872,6 +879,7 @@ void Player::StartAttack()
     if (mining)
     {
         m_Combo = 0;
+        m_Thrust = false;
         PlayAction(Action::Mine, ClipMine, duration, true);
         Sfx::Play(SfxId::SwingHeavy, 0.6f);
         return;
@@ -883,6 +891,7 @@ void Player::StartAttack()
     if (m_Combo == 2)
         m_ActionDamageScale = kComboFinisherDamage;
     m_SlashDir = (clip == ClipAttack2) ? -1.0f : 1.0f;     // the middle swing goes the other way
+    m_Thrust = g_Clips[clip].thrust;                        // the Warrior's second attack is a stab
     m_Combo = (m_Combo + 1) % 3;
     m_ComboTimer = duration + kComboWindow;
     PlayAction(Action::Attack, clip, duration, true);
@@ -909,9 +918,12 @@ void Player::OnActionHit()
         // The slash arc shows exactly where the swing reached (whiffs get it too)
         const uint32_t rgb = w.elem == Elem::None ? 0xfff3d6 : kElem[(int)w.elem].color;
         // VFX (sword): the crescent flash on the swing plane; it can replace the old slash band
-        VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), m_SlashDir, finisher, w.elem);
-        if (!VFX::ReplacesSlash())
-            Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, Reach(), Arc(), rgb, m_SlashDir, finisher);
+        if (m_Thrust)                   // a stab: an arrow-like streak forward, no sweeping band
+            VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem);
+        else
+            VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem);
+        if (!m_Thrust && !VFX::ReplacesSlash())
+            Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }
     // Weight only when something was hit: a whiff gets the whoosh and the arc, nothing else.
     // That contrast is what makes hits feel heavy.
@@ -1074,6 +1086,16 @@ float Player::Arc() const
     return std::min(XM_PI * 1.4f, m_AttackArc * (1.0f + (m_Area - 1.0f) * 0.6f));
 }
 
+float Player::HitReach() const
+{
+    return m_Thrust && m_Action == Action::Attack ? Reach() * kThrustReach : Reach();
+}
+
+float Player::HitArc() const
+{
+    return m_Thrust && m_Action == Action::Attack ? kThrustArc : Arc();
+}
+
 // C5: bolt weapons fire a bolt (three with Split Bolt); melee weapons swing at monsters and
 // blocks in the arc (plus a slash wave with Sword Wave or the Crystal Blade, and the Thunder
 // Hammer's shockwave 1.1 tiles ahead).
@@ -1101,7 +1123,7 @@ int Player::DoAttack(float angle, float damageScale)
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     const float damage = RollDamage(AttackNow() * damageScale);
     m_SwingCrit = m_LastCrit;           // the rolls below (wave, shockwave) must not change it
-    const int hits = monsters ? monsters->HitInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), damage) : 0;
+    const int hits = monsters ? monsters->HitInArc(m_Position.x, m_Position.z, facing, HitReach(), HitArc(), damage) : 0;
 
     if ((m_SwordWave || w.wave) && projectiles)
         projectiles->FireWave(m_Position.x, m_Position.z, facing,
@@ -1115,7 +1137,7 @@ int Player::DoAttack(float angle, float damageScale)
     if (!map)
         return hits;
     int blocks[16];
-    const int count = map->BlocksInArc(m_Position.x, m_Position.z, facing, Reach(), Arc(), blocks, 16);
+    const int count = map->BlocksInArc(m_Position.x, m_Position.z, facing, HitReach(), HitArc(), blocks, 16);
     for (int k = 0; k < count; k++)
         MineTile(blocks[k] % TileMap::W, blocks[k] / TileMap::W, GetMinePower());
     return hits;

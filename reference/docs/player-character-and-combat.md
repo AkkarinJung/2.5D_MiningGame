@@ -91,7 +91,7 @@ These were the problems found in the old code. Each phase fixes some of them.
 | Change | What it does | Where | F1 |
 | --- | --- | --- | --- |
 | CharacterData table | One row per class: model, height, clip list, run speed, hand bones, grip points, class colour | CharacterData.h `CharacterTable()` | — |
-| Shared skeleton | Every class uses the Mixamo bone names, so any clip plays on any class. All four classes use the Miner model until their own are rigged | CharacterData.h | — |
+| Shared skeleton | Every class uses the Mixamo bone names, so any clip plays on any class. The Miner and the Warrior (chibi knight, Great Sword clips; mining and throw borrowed from the Miner) have their own models; the Mage and Rogue use the Miner model until theirs are rigged. A clip can be marked `thrust` (the Warrior's second attack): its hit area is a narrow line (0.55 rad) 30% longer than the slash, and the crescent and hit tests use that shape (`Player::HitReach`, `HitArc`) | CharacterData.h | — |
 | Bone sockets | The game can ask where a bone is after animation (used for the hands) | AnimationModel::GetBoneMatrix | — |
 | Held weapons | Each weapon family shows a mesh in the right hand: pickaxe, sword, dagger or staff. Knives and the Rogue's daggers are held in both hands | CharacterData.h `WeaponMeshTable()`, Player::DrawWeapons | Character > weapon grip and rotation tuning |
 | Texture fix | Weapon OBJs load without the horizontal texture flip the old models needed | ModelRenderer::Load (`FlipU`) | — |
@@ -196,6 +196,7 @@ Crits tint toward the crit colour, get bigger, and add a ring. Juice's star spar
   - Steel: a tip twinkle.
   - Every element except steel also gets a glow along the blade and a point light in its colour.
 - **Crescent:** a flash on the swing plane when a swing lands. It replaces the old flat slash band.
+- **Thrust:** for a stab (`ClipFile::thrust`) the crescent is replaced by `VFX::Thrust`: a spear of light that shoots forward past the reach (a glowing shaft widening into an arrowhead, two thin speed lines beside it, drawn with the ribbon shader in the element's look), plus a flash and sparks flying on from the tip.
 
 **Clock:** ribbons, particles and the sword run on a VFX clock. It holds still in menus, and in hit-stop unless F1 says otherwise. World sprites keep playing through hit-stop, as before.
 

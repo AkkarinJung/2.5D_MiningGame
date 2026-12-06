@@ -8,7 +8,7 @@
 //   VFXParticles.cpp  the particle pool and the element hit sparks (each element its own burst,
 //                     colours set in F1)
 //   VFXSword.cpp      the sword: a trail that follows the real blade, an element aura on the
-//                     blade, a crescent flash when a swing lands
+//                     blade, a crescent flash when a swing lands (an arrow streak for a thrust)
 // Textures come from asset\VFX\particle_pack (white on transparency, tinted per use). A missing
 // file only turns that one effect off (Juice falls back to its built-in look where it has one).
 // Everything is drawn as quads from one dynamic vertex buffer, one draw call per texture and
@@ -164,6 +164,8 @@ public:
     // ---- sword (VFXSword.cpp)
     // A melee swing landed: centred on (x, z), facing angle, out to reach, arc radians wide
     static void Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem);
+    // A stab landed: an arrow-like streak of light shoots forward along angle, out past reach
+    static void Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem);
     static bool ReplacesSlash();        // Player: skip Juice::Slash
     static void TestSwing(int look);    // F1
 

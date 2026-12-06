@@ -50,6 +50,7 @@ private:
     float m_AttackBuffer = 0.0f;    // > 0: an attack press is waiting for the cooldown to end
     float m_SkillBuffer = 0.0f;     // > 0: a class skill press made during hit-stop, used right after
     float m_SlashDir = 1.0f;        // P2: which way the slash arc sweeps (alternates with the combo)
+    bool  m_Thrust = false;         // the current attack is a stab (ClipFile::thrust): narrow and longer
     bool  m_SwingCrit = false;      // P2: the last melee swing's main hit was a crit
     // Hold-to-aim throws (MouseAim::Settings::holdToAim): while the key is held the landing
     // area is shown; releasing it throws there
@@ -181,6 +182,9 @@ private:
     void  DrawAimPreview();         // the reach and landing circles while a throw is aimed
     float Reach() const { return m_AttackRange * m_Area; }
     float Arc() const;
+    // The current attack's hit area: a slash uses Reach / Arc, a thrust a narrow, longer line
+    float HitReach() const;
+    float HitArc() const;
     float RollDamage(float base);   // crit: double damage
     float AttackNow() const { return m_Attack + kWeapon[(int)m_Weapon].atk; }   // C5: base + weapon
 

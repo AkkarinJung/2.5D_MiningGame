@@ -59,77 +59,119 @@
 			ctx->VSSetConstantBuffers(8, 1, &m_BoneBuffer);
 		}
 
-		// マテリアル設定
-		MATERIAL material{};     // zeroed: the lit shader reads Emission (M7);
-		ZeroMemory(&material, sizeof(material));
+		ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+		if (m_MeshDraw.size() != m_AiScene->mNumMeshes)
+			BuildDrawCache();
+
+		// The whole model in one buffer (GPU path, full detail)?
+		const bool merged = gpu && m_MergedVB && m_MergedIB && m_DetailLevel >= 0.999f;
+		if (merged)
+		{
+			UINT stride = sizeof(VERTEX_SKIN), offset = 0;
+			ctx->IASetVertexBuffers(0, 1, &m_MergedVB, &stride, &offset);
+			ctx->IASetIndexBuffer(m_MergedIB, DXGI_FORMAT_R32_UINT, 0);
+			if (m_Untextured)
+			{
+				ctx->DrawIndexed(m_MergedIndexCount, 0, 0);     // every part in one call
+				return;
+			}
+		}
+
+		// Material: set once, then again only when a mesh's colour or texture use differs
+		MATERIAL material{};     // zeroed: the lit shader reads Emission (M7)
 		material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-		material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		material.Ambient = material.Diffuse;
 		material.TextureEnable = true;
 		material.Emission = m_Emission;     // w = 0: lit normally (1 would mean a camera-facing sprite)
-		Renderer::SetMaterial(material);
+		if (!m_Untextured)
+			Renderer::SetMaterial(material);
+		ID3D11ShaderResourceView* boundSrv = nullptr;
+		bool srvSet = false;
 
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
 		{
-			aiMesh* mesh = m_AiScene->mMeshes[m];
-
-
-			// マテリアル設定
-			aiString texture;
-			aiColor3D diffuse;
-			float opacity;
-
-			aiMaterial* aimaterial = m_AiScene->mMaterials[mesh->mMaterialIndex];
-			aimaterial->GetTexture(aiTextureType_DIFFUSE, 0, &texture);
-			aimaterial->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
-			aimaterial->Get(AI_MATKEY_OPACITY, opacity);
-
-			if (texture == aiString(""))
+			if (!m_Untextured)
 			{
-				material.TextureEnable = false;
-			}
-			else
-			{
-				// The material's path and the embedded texture's name are often written differently
-				// (Mixamo / Tripo: "../../x.fbm/a.png" vs "/home/x.fbm/a.png", or "*0"), so look it
-				// up exactly first, then by Assimp's own embedded-texture match (index or file name).
-				ID3D11ShaderResourceView* srv = nullptr;
-				auto found = m_Texture.find(texture.data);
-				if (found != m_Texture.end())
-					srv = found->second;
-				else
+				const MeshDraw& d = m_MeshDraw[m];
+				bool textureEnable = false;
+				if (d.hasTexture)
 				{
-					const aiTexture* embedded = m_AiScene->GetEmbeddedTexture(texture.C_Str());
-					if (embedded)
+					if (!srvSet || d.srv != boundSrv)
 					{
-						auto byName = m_Texture.find(embedded->mFilename.data);
-						if (byName != m_Texture.end())
-							srv = byName->second;
+						ctx->PSSetShaderResources(0, 1, &d.srv);
+						boundSrv = d.srv;
+						srvSet = true;
 					}
-					if (!srv && m_AiScene->mNumTextures == 1 && !m_Texture.empty())
-						srv = m_Texture.begin()->second;    // one texture in the file: it must be this one
+					textureEnable = d.srv != nullptr;
 				}
-				Renderer::GetDeviceContext()->PSSetShaderResources(0, 1, &srv);
-				material.TextureEnable = srv != nullptr;
+				if (textureEnable != (material.TextureEnable != 0) ||
+					memcmp(&d.diffuse, &material.Diffuse, sizeof(XMFLOAT4)) != 0)
+				{
+					material.TextureEnable = textureEnable;
+					material.Diffuse = d.diffuse;
+					material.Ambient = d.diffuse;
+					Renderer::SetMaterial(material);
+				}
 			}
 
-			material.Diffuse = XMFLOAT4(diffuse.r, diffuse.g, diffuse.b, opacity);
-			material.Ambient = material.Diffuse;
-			Renderer::SetMaterial(material);
-
+			if (merged)
+			{
+				if (m_MeshIndexCount[m] > 0)
+					ctx->DrawIndexed(m_MeshIndexCount[m], m_MeshFirstIndex[m], 0);     // indices already offset
+				continue;
+			}
 
 			// 頂点バッファ設定 (GPU: static skinned vertices; CPU: the buffers Update rewrote)
 			UINT stride = gpu ? sizeof(VERTEX_SKIN) : sizeof(VERTEX_3D);
 			UINT offset = 0;
-			Renderer::GetDeviceContext()->IASetVertexBuffers(0, 1,
-				gpu ? &m_SkinVertexBuffer[m] : &m_VertexBuffer[m], &stride, &offset);
+			ctx->IASetVertexBuffers(0, 1, gpu ? &m_SkinVertexBuffer[m] : &m_VertexBuffer[m], &stride, &offset);
 
 			// インデックスバッファ設定
 			if (!m_IndexBuffer[m] || m_MeshDetail[m].indexCount == 0)
 				continue;   // nothing left of this mesh at this level of detail
-			Renderer::GetDeviceContext()->IASetIndexBuffer(m_IndexBuffer[m], DXGI_FORMAT_R32_UINT, 0);
+			ctx->IASetIndexBuffer(m_IndexBuffer[m], DXGI_FORMAT_R32_UINT, 0);
+			ctx->DrawIndexed(m_MeshDetail[m].indexCount, 0, 0);
+		}
+	}
 
-			// ポリゴン描画
-			Renderer::GetDeviceContext()->DrawIndexed(m_MeshDetail[m].indexCount, 0, 0);
+	// Each mesh's texture and colour, worked out once (the lookups Draw used to do every pass).
+	// The material's path and the embedded texture's name are often written differently
+	// (Mixamo / Tripo: "../../x.fbm/a.png" vs "/home/x.fbm/a.png", or "*0"), so look it up
+	// exactly first, then by Assimp's own embedded-texture match (index or file name).
+	void AnimationModel::BuildDrawCache()
+	{
+		m_MeshDraw.assign(m_AiScene->mNumMeshes, MeshDraw());
+		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+		{
+			const aiMesh* mesh = m_AiScene->mMeshes[m];
+			const aiMaterial* aimaterial = m_AiScene->mMaterials[mesh->mMaterialIndex];
+			aiString texture;
+			aiColor3D diffuse(1.0f, 1.0f, 1.0f);
+			float opacity = 1.0f;
+			aimaterial->GetTexture(aiTextureType_DIFFUSE, 0, &texture);
+			aimaterial->Get(AI_MATKEY_COLOR_DIFFUSE, diffuse);
+			aimaterial->Get(AI_MATKEY_OPACITY, opacity);
+
+			MeshDraw& d = m_MeshDraw[m];
+			d.diffuse = XMFLOAT4(diffuse.r, diffuse.g, diffuse.b, opacity);
+			d.hasTexture = texture != aiString("");
+			if (!d.hasTexture)
+				continue;
+			auto found = m_Texture.find(texture.data);
+			if (found != m_Texture.end())
+				d.srv = found->second;
+			else
+			{
+				const aiTexture* embedded = m_AiScene->GetEmbeddedTexture(texture.C_Str());
+				if (embedded)
+				{
+					auto byName = m_Texture.find(embedded->mFilename.data);
+					if (byName != m_Texture.end())
+						d.srv = byName->second;
+				}
+				if (!d.srv && m_AiScene->mNumTextures == 1 && !m_Texture.empty())
+					d.srv = m_Texture.begin()->second;      // one texture in the file: it must be this one
+			}
 		}
 	}
 
@@ -342,6 +384,9 @@
 			m_SkinVertexBuffer = nullptr;
 		}
 		if (m_BoneBuffer) { m_BoneBuffer->Release(); m_BoneBuffer = nullptr; }
+		if (m_MergedVB)   { m_MergedVB->Release();   m_MergedVB = nullptr; }
+		if (m_MergedIB)   { m_MergedIB->Release();   m_MergedIB = nullptr; }
+		m_MeshDraw.clear();
 		if (m_SkinVS)     { m_SkinVS->Release();     m_SkinVS = nullptr; }
 		if (m_SkinLayout) { m_SkinLayout->Release(); m_SkinLayout = nullptr; }
 		m_GpuReady = false;
@@ -490,65 +535,58 @@
 			lowerLoop = m_NoLoop.count(m_LowerClip) == 0;
 		}
 
-		for (auto pair : m_Bone)
+		// Flat lists built once (rebuilt if the bone table ever grows); each clip's channels are
+		// matched to the bones by name the first time the clip plays, not every frame
+		if (m_BoneList.size() != m_Bone.size() || m_Nodes.empty())
+			BuildUpdateCache();
+		if (lower && !m_UpperFlagsSet)
 		{
-			BONE* bone = &m_Bone[pair.first];
+			for (BoneSlot& slot : m_BoneList)
+				slot.upper = m_UpperBody.count(*slot.name) != 0;
+			m_UpperFlagsSet = true;
+		}
+		const std::vector<const aiNodeAnim*>& channels1 = Channels(animation1);
+		const std::vector<const aiNodeAnim*>& channels2 = Channels(animation2);
+		const std::vector<const aiNodeAnim*>* channelsL = lower ? &Channels(lower) : nullptr;
 
-			aiNodeAnim* nodeAnim1 = nullptr;
-			for (unsigned int c = 0; c < animation1->mNumChannels; c++)
-			{
-				if (animation1->mChannels[c]->mNodeName == aiString(pair.first))
-				{
-					nodeAnim1 = animation1->mChannels[c];
-					break;
-				}
-			}
-
-			aiNodeAnim* nodeAnim2 = nullptr;
-			for (unsigned int c = 0; c < animation2->mNumChannels; c++)
-			{
-				if (animation2->mChannels[c]->mNodeName == aiString(pair.first))
-				{
-					nodeAnim2 = animation2->mChannels[c];
-					break;
-				}
-			}
-
+		for (size_t i = 0; i < m_BoneList.size(); i++)
+		{
+			BoneSlot& slot = m_BoneList[i];
 			aiVector3D pos1, pos2;
 			aiQuaternion rot1, rot2;
-			SampleBone(nodeAnim1, ticks1, loop1, pos1, rot1);
-			SampleBone(nodeAnim2, ticks2, loop2, pos2, rot2);
+			SampleBone(channels1[i], ticks1, loop1, pos1, rot1);
+			SampleBone(channels2[i], ticks2, loop2, pos2, rot2);
 
 			aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
 			aiQuaternion rot;
 			aiQuaternion::Interpolate(rot, rot1, rot2, Blend);
 
-			if (lower && m_UpperBody.count(pair.first) == 0)
+			if (channelsL && !slot.upper)
 			{
-				aiNodeAnim* nodeLower = nullptr;
-				for (unsigned int c = 0; c < lower->mNumChannels; c++)
-					if (lower->mChannels[c]->mNodeName == aiString(pair.first))
-					{
-						nodeLower = lower->mChannels[c];
-						break;
-					}
 				aiVector3D posL;
 				aiQuaternion rotL;
-				SampleBone(nodeLower, lowerTicks, lowerLoop, posL, rotL);
+				SampleBone((*channelsL)[i], lowerTicks, lowerLoop, posL, rotL);
 				pos = pos * (1.0f - m_LowerWeight) + posL * m_LowerWeight;
 				aiQuaternion mixed;
 				aiQuaternion::Interpolate(mixed, rot.Normalize(), rotL, m_LowerWeight);
 				rot = mixed;
 			}
 
-			bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot.Normalize(), pos);
+			slot.bone->AnimationMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), rot.Normalize(), pos);
 		}
-			//再帰的にボーンマトリクスを更新
+			//再帰的にボーンマトリクスを更新 (the node tree as a flat list: a parent comes before its children)
 
 			aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
 			aiQuaternion((float)AI_MATH_PI, 0.0f, 0.0f), aiVector3D(0.0f, 0.0f, 0.0f));
 
-			UpdateBoneMatrix(m_AiScene->mRootNode, rootMatrix);
+			for (size_t n = 0; n < m_Nodes.size(); n++)
+			{
+				const NodeSlot& node = m_Nodes[n];
+				const aiMatrix4x4& parent = node.parent < 0 ? rootMatrix : m_NodeWorld[node.parent];
+				m_NodeWorld[n] = parent * node.bone->AnimationMatrix;
+				node.bone->World = m_NodeWorld[n];
+				node.bone->Matrix = m_NodeWorld[n] * node.bone->OffsetMatrix;
+			}
 
 			// GPU path: upload one matrix per bone; the vertex shader does the rest. The CPU still
 			// skins the model once, the first time, to measure it for the auto-scale.
@@ -705,6 +743,11 @@
 
 		// Static vertex buffers: the bind pose plus up to 4 bone indices and weights per vertex
 		m_SkinVertexBuffer = new ID3D11Buffer*[m_AiScene->mNumMeshes];
+		std::vector<VERTEX_SKIN> mergedVertex;     // every mesh, one after another
+		std::vector<uint32_t> mergedIndex;
+		m_MeshFirstIndex.assign(m_AiScene->mNumMeshes, 0);
+		m_MeshIndexCount.assign(m_AiScene->mNumMeshes, 0);
+		m_MeshBaseVertex.assign(m_AiScene->mNumMeshes, 0);
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
 		{
 			const aiMesh* mesh = m_AiScene->mMeshes[m];
@@ -736,6 +779,34 @@
 			sd.pSysMem = vertex.data();
 			m_SkinVertexBuffer[m] = nullptr;
 			device->CreateBuffer(&bd, &sd, &m_SkinVertexBuffer[m]);
+
+			// the merged copy (each mesh's indices are offset by its first vertex below)
+			const std::vector<uint32_t>& index = m_MeshDetail[m].originalIndices;
+			m_MeshBaseVertex[m] = (INT)mergedVertex.size();
+			m_MeshFirstIndex[m] = (UINT)mergedIndex.size();
+			m_MeshIndexCount[m] = (UINT)index.size();
+			mergedVertex.insert(mergedVertex.end(), vertex.begin(), vertex.end());
+			mergedIndex.insert(mergedIndex.end(), index.begin(), index.end());
+		}
+		if (!mergedVertex.empty() && !mergedIndex.empty())
+		{
+			// one draw of every part = these indices with each mesh's vertices offset
+			std::vector<uint32_t> flat(mergedIndex.size());
+			for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+				for (UINT i = 0; i < m_MeshIndexCount[m]; i++)
+					flat[m_MeshFirstIndex[m] + i] = mergedIndex[m_MeshFirstIndex[m] + i] + (uint32_t)m_MeshBaseVertex[m];
+			D3D11_BUFFER_DESC bd{};
+			bd.Usage = D3D11_USAGE_IMMUTABLE;
+			bd.ByteWidth = (UINT)(sizeof(VERTEX_SKIN) * mergedVertex.size());
+			bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+			D3D11_SUBRESOURCE_DATA sd{};
+			sd.pSysMem = mergedVertex.data();
+			device->CreateBuffer(&bd, &sd, &m_MergedVB);
+			bd.ByteWidth = (UINT)(sizeof(uint32_t) * flat.size());
+			bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+			sd.pSysMem = flat.data();
+			device->CreateBuffer(&bd, &sd, &m_MergedIB);
+			m_MergedIndexCount = (UINT)flat.size();
 		}
 
 		// Bone palette constant buffer (b8)
@@ -768,6 +839,45 @@
 		m_GpuReady = m_SkinVS && m_SkinLayout && m_BoneBuffer;
 	}
 
+
+	// ---- Update cache (see animationModel.h)
+	void AnimationModel::AddNodes(const aiNode* node, int parent)
+	{
+		const int index = (int)m_Nodes.size();
+		m_Nodes.push_back({ &m_Bone[node->mName.C_Str()], parent });
+		for (unsigned int n = 0; n < node->mNumChildren; n++)
+			AddNodes(node->mChildren[n], index);
+	}
+
+	void AnimationModel::BuildUpdateCache()
+	{
+		m_Nodes.clear();
+		AddNodes(m_AiScene->mRootNode, -1);         // may add bones: do it before the list
+		m_NodeWorld.assign(m_Nodes.size(), aiMatrix4x4());
+		m_BoneList.clear();
+		m_BoneList.reserve(m_Bone.size());
+		for (auto& pair : m_Bone)
+			m_BoneList.push_back({ &pair.first, &pair.second, false });
+		m_Channels.clear();                         // indices changed
+		m_UpperFlagsSet = false;
+	}
+
+	const std::vector<const aiNodeAnim*>& AnimationModel::Channels(const aiAnimation* anim)
+	{
+		auto found = m_Channels.find(anim);
+		if (found != m_Channels.end() && found->second.size() == m_BoneList.size())
+			return found->second;
+		std::vector<const aiNodeAnim*>& list = m_Channels[anim];
+		list.assign(m_BoneList.size(), nullptr);
+		for (size_t i = 0; i < m_BoneList.size(); i++)
+			for (unsigned int c = 0; c < anim->mNumChannels; c++)
+				if (strcmp(anim->mChannels[c]->mNodeName.C_Str(), m_BoneList[i].name->c_str()) == 0)
+				{
+					list[i] = anim->mChannels[c];
+					break;
+				}
+		return list;
+	}
 
 	void AnimationModel::UpdateBoneMatrix(aiNode* node, aiMatrix4x4 matrix)
 	{

@@ -80,6 +80,14 @@ private:
 	std::vector<BONE*>  m_SkinBones;          // the bone palette, in BoneIndex order
 	bool                m_GpuReady = false;   // all of the above were created
 	void CreateGpuSkinning();
+	// All meshes in one vertex + index buffer (GPU path, full detail): a model in many parts (the
+	// Warrior: 50) binds them once, and passes that need no texture (outline, shadows, the
+	// behind-walls stencil) draw it in a single call
+	ID3D11Buffer*         m_MergedVB = nullptr;
+	ID3D11Buffer*         m_MergedIB = nullptr;
+	unsigned int          m_MergedIndexCount = 0;
+	std::vector<UINT>     m_MeshFirstIndex, m_MeshIndexCount;
+	std::vector<INT>      m_MeshBaseVertex;
 	void UploadBones();
 	void SkinOnCpu();                         // the old per-vertex skinning into m_DeformVertex
 	void FitToHeight();
@@ -95,6 +103,40 @@ private:
 	std::vector<MeshDetail> m_MeshDetail;
 	float m_DetailLevel = 1.0f;
 	XMFLOAT4 m_Emission{ 0.0f, 0.0f, 0.0f, 0.0f };   // glow added after lighting (hurt flash); w stays 0
+
+	// Draw cache (built once after Load): each mesh's texture and colour, so Draw does no Assimp
+	// material reads or texture-name lookups (they ran once per mesh per pass)
+	struct MeshDraw
+	{
+		ID3D11ShaderResourceView* srv = nullptr;
+		bool     hasTexture = false;    // the material names a texture (bind srv, even if missing)
+		XMFLOAT4 diffuse{ 1.0f, 1.0f, 1.0f, 1.0f };
+	};
+	std::vector<MeshDraw> m_MeshDraw;
+	void BuildDrawCache();
+	bool m_Untextured = false;          // see SetUntextured
+
+	// Update cache: every node's bone in a flat list, which channel of each clip drives it (found
+	// by name once per clip, not per frame), and the node tree as parent indices
+	struct BoneSlot
+	{
+		const std::string* name;
+		BONE* bone;
+		bool  upper;                    // above the spine (lower-body layer leaves it alone)
+	};
+	std::vector<BoneSlot> m_BoneList;
+	bool m_UpperFlagsSet = false;       // BoneSlot::upper filled in (the first time the layer runs)
+	std::unordered_map<const aiAnimation*, std::vector<const aiNodeAnim*>> m_Channels;
+	struct NodeSlot
+	{
+		BONE* bone;
+		int   parent;                   // index in m_Nodes, -1 for the root
+	};
+	std::vector<NodeSlot> m_Nodes;      // depth first: a parent always comes before its children
+	std::vector<aiMatrix4x4> m_NodeWorld;
+	void BuildUpdateCache();
+	const std::vector<const aiNodeAnim*>& Channels(const aiAnimation* anim);
+	void AddNodes(const aiNode* node, int parent);
 
 	// P4 lower-body layer: the legs and hips can play another clip (run) while the upper body
 	// plays the main one (an attack), so you can swing while walking without the feet sliding
@@ -119,6 +161,9 @@ public:
 	void SetLoop(const char* Name, bool Loop) { if (Loop) m_NoLoop.erase(Name); else m_NoLoop.insert(Name); }
 	// Glow added on top of the lighting (pointLitPS Material.Emission): hurt flash, i-frame pulse
 	void SetEmission(float r, float g, float b) { m_Emission = XMFLOAT4(r, g, b, 0.0f); }
+	// Passes whose pixel shader reads no texture or material (shadow depth, outline, flat
+	// silhouette, stencil marks): Draw skips them, and with the merged buffer draws in one call
+	void SetUntextured(bool untextured) { m_Untextured = untextured; }
 	// P4: below the spine, blend toward clip Name at Frame by Weight (0 = off). Call before Update.
 	void SetLowerLayer(const char* Name, float Frame, float Weight)
 	{

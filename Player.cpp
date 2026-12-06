@@ -615,7 +615,9 @@ void Player::Draw()
         ctx->RSSetState(m_CullFront);
         ctx->PSSetShader(m_FlatPS, NULL, 0);
         m_AnimationModel->SetSkinShaderOverride(m_OutlineVS);
+        m_AnimationModel->SetUntextured(true);  // flat colour: the whole model in one draw call
         m_AnimationModel->Draw();           // world matrix: still the player's (GameObject::Draw)
+        m_AnimationModel->SetUntextured(false);
         m_AnimationModel->SetSkinShaderOverride(nullptr);
         ctx->RSSetState(saved);
         if (saved)
@@ -669,7 +671,9 @@ void Player::DrawSilhouette()
     const float invisible[4] = { 0.0f, 0.0f, 0.0f, 0.0f };     // alpha 0: marks stencil only
     UploadCharacterBuffer(invisible);
     ctx->OMSetDepthStencilState(m_StencilWrite, 1);
+    m_AnimationModel->SetUntextured(true);  // stencil mark only: one draw call
     m_AnimationModel->Draw();               // the pose from this frame's Draw
+    m_AnimationModel->SetUntextured(false);
     DrawWeapons(true);                      // depth only: the body behind the weapon is not "hidden"
     ctx->PSSetShader(m_FlatPS, NULL, 0);
     Renderer::SetWorldMatrix(GetMatrx());
@@ -689,7 +693,9 @@ void Player::DrawSilhouette()
     {
         // Flat: a see-through shape in the class colour
         ctx->PSSetShader(m_FlatPS, NULL, 0);
+        m_AnimationModel->SetUntextured(true);
         m_AnimationModel->Draw();
+        m_AnimationModel->SetUntextured(false);
     }
     Renderer::SetDepthEnable(true);
 }
@@ -800,7 +806,9 @@ void Player::DrawShadow()
     ctx->VSSetShader(m_VertexShader, NULL, 0);
     ctx->PSSetShader(nullptr, NULL, 0);
     Renderer::SetWorldMatrix(GetMatrx());
+    m_AnimationModel->SetUntextured(true);  // depth only: one draw call, no textures
     m_AnimationModel->Draw();
+    m_AnimationModel->SetUntextured(false);
     DrawWeapons(true);      // P4: the weapon casts a shadow too
 }
 

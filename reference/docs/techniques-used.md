@@ -25,6 +25,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Emissive materials | pointLitPS, Monsters (hit flash, status tints) |
 | Per-instance material tinting (status effects, element-coloured bolts) | Monsters, Projectiles |
 | Static batching / mesh baking (all walls in one vertex buffer, one draw call) | TileMap::BuildWallMesh |
+| Merged skinned mesh: all parts in one vertex/index buffer, one draw for untextured passes, cached per-part state | AnimationModel::CreateGpuSkinning, Draw |
 | Hidden surface removal at bake time (interior wall faces culled) | TileMap::FindVisibleWalls |
 | Procedural geometry generation (trees, gate, torches) | TileMap (town) |
 | Procedural texture generation (ring texture) | Projectiles |

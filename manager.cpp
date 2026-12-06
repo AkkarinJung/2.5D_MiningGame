@@ -19,12 +19,117 @@
 #include "Player.h"
 
 #include "GameObject.h"
+#include "imgui/imgui.h"
+#include <algorithm>
+#include <cstring>
+#include <map>
+#include <string>
+#include <typeinfo>
+#include <vector>
 
 std::list<GameObject*> Manager::m_GameObjects;
 Scene* Manager::m_Scene = nullptr;
 Scene* Manager::m_NextScene = nullptr;
 float Manager::m_ChangeTime = 0.0f;
 float Manager::m_RenderAlpha = 1.0f;
+
+// ---- F1 profiler: CPU milliseconds per object and per frame section, averaged over half a
+// second. GPU work shows up as "Present" (Renderer::End waits there when the GPU is behind).
+namespace
+{
+	struct ProfAcc { double update = 0.0, shadow = 0.0, draw = 0.0; };
+	enum { SecShadows, SecPostFX, SecDebugUI, SecPresent, SecUpdateAll, SecCount };
+	const char* const kSecName[SecCount] = { "Shadow passes (all)", "Post FX", "Debug UI", "Present (GPU wait)", "Updates (all)" };
+	std::map<std::string, ProfAcc> g_ProfAcc, g_ProfShown;
+	double g_Sec[SecCount] = {}, g_SecShown[SecCount] = {};
+	int g_ProfFrames = 0, g_ProfUpdates = 0, g_FramesShown = 1, g_UpdatesShown = 0;
+	double g_ProfStart = 0.0, g_FrameMsShown = 0.0;
+	bool g_ProfOn = true;
+
+	double ProfNow()
+	{
+		LARGE_INTEGER f, c;
+		QueryPerformanceFrequency(&f);
+		QueryPerformanceCounter(&c);
+		return (double)c.QuadPart * 1000.0 / (double)f.QuadPart;     // ms
+	}
+	std::string ProfName(GameObject* obj)
+	{
+		const char* n = typeid(*obj).name();
+		if (strncmp(n, "class ", 6) == 0)
+			n += 6;
+		return n;
+	}
+	// Time one call into the slot; nothing when the profiler is off
+	template<class F> void Prof(GameObject* obj, double ProfAcc::* slot, F call)
+	{
+		if (!g_ProfOn) { call(); return; }
+		const double a = ProfNow();
+		call();
+		g_ProfAcc[ProfName(obj)].*slot += ProfNow() - a;
+	}
+	template<class F> void ProfSec(int sec, F call)
+	{
+		if (!g_ProfOn) { call(); return; }
+		const double a = ProfNow();
+		call();
+		g_Sec[sec] += ProfNow() - a;
+	}
+	void ProfFrameEnd()
+	{
+		if (!g_ProfOn)
+			return;
+		g_ProfFrames++;
+		const double now = ProfNow();
+		if (g_ProfStart == 0.0)
+			g_ProfStart = now;
+		if (now - g_ProfStart < 500.0)
+			return;
+		g_ProfShown = g_ProfAcc;
+		for (int i = 0; i < SecCount; i++)
+			g_SecShown[i] = g_Sec[i];
+		g_FramesShown = std::max(1, g_ProfFrames);
+		g_UpdatesShown = g_ProfUpdates;
+		g_FrameMsShown = (now - g_ProfStart) / g_FramesShown;
+		g_ProfAcc.clear();
+		for (double& s : g_Sec)
+			s = 0.0;
+		g_ProfFrames = g_ProfUpdates = 0;
+		g_ProfStart = now;
+	}
+}
+
+void Manager::DrawProfilerUI()
+{
+	ImGui::Checkbox("Measure", &g_ProfOn);
+	const double frames = (double)g_FramesShown;
+	ImGui::Text("Frame %.2f ms (%.0f FPS), %.2f updates per frame", g_FrameMsShown,
+		g_FrameMsShown > 0.0 ? 1000.0 / g_FrameMsShown : 0.0, g_UpdatesShown / frames);
+	for (int i = 0; i < SecCount; i++)
+		ImGui::Text("  %-20s %6.2f ms", kSecName[i], g_SecShown[i] / frames);
+	// objects, the most expensive first (ms per drawn frame)
+	std::vector<std::pair<std::string, ProfAcc>> rows(g_ProfShown.begin(), g_ProfShown.end());
+	std::sort(rows.begin(), rows.end(), [](const std::pair<std::string, ProfAcc>& a, const std::pair<std::string, ProfAcc>& b)
+		{ return a.second.update + a.second.shadow + a.second.draw > b.second.update + b.second.shadow + b.second.draw; });
+	if (ImGui::BeginTable("prof", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit))
+	{
+		ImGui::TableSetupColumn("Object");
+		ImGui::TableSetupColumn("Update");
+		ImGui::TableSetupColumn("Shadow");
+		ImGui::TableSetupColumn("Draw");
+		ImGui::TableHeadersRow();
+		for (const auto& r : rows)
+		{
+			ImGui::TableNextRow();
+			ImGui::TableNextColumn(); ImGui::TextUnformatted(r.first.c_str());
+			ImGui::TableNextColumn(); ImGui::Text("%.2f", r.second.update / frames);
+			ImGui::TableNextColumn(); ImGui::Text("%.2f", r.second.shadow / frames);
+			ImGui::TableNextColumn(); ImGui::Text("%.2f", r.second.draw / frames);
+		}
+		ImGui::EndTable();
+	}
+	ImGui::TextDisabled("CPU ms per drawn frame. A big Present = the GPU is the bottleneck.");
+}
 
 
 void Manager::Init()
@@ -87,12 +192,15 @@ void Manager::Update()
 	if (m_Scene != nullptr)
 		m_Scene->Update();
 
+	g_ProfUpdates++;
+	ProfSec(SecUpdateAll, [] {
 	for (GameObject* obj : m_GameObjects)
 	{
 		if (obj != nullptr) {
-			obj->Update();
+			Prof(obj, &ProfAcc::update, [obj] { obj->Update(); });
 		}
 	}
+	});
 
 	m_GameObjects.remove_if([](GameObject* object)
 		{
@@ -144,19 +252,21 @@ void Manager::Draw(float Alpha)
 	Renderer::Begin();
 	Lighting::Upload();         // nearest 16 lights -> shader
 
+	ProfSec(SecShadows, [] {
 	ShadowMap::BeginPass(Lighting::FocusX(), Lighting::FocusZ());
 	if (ShadowMap::MoonShadowsActive())         // skipped when moon shadows are off (saves a pass)
 		for (GameObject* obj : m_GameObjects)
-			obj->DrawShadow();
+			Prof(obj, &ProfAcc::shadow, [obj] { obj->DrawShadow(); });
 	// Lamp shadows: the same casters again, once for each of the 6 cube faces around the lamp
 	if (ShadowMap::LampShadowsActive())
 		for (int face = 0; face < 6; face++)
 		{
 			ShadowMap::BeginLampFace(face);
 			for (GameObject* obj : m_GameObjects)
-				obj->DrawShadow();
+				Prof(obj, &ProfAcc::shadow, [obj] { obj->DrawShadow(); });
 		}
 	ShadowMap::EndPass();
+	});
 
 	Camera* camera = GetGameObj<Camera>();
 	if (camera)
@@ -182,15 +292,16 @@ void Manager::Draw(float Alpha)
 			// bloom + tone mapping to the screen.
 			if (Player* player = GetGameObj<Player>())
 				player->DrawSilhouette();
-			PostFX::Apply();
+			ProfSec(SecPostFX, [] { PostFX::Apply(); });
 		}
 		for (GameObject* obj : m_GameObjects)
 			if (obj->GetLayer() == layer)
-				obj->Draw();
+				Prof(obj, &ProfAcc::draw, [obj] { obj->Draw(); });
 	}
-	DebugUI::Draw();
+	ProfSec(SecDebugUI, [] { DebugUI::Draw(); });
 
 	for (GameObject* obj : m_GameObjects)
 		obj->EndInterpolate();
-	Renderer::End();
+	ProfSec(SecPresent, [] { Renderer::End(); });
+	ProfFrameEnd();
 }

@@ -979,6 +979,10 @@ void DebugUI::EndFrame()
                     FrameRate::kUpdatesPerSecond);
             }
 
+            // ---- Profiler: where the frame time goes (CPU per object, GPU wait in Present)
+            if (ImGui::CollapsingHeader("Profiler"))
+                Manager::DrawProfilerUI();
+
             // ---- Render
             if (ImGui::CollapsingHeader("Render"))
             {

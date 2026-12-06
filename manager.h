@@ -19,6 +19,8 @@ public:
 	// Objects are drawn that far between their last two positions (see GameObject).
 	static void Draw(float Alpha = 1.0f);
 	static float GetRenderAlpha() { return m_RenderAlpha; }
+	// F1 "Profiler": CPU time per object (update, shadow passes, draw) and per frame section
+	static void DrawProfilerUI();
 
 	template<typename T>
 	static void ChangeScene(float time)

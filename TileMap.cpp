@@ -15,6 +15,7 @@
 #include "Juice.h"
 #include "Culling.h"
 #include "Util.h"
+#include "Player.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -159,6 +160,10 @@ namespace
     const int kTownZ0 = 5, kTownZ1 = 22;    // open tiles z 5..22 (26 x 18)
     const int kGateX = 17, kGateZ = 22;     // gate = the stairs, far (north) row
     const int kTownStartX = 17, kTownStartZ = 9;
+    // Grass and forest go this far past the map edge, so the camera never shows the sky beside
+    // the field (it sees about 11 tiles to each side at the top of the screen, more zoomed out).
+    // A multiple of 4 keeps the grass texture lined up with the tiles.
+    const int kTownMargin = 16;
 }
 
 void TileMap::Init()
@@ -207,12 +212,14 @@ void TileMap::Init()
     m_QuadVB = CreateVB(quadV, 4);
 
     // Town (C8): grass floor repeating every 4 tiles, hedge walls, tree mesh
+    const float tm = (float)kTownMargin;      // the town's grass runs past the map edge
+    const float tw = w + 2.0f * tm, th = h + 2.0f * tm;
     VERTEX_3D townV[4] =
     {
-        MakeVertex(XMFLOAT3(0, 0, h), up, 1.0f, XMFLOAT2(0, 0)),
-        MakeVertex(XMFLOAT3(w, 0, h), up, 1.0f, XMFLOAT2(w / 4.0f, 0)),
-        MakeVertex(XMFLOAT3(0, 0, 0), up, 1.0f, XMFLOAT2(0, h / 4.0f)),
-        MakeVertex(XMFLOAT3(w, 0, 0), up, 1.0f, XMFLOAT2(w / 4.0f, h / 4.0f)),
+        MakeVertex(XMFLOAT3(-tm, 0, h + tm), up, 1.0f, XMFLOAT2(0, 0)),
+        MakeVertex(XMFLOAT3(w + tm, 0, h + tm), up, 1.0f, XMFLOAT2(tw / 4.0f, 0)),
+        MakeVertex(XMFLOAT3(-tm, 0, -tm), up, 1.0f, XMFLOAT2(0, th / 4.0f)),
+        MakeVertex(XMFLOAT3(w + tm, 0, -tm), up, 1.0f, XMFLOAT2(tw / 4.0f, th / 4.0f)),
     };
     m_TownFloorVB = CreateVB(townV, 4);
     m_GrassTexture = LoadTexture(L"asset\\texture\\Grass.png");
@@ -269,6 +276,11 @@ void TileMap::Update()
     // Juice: hit blocks wobble for a moment
     const float dt = 1.0f / 60.0f;
     m_Time += dt;
+
+    // Town: grass and flowers bend away from the player and spring back
+    if (IsTown())
+        if (Player* player = Manager::GetGameObj<Player>())
+            m_Decor.Update(player->GetPosition().x, player->GetPosition().z, dt);
     for (float& s : m_BlockShake)
         if (s > 0.0f)
             s -= dt;
@@ -522,7 +534,7 @@ void TileMap::RebuildTownDecor()
     m_PropSolid.assign(W * H, 0);
     if (!IsTown())
         return;
-    TownDecor::Layout layout{ W, H, kTownX0, kTownX1, kTownZ0, kTownZ1, kTownStartX, kTownStartZ, kGateX, kGateZ };
+    TownDecor::Layout layout{ W, H, kTownX0, kTownX1, kTownZ0, kTownZ1, kTownStartX, kTownStartZ, kGateX, kGateZ, kTownMargin };
     m_Decor.Build(m_Seed, layout, m_PropSolid);
 }
 

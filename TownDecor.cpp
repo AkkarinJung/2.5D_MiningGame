@@ -57,6 +57,12 @@ namespace
     const int kMaxInstances = 1024;     // instance buffer size; a bigger batch is drawn in parts
     const char* kCutoutPS = "shader\\cutoutPS.cso";
 
+    // Kinds that bend when walked through: grass, flowers, clover, fern, plant
+    bool SwayKind(int k)
+    {
+        return (k >= kGrass.first && k < kClovers.first + kClovers.count) || k == kFern || k == kPlant;
+    }
+
     bool FileExists(const char* path)
     {
         FILE* f = fopen(path, "rb");
@@ -233,11 +239,14 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
     // The camera looks north from the south, so trees south of the field are kept lower (a tall
     // one there would hide the bottom rows of the field).
     const float step = 2.1f / sqrtf(density);
-    for (float gz = 0.6f; gz < L.h - 0.4f; gz += step)
-        for (float gx = 0.6f; gx < L.w - 0.4f; gx += step)
+    // It runs margin tiles past the map edge too, so the camera never looks past the world
+    // (the floor quad is extended the same way); culling skips whatever is off screen.
+    const float m = (float)L.margin;
+    for (float gz = 0.6f - m; gz < L.h + m - 0.4f; gz += step)
+        for (float gx = 0.6f - m; gx < L.w + m - 0.4f; gx += step)
         {
             const float x = gx + rnd(-0.5f, 0.5f) * step, z = gz + rnd(-0.5f, 0.5f) * step;
-            if (x < 0.4f || z < 0.4f || x > L.w - 0.4f || z > L.h - 0.4f)
+            if (x < 0.4f - m || z < 0.4f - m || x > L.w + m - 0.4f || z > L.h + m - 0.4f)
                 continue;
             const float out = outside(x, z);
             if (out < 0.8f)
@@ -410,11 +419,87 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
     // Same models together: each model's buffers are bound once per run
     std::stable_sort(m_Props.begin(), m_Props.end(), [](const Prop& a, const Prop& b) { return a.kind < b.kind; });
     // where each kind starts, so instancing can walk one model's copies at a time
+    m_Sway.assign(m_Props.size(), Sway{ 0.0f, 0.0f, 0.0f, 0.0f });
     m_KindStart.assign(kKindCount + 1, (int)m_Props.size());
     for (int i = (int)m_Props.size() - 1; i >= 0; i--)
         m_KindStart[m_Props[i].kind] = i;
     for (int k = kKindCount - 1; k >= 0; k--)
         m_KindStart[k] = std::min(m_KindStart[k], m_KindStart[k + 1]);
+}
+
+// ------------------------------------------------------------------------------- sway
+
+// Each swaying prop has a spring: the player inside swayRadius pushes its top away (harder the
+// closer), the spring pulls it back upright, and the damping is low enough to wobble once or
+// twice after the player has passed. Props at rest with no push are skipped.
+void TownDecor::Update(float playerX, float playerZ, float dt)
+{
+    m_Time += dt;
+    if (!Ready() || !g_Settings.sway || m_Sway.size() != m_Props.size())
+        return;
+    const float stiffness = 70.0f, damping = 7.0f;
+    const float r = std::max(0.1f, g_Settings.swayRadius);
+    const float push = 0.65f * g_Settings.swayStrength;
+    for (size_t i = 0; i < m_Props.size(); i++)
+    {
+        const Prop& p = m_Props[i];
+        if (!SwayKind(p.kind))
+            continue;
+        Sway& s = m_Sway[i];
+        float tx = 0.0f, tz = 0.0f;
+        const float dx = p.x - playerX, dz = p.z - playerZ;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 < r * r)
+        {
+            const float d = sqrtf(d2);
+            const float f = 1.0f - d / r;               // 1 at the centre, 0 at the edge
+            if (d > 0.01f)
+            {
+                tx = dx / d * f * push;
+                tz = dz / d * f * push;
+            }
+        }
+        else if (fabsf(s.bx) + fabsf(s.bz) + fabsf(s.vx) + fabsf(s.vz) < 1e-4f)
+            continue;                                   // upright and still
+        s.vx += (stiffness * (tx - s.bx) - damping * s.vx) * dt;
+        s.vz += (stiffness * (tz - s.bz) - damping * s.vz) * dt;
+        s.bx += s.vx * dt;
+        s.bz += s.vz * dt;
+    }
+}
+
+// Scale, turn, then lean (a shear that moves the top and keeps the base on the ground, with the
+// height shortened so the blades keep their length), then the position
+void TownDecor::PropWorld(int index, float out[16]) const
+{
+    const Prop& p = m_Props[index];
+    XMMATRIX world = XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw);
+    if (g_Settings.sway && SwayKind(p.kind))
+    {
+        float kx = 0.0f, kz = 0.0f;
+        if (index < (int)m_Sway.size())
+        {
+            kx = m_Sway[index].bx;
+            kz = m_Sway[index].bz;
+        }
+        const float w = g_Settings.wind;                // each tuft a little out of step with the next
+        kx += w * sinf(m_Time * 1.6f + p.x * 0.6f + p.z * 0.35f);
+        kz += w * 0.5f * sinf(m_Time * 1.1f + p.x * 0.3f - p.z * 0.5f);
+        const float k = sqrtf(kx * kx + kz * kz);
+        if (k > 1e-4f)
+        {
+            const float sy = 1.0f / sqrtf(1.0f + k * k);
+            const XMMATRIX lean(1.0f, 0.0f, 0.0f, 0.0f,
+                                kx * sy, sy, kz * sy, 0.0f,
+                                0.0f, 0.0f, 1.0f, 0.0f,
+                                0.0f, 0.0f, 0.0f, 1.0f);
+            world = world * lean;
+        }
+    }
+    world = world * XMMatrixTranslation(p.x, 0.0f, p.z);
+    XMFLOAT4X4 m;
+    XMStoreFloat4x4(&m, world);
+    memcpy(out, &m, sizeof(m));
 }
 
 // ------------------------------------------------------------------------------- drawing
@@ -464,10 +549,7 @@ void TownDecor::DrawKindInstanced(int kind, bool shadowPass)
         if ((int)m_Batch.size() >= kMaxInstances)
             flush();
         Instance inst;
-        XMFLOAT4X4 world;
-        XMStoreFloat4x4(&world, XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw) *
-            XMMatrixTranslation(p.x, 0.0f, p.z));
-        memcpy(inst.world, &world, sizeof(inst.world));
+        PropWorld(i, inst.world);
         inst.color[0] = inst.color[1] = inst.color[2] = inst.color[3] = 1.0f;
         m_Batch.push_back(inst);
         if (!shadowPass)
@@ -500,13 +582,15 @@ void TownDecor::DrawProps(bool shadowPass)
     }
 
     // One by one (no instancedVS.cso, or instancing off in F1)
-    for (const Prop& p : m_Props)
+    for (int i = 0; i < (int)m_Props.size(); i++)
     {
+        const Prop& p = m_Props[i];
         ModelRenderer* model = m_Models[p.kind];
         if (!model || !Visible(p) || (shadowPass && !CastsShadow(p)))
             continue;
-        Renderer::SetWorldMatrix(XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw) *
-            XMMatrixTranslation(p.x, 0.0f, p.z));
+        XMFLOAT4X4 world;
+        PropWorld(i, &world._11);
+        Renderer::SetWorldMatrix(XMLoadFloat4x4(&world));
         model->Draw();
         if (!shadowPass)
         {

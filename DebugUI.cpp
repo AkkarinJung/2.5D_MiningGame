@@ -355,6 +355,14 @@ void DebugUI::EndFrame()
                     ImGui::SliderFloat("Density##decor", &ds.density, 0.3f, 1.8f, "%.2f");
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;         // re-placed once the slider is let go
+                    ImGui::Checkbox("Grass sway##decor", &ds.sway);
+                    ImGui::SetItemTooltip("Grass, flowers, clover, ferns and plants bend away when you walk through them.");
+                    if (ds.sway)
+                    {
+                        ImGui::SliderFloat("Sway strength##decor", &ds.swayStrength, 0.0f, 2.0f, "%.2f");
+                        ImGui::SliderFloat("Sway radius##decor", &ds.swayRadius, 0.2f, 2.0f, "%.2f tiles");
+                        ImGui::SliderFloat("Wind##decor", &ds.wind, 0.0f, 0.3f, "%.2f");
+                    }
                     if (ImGui::Button("Re-place props") || rebuild)
                         map->RebuildTownDecor();
                     ImGui::SameLine();

@@ -116,6 +116,8 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Guaranteed early resources (first veins are copper) | TileMap::PlaceOre |
 | Hand-authored hub level (town, floor 0) | TileMap::GenerateTown |
 | Seeded prop scattering: jittered grid (forest), rejection sampling with spacing and keep-clear zones (field props), clustered placement (flower beds) | TownDecor::Build |
+| Interactive foliage: per-instance damped springs bent away from the player, applied as a shear in the instance world matrix (base fixed, length kept), plus phase-shifted wind | TownDecor::Update, TownDecor::PropWorld |
+| World extended past the playable map (floor quad and scattered forest) so the camera never sees the edge | TileMap (kTownMargin), TownDecor::Build |
 | Height-aware placement for a fixed camera (props near the camera kept low so they never hide the play area) | TownDecor::Build |
 | Solid-prop occupancy grid layered over the tile map | TileMap::Blocks, m_PropSolid |
 | 4-connected flood fill with timed propagation (Earth vein breaks) | Player::QueueVein |

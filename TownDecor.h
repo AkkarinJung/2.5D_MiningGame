@@ -41,6 +41,12 @@ public:
         bool  shadows = true;           // props cast sun shadows
         float density = 1.0f;           // forest and field fill (applies on the next build)
         bool  instancing = true;        // one draw call per model instead of one per copy
+        // Grass, flowers, clover, ferns and plants bend away when the player walks through them and
+        // spring back with a little wobble; a light wind keeps them moving
+        bool  sway = true;
+        float swayStrength = 1.0f;      // how far they lean (1 = the top moves about 0.6 of the height)
+        float swayRadius = 0.75f;       // tiles from the player's centre
+        float wind = 0.05f;             // idle wind lean (0 = still)
     };
     static Settings& GetSettings();
 
@@ -51,6 +57,7 @@ public:
         int x0, x1, z0, z1;             // the open field (inclusive)
         int startX, startZ;             // where the player appears
         int gateX, gateZ;               // the dungeon gate
+        int margin;                     // the forest goes this many tiles past the map edge
     };
 
     void Init(GameObject* owner);       // shaders and states; models wait for the first Build
@@ -58,6 +65,8 @@ public:
 
     // Place everything for this seed. solid (w * h) gets 1 on field tiles a prop now blocks.
     void Build(uint32_t seed, const Layout& layout, std::vector<uint8_t>& solid);
+    // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
+    void Update(float playerX, float playerZ, float dt);
     void Clear() { m_Props.clear(); }
     bool Ready() const { return GetSettings().enabled && !m_Props.empty(); }
 
@@ -79,6 +88,11 @@ private:
     };
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)
     std::vector<int> m_KindStart;       // first prop of each kind in m_Props (kind count + 1 entries)
+    // Sway: per prop, the lean of its top (x, z per unit of height) and how fast it changes
+    struct Sway { float bx, bz, vx, vz; };
+    std::vector<Sway> m_Sway;           // same order as m_Props
+    float m_Time = 0.0f;                // wind clock
+    void PropWorld(int index, float out[16]) const;    // scale, turn, sway lean, position
     std::vector<ModelRenderer*> m_Models;   // one per kind, nullptr if its file is missing
     GameObject* m_Owner = nullptr;
     bool m_Loaded = false;

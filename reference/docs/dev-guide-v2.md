@@ -84,7 +84,7 @@ Update order matters for lighting: `Lighting::BeginFrame` runs at the start of `
 
 The numbers below are the current defaults. Most can be changed live in the F1 panel. If the mechanics change, this section is the one to rewrite.
 
-**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file. Every run and restart starts on floor 0, a safe daylight field (no monsters, lamp off, sun shadows); its gate leads to floor 1. The field is dressed with the Nature models (TownDecor): a forest all around, bushes along the hedges, a stone path from the start to the gate, flower beds, grass, pebbles, and bushes and rocks that block the way like walls.
+**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file. Every run and restart starts on floor 0, a safe daylight field (no monsters, lamp off, sun shadows); its gate leads to floor 1. The field is dressed with the Nature models (TownDecor): a forest all around (running 16 tiles past the map edge, on grass that does too), bushes along the hedges, a stone path from the start to the gate, flower beds, grass, pebbles, and bushes and rocks that block the way like walls. Grass and flowers bend away when you walk through them and spring back; a light wind keeps them moving.
 
 **Mining.** Hitting a block lowers its HP; mining power is (class mining + pickaxe bonus) × the held weapon's mining multiplier (× 1.5 with an Earth weapon). Ore needs a pickaxe of its tier, otherwise the hit does no damage. Broken ore drops its metal and stone as pickups for crafting; there is no mining XP or mining level. The Motherlode card adds extra ore weight to the next floors.
 
@@ -168,7 +168,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Player:** class, position, HP, god mode, heal, skill cooldown, +1 potion
 - **Level:** level and XP, give 10 XP, force a level-up pick
 - **Mining:** pickaxe tier, mining power
-- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, instancing, density, re-place, and counts of props, visible copies and draw calls
+- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, instancing, grass sway (strength, radius, wind), density, re-place, and counts of props, visible copies and draw calls
 - **Monsters:** spawn by type, kill all, freeze AI, freeze / burn / poison all
 - **Elements:** every element number, weakness markers
 - **Bag:** add materials, clear, slot count, magnet radius, bag-full test

@@ -139,6 +139,11 @@ public:
 
     static Settings& GetSettings();
 
+    // The loading screen's worker: decode the texture files (several at once) so Init, after
+    // the fade, only takes them. Any thread; Init loads whatever is missing itself.
+    static void PreloadTextures();
+    static void DropPreloaded();        // at exit: release any Init never took
+
     // ---- textures (Juice's star sparks and slash band use them too)
     // nullptr when the file is missing or textures are off in F1
     static ID3D11ShaderResourceView* Texture(int tex);

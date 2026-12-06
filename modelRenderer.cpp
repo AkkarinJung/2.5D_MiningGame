@@ -259,18 +259,19 @@ void ModelRenderer::DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT cou
 	}
 }
 
-void ModelRenderer::Preload(const char *FileName)
+void ModelRenderer::Preload(const char *FileName, bool FlipU)
 {
+	const std::string key = FlipU ? std::string(FileName) : std::string(FileName) + "|noflip";	// as Load
 	std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
-	if (m_ModelPool.count(FileName) > 0)
+	if (m_ModelPool.count(key) > 0)
 	{
 		return;
 	}
 
 	MODEL* model = new MODEL;
-	LoadModel(FileName, model);
+	LoadModel(FileName, model, FlipU);
 
-	m_ModelPool[FileName] = model;
+	m_ModelPool[key] = model;
 
 }
 

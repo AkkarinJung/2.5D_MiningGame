@@ -272,7 +272,13 @@
 		{
 			aiTexture* aitexture = m_AiScene->mTextures[i];
 
-			ID3D11ShaderResourceView* texture;
+			// decoded on the loading screen already (ModelCache::PreloadTextures)? else decode now
+			ID3D11ShaderResourceView* texture = ModelCache::TakeTexture(FileName, aitexture->mFilename.data);
+			if (texture)
+			{
+				m_Texture[aitexture->mFilename.data] = texture;
+				continue;
+			}
 
 			// テクスチャ読み込み
 			TexMetadata metadata;

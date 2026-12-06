@@ -25,10 +25,12 @@
 #include "Lighting.h"
 #include "TownDecor.h"
 #include "modelRenderer.h"
+#include <cstdio>
 
 void Game::LoadAssets()
 {
-    Player::LoadAssets();               // the FBX imports: the slowest part of starting a run
+    Player::LoadAssets();               // the FBX imports and the model's textures: the slowest part
+    VFX::PreloadTextures();             // the effect textures (decoded here, not after the fade)
     // The nature models (started on the title screen; does nothing if they are already loaded or
     // loading). Waiting here keeps the spinner up: otherwise Game::Init would wait for them on
     // the main thread after the fade, with nothing drawn (a black screen).
@@ -36,27 +38,54 @@ void Game::LoadAssets()
     ModelRenderer::WaitPreload();
 }
 
+namespace
+{
+    // Game::Init runs on the main thread after the loading screen faded out: until it returns
+    // nothing is drawn. Each object's Init time goes to the VS Output window ("[Game::Init]"),
+    // so anything slow there shows up and can move to Game::LoadAssets (the loading thread).
+    double g_InitMs = 0.0;
+    template<class F> auto Timed(const char* name, F add) -> decltype(add())
+    {
+        LARGE_INTEGER f, a, b;
+        QueryPerformanceFrequency(&f);
+        QueryPerformanceCounter(&a);
+        auto obj = add();
+        QueryPerformanceCounter(&b);
+        const double ms = (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart;
+        g_InitMs += ms;
+        char line[128];
+        snprintf(line, sizeof(line), "[Game::Init] %-12s %7.1f ms\n", name, ms);
+        OutputDebugStringA(line);
+        return obj;
+    }
+}
+
 void Game::Init()
 {
+    g_InitMs = 0.0;
     CurrentRun() = RunStats();          // fresh kill / craft counts for the new run
-    Manager::AddGameObj<Camera>();
-    TileMap* map = Manager::AddGameObj<TileMap>();
-    Player* player = Manager::AddGameObj<Player>();
+    Timed("Camera", [] { return Manager::AddGameObj<Camera>(); });
+    TileMap* map = Timed("TileMap", [] { return Manager::AddGameObj<TileMap>(); });
+    Player* player = Timed("Player", [] { return Manager::AddGameObj<Player>(); });
     player->SetPosition(map->GetStartPosition());
 
-    Manager::AddGameObj<Monsters>();
-    Manager::AddGameObj<Projectiles>();
-    Manager::AddGameObj<Pickups>();    // C1: loot on the floor, pulled into the bag
-    Manager::AddGameObj<Juice>();      // debris, damage numbers, hit-stop, shake
-    Manager::AddGameObj<VFX>();        // textured effects + sword trail (after Player: reads its pose)
-    Manager::AddGameObj<Elements>();   // C6: chain-lightning lines and weakness markers
-    Manager::AddGameObj<Cards>();      // after Player, so a level-up opens its pick the same frame
-    Manager::AddGameObj<Crafting>();   // C3: the craft menu (C)
-    Manager::AddGameObj<WeaponSkills>(); // C7: weapon skill on Z / middle click / the skill button
-    Manager::AddGameObj<Prompts>();    // stairs, restart (R) and death screen
-    Manager::AddGameObj<OptionsMenu>(); // C9: Esc options (after Prompts and Crafting: they get Esc first)
+    Timed("Monsters", [] { return Manager::AddGameObj<Monsters>(); });
+    Timed("Projectiles", [] { return Manager::AddGameObj<Projectiles>(); });
+    Timed("Pickups", [] { return Manager::AddGameObj<Pickups>(); });    // C1: loot on the floor, pulled into the bag
+    Timed("Juice", [] { return Manager::AddGameObj<Juice>(); });      // debris, damage numbers, hit-stop, shake
+    Timed("VFX", [] { return Manager::AddGameObj<VFX>(); });        // textured effects + sword trail (after Player: reads its pose)
+    Timed("Elements", [] { return Manager::AddGameObj<Elements>(); });   // C6: chain-lightning lines and weakness markers
+    Timed("Cards", [] { return Manager::AddGameObj<Cards>(); });      // after Player, so a level-up opens its pick the same frame
+    Timed("Crafting", [] { return Manager::AddGameObj<Crafting>(); });   // C3: the craft menu (C)
+    Timed("WeaponSkills", [] { return Manager::AddGameObj<WeaponSkills>(); }); // C7: weapon skill on Z / middle click / the skill button
+    Timed("Prompts", [] { return Manager::AddGameObj<Prompts>(); });    // stairs, restart (R) and death screen
+    Timed("OptionsMenu", [] { return Manager::AddGameObj<OptionsMenu>(); }); // C9: Esc options (after Prompts and Crafting: they get Esc first)
 
-    Manager::AddGameObj<Hud>();        // HP, floor, pickaxe, level, skill, potions, bag, cards, log
+    Timed("Hud", [] { return Manager::AddGameObj<Hud>(); });        // HP, floor, pickaxe, level, skill, potions, bag, cards, log
+
+    char total[96];
+    snprintf(total, sizeof(total), "[Game::Init] total        %7.1f ms\n", g_InitMs);
+    OutputDebugStringA(total);
 
     Manager::AddGameObj<Fade>()->Init(false, nullptr);
 }

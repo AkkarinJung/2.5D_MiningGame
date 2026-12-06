@@ -139,7 +139,7 @@ main.cpp WinMain loop
 
 | Function | What it does | Why this way |
 | --- | --- | --- |
-| `LoadAssets` (static) | Preloads the FBX model and clips on the loading thread. | See ModelCache. |
+| `LoadAssets` (static) | Preloads the FBX model and clips on the loading thread, decodes the model's embedded textures there (`ModelCache::PreloadTextures`, several threads) and loads the weapon meshes (`ModelRenderer::Preload`). Game::LoadAssets also calls `VFX::PreloadTextures`. Everything `Game::Init` does runs after the fade with nothing drawn, so slow work belongs here; `Game::Init` prints each object's Init time to the VS Output window (`[Game::Init]`). | See ModelCache. |
 | `Init` | Class stats from `kClass`, starter weapon, bag, model, clips, weapon meshes, shaders for the toon / dither / outline passes, the behind-walls stencil state, the blob shadow. | All per-class numbers come from tables, so Init has no class-specific code except the table lookups. |
 | `Update` | Timers, input, buffers, the state machine (`UpdateGround` / `UpdateAttack`), turning, gravity and friction, dashes, `MoveAndSlide`, the animation clock, `UpdateAction`, lamp, vein breaks, potions, skills. | Everything that changes the player happens in one fixed step. While `GamePaused()` it returns early (except during hit-stop, which keeps a skill press buffered). |
 | `UpdateGround` | Movement input, aim, attack and skill presses, the run / idle clip and its playback speed (`RunPlayback`). | Run playback follows real speed so the feet match the ground. |

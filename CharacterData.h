@@ -31,6 +31,7 @@ struct ClipFile
     float start, hit, end;      // one-shot clips only
     float blendIn;              // seconds to fade into this clip
     bool  thrust = false;       // attack clips: a stab (narrow, longer hit area) instead of a slash
+    float time = 1.0f;          // attack clips: the swing (and its cooldown) lasts this x the weapon's pace
 };
 
 static const ClipFile kMinerClips[ClipCount] =
@@ -60,7 +61,7 @@ static const ClipFile kWarriorClips[ClipCount] =
     { "asset\\model\\Warrior\\Great_Sword_Idle.fbx",                          "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
     { "asset\\model\\Warrior\\Great_Sword_Walk_Idle.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
     { "asset\\model\\Warrior\\Great_Sword_Slash_Attack1.fbx",                 "Attack1", false, 0.55f, 0.90f, 1.20f, 0.05f },
-    { "asset\\model\\Warrior\\Great_Sword_Attack_Attack2.fbx",                "Attack2", false, 0.35f, 0.88f, 1.05f, 0.05f, true },  // thrust
+    { "asset\\model\\Warrior\\Great_Sword_Attack_Attack2.fbx",                "Attack2", false, 0.35f, 0.88f, 1.15f, 0.05f, true, 1.5f },  // thrust: plays 1.5x as long
     { "asset\\model\\Warrior\\Great Sword Slash_Attack3.fbx",                 "Attack3", false, 0.15f, 0.65f, 0.95f, 0.05f },
     { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                   "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
     { "asset\\model\\Miner\\Throw.fbx",                                       "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },

@@ -67,7 +67,7 @@ private:
 
 public:
 
-	static void Preload( const char *FileName );
+	static void Preload( const char *FileName, bool FlipU = true );	// any thread (the loading worker)
 	static void UnloadAll();
 	// Load these files on a background thread (the title screen calls it), so Load finds them
 	// in the pool later. Load waits if the thread is still on the file it asks for.

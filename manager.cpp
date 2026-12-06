@@ -12,6 +12,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "ModelCache.h"
+#include "VFX.h"
 #include "modelRenderer.h"
 #include "Sfx.h"
 #include "PostFX.h"
@@ -57,7 +58,8 @@ void Manager::Uninit()
 		}
 	}
 	m_GameObjects.clear();
-	ModelCache::Clear();        // preloaded scenes no model took
+	ModelCache::Clear();        // preloaded scenes and textures no model took
+	VFX::DropPreloaded();       // effect textures preloaded for a run that never started
 	ModelRenderer::UnloadAll();	// the OBJ pool (nature models, weapons): buffers and textures
 
 	DebugUI::Uninit();

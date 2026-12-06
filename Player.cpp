@@ -98,6 +98,14 @@ void Player::LoadAssets()
     ModelCache::Preload(ch.model, ModelCache::kModelFlags);
     for (int i = 0; i < ClipCount; i++)
         ModelCache::Preload(ch.clips[i].file, ModelCache::kAnimationFlags);
+    // The model's embedded textures (the Warrior has 50) and the held weapon meshes: decoded and
+    // created here, so Player::Init after the fade only picks them up (no long black screen)
+    ModelCache::PreloadTextures(ch.model);
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);      // the weapons' texture files load through WIC
+    for (int i = 0; i < (int)WeaponMesh::Count; i++)
+        if (const char* file = WeaponMeshTable()[i].file)
+            ModelRenderer::Preload(file, false);        // as Player::Init loads them
+    CoUninitialize();
 }
 
 void Player::Init()
@@ -830,7 +838,7 @@ void Player::PlayAction(Action action, int clip, float duration, bool snappy)
     const float windUp = c.hit - c.start, followThrough = c.end - c.hit;
     if (snappy)
     {
-        const float startup = std::max(kStartupMin, std::min(kStartupMax, duration * kStartupShare));
+        const float startup = std::max(kStartupMin, std::min(kStartupMax * c.time, duration * kStartupShare));   // a slow move (time > 1) may wind up longer
         m_ActionSpeed1 = std::max(1.0f, std::min(4.5f, windUp / startup));
         const float recovery = std::max(0.05f, duration - windUp / m_ActionSpeed1);
         m_ActionSpeed2 = std::max(0.6f, std::min(3.0f, followThrough / recovery));
@@ -916,13 +924,16 @@ void Player::StartAttack()
     if (m_ComboTimer <= 0.0f)
         m_Combo = 0;                    // too long since the last swing: start over
     const int clip = ClipAttack1 + m_Combo;
+    // A slower move (the thrust) plays longer, and the next swing waits for it
+    const float swing = duration * g_Clips[clip].time;
+    m_AttackCooldown = std::max(m_AttackCooldown, swing);
     if (m_Combo == 2)
         m_ActionDamageScale = kComboFinisherDamage;
     m_SlashDir = (clip == ClipAttack2) ? -1.0f : 1.0f;     // the middle swing goes the other way
     m_Thrust = g_Clips[clip].thrust;                        // the Warrior's second attack is a stab
     m_Combo = (m_Combo + 1) % 3;
-    m_ComboTimer = duration + kComboWindow;
-    PlayAction(Action::Attack, clip, duration, true);
+    m_ComboTimer = swing + kComboWindow;
+    PlayAction(Action::Attack, clip, swing, true);
     // The whoosh starts with the wind-up, so its loudest part meets the hit
     Sfx::Play(duration >= kHeavySwing ? SfxId::SwingHeavy : SfxId::Swing, 0.7f, 0.1f);
 }

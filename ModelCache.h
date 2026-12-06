@@ -9,10 +9,16 @@
 //
 // Preload and Take are thread-safe. The same file can be preloaded more than once (the
 // player loads Neutral_Idle.fbx as its model and as two clips): each Take uses up one copy.
+//
+// PreloadTextures() also turns a preloaded model's embedded textures into GPU textures on the
+// worker (decoding 50 PNGs is what made the black screen after the loading spinner), several
+// at once. AnimationModel::Load takes each with TakeTexture and only decodes what is missing.
 
 #include "assimp/cimport.h"
 #include "assimp/scene.h"
 #include "assimp/postprocess.h"
+
+struct ID3D11ShaderResourceView;
 
 namespace ModelCache
 {
@@ -22,5 +28,10 @@ namespace ModelCache
 
     void Preload(const char* fileName, unsigned int flags);
     const aiScene* Take(const char* fileName, unsigned int flags);     // nullptr if not preloaded
-    void Clear();
+    // After Preload(fileName, kModelFlags): decode its embedded textures and create them on the GPU
+    void PreloadTextures(const char* fileName);
+    // The texture PreloadTextures made for (model file, embedded texture name); the caller owns it.
+    // nullptr if it was not preloaded.
+    ID3D11ShaderResourceView* TakeTexture(const char* fileName, const char* textureName);
+    void Clear();                       // also releases textures nobody took
 }

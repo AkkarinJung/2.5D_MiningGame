@@ -16,6 +16,9 @@
 #include <algorithm>
 #include <vector>
 #include <cstring>
+#include <atomic>
+#include <thread>
+#include <objbase.h>
 
 #include "imgui/imgui.h"
 
@@ -692,6 +695,43 @@ void VFX::DrawDebugUI()
 
 // ---- GameObject ---------------------------------------------------------------------------------
 
+namespace
+{
+    std::atomic<ID3D11ShaderResourceView*> g_PreTex[VFX::kFileTextures];     // PreloadTextures -> Init
+}
+
+void VFX::PreloadTextures()
+{
+    std::atomic<int> next(0);
+    auto work = [&]()
+    {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);      // WIC needs COM on this thread
+        for (int t = next++; t < kFileTextures; t = next++)
+        {
+            if (g_PreTex[t].load())
+                continue;               // already preloaded
+            ID3D11ShaderResourceView* old = g_PreTex[t].exchange(LoadTexture(kFile[t]));
+            if (old)
+                old->Release();
+        }
+        CoUninitialize();
+    };
+    const int cores = std::max(1, (int)std::thread::hardware_concurrency());
+    std::vector<std::thread> threads;
+    for (int i = 1; i < std::min(cores, 6); i++)
+        threads.emplace_back(work);
+    work();
+    for (std::thread& t : threads)
+        t.join();
+}
+
+void VFX::DropPreloaded()
+{
+    for (auto& t : g_PreTex)
+        if (ID3D11ShaderResourceView* srv = t.exchange(nullptr))
+            srv->Release();
+}
+
 void VFX::Init()
 {
     m_Layer = 1;
@@ -711,7 +751,9 @@ void VFX::Init()
     g_TexLoaded[TexDot] = false;
     for (int t = 0; t < kFileTextures; t++)
     {
-        g_Tex[t] = LoadTexture(kFile[t]);
+        g_Tex[t] = g_PreTex[t].exchange(nullptr);      // decoded on the loading screen?
+        if (!g_Tex[t])
+            g_Tex[t] = LoadTexture(kFile[t]);
         g_TexLoaded[t] = g_Tex[t] != nullptr;
         if (!g_Tex[t] && g_Tex[TexDot])
         {

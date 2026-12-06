@@ -49,17 +49,19 @@ static const ClipFile kMinerClips[ClipCount] =
 
 // The Warrior (chibi knight, Great Sword set). Great_Sword_Idle.fbx carries the skinned model and
 // its 50 embedded textures as well as the idle. There is no Warrior mining or throw clip yet, so
-// those two borrow the Miner's (same skeleton). Hit times measured like the Miner's (fastest hand
-// frame: 1.00, 0.50 s; the second attack is a thrust: wind-up back to 0.27 s, the lunge's hands
-// meet low in front at 0.50 s). Start and end bracket the swing; fine-tune in F1 > Character.
+// those two borrow the Miner's (same skeleton). Hit times are where the posed sword tip (the
+// engine's import + the held sword) is furthest out in front: Attack1's low sweep at 0.90 s, the
+// thrust driving forward from overhead at 0.88 s, Attack3's slash at 0.65 s. Each window starts with
+// the sword cocked and ends back in guard, so a spammed combo never shows one move's strike inside
+// the next (the old 0.50 s hits cut Attack2 off right before its thrust). Fine-tune in F1 > Character.
 static const ClipFile kWarriorClips[ClipCount] =
 {
     //  file                                                                   name       loop   start  hit    end    blend
     { "asset\\model\\Warrior\\Great_Sword_Idle.fbx",                          "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
     { "asset\\model\\Warrior\\Great_Sword_Walk_Idle.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
-    { "asset\\model\\Warrior\\Great_Sword_Slash_Attack1.fbx",                 "Attack1", false, 0.55f, 1.00f, 1.35f, 0.05f },
-    { "asset\\model\\Warrior\\Great_Sword_Attack_Attack2.fbx",                "Attack2", false, 0.15f, 0.50f, 0.85f, 0.05f, true },  // thrust
-    { "asset\\model\\Warrior\\Great Sword Slash_Attack3.fbx",                 "Attack3", false, 0.12f, 0.50f, 0.88f, 0.05f },
+    { "asset\\model\\Warrior\\Great_Sword_Slash_Attack1.fbx",                 "Attack1", false, 0.55f, 0.90f, 1.20f, 0.05f },
+    { "asset\\model\\Warrior\\Great_Sword_Attack_Attack2.fbx",                "Attack2", false, 0.35f, 0.88f, 1.05f, 0.05f, true },  // thrust
+    { "asset\\model\\Warrior\\Great Sword Slash_Attack3.fbx",                 "Attack3", false, 0.15f, 0.65f, 0.95f, 0.05f },
     { "asset\\model\\Miner\\Heavy_Weapon_Swing_Mining.fbx",                   "Mine",    false, 1.75f, 2.47f, 2.85f, 0.05f },
     { "asset\\model\\Miner\\Throw.fbx",                                       "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Warrior\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },

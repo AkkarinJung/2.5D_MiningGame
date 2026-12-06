@@ -15,6 +15,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Texture atlasing (sprite atlas generated at runtime) | SpriteAtlas, MonsterData.h |
 | Point-filtered (nearest-neighbour) texture sampling | SpriteAtlas, Monsters |
 | Alpha testing / alpha-to-coverage (cut-out transparency) | cutoutPS (ALPHA_CUTOUT), Renderer::SetATCEnable, TownDecor |
+| Flip-model swap chain (FLIP_DISCARD) with tearing support for uncapped windowed VSync off, and fallbacks for older Windows | Renderer::Init, Renderer::End |
 | Mipmap generation at load and texture sharing by file name (reference counted) | ModelRenderer::LoadModel |
 | Background asset loading on a worker thread (free-threaded D3D11 device, mutex-guarded resource pool) | ModelRenderer::PreloadAsync, TownDecor::PreloadModels |
 | Binary asset cache (raw mesh arrays with source size/time validation; pre-mipmapped DDS textures; write-then-rename) | ModelRenderer (ReadMeshCache, WriteMeshCache, LoadTextureCached) |

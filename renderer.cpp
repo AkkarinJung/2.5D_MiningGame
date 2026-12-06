@@ -4,6 +4,15 @@
 #include "FrameRate.h"
 #include "PostFX.h"
 #include <io.h>
+#include <dxgi1_5.h>
+#pragma comment(lib, "dxgi.lib")
+
+// Swap chain (flip model): Windows shows our back buffer directly instead of copying it into the
+// desktop compositor's image every frame. Needs 2+ buffers. ALLOW_TEARING lets VSync off really
+// run uncapped in a window (Windows 10 with a recent driver); g_SwapFlags must be passed again to
+// ResizeBuffers, and Present uses DXGI_PRESENT_ALLOW_TEARING only when VSync is off.
+static UINT g_SwapFlags = 0;
+static bool g_AllowTearing = false;
 
 
 D3D_FEATURE_LEVEL       Renderer::m_FeatureLevel = D3D_FEATURE_LEVEL_11_0;
@@ -45,7 +54,7 @@ void Renderer::Init()
 
 	// デバイス、スワップチェーン作成
 	DXGI_SWAP_CHAIN_DESC swapChainDesc{};
-	swapChainDesc.BufferCount = 1;
+	swapChainDesc.BufferCount = 2;			// flip model: one on screen, one being drawn
 	swapChainDesc.BufferDesc.Width = SCREEN_WIDTH;
 	swapChainDesc.BufferDesc.Height = SCREEN_HEIGHT;
 	swapChainDesc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -57,21 +66,73 @@ void Renderer::Init()
 	swapChainDesc.SampleDesc.Quality = 0;
 	swapChainDesc.Windowed = TRUE;
 
+	// Tearing support (for VSync off in a window with the flip model)
+	{
+		IDXGIFactory1* factory1 = nullptr;
+		if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void**)&factory1)))
+		{
+			IDXGIFactory5* factory5 = nullptr;
+			if (SUCCEEDED(factory1->QueryInterface(__uuidof(IDXGIFactory5), (void**)&factory5)))
+			{
+				BOOL tearing = FALSE;
+				if (SUCCEEDED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &tearing, sizeof(tearing))))
+					g_AllowTearing = tearing == TRUE;
+				factory5->Release();
+			}
+			factory1->Release();
+		}
+	}
+
 	UINT flags = 0;
 #ifdef _DEBUG
 	flags |= D3D11_CREATE_DEVICE_DEBUG;   // needs Windows "Graphics Tools" (Optional features)
 #endif
-	hr = D3D11CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags,
-		NULL, 0, D3D11_SDK_VERSION, &swapChainDesc,
-		&m_SwapChain, &m_Device, &m_FeatureLevel, &m_DeviceContext);
-	if (FAILED(hr) && flags != 0)
+	// Flip discard (Windows 10), then flip sequential (Windows 8), then the old copy (blt) model
+	struct SwapTry { DXGI_SWAP_EFFECT effect; UINT buffers; bool tearing; };
+	const SwapTry tries[] =
 	{
-		OutputDebugStringA("D3D11 debug layer missing: install Graphics Tools\n");
-		hr = D3D11CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0,
+		{ DXGI_SWAP_EFFECT_FLIP_DISCARD, 2, g_AllowTearing },
+		{ DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, 2, false },
+		{ DXGI_SWAP_EFFECT_DISCARD, 1, false },
+	};
+	hr = E_FAIL;
+	for (const SwapTry& t : tries)
+	{
+		swapChainDesc.SwapEffect = t.effect;
+		swapChainDesc.BufferCount = t.buffers;
+		swapChainDesc.Flags = t.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+		hr = D3D11CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags,
 			NULL, 0, D3D11_SDK_VERSION, &swapChainDesc,
 			&m_SwapChain, &m_Device, &m_FeatureLevel, &m_DeviceContext);
+		if (FAILED(hr) && flags != 0)
+		{
+			OutputDebugStringA("D3D11 debug layer missing: install Graphics Tools\n");
+			flags = 0;
+			hr = D3D11CreateDeviceAndSwapChain(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, flags,
+				NULL, 0, D3D11_SDK_VERSION, &swapChainDesc,
+				&m_SwapChain, &m_Device, &m_FeatureLevel, &m_DeviceContext);
+		}
+		if (SUCCEEDED(hr))
+		{
+			g_SwapFlags = swapChainDesc.Flags;
+			g_AllowTearing = t.tearing;
+			OutputDebugStringA(t.effect == DXGI_SWAP_EFFECT_FLIP_DISCARD ? "Swap chain: flip discard\n"
+				: t.effect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL ? "Swap chain: flip sequential\n" : "Swap chain: legacy blt\n");
+			break;
+		}
 	}
 	assert(SUCCEEDED(hr));
+
+	// The game has its own borderless fullscreen (Screen); DXGI's Alt+Enter exclusive mode would
+	// fight it (and tearing presents are not allowed there)
+	{
+		IDXGIFactory* factory = nullptr;
+		if (SUCCEEDED(m_SwapChain->GetParent(__uuidof(IDXGIFactory), (void**)&factory)))
+		{
+			factory->MakeWindowAssociation(GetWindow(), DXGI_MWA_NO_ALT_ENTER);
+			factory->Release();
+		}
+	}
 
 
 	// Back buffer view, depth buffer and viewport at the window's size (Resize rebuilds them)
@@ -323,7 +384,7 @@ void Renderer::Resize(int width, int height)
 	if (m_DepthStencilView) { m_DepthStencilView->Release(); m_DepthStencilView = nullptr; }
 	m_DeviceContext->Flush();
 
-	HRESULT hr = m_SwapChain->ResizeBuffers(0, (UINT)width, (UINT)height, DXGI_FORMAT_UNKNOWN, 0);
+	HRESULT hr = m_SwapChain->ResizeBuffers(0, (UINT)width, (UINT)height, DXGI_FORMAT_UNKNOWN, g_SwapFlags);
 	assert(SUCCEEDED(hr));
 	CreateTargets(width, height);
 }
@@ -346,7 +407,9 @@ void Renderer::Begin()
 void Renderer::End()
 {
 	// VSync waits for the monitor's refresh; without it frames go out as soon as they are drawn
-	m_SwapChain->Present(FrameRate::GetSettings().vsync ? 1 : 0, 0);
+	// (flip model + tearing: VSync off really runs uncapped in a window)
+	const bool vsync = FrameRate::GetSettings().vsync;
+	m_SwapChain->Present(vsync ? 1 : 0, (!vsync && g_AllowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0);
 }
 
 

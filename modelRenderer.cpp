@@ -7,6 +7,10 @@
 #include "main.h"
 #include "renderer.h"
 #include "modelRenderer.h"
+#include <mutex>
+#include <thread>
+#include <atomic>
+#include <objbase.h>
 
 
 
@@ -16,6 +20,13 @@ std::unordered_map<std::string, MODEL*> ModelRenderer::m_ModelPool;
 // texture), so it is loaded once. Every subset that uses it holds one reference (AddRef), and
 // UnloadAll releases each subset's reference as before, so the counts stay balanced.
 static std::unordered_map<std::string, ID3D11ShaderResourceView*> g_TextureCache;
+
+// Background preload: one lock for the pool and the texture cache, held while a model loads, so
+// the game thread and the preload thread never load the same file twice or touch the maps at once.
+// (Creating buffers and textures on another thread is fine: the D3D11 device is thread-safe.)
+static std::recursive_mutex g_PoolMutex;
+static std::thread g_PreloadThread;
+static std::atomic<bool> g_PreloadStop(false);
 
 
 void ModelRenderer::Draw()
@@ -81,6 +92,7 @@ void ModelRenderer::DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT cou
 
 void ModelRenderer::Preload(const char *FileName)
 {
+	std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
 	if (m_ModelPool.count(FileName) > 0)
 	{
 		return;
@@ -94,8 +106,42 @@ void ModelRenderer::Preload(const char *FileName)
 }
 
 
+void ModelRenderer::PreloadAsync(std::vector<std::string> files, bool FlipU)
+{
+	if (g_PreloadThread.joinable())
+		return;						// already started (the title screen can come back)
+	g_PreloadStop = false;
+	g_PreloadThread = std::thread([files, FlipU]()
+	{
+		CoInitializeEx(nullptr, COINIT_MULTITHREADED);	// WIC texture loading needs COM on this thread
+		for (const std::string& file : files)
+		{
+			if (g_PreloadStop)
+				break;
+			const std::string key = FlipU ? file : file + "|noflip";
+			std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
+			if (m_ModelPool.count(key) > 0)
+				continue;
+			MODEL* model = new MODEL;
+			LoadModel(file.c_str(), model, FlipU);
+			m_ModelPool[key] = model;
+		}
+		CoUninitialize();
+	});
+}
+
+void ModelRenderer::StopPreload()
+{
+	g_PreloadStop = true;
+	if (g_PreloadThread.joinable())
+		g_PreloadThread.join();
+}
+
+
 void ModelRenderer::UnloadAll()
 {
+	StopPreload();
+	std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
 	for (std::pair<const std::string, MODEL*> pair : m_ModelPool)
 	{
 		pair.second->VertexBuffer->Release();
@@ -121,6 +167,7 @@ void ModelRenderer::Load(const char *FileName, bool FlipU)
 {
 	// the same file loaded both ways is two different models in the pool
 	const std::string key = FlipU ? std::string(FileName) : std::string(FileName) + "|noflip";
+	std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
 	if (m_ModelPool.count(key) > 0)
 	{
 		m_Model = m_ModelPool[key];

@@ -12,6 +12,7 @@
 #include <random>
 #include <algorithm>
 #include <cstring>
+#include <string>
 
 namespace
 {
@@ -56,6 +57,13 @@ namespace
     const char* kModelDir = "asset\\model\\Nature\\OBJ\\";
     const int kMaxInstances = 1024;     // instance buffer size; a bigger batch is drawn in parts
     const char* kCutoutPS = "shader\\cutoutPS.cso";
+
+    // Not placed any more (no flowers wanted), so not loaded either
+    bool Unused(int k)
+    {
+        return (k >= kFlowers.first && k < kFlowers.first + kFlowers.count) ||
+               (k >= kPetals.first && k < kPetals.first + kPetals.count);
+    }
 
     // Kinds that bend when walked through: grass, flowers, clover, fern, plant
     bool SwayKind(int k)
@@ -158,12 +166,58 @@ void TownDecor::LoadModels()
     char path[260];
     for (int k = 0; k < kKindCount; k++)
     {
+        if (Unused(k))
+            continue;
         snprintf(path, sizeof(path), "%s%s.obj", kModelDir, kKinds[k].name);
         if (!FileExists(path))
             continue;                   // the loader asserts on a missing file: skip it instead
         m_Models[k] = new ModelRenderer(m_Owner);
         m_Models[k]->Load(path, false); // Blender UVs: no U flip
     }
+}
+
+// Title screen: load every model on a background thread, so the town appears without a wait
+void TownDecor::PreloadModels()
+{
+    std::vector<std::string> files;
+    char path[260];
+    for (int k = 0; k < kKindCount; k++)
+    {
+        if (Unused(k))
+            continue;
+        snprintf(path, sizeof(path), "%s%s.obj", kModelDir, kKinds[k].name);
+        if (FileExists(path))
+            files.push_back(path);
+    }
+    ModelRenderer::PreloadAsync(files, false);  // same key as Load(path, false) in LoadModels
+}
+
+// A random grass or clover tuft within radius of (x, z) (fireflies sit over grass)
+bool TownDecor::RandomGrassNear(float x, float z, float radius, float& outX, float& outZ, uint32_t roll) const
+{
+    if (!Ready() || m_KindStart.size() != (size_t)kKindCount + 1)
+        return false;
+    // grass and clover copies are contiguous runs in the sorted list; try a few random ones
+    const int ranges[2][2] = { { m_KindStart[kGrass.first], m_KindStart[kGrass.first + kGrass.count] },
+                               { m_KindStart[kClovers.first], m_KindStart[kClovers.first + kClovers.count] } };
+    const int total = (ranges[0][1] - ranges[0][0]) + (ranges[1][1] - ranges[1][0]);
+    if (total <= 0)
+        return false;
+    for (int tries = 0; tries < 24; tries++)
+    {
+        roll = roll * 1664525u + 1013904223u;
+        int n = (int)(roll % (uint32_t)total);
+        const int index = n < ranges[0][1] - ranges[0][0] ? ranges[0][0] + n : ranges[1][0] + n - (ranges[0][1] - ranges[0][0]);
+        const Prop& p = m_Props[index];
+        const float dx = p.x - x, dz = p.z - z;
+        if (dx * dx + dz * dz <= radius * radius)
+        {
+            outX = p.x;
+            outZ = p.z;
+            return true;
+        }
+    }
+    return false;
 }
 
 // ------------------------------------------------------------------------------- placement
@@ -354,12 +408,12 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
             fieldSpots.push_back(XMFLOAT3(x, z, 0.7f));
         }
         const float fx = c[0] + 0.5f + dx * 1.6f, fz = c[1] + 0.5f + dz * 1.4f;
-        add(pick(kFlowers), fx, fz, rnd(0.5f, 0.6f), false, anyYaw());
+        add(pick(kGreenGrass), fx, fz, rnd(0.4f, 0.5f), false, anyYaw());
         add(pick(kClovers), fx + dx * 0.6f, fz - dz * 0.4f, rnd(0.3f, 0.4f), false, anyYaw());
         fieldSpots.push_back(XMFLOAT3(fx, fz, 0.6f));
     }
 
-    // ---- 7. Flower beds: clusters of flowers, clover and fallen petals
+    // ---- 7. Clumps of tall grass and clover (no flowers: they were taken out)
     const int beds = (int)(8 * density + 0.5f);
     for (int b = 0, tries = 0; b < beds && tries < 200; tries++)
     {
@@ -372,11 +426,9 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         {
             const float a = rnd(0.0f, XM_2PI), r = rnd(0.0f, 0.9f);
             const float x = cx + cosf(a) * r, z = cz + sinf(a) * r;
-            if (chance(0.65f)) add(pick(kFlowers), x, z, rnd(0.45f, 0.6f), false, anyYaw());
+            if (chance(0.65f)) add(pick(kGreenGrass), x, z, rnd(0.4f, 0.55f), false, anyYaw());
             else               add(pick(kClovers), x, z, rnd(0.3f, 0.4f), false, anyYaw());
         }
-        for (int i = 0; i < 3; i++)
-            add(pick(kPetals), cx + rnd(-1.2f, 1.2f), cz + rnd(-1.2f, 1.2f), rnd(0.2f, 0.3f), true, anyYaw());
         fieldSpots.push_back(XMFLOAT3(cx, cz, 1.2f));
     }
 
@@ -390,7 +442,7 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         i++;
         const float u = rnd(0.0f, 1.0f);
         if (u < 0.60f)      add(pick(chance(0.85f) ? kGreenGrass : kGrass), x, z, rnd(0.3f, 0.45f), false, anyYaw());   // wispy grass is golden
-        else if (u < 0.72f) add(chance(0.5f) ? kFlowers.first + 1 : kFlowers.first + 3, x, z, rnd(0.4f, 0.55f), false, anyYaw());   // a single flower
+        else if (u < 0.72f) add(pick(kClovers), x, z, rnd(0.28f, 0.38f), false, anyYaw());
         else if (u < 0.82f) add(kPlantFlat, x, z, rnd(0.45f, 0.6f), true, anyYaw());
         else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true, anyYaw());
         fieldSpots.push_back(XMFLOAT3(x, z, 0.3f));
@@ -416,6 +468,87 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         edgePlant(fx1 - 0.35f, z + 0.5f);
     }
 
+    FinishBuild();
+}
+
+// Dungeon floor: a few patches of growth around random open tiles (thick in the middle, thinning
+// out at the edge), plus the odd lone tuft. Mostly green grass and clover; ferns and plants where
+// the floor meets a wall, mushrooms and pebbles here and there. Nothing blocks movement.
+void TownDecor::BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open)
+{
+    m_Props.clear();
+    if (!g_Settings.enabled || !g_Settings.caveGrass || (int)open.size() != w * h)
+        return;
+    LoadModels();
+
+    std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x85EBCA6Bu) ^ 0xC4FEu);
+    auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+    auto chance = [&](float p) { return rnd(0.0f, 1.0f) < p; };
+    auto pick = [&](const Group& g) { return g.first + (int)(rng() % (uint32_t)g.count); };
+    const float density = std::max(0.2f, std::min(2.0f, g_Settings.caveDensity));
+    auto add = [&](int kind, float x, float z, float size, bool byWidth)
+    {
+        if (kind < 0 || kind >= kKindCount || !m_Models[kind])
+            return;
+        const KindDef& d = kKinds[kind];
+        m_Props.push_back({ (uint8_t)kind, x, z, rnd(0.0f, XM_2PI), size / (byWidth ? d.width : d.height) });
+    };
+
+    std::vector<int> tiles;
+    for (int i = 0; i < w * h; i++)
+        if (open[i])
+            tiles.push_back(i);
+    if (tiles.empty())
+        return;
+    auto isOpen = [&](int x, int z) { return x >= 0 && z >= 0 && x < w && z < h && open[z * w + x]; };
+
+    // Patch centres and radii (tiles)
+    struct Patch { float x, z, r; };
+    std::vector<Patch> patches;
+    const int count = (int)(9 * density + 0.5f);
+    for (int i = 0; i < count; i++)
+    {
+        const int t = tiles[rng() % tiles.size()];
+        patches.push_back({ t % w + 0.5f, t / w + 0.5f, rnd(2.0f, 4.5f) });
+    }
+
+    for (int t : tiles)
+    {
+        const int tx = t % w, tz = t / w;
+        const float cx = tx + 0.5f, cz = tz + 0.5f;
+        float cover = 0.0f;                     // 1 in a patch's middle, 0 outside every patch
+        for (const Patch& p : patches)
+        {
+            const float d = sqrtf((cx - p.x) * (cx - p.x) + (cz - p.z) * (cz - p.z));
+            cover = std::max(cover, 1.0f - d / p.r);
+        }
+        cover = std::min(1.0f, cover * 1.6f);
+        const bool byWall = !isOpen(tx - 1, tz) || !isOpen(tx + 1, tz) || !isOpen(tx, tz - 1) || !isOpen(tx, tz + 1);
+        if (!chance(cover * 0.9f + 0.04f * density))
+            continue;                           // bare rock floor
+        const int n = cover > 0.5f ? 2 + (int)(rng() % 2) : 1;
+        for (int i = 0; i < n; i++)
+        {
+            const float x = cx + rnd(-0.42f, 0.42f), z = cz + rnd(-0.42f, 0.42f);
+            const float u = rnd(0.0f, 1.0f);
+            if (byWall && u < 0.18f)
+            {
+                if (chance(0.5f)) add(kFern, x, z, rnd(0.8f, 1.1f), true);
+                else              add(kPlant, x, z, rnd(0.35f, 0.5f), false);
+            }
+            else if (u < 0.70f) add(pick(chance(0.9f) ? kGreenGrass : kGrass), x, z, rnd(0.28f, 0.42f), false);
+            else if (u < 0.82f) add(pick(kClovers), x, z, rnd(0.25f, 0.35f), false);
+            else if (u < 0.88f) add(pick(kMushrooms), x, z, rnd(0.18f, 0.28f), false);
+            else if (u < 0.94f) add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true);
+            else if (u < 0.97f) add(kPlantFlat, x, z, rnd(0.4f, 0.55f), true);
+            else                add(pick(kGreenGrass), x, z, rnd(0.35f, 0.45f), false);
+        }
+    }
+    FinishBuild();
+}
+
+void TownDecor::FinishBuild()
+{
     // Same models together: each model's buffers are bound once per run
     std::stable_sort(m_Props.begin(), m_Props.end(), [](const Prop& a, const Prop& b) { return a.kind < b.kind; });
     // where each kind starts, so instancing can walk one model's copies at a time

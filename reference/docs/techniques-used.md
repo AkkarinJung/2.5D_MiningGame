@@ -16,6 +16,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Point-filtered (nearest-neighbour) texture sampling | SpriteAtlas, Monsters |
 | Alpha testing / alpha-to-coverage (cut-out transparency) | cutoutPS (ALPHA_CUTOUT), Renderer::SetATCEnable, TownDecor |
 | Mipmap generation at load and texture sharing by file name (reference counted) | ModelRenderer::LoadModel |
+| Background asset loading on a worker thread (free-threaded D3D11 device, mutex-guarded resource pool) | ModelRenderer::PreloadAsync, TownDecor::PreloadModels |
 | Two-sided rendering for foliage cards (no-cull rasterizer state) | TownDecor::Draw |
 | Additive blending | Renderer::SetAddBlendEnable |
 | Mipmapped texture loading | DirectXTex, TileMap |
@@ -43,6 +44,8 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Stencil-masked occluded silhouette (depth-equal mark, depth-greater draw), screen-door dither transparency | Player::DrawSilhouette, characterDitherPS |
 | Dissolve effect: per-texel hash noise threshold with an emissive edge | monsterDissolvePS, Monsters::Draw |
 | Soft billboard particles (procedural gaussian sprite; additive embers and glow, alpha-blended dust) | Juice |
+| Ambient wandering particles with per-particle blink cycles, wall avoidance and fog-of-war fade; brightest few promoted to point lights | Juice (fireflies) |
+| Patch-based procedural scattering on a tile grid (distance falloff from random centres, wall-adjacent variants) | TownDecor::BuildCave |
 | Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced / DrawIndexedInstanced) | instancedVS, Juice, TownDecor, ModelRenderer::DrawInstanced |
 | Per-instance frustum culling before the instance-buffer upload (only visible copies are drawn, per pass) | TownDecor::DrawKindInstanced |
 | Shader permutations by preprocessor define (one source, several compiled shaders) | pointLitPS, skinnedLitVS |
@@ -115,7 +118,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Clustered resource placement with depth-weighted rarity | TileMap::PlaceOre |
 | Guaranteed early resources (first veins are copper) | TileMap::PlaceOre |
 | Hand-authored hub level (town, floor 0) | TileMap::GenerateTown |
-| Seeded prop scattering: jittered grid (forest), rejection sampling with spacing and keep-clear zones (field props), clustered placement (flower beds) | TownDecor::Build |
+| Seeded prop scattering: jittered grid (forest), rejection sampling with spacing and keep-clear zones (field props), clustered placement (grass clumps) | TownDecor::Build |
 | Interactive foliage: per-instance damped springs bent away from the player, applied as a shear in the instance world matrix (base fixed, length kept), plus phase-shifted wind | TownDecor::Update, TownDecor::PropWorld |
 | World extended past the playable map (floor quad and scattered forest) so the camera never sees the edge | TileMap (kTownMargin), TownDecor::Build |
 | Height-aware placement for a fixed camera (props near the camera kept low so they never hide the play area) | TownDecor::Build |

@@ -48,6 +48,7 @@ struct MODEL
 #include "component.h"
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 
 class ModelRenderer : public Component
@@ -68,6 +69,10 @@ public:
 
 	static void Preload( const char *FileName );
 	static void UnloadAll();
+	// Load these files on a background thread (the title screen calls it), so Load finds them
+	// in the pool later. Load waits if the thread is still on the file it asks for.
+	static void PreloadAsync(std::vector<std::string> files, bool FlipU);
+	static void StopPreload();	// waits for the thread (skips the files not started); at exit
 
 
 	using Component::Component;

@@ -132,7 +132,7 @@ public:
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }
     bool IsTown() const { return m_FloorNo == 0; }  // floor 0: the green field with the dungeon gate
     TownDecor& GetDecor() { return m_Decor; }
-    void RebuildTownDecor();            // F1: place the town props again (density changed)
+    void RebuildTownDecor();            // F1: place the nature props again (town or cave grass)
 
     // C3: placed torches light the floor until you leave it (max kTorchMaxPerFloor, not in the town)
     bool AddTorch(float x, float z);    // false if not allowed (town, limit, or not an open tile)

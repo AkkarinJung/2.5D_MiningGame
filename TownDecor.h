@@ -2,7 +2,7 @@
 // TownDecor: the nature models that dress floor 0 (asset/model/Nature/OBJ).
 //
 // A forest fills the ground outside the hedges, bushes soften the hedge line, a stone path
-// leads from the start to the dungeon gate, and the field gets flower beds, grass tufts,
+// leads from the start to the dungeon gate, and the field gets grass and clover clumps, tufts,
 // pebbles, corner bushes and rocks by the gate. Placement is random but seeded, so the same
 // town seed gives the same town.
 //
@@ -20,6 +20,10 @@
 // instead of one each. View-frustum culling stays per copy: each pass (camera, sun shadow)
 // tests every copy's bounding sphere first and only the visible ones go into the instance
 // buffer. Without instancedVS.cso, or with instancing off in F1, each copy is drawn on its own.
+//
+// Cave grass (BuildCave): on dungeon floors the same system scatters patches of grass, clover,
+// ferns, mushrooms and pebbles over open floor tiles. It sways the same way. Nothing in a cave
+// blocks movement, and cutoutPS applies the fog of war, so unseen grass stays dark.
 
 #include <vector>
 #include <cstdint>
@@ -47,6 +51,9 @@ public:
         float swayStrength = 1.0f;      // how far they lean (1 = the top moves about 0.6 of the height)
         float swayRadius = 0.75f;       // tiles from the player's centre
         float wind = 0.05f;             // idle wind lean (0 = still)
+        // Dungeon floors: patches of grass on the open floor (applies on the next floor or re-place)
+        bool  caveGrass = true;
+        float caveDensity = 1.0f;       // how much of the floor the patches cover
     };
     static Settings& GetSettings();
 
@@ -60,11 +67,17 @@ public:
         int margin;                     // the forest goes this many tiles past the map edge
     };
 
+    static void PreloadModels();        // title screen: load the models on a background thread
+    // A random grass or clover tuft within radius (false if none was found in a few tries)
+    bool RandomGrassNear(float x, float z, float radius, float& outX, float& outZ, uint32_t roll) const;
+
     void Init(GameObject* owner);       // shaders and states; models wait for the first Build
     void Uninit();
 
     // Place everything for this seed. solid (w * h) gets 1 on field tiles a prop now blocks.
     void Build(uint32_t seed, const Layout& layout, std::vector<uint8_t>& solid);
+    // Dungeon floor: grass patches on tiles where open[z * w + x] is 1 (floor, not stairs)
+    void BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open);
     // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
     void Update(float playerX, float playerZ, float dt);
     void Clear() { m_Props.clear(); }
@@ -116,4 +129,5 @@ private:
     bool Visible(const Prop& p) const;
     bool CastsShadow(const Prop& p) const;
     void DrawProps(bool shadowPass);
+    void FinishBuild();                 // sort by kind, kind ranges, reset sway
 };

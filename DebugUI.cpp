@@ -368,6 +368,34 @@ void DebugUI::EndFrame()
                     ImGui::SameLine();
                     ImGui::Text("%d props, %d visible, %d draw calls", decor.PropCount(), decor.DrawnLastFrame(), decor.DrawCallsLastFrame());
                 }
+                else
+                {
+                    // Cave grass (TownDecor::BuildCave)
+                    TownDecor& decor = map->GetDecor();
+                    TownDecor::Settings& ds = TownDecor::GetSettings();
+                    ImGui::SeparatorText("Cave grass");
+                    bool rebuild = ImGui::Checkbox("Grass on the floor##cave", &ds.caveGrass);
+                    ImGui::SetItemTooltip("Patches of grass, clover, ferns, mushrooms and pebbles on open floor tiles (Nature models).");
+                    if (ds.caveGrass && !ds.enabled)
+                    {
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("(needs Nature models on in the town)");
+                    }
+                    ImGui::SliderFloat("Cover##cave", &ds.caveDensity, 0.3f, 2.0f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;
+                    ImGui::Checkbox("Grass sway##cave", &ds.sway);
+                    if (ds.sway)
+                    {
+                        ImGui::SliderFloat("Sway strength##cave", &ds.swayStrength, 0.0f, 2.0f, "%.2f");
+                        ImGui::SliderFloat("Sway radius##cave", &ds.swayRadius, 0.2f, 2.0f, "%.2f tiles");
+                        ImGui::SliderFloat("Wind##cave", &ds.wind, 0.0f, 0.3f, "%.2f");
+                    }
+                    if (ImGui::Button("Re-place grass") || rebuild)
+                        map->RebuildTownDecor();
+                    ImGui::SameLine();
+                    ImGui::Text("%d props, %d visible, %d draw calls", decor.PropCount(), decor.DrawnLastFrame(), decor.DrawCallsLastFrame());
+                }
             }
 
             // ---- Monsters
@@ -672,6 +700,14 @@ void DebugUI::EndFrame()
                 ImGui::SeparatorText("Ambient (P5b)");
                 row("Soft embers / dust", &js.motes, &js.moteAmount, 3.0f);
                 row("Lamp dust specks", &js.lampDust, &js.lampDustAmount, 1.75f);
+                row("Fireflies", &js.fireflies, &js.fireflyAmount, 2.0f);
+                if (js.fireflies)
+                {
+                    ImGui::Indent();
+                    ImGui::Checkbox("Fireflies light the floor", &js.fireflyLight);
+                    ImGui::SetItemTooltip("The 4 brightest add a small green light.");
+                    ImGui::Unindent();
+                }
                 row("Lamp sway", &js.lampSway, &js.lampSwayStrength, 2.0f);
                 row("Death dissolve", &js.deathDissolve, &js.dissolveTime, 1.5f);
                 ImGui::TextDisabled("Textured effects (hits, explosions, sword...): F1 > VFX");

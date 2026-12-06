@@ -130,6 +130,17 @@ namespace
         float x, y, z, phase, life, maxLife;
     };
 
+    // Fireflies: each hovers over a grass tuft near the player (never over bare floor), blinks,
+    // turns back at walls, and is hidden by the fog of war
+    const int kMaxFireflies = 64;
+    const int kFireflyLights = 4;       // at most this many add a light (the brightest)
+    struct Firefly
+    {
+        float x, y, z, heading, speed, phase, period, life, maxLife, fade, baseY, homeX, homeZ;
+    };
+    Firefly g_Fireflies[kMaxFireflies];
+    int g_FireflyCount = 0;
+
     SoftMote g_Motes[kMaxMotes];
     int g_MoteCount = 0;
     LampSpeck g_Specks[kMaxSpecks];
@@ -552,6 +563,109 @@ namespace
         return g_Motes[slot];
     }
 
+    // 0..1: how lit a firefly is now. Mostly dark, a slow swell to full and back every few seconds.
+    float FireflyGlow(const Firefly& f)
+    {
+        const float wave = 0.5f + 0.5f * sinf(g_Time * 6.2832f / f.period + f.phase);
+        const float envelope = std::min(1.0f, std::min(f.life, f.maxLife - f.life));    // 1 s in / out
+        return (0.08f + 0.92f * wave * wave * wave) * envelope * f.fade;
+    }
+
+    void UpdateFireflies(float dt)
+    {
+        Player* player = Manager::GetGameObj<Player>();
+        TileMap* map = Manager::GetGameObj<TileMap>();
+        const int want = (g_Settings.fireflies && player && map)
+            ? std::min(kMaxFireflies, (int)(28.0f * g_Settings.fireflyAmount)) : 0;
+        g_FireflyCount = std::min(g_FireflyCount, want);
+        if (want == 0)
+            return;
+        const float px = player->GetPosition().x, pz = player->GetPosition().z;
+        const float area = 8.0f;                // they live this far around the player
+        auto blocked = [&](float x, float z) { return map->Blocks((int)floorf(x), (int)floorf(z)); };
+        while (g_FireflyCount < want)
+            g_Fireflies[g_FireflyCount++].life = 0.0f;      // spawns below
+
+        for (int i = 0; i < g_FireflyCount; i++)
+        {
+            Firefly& f = g_Fireflies[i];
+            f.life -= dt;
+            const float dx = f.x - px, dz = f.z - pz;
+            if (f.life <= 0.0f || dx * dx + dz * dz > area * area * 1.4f)
+            {
+                // over a random grass tuft around the player (none found: try again next frame)
+                f.life = 0.0f;
+                float gx, gz;
+                if (map->GetDecor().RandomGrassNear(px, pz, area, gx, gz, (uint32_t)Rand(0.0f, 4.0e9f)))
+                {
+                    const float x = gx + Rand(-0.25f, 0.25f), z = gz + Rand(-0.25f, 0.25f);
+                    f.x = x; f.z = z;
+                    f.homeX = gx; f.homeZ = gz;
+                    f.baseY = f.y = Rand(0.25f, 0.75f);     // low, just above the grass
+                    f.heading = Rand(0.0f, 6.283f);
+                    f.speed = Rand(0.2f, 0.45f);
+                    f.phase = Rand(0.0f, 6.283f);
+                    f.period = Rand(2.2f, 4.5f);
+                    f.maxLife = f.life = Rand(6.0f, 14.0f);
+                    f.fade = 0.0f;
+                }
+                continue;
+            }
+            // wander: the heading drifts, the height bobs; turn back before a wall or ore block
+            f.heading += (sinf(g_Time * 0.9f + f.phase * 3.0f) * 1.6f + sinf(g_Time * 2.3f + f.phase) * 0.8f) * dt;
+            // stay over its tuft: past 0.7 tiles from it, turn toward it
+            const float hx = f.homeX - f.x, hz = f.homeZ - f.z;
+            if (hx * hx + hz * hz > 0.49f)
+            {
+                float turn = atan2f(hz, hx) - f.heading;
+                turn = atan2f(sinf(turn), cosf(turn));      // shortest way round
+                f.heading += std::max(-3.0f * dt, std::min(3.0f * dt, turn));
+            }
+            float nx = f.x + cosf(f.heading) * f.speed * dt, nz = f.z + sinf(f.heading) * f.speed * dt;
+            if (blocked(nx + cosf(f.heading) * 0.25f, nz + sinf(f.heading) * 0.25f))
+            {
+                f.heading += 3.1416f + Rand(-0.8f, 0.8f);
+                nx = f.x; nz = f.z;
+            }
+            f.x = nx; f.z = nz;
+            f.y = f.baseY + 0.18f * sinf(g_Time * 1.3f + f.phase * 2.0f);
+            // out of sight (fog of war): fade out, like monsters
+            const float target = map->IsVisible((int)floorf(f.x), (int)floorf(f.z)) ? 1.0f : 0.0f;
+            f.fade += std::max(-4.0f * dt, std::min(4.0f * dt, target - f.fade));
+        }
+
+        // The brightest few light the floor (small, soft, green-yellow)
+        if (!g_Settings.fireflyLight)
+            return;
+        int best[kFireflyLights];
+        float bestGlow[kFireflyLights];
+        int n = 0;
+        for (int i = 0; i < g_FireflyCount; i++)
+        {
+            const float glow = FireflyGlow(g_Fireflies[i]);
+            if (glow < 0.35f)
+                continue;
+            int slot = n < kFireflyLights ? n++ : -1;
+            if (slot < 0)
+            {
+                slot = 0;                       // replace the dimmest kept one if this is brighter
+                for (int k = 1; k < kFireflyLights; k++)
+                    if (bestGlow[k] < bestGlow[slot])
+                        slot = k;
+                if (bestGlow[slot] >= glow)
+                    continue;
+            }
+            best[slot] = i;
+            bestGlow[slot] = glow;
+        }
+        const float strength = Lighting::IsTown() ? 0.35f : 0.8f;     // daylight drowns them out
+        for (int k = 0; k < n; k++)
+        {
+            const Firefly& f = g_Fireflies[best[k]];
+            Lighting::AddLight(f.x, f.y, f.z, 1.6f, 0xb8ff5a, bestGlow[k] * strength);
+        }
+    }
+
     void UpdateSoft(float dt)
     {
         // Motes
@@ -589,6 +703,8 @@ namespace
             m.size += m.grow * dt;
             i++;
         }
+
+        UpdateFireflies(dt);
 
         // Lamp specks: keep a cloud of them around the lamp, respawn the ones that drift out
         float lx = 0.0f, ly = 0.0f, lz = 0.0f, radius = 0.0f;
@@ -631,7 +747,7 @@ namespace
     // then embers, glow and specks added on top
     void DrawMotes()
     {
-        if ((g_MoteCount == 0 && g_SpeckCount == 0) || !g_SoftTexture || !g_UnlitVS || !g_QuadVB)
+        if ((g_MoteCount == 0 && g_SpeckCount == 0 && g_FireflyCount == 0) || !g_SoftTexture || !g_UnlitVS || !g_QuadVB)
             return;
         Camera* camera = Manager::GetGameObj<Camera>();
         if (!camera)
@@ -739,6 +855,17 @@ namespace
                 draw(s.x, s.y, s.z, 0.05f, 1.0f, 0.85f, 0.62f, f * envelope * twinkle * 0.9f);
             }
         }
+
+        // Fireflies: a bright core and a wide soft halo (bloom spreads it further)
+        for (int i = 0; i < g_FireflyCount; i++)
+        {
+            const Firefly& f = g_Fireflies[i];
+            if (f.life <= 0.0f)
+                continue;
+            const float glow = FireflyGlow(f);
+            draw(f.x, f.y, f.z, 0.07f, 1.6f, 2.0f, 0.8f, glow);
+            draw(f.x, f.y, f.z, 0.34f, 0.55f, 0.85f, 0.25f, glow * 0.55f);
+        }
         if (instanced)
         {
             FlushBatch();                   // embers, glow and specks: additive
@@ -754,7 +881,7 @@ namespace
 
 Juice::Settings& Juice::GetSettings() { return g_Settings; }
 int Juice::ParticleCount() { return g_ParticleCount; }
-int Juice::MoteCount() { return g_MoteCount + g_SpeckCount; }
+int Juice::MoteCount() { return g_MoteCount + g_SpeckCount + g_FireflyCount; }
 int Juice::DrawCalls() { return g_DrawCalls; }
 bool Juice::InstancingReady() { return g_InstancedVS && g_InstancedLayout && g_InstanceVB; }
 void Juice::HitStop(float seconds)
@@ -921,6 +1048,7 @@ void Juice::ClearAmbient()
     g_MoteCount = 0;
     VFX::Clear();
     g_SpeckCount = 0;
+    g_FireflyCount = 0;
 }
 
 void Juice::BlockHit(int tileX, int tileZ, uint32_t oreRgb)
@@ -1180,7 +1308,7 @@ void Juice::Init()
 
     // ---- P5b soft particles
     CreateSoftTextures();
-    g_MoteCount = g_SpeckCount = 0;
+    g_MoteCount = g_SpeckCount = g_FireflyCount = 0;
 
     // ---- P6 instancing (optional: without instancedVS.cso everything draws one by one)
     CreateInstancing();

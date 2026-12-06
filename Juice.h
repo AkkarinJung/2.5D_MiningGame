@@ -45,6 +45,9 @@ public:
         // P5b ambient effects
         bool  motes = true;          float moteAmount = 1.0f;    // soft embers, glow puffs and dust clouds
         bool  lampDust = true;       float lampDustAmount = 1.0f;    // specks floating in the lamp light
+        // Fireflies: glowing bugs that wander around the player, blinking on and off (town and caves)
+        bool  fireflies = true;      float fireflyAmount = 1.0f;
+        bool  fireflyLight = true;   // the brightest few light the floor around them
         bool  lampSway = true;       float lampSwayStrength = 1.0f;  // the lamp lags behind and swings
         bool  deathDissolve = true;  float dissolveTime = 0.55f; // monsters burn away in pixel noise
         // P6: debris and motes in one draw call per batch (same look, faster in big fights)
@@ -90,7 +93,7 @@ public:
 
     static Settings& GetSettings();
     static int ParticleCount();
-    static int MoteCount();             // P5b soft motes + lamp specks
+    static int MoteCount();             // P5b soft motes + lamp specks + fireflies
     static int DrawCalls();             // P6: Juice's debris + mote draw calls last frame
     static bool InstancingReady();      // P6: instancedVS.cso loaded
 

@@ -12,6 +12,7 @@
 #include "Lighting.h"
 #include "ShadowMap.h"
 #include "ModelCache.h"
+#include "modelRenderer.h"
 #include "Sfx.h"
 #include "PostFX.h"
 #include "Player.h"
@@ -44,6 +45,7 @@ void Manager::Init()
 
 void Manager::Uninit()
 {
+	ModelRenderer::StopPreload();	// the title screen's background model loading
 	if (m_Scene != nullptr)
 		m_Scene->Uninit();
 

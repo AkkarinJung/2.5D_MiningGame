@@ -277,8 +277,8 @@ void TileMap::Update()
     const float dt = 1.0f / 60.0f;
     m_Time += dt;
 
-    // Town: grass and flowers bend away from the player and spring back
-    if (IsTown())
+    // Grass and flowers (town and cave) bend away from the player and spring back
+    if (m_Decor.Ready())
         if (Player* player = Manager::GetGameObj<Player>())
             m_Decor.Update(player->GetPosition().x, player->GetPosition().z, dt);
     for (float& s : m_BlockShake)
@@ -426,6 +426,7 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     FindVisibleWalls();
     BuildWallMesh();
     PlaceOre(seed, floorNo);
+    RebuildTownDecor();                     // cave grass on the open floor
 
     // New floor: nothing seen yet (and every tile starts black, then fades in)
     m_Visible.assign(W * H, 0);
@@ -533,7 +534,14 @@ void TileMap::RebuildTownDecor()
 {
     m_PropSolid.assign(W * H, 0);
     if (!IsTown())
+    {
+        // Cave grass grows on open floor only (not the stairs; ore blocks are not Floor)
+        std::vector<uint8_t> open(W * H, 0);
+        for (int i = 0; i < W * H; i++)
+            open[i] = m_Tiles[i] == Tile::Floor ? 1 : 0;
+        m_Decor.BuildCave(m_Seed, m_FloorNo, W, H, open);
         return;
+    }
     TownDecor::Layout layout{ W, H, kTownX0, kTownX1, kTownZ0, kTownZ1, kTownStartX, kTownStartZ, kGateX, kGateZ, kTownMargin };
     m_Decor.Build(m_Seed, layout, m_PropSolid);
 }
@@ -884,6 +892,10 @@ void TileMap::Draw()
         DrawTown(material);                 // the gate replaces the stairs marker
         return;
     }
+
+    // Cave grass (TownDecor): cut-out cards, lit by the lamp, dark under the fog of war
+    if (m_Decor.Ready())
+        m_Decor.Draw(m_PixelShader);
 
     // C3: placed torches, a thin stick and a small glowing flame (hidden out of sight like monsters)
     material.TextureEnable = FALSE;

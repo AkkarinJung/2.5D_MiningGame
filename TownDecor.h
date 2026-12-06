@@ -53,7 +53,7 @@ public:
         float wind = 0.05f;             // idle wind lean (0 = still)
         // Dungeon floors: patches of grass on the open floor (applies on the next floor or re-place)
         bool  caveGrass = true;
-        float caveDensity = 1.0f;       // how much of the floor the patches cover
+        float caveDensity = 0.7f;       // how much of the floor the patches cover (0.7: about 6 patches)
     };
     static Settings& GetSettings();
 

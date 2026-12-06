@@ -576,7 +576,7 @@ namespace
         Player* player = Manager::GetGameObj<Player>();
         TileMap* map = Manager::GetGameObj<TileMap>();
         const int want = (g_Settings.fireflies && player && map)
-            ? std::min(kMaxFireflies, (int)(28.0f * g_Settings.fireflyAmount)) : 0;
+            ? std::min(kMaxFireflies, (int)(14.0f * g_Settings.fireflyAmount)) : 0;
         g_FireflyCount = std::min(g_FireflyCount, want);
         if (want == 0)
             return;

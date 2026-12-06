@@ -322,8 +322,8 @@ void ModelRenderer::UnloadAll()
 	std::lock_guard<std::recursive_mutex> lock(g_PoolMutex);
 	for (std::pair<const std::string, MODEL*> pair : m_ModelPool)
 	{
-		pair.second->VertexBuffer->Release();
-		pair.second->IndexBuffer->Release();
+		if (pair.second->VertexBuffer) pair.second->VertexBuffer->Release();
+		if (pair.second->IndexBuffer) pair.second->IndexBuffer->Release();
 
 		for (unsigned int i = 0; i < pair.second->SubsetNum; i++)
 		{

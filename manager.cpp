@@ -58,6 +58,7 @@ void Manager::Uninit()
 	}
 	m_GameObjects.clear();
 	ModelCache::Clear();        // preloaded scenes no model took
+	ModelRenderer::UnloadAll();	// the OBJ pool (nature models, weapons): buffers and textures
 
 	DebugUI::Uninit();
 	Sfx::Uninit();

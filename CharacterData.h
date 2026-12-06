@@ -173,6 +173,8 @@ struct CharacterSettings
     float minLight = 0.16f;     // the model never gets darker than this (outside the lamp)
     bool  outline = true;       // dark inverted-hull outline
     float outlineWidth = 0.006f;    // world units (the player is 1 tall)
+    bool  weaponToon = true;    // the held weapon gets the same toon bands as the body
+    bool  weaponOutline = true; // and the same dark outline
     bool  silhouette = true;    // show the player where walls hide it
     int   silhouetteStyle = 0;  // 0 = dither (the real character through pixel holes), 1 = flat class colour
     float silhouetteAlpha = 0.45f;  // flat style only

@@ -499,6 +499,9 @@
     <FxCompile Include="shader\skinnedOutlineVS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="shader\staticOutlineVS.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="shader\instancedVS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>

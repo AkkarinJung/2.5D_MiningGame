@@ -300,7 +300,7 @@ The textured looks. Full design notes are in player-character-and-combat.md, "VF
 | pointLitVS / PS | The lit world: walls, floor, monsters, pickups, weapons | 16 point lights with smooth falloff, moon shadow (PCF), lamp cube shadow, fog of war (t3), emission, distance fog. Compiled with defines into the variants below. |
 | characterPS, character.hlsl | The player's toon shading and rim | pointLitPS with light quantised into bands (CHARACTER_SHADING). |
 | characterDitherPS, flatColorPS | The player behind walls (dither or flat), the outline colour | |
-| skinnedLitVS, skinnedOutlineVS | GPU skinning, inverted-hull outline | The outline pushes vertices out along normals and draws back faces: same width from any side. |
+| skinnedLitVS, skinnedOutlineVS, staticOutlineVS | GPU skinning, inverted-hull outline (staticOutlineVS: the same on the held weapon) | The outline pushes vertices out along normals and draws back faces: same width from any side. |
 | monsterDissolvePS | Killed monsters crumbling away | Noise threshold with a glowing edge. |
 | cutoutPS | Town nature models (TownDecor) | pointLitPS with ALPHA_CUTOUT: pixels under half alpha are thrown away, the rest drawn solid, so leaf cards need no blending or sorting. |
 | shadowAlphaPS | Sprite and leaf shadows | Discards transparent pixels so a sprite casts its silhouette, not its quad. |

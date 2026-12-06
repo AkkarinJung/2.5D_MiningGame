@@ -73,6 +73,7 @@ private:
     ID3D11PixelShader*  m_FlatPS = nullptr;         // one flat colour (outline, silhouette)
     ID3D11PixelShader*  m_DitherPS = nullptr;       // characterPS through a checker of holes (behind walls)
     ID3D11VertexShader* m_OutlineVS = nullptr;      // skinning + push out along the normal
+    ID3D11VertexShader* m_WeaponOutlineVS = nullptr;    // the same for the held weapon (static mesh)
     ID3D11Buffer*       m_CharacterBuffer = nullptr;    // b9, see shader\character.hlsl
     ID3D11RasterizerState*   m_CullFront = nullptr; // outline: only the back shell shows
     ID3D11DepthStencilState* m_StencilWrite = nullptr;  // depth EQUAL -> stencil 1 (player visible here)

@@ -112,7 +112,8 @@ These were the problems found in the old code. Each phase fixes some of them.
 | Vignette | Darker screen corners | postCompositePS | Post FX > Vignette |
 | Hurt colour split | A short red/blue split at the screen edges when hurt and on explosions | PostFX::Pulse | Post FX > Hurt colour split |
 | Toon shading | Light on the player falls into 3 hard bands (cel shading), with a minimum light so it never sinks into black | characterPS (pointLitPS + CHARACTER_SHADING) | Character > Shading |
-| Outline | A dark outline around the model and weapon (inverted hull: a slightly fatter copy drawn inside out) | skinnedOutlineVS | Character > Outline |
+| Outline | A dark outline around the model and weapon (inverted hull: a slightly fatter copy drawn inside out) | skinnedOutlineVS (body), staticOutlineVS (weapon) | Character > Outline |
+| Weapon toon | The held weapon gets the body's toon bands (characterPS) and outline, so it never looks smoothly lit next to the cel-shaded body | Player::DrawWeapons | Character > Weapon toon, Weapon outline |
 | Rim light | A class-coloured glow on the model's edges. Off by default (not wanted after testing) | characterPS | Character > Rim |
 | Seen behind walls | Where a wall hides the player, the player shows through a checker of pixel holes (dither). A flat class-colour style is the alternative | Player::DrawSilhouette, characterDitherPS, flatColorPS | Character > See player behind walls, style |
 
@@ -296,6 +297,6 @@ Bombs (E), the Miner's Dynamite, and the Meteor, Toxic Cloud and Blink weapon sk
 | PostFX.h / PostFX.cpp | HDR target, bloom chain, composite, FXAA |
 | shader\\post.hlsl, character.hlsl | Shared shader code (excluded from the build, like common.hlsl) |
 | shader\\postVS, bloomDownPS, bloomUpPS, postCompositePS, fxaaPS | Post-processing passes |
-| shader\\characterPS, characterDitherPS, flatColorPS, skinnedOutlineVS | Player shading, behind-walls effect, outline |
+| shader\\characterPS, characterDitherPS, flatColorPS, skinnedOutlineVS, staticOutlineVS | Player shading, behind-walls effect, outline |
 | shader\\monsterDissolvePS | Death dissolve |
 | shader\\instancedVS | Instanced debris and motes |

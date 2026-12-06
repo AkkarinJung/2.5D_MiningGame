@@ -777,6 +777,9 @@ void DebugUI::EndFrame()
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##outline", &cs.outlineWidth, 0.001f, 0.02f, "%.3f");
+                ImGui::Checkbox("Weapon toon", &cs.weaponToon);
+                ImGui::SameLine();
+                ImGui::Checkbox("Weapon outline", &cs.weaponOutline);
                 ImGui::Checkbox("See player behind walls", &cs.silhouette);
                 const char* styles[] = { "Dither (pixel holes)", "Flat class colour" };
                 ImGui::Combo("Behind-wall style", &cs.silhouetteStyle, styles, 2);

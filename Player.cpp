@@ -184,7 +184,7 @@ void Player::Init()
     {
         ID3D11Device* device = Renderer::GetDevice();
         std::vector<char> code;
-        m_CharacterPS = nullptr; m_FlatPS = nullptr; m_OutlineVS = nullptr; m_DitherPS = nullptr;
+        m_CharacterPS = nullptr; m_FlatPS = nullptr; m_OutlineVS = nullptr; m_DitherPS = nullptr; m_WeaponOutlineVS = nullptr;
         if (ReadShader("shader\\characterDitherPS.cso", code))
             device->CreatePixelShader(code.data(), code.size(), nullptr, &m_DitherPS);
         if (ReadShader("shader\\characterPS.cso", code))
@@ -193,6 +193,8 @@ void Player::Init()
             device->CreatePixelShader(code.data(), code.size(), nullptr, &m_FlatPS);
         if (ReadShader("shader\\skinnedOutlineVS.cso", code))
             device->CreateVertexShader(code.data(), code.size(), nullptr, &m_OutlineVS);
+        if (ReadShader("shader\\staticOutlineVS.cso", code))
+            device->CreateVertexShader(code.data(), code.size(), nullptr, &m_WeaponOutlineVS);
 
         D3D11_BUFFER_DESC bd{};
         bd.ByteWidth = sizeof(float) * 20;     // CharacterBuffer: 5 float4
@@ -242,6 +244,7 @@ void Player::Uninit()
     release(m_FlatPS);
     release(m_DitherPS);
     release(m_OutlineVS);
+    release(m_WeaponOutlineVS);
     release(m_CharacterBuffer);
     release(m_CullFront);
     release(m_StencilWrite);
@@ -688,7 +691,8 @@ void Player::DrawSilhouette()
 // the palm -> hand bone -> the player. Uses the pose the model was just drawn with.
 void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
 {
-    if (!GetCharacterSettings().weapons)
+    const CharacterSettings& cs = GetCharacterSettings();
+    if (!cs.weapons)
         return;
     bool dual = false;
     const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
@@ -698,8 +702,9 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_VertexLayout);              // the skinned model switched these
     ctx->VSSetShader(m_VertexShader, NULL, 0);
+    const bool mainPass = !shadow && !ps;
     if (!ps)
-        ps = shadow ? nullptr : (m_CharacterPS ? m_CharacterPS : m_PixelShader);   // P5: toon / rim on the weapon too
+        ps = shadow ? nullptr : ((cs.weaponToon && m_CharacterPS) ? m_CharacterPS : m_PixelShader);   // toon bands like the body
     ctx->PSSetShader(ps, NULL, 0);
     for (int hand = 0; hand < (dual ? 2 : 1); hand++)
     {
@@ -708,6 +713,29 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
             continue;
         Renderer::SetWorldMatrix(m);
         model->Draw();
+    }
+
+    // Toon outline on the weapon too: the mesh again, pushed out along its normals, front faces
+    // culled, the body's flat dark colour and width (b9 is still set from Player::Draw)
+    if (mainPass && cs.weaponOutline && cs.outline && m_WeaponOutlineVS && m_FlatPS && m_CullFront)
+    {
+        ID3D11RasterizerState* saved = nullptr;
+        ctx->RSGetState(&saved);
+        ctx->RSSetState(m_CullFront);
+        ctx->VSSetShader(m_WeaponOutlineVS, NULL, 0);
+        ctx->PSSetShader(m_FlatPS, NULL, 0);
+        for (int hand = 0; hand < (dual ? 2 : 1); hand++)
+        {
+            XMMATRIX m;
+            if (!WeaponMatrix(hand, m))
+                continue;
+            Renderer::SetWorldMatrix(m);
+            model->Draw();
+        }
+        ctx->RSSetState(saved);
+        if (saved)
+            saved->Release();
+        ctx->VSSetShader(m_VertexShader, NULL, 0);
     }
 }
 

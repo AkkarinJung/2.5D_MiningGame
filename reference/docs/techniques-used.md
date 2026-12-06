@@ -41,7 +41,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | FXAA (fast approximate anti-aliasing, after FXAA 3.11) | fxaaPS |
 | Full-screen triangle generated from SV\_VertexID (no vertex buffer) | postVS |
 | Toon / cel shading (light quantised into bands with soft edges) | characterPS (pointLitPS + CHARACTER\_SHADING) |
-| Inverted-hull outline (normal push, front-face culling) | skinnedOutlineVS, Player::Draw |
+| Inverted-hull outline (normal push, front-face culling) | skinnedOutlineVS, staticOutlineVS, Player::Draw, Player::DrawWeapons |
 | Fresnel rim lighting (off by default) | characterPS |
 | Stencil-masked occluded silhouette (depth-equal mark, depth-greater draw), screen-door dither transparency | Player::DrawSilhouette, characterDitherPS |
 | Dissolve effect: per-texel hash noise threshold with an emissive edge | monsterDissolvePS, Monsters::Draw |

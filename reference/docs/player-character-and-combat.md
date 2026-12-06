@@ -157,7 +157,7 @@ VFX has four parts, all in the one class.
 - Level-up and heal swirls.
 - The old slash band's tip flare and finisher ring.
 
-**Ribbons** (`VFXRibbon.cpp`): the sword trail, drawn by one shader, `vfxRibbonPS`; the crescents use the same shader. There is one look per element, each built from one F1 colour:
+**Ribbons** (`VFXRibbon.cpp`): the sword trail (off by default; F1 > VFX > Sword > Trail), drawn by one shader, `vfxRibbonPS`; the crescents use the same shader. There is one look per element, each built from one F1 colour:
 - **Steel** (no element): a clean blue sheet with a white edge.
 - **Fire:** licking fbm flames with a hot line.
 - **Frost:** crisp ice facets and twinkling glitter.

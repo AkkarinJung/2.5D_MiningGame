@@ -103,7 +103,7 @@ public:
         bool  enabled = true;
         int   mode = 0;                 // 0 = the weapon's element, 1.. = force a look (look + 1)
         // trail
-        bool  trail = true;
+        bool  trail = false;            // off by default: no ribbon behind the swing (F1 to try it)
         float trailLife = 0.20f;        // seconds a trail point lives
         float trailInner = 0.30f;       // where the ribbon starts along the weapon (0 handle .. 1 tip)
         float trailOuter = 1.08f;       // and ends (a little past the tip reads bigger)

@@ -30,7 +30,7 @@ namespace
         { "Pine_4", 5.8f, 10.2f }, { "Pine_5", 6.4f, 8.7f },
         { "TwistedTree_1", 13.5f, 16.7f }, { "TwistedTree_3", 11.5f, 16.1f }, { "TwistedTree_5", 9.5f, 15.7f },
         { "DeadTree_1", 6.2f, 9.5f }, { "DeadTree_2", 6.7f, 11.5f }, { "DeadTree_4", 8.0f, 12.8f },
-        { "Bush_Common", 2.0f, 1.6f }, { "Bush_Common_Flowers", 2.0f, 1.6f },
+        { "Bush_Common", 2.0f, 1.6f }, { "Bush_Leafy", 2.0f, 1.6f },     // Bush_Leafy: Bush_Common_Flowers minus its flowers
         { "Grass_Common_Short", 0.7f, 1.3f }, { "Grass_Common_Tall", 1.0f, 1.9f },
         { "Grass_Wispy_Short", 1.3f, 1.1f }, { "Grass_Wispy_Tall", 1.6f, 1.7f },
         { "Flower_3_Group", 1.6f, 2.1f }, { "Flower_3_Single", 0.9f, 2.1f },
@@ -246,7 +246,7 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         return true;
     };
     auto anyYaw = [&]() { return rnd(0.0f, XM_2PI); };
-    // Bush_Common has red autumn leaves: an accent now and then, the green flowering bush otherwise
+    // Bush_Common has red autumn leaves: an accent now and then, the green leafy bush otherwise
     auto bush = [&]() { return chance(0.2f) ? kBushes.first : kBushes.first + 1; };
 
     const float fx0 = (float)L.x0, fx1 = (float)L.x1 + 1.0f;     // field edges in world units

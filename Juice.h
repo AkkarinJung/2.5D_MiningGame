@@ -34,7 +34,7 @@ public:
         // P2 impact
         bool  kick = true;           float kickStrength = 1.0f;
         bool  sparks = true;         float sparkSize = 1.0f;
-        bool  slash = true;          float slashAlpha = 0.8f;
+        bool  slash = false;         float slashAlpha = 0.8f;    // the flat slash band (off: no swing ribbon)
         bool  hitLight = true;
         bool  numberPop = true;
         // P3 getting hit

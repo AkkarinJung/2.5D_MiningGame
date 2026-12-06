@@ -43,7 +43,8 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Stencil-masked occluded silhouette (depth-equal mark, depth-greater draw), screen-door dither transparency | Player::DrawSilhouette, characterDitherPS |
 | Dissolve effect: per-texel hash noise threshold with an emissive edge | monsterDissolvePS, Monsters::Draw |
 | Soft billboard particles (procedural gaussian sprite; additive embers and glow, alpha-blended dust) | Juice |
-| Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced) | instancedVS, Juice |
+| Hardware instancing (per-instance world matrix and colour in a second vertex stream, DrawInstanced / DrawIndexedInstanced) | instancedVS, Juice, TownDecor, ModelRenderer::DrawInstanced |
+| Per-instance frustum culling before the instance-buffer upload (only visible copies are drawn, per pass) | TownDecor::DrawKindInstanced |
 | Shader permutations by preprocessor define (one source, several compiled shaders) | pointLitPS, skinnedLitVS |
 | Ribbon trails: point history smoothed with Catmull-Rom splines, two-edged (hilt and tip), faded by age | VFXRibbon (sword trail) |
 | Procedural effect shader: value noise and fBm with per-element colour ramps from u (age) and v (across), no textures | vfxRibbonPS |

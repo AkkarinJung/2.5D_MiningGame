@@ -77,6 +77,9 @@ public:
 	// such as the held weapons): flipping U there scrambles the texture.
 	void Load( const char *FileName, bool FlipU = true );
 	void Draw() override;
+	// Many copies in one draw call per subset: the caller binds instancedVS and its input layout
+	// and fills instances (vertex buffer slot 1, stride bytes per copy) with count copies.
+	void DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT count);
 
 	void SetFlash(bool Flash) { m_Flash = Flash; }
 

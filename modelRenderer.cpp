@@ -59,6 +59,26 @@ void ModelRenderer::Draw()
 
 }
 
+void ModelRenderer::DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT count)
+{
+	if (!m_Model || !instances || count == 0)
+		return;
+	ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+	ID3D11Buffer* buffers[2] = { m_Model->VertexBuffer, instances };
+	UINT strides[2] = { sizeof(VERTEX_3D), stride };
+	UINT offsets[2] = { 0, 0 };
+	ctx->IASetVertexBuffers(0, 2, buffers, strides, offsets);
+	ctx->IASetIndexBuffer(m_Model->IndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+	ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	for (unsigned int i = 0; i < m_Model->SubsetNum; i++)
+	{
+		Renderer::SetMaterial(m_Model->SubsetArray[i].Material.Material);
+		if (m_Model->SubsetArray[i].Material.Texture)
+			ctx->PSSetShaderResources(0, 1, &m_Model->SubsetArray[i].Material.Texture);
+		ctx->DrawIndexedInstanced(m_Model->SubsetArray[i].IndexNum, count, m_Model->SubsetArray[i].StartIndex, 0, 0);
+	}
+}
+
 void ModelRenderer::Preload(const char *FileName)
 {
 	if (m_ModelPool.count(FileName) > 0)

@@ -14,6 +14,12 @@
 // (pointLitPS that throws away pixels under half alpha) with back-face culling off. Without
 // cutoutPS.cso it falls back to alpha-to-coverage. Models load on the first town build; a
 // missing file only drops that model.
+//
+// Instancing: all copies of one model are drawn with one DrawInstanced per material
+// (instancedVS, the shader Juice's debris uses), so the ~650 props cost about 60 draw calls
+// instead of one each. View-frustum culling stays per copy: each pass (camera, sun shadow)
+// tests every copy's bounding sphere first and only the visible ones go into the instance
+// buffer. Without instancedVS.cso, or with instancing off in F1, each copy is drawn on its own.
 
 #include <vector>
 #include <cstdint>
@@ -22,6 +28,9 @@ class GameObject;
 class ModelRenderer;
 struct ID3D11PixelShader;
 struct ID3D11RasterizerState;
+struct ID3D11VertexShader;
+struct ID3D11InputLayout;
+struct ID3D11Buffer;
 
 class TownDecor
 {
@@ -31,6 +40,7 @@ public:
         bool  enabled = true;           // off: the old code-made trees
         bool  shadows = true;           // props cast sun shadows
         float density = 1.0f;           // forest and field fill (applies on the next build)
+        bool  instancing = true;        // one draw call per model instead of one per copy
     };
     static Settings& GetSettings();
 
@@ -57,7 +67,9 @@ public:
     void DrawShadow();                  // sun shadow pass: alpha-tested, so leaves cast leaf shadows
 
     int PropCount() const { return (int)m_Props.size(); }
-    int DrawnLastFrame() const { return m_Drawn; }
+    int DrawnLastFrame() const { return m_Drawn; }          // copies that passed culling (camera pass)
+    int DrawCallsLastFrame() const { return m_DrawCalls; }  // draw calls they took (camera pass)
+    bool InstancingReady() const { return m_InstVS && m_InstLayout && m_InstVB; }
 
 private:
     struct Prop
@@ -66,10 +78,21 @@ private:
         float x, z, yaw, scale;
     };
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)
+    std::vector<int> m_KindStart;       // first prop of each kind in m_Props (kind count + 1 entries)
     std::vector<ModelRenderer*> m_Models;   // one per kind, nullptr if its file is missing
     GameObject* m_Owner = nullptr;
     bool m_Loaded = false;
     int m_Drawn = 0;
+    int m_DrawCalls = 0;
+
+    // Instancing: one copy = its world matrix (rows, not transposed) and a colour
+    struct Instance { float world[16]; float color[4]; };
+    std::vector<Instance> m_Batch;      // the visible copies of the model being drawn
+    ID3D11VertexShader* m_InstVS = nullptr;
+    ID3D11InputLayout* m_InstLayout = nullptr;
+    ID3D11Buffer* m_InstVB = nullptr;
+    void CreateInstancing();
+    void DrawKindInstanced(int kind, bool shadowPass);
 
     ID3D11PixelShader* m_CutoutPS = nullptr;
     ID3D11PixelShader* m_ShadowPS = nullptr;
@@ -77,5 +100,6 @@ private:
 
     void LoadModels();
     bool Visible(const Prop& p) const;
+    bool CastsShadow(const Prop& p) const;
     void DrawProps(bool shadowPass);
 };

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <random>
 #include <algorithm>
+#include <cstring>
 
 namespace
 {
@@ -53,6 +54,7 @@ namespace
     const Group kMushrooms{ 35, 2 }, kPebbles{ 37, 6 }, kPathWide{ 43, 2 }, kPathSmall{ 45, 2 }, kRocks{ 47, 3 };
 
     const char* kModelDir = "asset\\model\\Nature\\OBJ\\";
+    const int kMaxInstances = 1024;     // instance buffer size; a bigger batch is drawn in parts
     const char* kCutoutPS = "shader\\cutoutPS.cso";
 
     bool FileExists(const char* path)
@@ -74,6 +76,8 @@ void TownDecor::Init(GameObject* owner)
         Renderer::CreatePixelShader(&m_CutoutPS, kCutoutPS);
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");
 
+    CreateInstancing();
+
     D3D11_RASTERIZER_DESC rd{};
     rd.FillMode = D3D11_FILL_SOLID;
     rd.CullMode = D3D11_CULL_NONE;      // leaf and grass cards are single planes seen from both sides
@@ -94,6 +98,49 @@ void TownDecor::Uninit()
     SafeRelease(m_CutoutPS);
     SafeRelease(m_ShadowPS);
     SafeRelease(m_NoCull);
+    SafeRelease(m_InstVS);
+    SafeRelease(m_InstLayout);
+    SafeRelease(m_InstVB);
+}
+
+// instancedVS with the two-buffer input layout Juice uses (slot 0: the model's VERTEX_3D,
+// slot 1: one Instance per copy). Optional: without the shader, props draw one by one.
+void TownDecor::CreateInstancing()
+{
+    FILE* file = fopen("shader\\instancedVS.cso", "rb");
+    if (!file)
+        return;
+    fseek(file, 0, SEEK_END);
+    const long size = ftell(file);
+    fseek(file, 0, SEEK_SET);
+    std::vector<char> code(size > 0 ? (size_t)size : 0);
+    const bool ok = size > 0 && fread(code.data(), 1, code.size(), file) == code.size();
+    fclose(file);
+    if (!ok)
+        return;
+    ID3D11Device* device = Renderer::GetDevice();
+    device->CreateVertexShader(code.data(), code.size(), nullptr, &m_InstVS);
+    const D3D11_INPUT_ELEMENT_DESC layout[] =
+    {
+        { "POSITION",  0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,      D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",    0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 4 * 3,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "COLOR",     0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 4 * 6,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD",  0, DXGI_FORMAT_R32G32_FLOAT,       0, 4 * 10, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "INSTWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,      D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTCOLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 64,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+    };
+    device->CreateInputLayout(layout, ARRAYSIZE(layout), code.data(), code.size(), &m_InstLayout);
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(Instance) * kMaxInstances;
+    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &m_InstVB);
+    m_Batch.reserve(kMaxInstances);
 }
 
 void TownDecor::LoadModels()
@@ -362,6 +409,12 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
 
     // Same models together: each model's buffers are bound once per run
     std::stable_sort(m_Props.begin(), m_Props.end(), [](const Prop& a, const Prop& b) { return a.kind < b.kind; });
+    // where each kind starts, so instancing can walk one model's copies at a time
+    m_KindStart.assign(kKindCount + 1, (int)m_Props.size());
+    for (int i = (int)m_Props.size() - 1; i >= 0; i--)
+        m_KindStart[m_Props[i].kind] = i;
+    for (int k = kKindCount - 1; k >= 0; k--)
+        m_KindStart[k] = std::min(m_KindStart[k], m_KindStart[k + 1]);
 }
 
 // ------------------------------------------------------------------------------- drawing
@@ -373,26 +426,100 @@ bool TownDecor::Visible(const Prop& p) const
     return Culling::SphereVisible(p.x, d.height * 0.5f * p.scale, p.z, r);
 }
 
+// The small field props are too low to matter in the shadow map
+bool TownDecor::CastsShadow(const Prop& p) const
+{
+    return kKinds[p.kind].height * p.scale >= 0.45f;
+}
+
+// All copies of one model: cull each one, put the visible ones in the instance buffer, and draw
+// them together (one DrawIndexedInstanced per material of the model)
+void TownDecor::DrawKindInstanced(int kind, bool shadowPass)
+{
+    ModelRenderer* model = m_Models[kind];
+    if (!model)
+        return;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    auto flush = [&]()
+    {
+        if (m_Batch.empty())
+            return;
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(m_InstVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+        {
+            memcpy(mapped.pData, m_Batch.data(), sizeof(Instance) * m_Batch.size());
+            ctx->Unmap(m_InstVB, 0);
+            model->DrawInstanced(m_InstVB, sizeof(Instance), (UINT)m_Batch.size());
+            if (!shadowPass)
+                m_DrawCalls++;
+        }
+        m_Batch.clear();
+    };
+    m_Batch.clear();
+    for (int i = m_KindStart[kind]; i < m_KindStart[kind + 1]; i++)
+    {
+        const Prop& p = m_Props[i];
+        if (!Visible(p) || (shadowPass && !CastsShadow(p)))
+            continue;                   // view-frustum culling, per copy, before the upload
+        if ((int)m_Batch.size() >= kMaxInstances)
+            flush();
+        Instance inst;
+        XMFLOAT4X4 world;
+        XMStoreFloat4x4(&world, XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw) *
+            XMMatrixTranslation(p.x, 0.0f, p.z));
+        memcpy(inst.world, &world, sizeof(inst.world));
+        inst.color[0] = inst.color[1] = inst.color[2] = inst.color[3] = 1.0f;
+        m_Batch.push_back(inst);
+        if (!shadowPass)
+            m_Drawn++;
+    }
+    flush();
+}
+
 void TownDecor::DrawProps(bool shadowPass)
 {
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    const bool instanced = g_Settings.instancing && InstancingReady() &&
+        (int)m_KindStart.size() == kKindCount + 1;
+    if (instanced)
+    {
+        // swap in the instanced vertex shader, and put the caller's back afterwards
+        ID3D11VertexShader* savedVS = nullptr;
+        ID3D11InputLayout* savedLayout = nullptr;
+        ctx->VSGetShader(&savedVS, nullptr, nullptr);
+        ctx->IAGetInputLayout(&savedLayout);
+        ctx->IASetInputLayout(m_InstLayout);
+        ctx->VSSetShader(m_InstVS, NULL, 0);
+        for (int k = 0; k < kKindCount; k++)
+            DrawKindInstanced(k, shadowPass);
+        ctx->IASetInputLayout(savedLayout);
+        ctx->VSSetShader(savedVS, NULL, 0);
+        if (savedVS) savedVS->Release();
+        if (savedLayout) savedLayout->Release();
+        return;
+    }
+
+    // One by one (no instancedVS.cso, or instancing off in F1)
     for (const Prop& p : m_Props)
     {
         ModelRenderer* model = m_Models[p.kind];
-        if (!model || !Visible(p))
-            continue;
-        // the small field props are too low to matter in the shadow map
-        if (shadowPass && kKinds[p.kind].height * p.scale < 0.45f)
+        if (!model || !Visible(p) || (shadowPass && !CastsShadow(p)))
             continue;
         Renderer::SetWorldMatrix(XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw) *
             XMMatrixTranslation(p.x, 0.0f, p.z));
         model->Draw();
-        m_Drawn += shadowPass ? 0 : 1;
+        if (!shadowPass)
+        {
+            m_Drawn++;
+            m_DrawCalls++;
+        }
     }
 }
 
 void TownDecor::Draw(ID3D11PixelShader* litPS)
 {
     m_Drawn = 0;
+    m_DrawCalls = 0;
     if (!Ready())
         return;
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();

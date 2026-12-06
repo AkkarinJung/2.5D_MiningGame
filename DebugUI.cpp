@@ -347,13 +347,18 @@ void DebugUI::EndFrame()
                     ImGui::SetItemTooltip("Off: the old code-made trees, no path, flowers or rocks.");
                     ImGui::SameLine();
                     ImGui::Checkbox("Cast shadows##decor", &ds.shadows);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Instancing##decor", &ds.instancing);
+                    ImGui::SetItemTooltip(decor.InstancingReady()
+                        ? "On: all copies of one model in one draw call (culled per copy first).\nOff: one draw call per copy, to compare."
+                        : "instancedVS.cso missing: drawing one by one.");
                     ImGui::SliderFloat("Density##decor", &ds.density, 0.3f, 1.8f, "%.2f");
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;         // re-placed once the slider is let go
                     if (ImGui::Button("Re-place props") || rebuild)
                         map->RebuildTownDecor();
                     ImGui::SameLine();
-                    ImGui::Text("%d props, %d drawn", decor.PropCount(), decor.DrawnLastFrame());
+                    ImGui::Text("%d props, %d visible, %d draw calls", decor.PropCount(), decor.DrawnLastFrame(), decor.DrawCallsLastFrame());
                 }
             }
 

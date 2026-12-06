@@ -5,6 +5,7 @@
 
 #include "GameObject.h"
 #include "renderer.h"   // VERTEX_3D
+#include "TownDecor.h"
 #include <vector>
 #include <cstdint>
 
@@ -82,6 +83,8 @@ private:
     ID3D11Buffer* m_TownFloorVB = nullptr;      // grass repeats every 4 tiles instead of every tile
     ID3D11Buffer* m_TreeVB = nullptr;           // trunk + cone leaves, colours in the vertices
     UINT m_TreeVertexCount = 0;
+    TownDecor m_Decor;                          // the nature models (forest, path, flowers, rocks)
+    std::vector<uint8_t> m_PropSolid;           // 1 = a prop (bush, rock) blocks this open tile
 
     void Set(int x, int z, Tile t);
     int  ComputeDistances(int start);   // breadth-first steps into m_Dist; returns the farthest tile
@@ -108,7 +111,7 @@ public:
     void Generate(uint32_t seed, int floorNo);
 
     Tile Get(int x, int z) const;       // outside the map counts as Wall
-    bool Blocks(int x, int z) const;    // Wall or Block
+    bool Blocks(int x, int z) const;    // Wall, Block, or a solid town prop (bush, rock)
     bool IsStairs(const Vector3& pos) const;
 
     // Move on the floor plane one axis at a time so bodies slide along walls.
@@ -128,6 +131,8 @@ public:
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }
     bool IsTown() const { return m_FloorNo == 0; }  // floor 0: the green field with the dungeon gate
+    TownDecor& GetDecor() { return m_Decor; }
+    void RebuildTownDecor();            // F1: place the town props again (density changed)
 
     // C3: placed torches light the floor until you leave it (max kTorchMaxPerFloor, not in the town)
     bool AddTorch(float x, float z);    // false if not allowed (town, limit, or not an open tile)

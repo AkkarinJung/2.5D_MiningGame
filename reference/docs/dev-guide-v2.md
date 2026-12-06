@@ -34,6 +34,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 
 | Module | Job |
 | --- | --- |
+| TownDecor | The nature models on floor 0: seeded placement (forest, path, flowers, rocks), solid props, cut-out leaves |
 | TileMap | Floor generation (town floor 0, dungeon floors), ore and pickaxe gate, mining, torches, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
 | Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp (with sway), damage, Earth vein breaks, the 3D model: attack timing, combo, leg layer, turning, weapons, outline, behind-walls silhouette |
 | CharacterData.h | The character template: clip list, held weapon meshes, one row per class, character shading settings |
@@ -83,7 +84,7 @@ Update order matters for lighting: `Lighting::BeginFrame` runs at the start of `
 
 The numbers below are the current defaults. Most can be changed live in the F1 panel. If the mechanics change, this section is the one to rewrite.
 
-**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file. Every run and restart starts on floor 0, a safe daylight field (no monsters, lamp off, sun shadows); its gate leads to floor 1.
+**Floors.** Each floor is a 48x34 tile grid with rock, ore, crystals and a staircase down. Rock hardness and ore value rise with depth. Standing on the stairs opens a prompt: stay and mine, or descend (monsters below hit harder). Each new floor is recorded in the save file. Every run and restart starts on floor 0, a safe daylight field (no monsters, lamp off, sun shadows); its gate leads to floor 1. The field is dressed with the Nature models (TownDecor): a forest all around, bushes along the hedges, a stone path from the start to the gate, flower beds, grass, pebbles, and bushes and rocks that block the way like walls.
 
 **Mining.** Hitting a block lowers its HP; mining power is (class mining + pickaxe bonus) × the held weapon's mining multiplier (× 1.5 with an Earth weapon). Ore needs a pickaxe of its tier, otherwise the hit does no damage. Broken ore drops its metal and stone as pickups for crafting; there is no mining XP or mining level. The Motherlode card adds extra ore weight to the next floors.
 
@@ -167,7 +168,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Player:** class, position, HP, god mode, heal, skill cooldown, +1 potion
 - **Level:** level and XP, give 10 XP, force a level-up pick
 - **Mining:** pickaxe tier, mining power
-- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings
+- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, density, re-place, prop count
 - **Monsters:** spawn by type, kill all, freeze AI, freeze / burn / poison all
 - **Elements:** every element number, weakness markers
 - **Bag:** add materials, clear, slot count, magnet radius, bag-full test

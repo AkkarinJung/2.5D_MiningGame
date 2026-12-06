@@ -164,6 +164,7 @@ namespace
 void TileMap::Init()
 {
     m_Layer = 1;
+    m_Decor.Init(this);
 
     Renderer::CreateVertexShader(&m_VertexShader, &m_VertexLayout, "shader\\pointLitVS.cso");   // M7: lit by point lights
     Renderer::CreatePixelShader(&m_PixelShader, "shader\\pointLitPS.cso");
@@ -242,6 +243,7 @@ void TileMap::BindFog()
 
 void TileMap::Uninit()
 {
+    m_Decor.Uninit();
     SafeRelease(m_CubeVB);
     SafeRelease(m_WallVB);
     SafeRelease(m_FloorVB);
@@ -318,7 +320,9 @@ Tile TileMap::Get(int x, int z) const
 bool TileMap::Blocks(int x, int z) const
 {
     const Tile t = Get(x, z);
-    return t == Tile::Wall || t == Tile::Block;
+    if (t == Tile::Wall || t == Tile::Block)
+        return true;
+    return x >= 0 && z >= 0 && x < W && z < H && !m_PropSolid.empty() && m_PropSolid[z * W + x];
 }
 
 bool TileMap::IsStairs(const Vector3& pos) const
@@ -334,6 +338,8 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     Juice::ClearAmbient();                  // P5b: last floor's embers and dust specks
 
     m_Torches.clear();                      // torches stay behind on the old floor (C3)
+    m_PropSolid.assign(W * H, 0);           // only the town has solid props
+    m_Decor.Clear();
     if (floorNo <= 0)
     {
         m_FloorNo = 0;
@@ -500,6 +506,7 @@ void TileMap::GenerateTown(uint32_t seed)
         addTree(kTownX0 - 2, z);
         addTree(kTownX1 + 2, z);
     }
+    RebuildTownDecor();                     // the nature models; the trees above are the fallback
 
     // Fully revealed: everything counts as seen and visible
     m_Visible.assign(W * H, 1);
@@ -508,6 +515,15 @@ void TileMap::GenerateTown(uint32_t seed)
     m_FogMemory.assign(W * H, 0.0f);
     m_ViewTile = -1;
     m_FogDirty = true;
+}
+
+void TileMap::RebuildTownDecor()
+{
+    m_PropSolid.assign(W * H, 0);
+    if (!IsTown())
+        return;
+    TownDecor::Layout layout{ W, H, kTownX0, kTownX1, kTownZ0, kTownZ1, kTownStartX, kTownStartZ, kGateX, kGateZ };
+    m_Decor.Build(m_Seed, layout, m_PropSolid);
 }
 
 // A low-poly tree: 8-sided trunk (0.8 high) and a 7-sided cone of leaves (1.5 high).
@@ -946,7 +962,12 @@ void TileMap::DrawTown(MATERIAL& material)
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ctx->Draw(4, 0);
 
-    // Trees: colours are in the vertices
+    // The nature models (TownDecor); without them, the code-made trees: colours in the vertices
+    if (m_Decor.Ready())
+    {
+        m_Decor.Draw(m_PixelShader);
+        return;
+    }
     material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
     Renderer::SetMaterial(material);
     ctx->IASetVertexBuffers(0, 1, &m_TreeVB, &stride, &offset);
@@ -1004,13 +1025,18 @@ void TileMap::DrawShadow()
         Renderer::SetWorldMatrix(XMMatrixScaling(1.46f, 0.24f, 0.38f) * XMMatrixTranslation(gx, 1.82f, gz));
         ctx->Draw(m_CubeVertexCount, 0);
 
-        ctx->IASetVertexBuffers(0, 1, &m_TreeVB, &stride, &offset);
-        for (const TreeInstance& t : m_Trees)
+        if (m_Decor.Ready())
+            m_Decor.DrawShadow();           // trees, bushes and rocks (leaves alpha-tested)
+        else
         {
-            if (!Culling::SphereVisible(t.x, 1.1f * t.scale, t.z, 1.3f * t.scale))
-                continue;
-            Renderer::SetWorldMatrix(XMMatrixScaling(t.scale, t.scale, t.scale) * XMMatrixTranslation(t.x, 0.0f, t.z));
-            ctx->Draw(m_TreeVertexCount, 0);
+            ctx->IASetVertexBuffers(0, 1, &m_TreeVB, &stride, &offset);
+            for (const TreeInstance& t : m_Trees)
+            {
+                if (!Culling::SphereVisible(t.x, 1.1f * t.scale, t.z, 1.3f * t.scale))
+                    continue;
+                Renderer::SetWorldMatrix(XMMatrixScaling(t.scale, t.scale, t.scale) * XMMatrixTranslation(t.x, 0.0f, t.z));
+                ctx->Draw(m_TreeVertexCount, 0);
+            }
         }
     }
 }

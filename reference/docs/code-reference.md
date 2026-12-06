@@ -129,7 +129,7 @@ main.cpp WinMain loop
 
 | File | Functions | Why |
 | --- | --- | --- |
-| ModelRenderer (modelRenderer.h / .cpp) | `Load(file, flipU)`, `Preload`, `UnloadAll`, `Draw`, `SetFlash`; private `LoadModel`, `LoadObj`, `LoadMaterial` | The template's OBJ loader, used for the held weapons and town props. Models are kept in a static pool by file name, so the same mesh is loaded once however many objects use it. `flipU = false` for Blender exports with ordinary UVs. Faces with any number of sides are split into a fan of triangles (the template only handled 3 and 4; Blender exports can have 5+). `map_Kd` paths are read relative to the .mtl, so asset packs need `../Textures/X.png`, not the artist's `C:/X.png`. |
+| ModelRenderer (modelRenderer.h / .cpp) | `Load(file, flipU)`, `Preload`, `UnloadAll`, `Draw`, `SetFlash`; private `LoadModel`, `LoadObj`, `LoadMaterial` | The template's OBJ loader, used for the held weapons and town props. Models are kept in a static pool by file name, so the same mesh is loaded once however many objects use it. `flipU = false` for Blender exports with ordinary UVs. Faces with any number of sides are split into a fan of triangles (the template only handled 3 and 4; Blender exports can have 5+). `map_Kd` paths are read relative to the .mtl, so asset packs need `../Textures/X.png`, not the artist's `C:/X.png`. Textures get mipmaps at load (`GenerateMipMaps`: no shimmer on distant leaves) and are shared between models by file name (`g_TextureCache`, one AddRef per subset), so ten tree models load the bark texture once. |
 | AnimationModel (animationModel.h / .cpp) | `Load`, `LoadAnimation`, `SetLoop`, `Update(clip1, frame1, clip2, frame2, blend)`, `Draw`, `SetEmission`, `SetLowerLayer`, `GetBoneMatrix`, `SetSkinShaderOverride`, `SetTargetHeight`, `SetDetail`, `GpuSkinning`, `UsesGpu`, triangle counts; private `CreateBone`, `UpdateBoneMatrix`, `CreateGpuSkinning`, `UploadBones`, `SkinOnCpu`, `FitToHeight`, `FindUpperBody`, `SetIndices` | Skinned FBX characters. `Update` blends two clips (cross-fade) and, below the spine, a third (the leg layer) so the player can swing while running without foot sliding. GPU skinning: static vertex buffers carry bone indices and weights, one matrix per bone goes to b8 each update, and `skinnedLitVS` blends on the GPU (the CPU path stays as a fallback and for comparison in F1). `GetBoneMatrix` is the socket for held weapons. `SetTargetHeight` scales any model to the same height, so swapping models needs no tuning. |
 | CharacterData.h | `CharacterTable`, `WeaponMeshTable`, `WeaponMeshFor`, `GetCharacterSettings` | The character template as data: per class the model, clip files, hand bones and grips; per weapon mesh its grip point, length and rotation. Adding a class means a new row, not new code. |
 
@@ -178,8 +178,8 @@ main.cpp WinMain loop
 | `ComputeDistances` | Breadth-first steps from the start. | Guarantees the stairs are reachable and as far away as possible. |
 | `PlaceOre` | Ore grades by floor depth (Motherlode card: richer). | |
 | `FindVisibleWalls`, `BuildWallMesh` | Only walls touching open floor are kept; their faces are baked into one vertex buffer. | Hidden surface removal at bake time + static batching: the whole floor's walls in one draw call. |
-| `GenerateTown`, `BuildTreeMesh`, `DrawTown` | Floor 0: grass, hedges, trees, the gate. | Textures and trees are made in code (no art files yet). |
-| `Get`, `Set`, `Blocks`, `IsStairs`, `GetOreGrade` | Tile queries. Outside the map counts as Wall. | Treating outside as wall removes every bounds check from callers. |
+| `GenerateTown`, `BuildTreeMesh`, `DrawTown`, `RebuildTownDecor` | Floor 0: grass, hedges, the gate, and the nature models (TownDecor). The code-made trees are the fallback when the models are off or missing. | `RebuildTownDecor` clears the solid-prop grid and asks TownDecor to place everything again (also the F1 button). |
+| `Get`, `Set`, `Blocks`, `IsStairs`, `GetOreGrade` | Tile queries. Outside the map counts as Wall. `Blocks` is also true on a tile a town prop stands on (`m_PropSolid`). | Treating outside as wall removes every bounds check from callers. |
 | `MoveAndSlide`, `BoxHits` | Moves on X, then on Z, each blocked by solid tiles. | Moving one axis at a time makes bodies slide along walls instead of sticking. |
 | `StopAtWall(ax, az, bx, bz)` | Walks from a to b in 0.1-tile steps and moves b back to the last spot that is not a wall or block. | Used for throw targets: a point test is enough for a bomb (Blink uses the player's box instead). |
 | `BlocksInArc` | Rays fanned across a swing; each stops at the first wall or block. | A swing mines only what it can actually reach, never through a wall. |
@@ -189,6 +189,16 @@ main.cpp WinMain loop
 | `WobbleOffset` | Sideways shake of a block that was just hit. | |
 | `Draw`, `DrawShadow` | Floor, baked walls, ore blocks, torches. | |
 | file-private `MakeVertex`, `AddFace`, `AddTri`, `CreateVB`, `LoadTexture`, `CreateTextureRGBA`, `Pixel`, `MakeHedgePixels` | Mesh and texture building. | |
+
+### TownDecor (TownDecor.h / .cpp)
+
+| Function | What it does | Why this way |
+| --- | --- | --- |
+| `Init`, `Uninit` | Loads cutoutPS (if built) and shadowAlphaPS, makes a no-cull rasterizer state. | Leaf and grass cards are single planes, so both sides must draw. |
+| `LoadModels` | One `ModelRenderer` per kind from asset\model\Nature\OBJ, on the first town build. A missing file is skipped. | The OBJ loader asserts on a missing file; checking first keeps a half-copied asset folder from crashing the game. Models stay in ModelRenderer's pool, so the town loads them once per run of the program. |
+| `Build(seed, layout, solid)` | Places everything: 1. forest (jittered grid, trees lower south of the field so they never hide it), 2. bushes outside the hedges, 3. two dead trees by the gate, 4. stone path start -> gate, 5. rocks with mushrooms (solid), 6. corner bushes (solid), 7. flower beds, 8. grass, single flowers and pebbles, 9. ferns along the inner hedges. | Seeded like the floors, so a seed always gives the same town. Each kind has a measured size (`kKinds`) and is scaled to a target height in tiles, so mixed packs line up with the 1-unit player. A clear-zone test keeps the path, start and gate free; a list of placed spots stops props piling up. Props are sorted by model. |
+| `Draw(litPS)`, `DrawShadow` | Draws every visible prop (sphere culling) with cutoutPS, culling off; the shadow pass alpha-tests with shadowAlphaPS and skips props lower than 0.45. | Cut-out instead of blending: leaves write correct depth and need no sorting. Without cutoutPS.cso it falls back to alpha-to-coverage. |
+| `Settings` | enabled, shadows, density (F1 > Floor in the town). | |
 
 ### Monsters (Monsters.h / .cpp)
 
@@ -289,7 +299,8 @@ The textured looks. Full design notes are in player-character-and-combat.md, "VF
 | characterDitherPS, flatColorPS | The player behind walls (dither or flat), the outline colour | |
 | skinnedLitVS, skinnedOutlineVS | GPU skinning, inverted-hull outline | The outline pushes vertices out along normals and draws back faces: same width from any side. |
 | monsterDissolvePS | Killed monsters crumbling away | Noise threshold with a glowing edge. |
-| shadowAlphaPS | Sprite shadows | Discards transparent pixels so a sprite casts its silhouette, not its quad. |
+| cutoutPS | Town nature models (TownDecor) | pointLitPS with ALPHA_CUTOUT: pixels under half alpha are thrown away, the rest drawn solid, so leaf cards need no blending or sorting. |
+| shadowAlphaPS | Sprite and leaf shadows | Discards transparent pixels so a sprite casts its silhouette, not its quad. |
 | instancedVS | Juice debris and motes | Per-instance world matrix and colour from a second vertex buffer: one draw call for all of them. |
 | postVS, post.hlsl, bloomDownPS, bloomUpPS, postCompositePS, fxaaPS | PostFX | A full-screen triangle made from the vertex id (no vertex buffer), then the bloom chain, composite and FXAA. |
 | vfxRibbonPS | Every VFX ribbon and crescent | Procedural looks (steel, fire, frost, shock, venom, earth) from u, v, time and a colour: noise and ramps instead of textures. |

@@ -133,6 +133,12 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     float4 base = In.Diffuse;
     if (Material.TextureEnable)
         base *= g_Texture.Sample(g_SamplerState, In.TexCoord);
+#ifdef ALPHA_CUTOUT
+    // cutoutPS: leaves, grass and flowers (TownDecor). Pixels under half alpha are thrown away
+    // and the rest are solid, so cards need no blending or sorting and write correct depth.
+    clip(base.a - 0.5f);
+    base.a = 1.0f;
+#endif
 #ifdef MONSTER_DISSOLVE
     // monsterDissolvePS (P5b): every texel of the sprite gets a random number; the ones below
     // Material.Specular.w (0 -> 1 over the dissolve) are gone, the ones just above it glow in

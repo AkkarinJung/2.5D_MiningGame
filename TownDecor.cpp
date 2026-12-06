@@ -1,0 +1,425 @@
+// TownDecor.cpp: placing and drawing the nature models on floor 0. See TownDecor.h.
+
+#define _CRT_SECURE_NO_WARNINGS
+#include "main.h"
+#include "renderer.h"
+#include "modelRenderer.h"
+#include "TownDecor.h"
+#include "Culling.h"
+#include "Util.h"
+#include <cstdio>
+#include <cmath>
+#include <random>
+#include <algorithm>
+
+namespace
+{
+    TownDecor::Settings g_Settings;
+
+    // ---- the models. width / height: the model's size at scale 1 (measured from the OBJ),
+    // used for culling spheres and to scale each kind to a size that fits the 1-tile grid
+    // (the player is about 1 unit tall, hedges 0.7-0.9).
+    struct KindDef { const char* name; float width, height; };
+    const KindDef kKinds[] =
+    {
+        { "CommonTree_1", 4.6f, 7.3f }, { "CommonTree_2", 4.5f, 7.6f }, { "CommonTree_3", 4.2f, 9.4f },
+        { "CommonTree_4", 3.8f, 9.4f }, { "CommonTree_5", 4.2f, 7.0f },
+        { "Pine_1", 4.9f, 7.3f }, { "Pine_2", 5.7f, 7.4f }, { "Pine_3", 4.0f, 7.4f },
+        { "Pine_4", 5.8f, 10.2f }, { "Pine_5", 6.4f, 8.7f },
+        { "TwistedTree_1", 13.5f, 16.7f }, { "TwistedTree_3", 11.5f, 16.1f }, { "TwistedTree_5", 9.5f, 15.7f },
+        { "DeadTree_1", 6.2f, 9.5f }, { "DeadTree_2", 6.7f, 11.5f }, { "DeadTree_4", 8.0f, 12.8f },
+        { "Bush_Common", 2.0f, 1.6f }, { "Bush_Common_Flowers", 2.0f, 1.6f },
+        { "Grass_Common_Short", 0.7f, 1.3f }, { "Grass_Common_Tall", 1.0f, 1.9f },
+        { "Grass_Wispy_Short", 1.3f, 1.1f }, { "Grass_Wispy_Tall", 1.6f, 1.7f },
+        { "Flower_3_Group", 1.6f, 2.1f }, { "Flower_3_Single", 0.9f, 2.1f },
+        { "Flower_4_Group", 1.8f, 2.5f }, { "Flower_4_Single", 1.1f, 2.4f },
+        { "Clover_1", 0.8f, 1.1f }, { "Clover_2", 0.9f, 1.3f },
+        { "Petal_1", 0.5f, 0.2f }, { "Petal_2", 0.7f, 0.2f }, { "Petal_3", 0.6f, 0.2f }, { "Petal_5", 0.8f, 0.3f },
+        { "Fern_1", 9.1f, 2.7f }, { "Plant_1", 1.4f, 1.0f }, { "Plant_7", 1.1f, 0.3f },
+        { "Mushroom_Common", 0.8f, 0.5f }, { "Mushroom_Laetiporus", 1.4f, 0.8f },
+        { "Pebble_Round_1", 0.5f, 0.1f }, { "Pebble_Round_3", 0.5f, 0.1f }, { "Pebble_Round_5", 0.4f, 0.1f },
+        { "Pebble_Square_1", 0.4f, 0.1f }, { "Pebble_Square_3", 0.4f, 0.2f }, { "Pebble_Square_5", 0.5f, 0.2f },
+        { "RockPath_Round_Wide", 2.1f, 0.1f }, { "RockPath_Round_Thin", 2.1f, 0.1f },
+        { "RockPath_Round_Small_1", 1.5f, 0.1f }, { "RockPath_Round_Small_2", 1.4f, 0.1f },
+        { "Rock_Medium_1", 3.2f, 2.3f }, { "Rock_Medium_2", 3.1f, 1.9f }, { "Rock_Medium_3", 3.5f, 2.3f },
+    };
+    const int kKindCount = (int)(sizeof(kKinds) / sizeof(kKinds[0]));
+
+    // Groups: first index and count in kKinds
+    struct Group { int first, count; };
+    const Group kCommonTrees{ 0, 5 }, kPines{ 5, 5 }, kTwisted{ 10, 3 }, kDead{ 13, 3 };
+    const Group kBushes{ 16, 2 }, kGrass{ 18, 4 }, kGreenGrass{ 18, 2 }, kFlowers{ 22, 4 }, kClovers{ 26, 2 }, kPetals{ 28, 4 };
+    const int kFern = 32, kPlant = 33, kPlantFlat = 34;
+    const Group kMushrooms{ 35, 2 }, kPebbles{ 37, 6 }, kPathWide{ 43, 2 }, kPathSmall{ 45, 2 }, kRocks{ 47, 3 };
+
+    const char* kModelDir = "asset\\model\\Nature\\OBJ\\";
+    const char* kCutoutPS = "shader\\cutoutPS.cso";
+
+    bool FileExists(const char* path)
+    {
+        FILE* f = fopen(path, "rb");
+        if (!f)
+            return false;
+        fclose(f);
+        return true;
+    }
+}
+
+TownDecor::Settings& TownDecor::GetSettings() { return g_Settings; }
+
+void TownDecor::Init(GameObject* owner)
+{
+    m_Owner = owner;
+    if (FileExists(kCutoutPS))          // built from cutoutPS.hlsl; without it: alpha-to-coverage
+        Renderer::CreatePixelShader(&m_CutoutPS, kCutoutPS);
+    Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");
+
+    D3D11_RASTERIZER_DESC rd{};
+    rd.FillMode = D3D11_FILL_SOLID;
+    rd.CullMode = D3D11_CULL_NONE;      // leaf and grass cards are single planes seen from both sides
+    rd.DepthClipEnable = TRUE;
+    Renderer::GetDevice()->CreateRasterizerState(&rd, &m_NoCull);
+}
+
+void TownDecor::Uninit()
+{
+    for (ModelRenderer*& m : m_Models)
+    {
+        delete m;                       // the meshes stay in ModelRenderer's pool (freed by UnloadAll)
+        m = nullptr;
+    }
+    m_Models.clear();
+    m_Props.clear();
+    m_Loaded = false;
+    SafeRelease(m_CutoutPS);
+    SafeRelease(m_ShadowPS);
+    SafeRelease(m_NoCull);
+}
+
+void TownDecor::LoadModels()
+{
+    if (m_Loaded)
+        return;
+    m_Loaded = true;
+    m_Models.assign(kKindCount, nullptr);
+    char path[260];
+    for (int k = 0; k < kKindCount; k++)
+    {
+        snprintf(path, sizeof(path), "%s%s.obj", kModelDir, kKinds[k].name);
+        if (!FileExists(path))
+            continue;                   // the loader asserts on a missing file: skip it instead
+        m_Models[k] = new ModelRenderer(m_Owner);
+        m_Models[k]->Load(path, false); // Blender UVs: no U flip
+    }
+}
+
+// ------------------------------------------------------------------------------- placement
+
+void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& solid)
+{
+    m_Props.clear();
+    if (!g_Settings.enabled)
+        return;
+    LoadModels();
+
+    std::mt19937 rng(seed ^ 0xDEC0u);
+    auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+    auto chance = [&](float p) { return rnd(0.0f, 1.0f) < p; };
+    auto pick = [&](const Group& g) { return g.first + (int)(rng() % (uint32_t)g.count); };
+    const float density = std::max(0.2f, std::min(2.0f, g_Settings.density));
+
+    // kind -> scale so the model reaches this height (or width for flat things)
+    auto add = [&](int kind, float x, float z, float size, bool byWidth, float yaw)
+    {
+        if (kind < 0 || kind >= kKindCount || !m_Models[kind])
+            return false;
+        const KindDef& d = kKinds[kind];
+        const float scale = size / (byWidth ? d.width : d.height);
+        m_Props.push_back({ (uint8_t)kind, x, z, yaw, scale });
+        return true;
+    };
+    auto anyYaw = [&]() { return rnd(0.0f, XM_2PI); };
+    // Bush_Common has red autumn leaves: an accent now and then, the green flowering bush otherwise
+    auto bush = [&]() { return chance(0.2f) ? kBushes.first : kBushes.first + 1; };
+
+    const float fx0 = (float)L.x0, fx1 = (float)L.x1 + 1.0f;     // field edges in world units
+    const float fz0 = (float)L.z0, fz1 = (float)L.z1 + 1.0f;
+    const float pathX = L.gateX + 0.5f;
+    auto inField = [&](float x, float z) { return x >= fx0 && x < fx1 && z >= fz0 && z < fz1; };
+    // How far outside the hedge ring (the tiles just around the field) a point is, in tiles
+    auto outside = [&](float x, float z)
+    {
+        const float dx = std::max(fx0 - 1.0f - x, x - (fx1 + 1.0f));
+        const float dz = std::max(fz0 - 1.0f - z, z - (fz1 + 1.0f));
+        return std::max(dx, dz);
+    };
+    // Clear spots in the field: the path, around the start, in front of the gate
+    auto keepClear = [&](float x, float z, float margin)
+    {
+        if (fabsf(x - pathX) < 0.9f + margin && z > L.startZ - 1.5f && z < L.gateZ + 1.0f)
+            return true;
+        const float sx = x - (L.startX + 0.5f), sz = z - (L.startZ + 0.5f);
+        if (sx * sx + sz * sz < (1.8f + margin) * (1.8f + margin))
+            return true;
+        return fabsf(x - pathX) < 2.6f + margin && z > L.gateZ - 2.0f;
+    };
+    // Small props already placed in the field, so beds and tufts do not pile up
+    std::vector<XMFLOAT3> fieldSpots;   // x, z, radius
+    auto fieldFree = [&](float x, float z, float r)
+    {
+        for (const XMFLOAT3& s : fieldSpots)
+        {
+            const float dx = x - s.x, dz = z - s.y;
+            if (dx * dx + dz * dz < (r + s.z) * (r + s.z))
+                return false;
+        }
+        return true;
+    };
+    auto markSolid = [&](float x, float z)
+    {
+        const int tx = (int)floorf(x), tz = (int)floorf(z);
+        if (tx >= 0 && tz >= 0 && tx < L.w && tz < L.h)
+            solid[tz * L.w + tx] = 1;
+    };
+
+    // ---- 1. Forest outside the hedges: a jittered grid of trees with bushes and ferns between.
+    // The camera looks north from the south, so trees south of the field are kept lower (a tall
+    // one there would hide the bottom rows of the field).
+    const float step = 2.1f / sqrtf(density);
+    for (float gz = 0.6f; gz < L.h - 0.4f; gz += step)
+        for (float gx = 0.6f; gx < L.w - 0.4f; gx += step)
+        {
+            const float x = gx + rnd(-0.5f, 0.5f) * step, z = gz + rnd(-0.5f, 0.5f) * step;
+            if (x < 0.4f || z < 0.4f || x > L.w - 0.4f || z > L.h - 0.4f)
+                continue;
+            const float out = outside(x, z);
+            if (out < 0.8f)
+                continue;               // too close to the hedge: bushes go there
+            const bool south = z < fz0 - 1.0f && x > fx0 - 3.0f && x < fx1 + 3.0f;
+            int kind;
+            float height;
+            const float roll = rnd(0.0f, 1.0f);
+            if (!south && out > 3.0f && roll < 0.08f)       { kind = pick(kTwisted);     height = rnd(4.4f, 5.2f); }
+            else if (!south && out > 1.5f && roll < 0.13f)  { kind = pick(kDead);        height = rnd(3.2f, 3.8f); }
+            else if (roll < 0.58f)                          { kind = pick(kCommonTrees); height = rnd(2.8f, 3.6f); }
+            else                                            { kind = pick(kPines);       height = rnd(3.0f, 3.8f); }
+            if (south)
+                height = std::min(height, 2.2f + (fz0 - 1.0f - z) * 0.6f);    // lower the closer to the field
+            add(kind, x, z, height, false, anyYaw());
+
+            // Undergrowth beside it
+            const float ux = x + rnd(0.7f, 1.1f) * (chance(0.5f) ? 1.0f : -1.0f);
+            const float uz = z + rnd(-0.6f, 0.6f);
+            if (outside(ux, uz) < 0.6f)
+                continue;
+            const float u = rnd(0.0f, 1.0f);
+            if (u < 0.40f)      add(bush(), ux, uz, rnd(0.6f, 0.85f), false, anyYaw());
+            else if (u < 0.60f) add(kFern, ux, uz, rnd(1.0f, 1.4f), true, anyYaw());
+            else if (u < 0.80f) add(pick(kGrass), ux, uz, rnd(0.35f, 0.5f), false, anyYaw());
+            else if (u < 0.90f) add(pick(kMushrooms), ux, uz, rnd(0.2f, 0.3f), false, anyYaw());
+            else                add(pick(kRocks), ux, uz, rnd(0.7f, 1.1f), true, anyYaw());
+        }
+
+    // ---- 2. Bushes hugging the outside of the hedge ring (softens the straight hedge line)
+    for (float x = fx0 - 1.5f; x <= fx1 + 1.5f; x += rnd(1.1f, 1.6f))
+    {
+        if (chance(0.75f) && fabsf(x - pathX) > 1.5f)   // the gate stays visible from the north side
+            add(bush(), x, fz1 + 1.5f + rnd(0.0f, 0.3f), rnd(0.75f, 0.95f), false, anyYaw());
+        if (chance(0.6f))
+            add(bush(), x, fz0 - 1.6f - rnd(0.0f, 0.2f), rnd(0.55f, 0.7f), false, anyYaw());
+    }
+    for (float z = fz0 - 0.5f; z <= fz1 + 0.5f; z += rnd(1.1f, 1.6f))
+    {
+        if (chance(0.75f))
+            add(bush(), fx0 - 1.5f - rnd(0.0f, 0.3f), z, rnd(0.7f, 0.95f), false, anyYaw());
+        if (chance(0.75f))
+            add(bush(), fx1 + 1.5f + rnd(0.0f, 0.3f), z, rnd(0.7f, 0.95f), false, anyYaw());
+    }
+
+    // ---- 3. Two dead trees flanking the gate outside the hedge: the way down looks ominous
+    add(kDead.first, pathX - 3.6f, fz1 + 2.2f, 3.6f, false, rnd(0.0f, XM_2PI));
+    add(kDead.first + 2, pathX + 3.8f, fz1 + 2.4f, 3.9f, false, rnd(0.0f, XM_2PI));
+
+    // ---- 4. Stone path from the start to the gate
+    for (float z = L.startZ - 0.6f; z < L.gateZ - 0.2f; z += rnd(0.85f, 1.0f))
+    {
+        const float yaw = (rng() % 4) * XM_PIDIV2 + rnd(-0.2f, 0.2f);
+        add(pick(kPathWide), pathX + rnd(-0.12f, 0.12f), z, rnd(1.05f, 1.2f), true, yaw);
+        fieldSpots.push_back(XMFLOAT3(pathX, z, 0.6f));
+    }
+    // a few loose stones around the start, where the path begins
+    for (int i = 0; i < 4; i++)
+    {
+        const float a = rnd(0.0f, XM_2PI);
+        const float x = L.startX + 0.5f + cosf(a) * rnd(1.0f, 1.6f), z = L.startZ + 0.5f + sinf(a) * rnd(1.0f, 1.6f);
+        add(pick(kPathSmall), x, z, rnd(0.55f, 0.75f), true, anyYaw());
+    }
+
+    // ---- 5. Rocks with mushrooms beside the gate, and a rock in each side of the field (solid)
+    const float rockSpots[][2] = { { pathX - 3.3f, (float)L.gateZ - 0.4f }, { pathX + 3.4f, (float)L.gateZ - 0.6f } };
+    for (const auto& r : rockSpots)
+    {
+        add(pick(kRocks), r[0], r[1], rnd(0.95f, 1.1f), true, anyYaw());
+        markSolid(r[0], r[1]);
+        fieldSpots.push_back(XMFLOAT3(r[0], r[1], 0.9f));
+        for (int m = 0; m < 3; m++)
+            add(pick(kMushrooms), r[0] + rnd(-0.8f, 0.8f), r[1] - rnd(0.5f, 0.8f), rnd(0.18f, 0.28f), false, anyYaw());
+    }
+    for (int side = 0; side < 2; side++)
+        for (int tries = 0; tries < 40; tries++)
+        {
+            const float x = side == 0 ? rnd(fx0 + 2.0f, pathX - 4.0f) : rnd(pathX + 4.0f, fx1 - 2.0f);
+            const float z = rnd(fz0 + 3.0f, fz1 - 4.0f);
+            if (keepClear(x, z, 0.8f) || !fieldFree(x, z, 1.4f))
+                continue;
+            const float cx = floorf(x) + 0.5f, cz = floorf(z) + 0.5f;     // centred on its tile
+            add(pick(kRocks), cx, cz, rnd(0.9f, 1.05f), true, anyYaw());
+            markSolid(cx, cz);
+            fieldSpots.push_back(XMFLOAT3(cx, cz, 1.0f));
+            add(pick(kGreenGrass), cx + 0.6f, cz - 0.45f, rnd(0.35f, 0.45f), false, anyYaw());
+            break;
+        }
+
+    // ---- 6. Bushes in the field corners (solid), flowers in front of them
+    const int corners[4][2] = { { L.x0, L.z0 }, { L.x1, L.z0 }, { L.x0, L.z1 }, { L.x1, L.z1 } };
+    for (const auto& c : corners)
+    {
+        const int dx = c[0] == L.x0 ? 1 : -1, dz = c[1] == L.z0 ? 1 : -1;
+        const int tiles[3][2] = { { c[0], c[1] }, { c[0] + dx, c[1] }, { c[0], c[1] + dz } };
+        for (int t = 0; t < 3; t++)
+        {
+            if (t > 0 && !chance(0.7f))
+                continue;
+            const float x = tiles[t][0] + 0.5f, z = tiles[t][1] + 0.5f;
+            if (keepClear(x, z, 0.0f))
+                continue;
+            add(bush(), x + rnd(-0.1f, 0.1f), z + rnd(-0.1f, 0.1f), rnd(0.8f, 0.95f), false, anyYaw());
+            markSolid(x, z);
+            fieldSpots.push_back(XMFLOAT3(x, z, 0.7f));
+        }
+        const float fx = c[0] + 0.5f + dx * 1.6f, fz = c[1] + 0.5f + dz * 1.4f;
+        add(pick(kFlowers), fx, fz, rnd(0.5f, 0.6f), false, anyYaw());
+        add(pick(kClovers), fx + dx * 0.6f, fz - dz * 0.4f, rnd(0.3f, 0.4f), false, anyYaw());
+        fieldSpots.push_back(XMFLOAT3(fx, fz, 0.6f));
+    }
+
+    // ---- 7. Flower beds: clusters of flowers, clover and fallen petals
+    const int beds = (int)(8 * density + 0.5f);
+    for (int b = 0, tries = 0; b < beds && tries < 200; tries++)
+    {
+        const float cx = rnd(fx0 + 1.5f, fx1 - 1.5f), cz = rnd(fz0 + 1.5f, fz1 - 1.5f);
+        if (keepClear(cx, cz, 1.0f) || !fieldFree(cx, cz, 1.6f))
+            continue;
+        b++;
+        const int n = 3 + (int)(rng() % 4);
+        for (int i = 0; i < n; i++)
+        {
+            const float a = rnd(0.0f, XM_2PI), r = rnd(0.0f, 0.9f);
+            const float x = cx + cosf(a) * r, z = cz + sinf(a) * r;
+            if (chance(0.65f)) add(pick(kFlowers), x, z, rnd(0.45f, 0.6f), false, anyYaw());
+            else               add(pick(kClovers), x, z, rnd(0.3f, 0.4f), false, anyYaw());
+        }
+        for (int i = 0; i < 3; i++)
+            add(pick(kPetals), cx + rnd(-1.2f, 1.2f), cz + rnd(-1.2f, 1.2f), rnd(0.2f, 0.3f), true, anyYaw());
+        fieldSpots.push_back(XMFLOAT3(cx, cz, 1.2f));
+    }
+
+    // ---- 8. Grass tufts, single flowers, low plants and pebbles scattered over the field
+    const int tufts = (int)(90 * density);
+    for (int i = 0, tries = 0; i < tufts && tries < tufts * 6; tries++)
+    {
+        const float x = rnd(fx0 + 0.2f, fx1 - 0.2f), z = rnd(fz0 + 0.2f, fz1 - 0.2f);
+        if (keepClear(x, z, -0.4f) || !fieldFree(x, z, 0.35f))
+            continue;
+        i++;
+        const float u = rnd(0.0f, 1.0f);
+        if (u < 0.60f)      add(pick(chance(0.85f) ? kGreenGrass : kGrass), x, z, rnd(0.3f, 0.45f), false, anyYaw());   // wispy grass is golden
+        else if (u < 0.72f) add(chance(0.5f) ? kFlowers.first + 1 : kFlowers.first + 3, x, z, rnd(0.4f, 0.55f), false, anyYaw());   // a single flower
+        else if (u < 0.82f) add(kPlantFlat, x, z, rnd(0.45f, 0.6f), true, anyYaw());
+        else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true, anyYaw());
+        fieldSpots.push_back(XMFLOAT3(x, z, 0.3f));
+    }
+
+    // ---- 9. Ferns and plants along the inside of the hedges (not in front of the gate)
+    auto edgePlant = [&](float x, float z)
+    {
+        if (!inField(x, z) || keepClear(x, z, 0.0f) || !fieldFree(x, z, 0.4f) || !chance(0.35f * density))
+            return;
+        if (chance(0.5f)) add(kFern, x, z, rnd(0.8f, 1.1f), true, anyYaw());
+        else              add(kPlant, x, z, rnd(0.35f, 0.5f), false, anyYaw());
+        fieldSpots.push_back(XMFLOAT3(x, z, 0.4f));
+    };
+    for (int x = L.x0; x <= L.x1; x++)
+    {
+        edgePlant(x + 0.5f, fz1 - 0.35f);
+        edgePlant(x + 0.5f, fz0 + 0.3f);
+    }
+    for (int z = L.z0 + 1; z < L.z1; z++)
+    {
+        edgePlant(fx0 + 0.35f, z + 0.5f);
+        edgePlant(fx1 - 0.35f, z + 0.5f);
+    }
+
+    // Same models together: each model's buffers are bound once per run
+    std::stable_sort(m_Props.begin(), m_Props.end(), [](const Prop& a, const Prop& b) { return a.kind < b.kind; });
+}
+
+// ------------------------------------------------------------------------------- drawing
+
+bool TownDecor::Visible(const Prop& p) const
+{
+    const KindDef& d = kKinds[p.kind];
+    const float r = 0.5f * sqrtf(d.width * d.width + d.height * d.height) * p.scale;
+    return Culling::SphereVisible(p.x, d.height * 0.5f * p.scale, p.z, r);
+}
+
+void TownDecor::DrawProps(bool shadowPass)
+{
+    for (const Prop& p : m_Props)
+    {
+        ModelRenderer* model = m_Models[p.kind];
+        if (!model || !Visible(p))
+            continue;
+        // the small field props are too low to matter in the shadow map
+        if (shadowPass && kKinds[p.kind].height * p.scale < 0.45f)
+            continue;
+        Renderer::SetWorldMatrix(XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw) *
+            XMMatrixTranslation(p.x, 0.0f, p.z));
+        model->Draw();
+        m_Drawn += shadowPass ? 0 : 1;
+    }
+}
+
+void TownDecor::Draw(ID3D11PixelShader* litPS)
+{
+    m_Drawn = 0;
+    if (!Ready())
+        return;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ID3D11RasterizerState* saved = nullptr;
+    ctx->RSGetState(&saved);
+    if (m_NoCull)
+        ctx->RSSetState(m_NoCull);
+    const bool atc = m_CutoutPS == nullptr;     // no cutout shader yet: let coverage cut the leaves
+    ctx->PSSetShader(atc ? litPS : m_CutoutPS, NULL, 0);
+    if (atc)
+        Renderer::SetATCEnable(true);
+
+    DrawProps(false);
+
+    if (atc)
+        Renderer::SetATCEnable(false);
+    ctx->PSSetShader(litPS, NULL, 0);
+    ctx->RSSetState(saved);
+    if (saved)
+        saved->Release();
+}
+
+void TownDecor::DrawShadow()
+{
+    if (!Ready() || !g_Settings.shadows || !m_ShadowPS)
+        return;
+    Renderer::GetDeviceContext()->PSSetShader(m_ShadowPS, NULL, 0);    // alpha test only
+    DrawProps(true);
+    Renderer::GetDeviceContext()->PSSetShader(nullptr, NULL, 0);       // back to depth only
+}

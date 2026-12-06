@@ -338,6 +338,22 @@ void DebugUI::EndFrame()
                     ImGui::ColorEdit3("Town ambient", town.townAmbient, ImGuiColorEditFlags_HDR);
                     ImGui::ColorEdit3("Town fog / sky", town.townFogColor);
                     ImGui::DragFloatRange2("Town fog", &town.townFogStart, &town.townFogEnd, 0.1f, 0.0f, 80.0f);
+
+                    // Nature models (TownDecor)
+                    TownDecor& decor = map->GetDecor();
+                    TownDecor::Settings& ds = TownDecor::GetSettings();
+                    ImGui::SeparatorText("Town decoration");
+                    bool rebuild = ImGui::Checkbox("Nature models", &ds.enabled);
+                    ImGui::SetItemTooltip("Off: the old code-made trees, no path, flowers or rocks.");
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Cast shadows##decor", &ds.shadows);
+                    ImGui::SliderFloat("Density##decor", &ds.density, 0.3f, 1.8f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;         // re-placed once the slider is let go
+                    if (ImGui::Button("Re-place props") || rebuild)
+                        map->RebuildTownDecor();
+                    ImGui::SameLine();
+                    ImGui::Text("%d props, %d drawn", decor.PropCount(), decor.DrawnLastFrame());
                 }
             }
 

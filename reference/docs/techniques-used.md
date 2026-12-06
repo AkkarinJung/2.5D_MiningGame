@@ -14,7 +14,9 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Bottom-pivot sprite quads | Monsters, Pickups |
 | Texture atlasing (sprite atlas generated at runtime) | SpriteAtlas, MonsterData.h |
 | Point-filtered (nearest-neighbour) texture sampling | SpriteAtlas, Monsters |
-| Alpha testing / alpha-to-coverage (cut-out transparency) | Renderer::SetATCEnable |
+| Alpha testing / alpha-to-coverage (cut-out transparency) | cutoutPS (ALPHA_CUTOUT), Renderer::SetATCEnable, TownDecor |
+| Mipmap generation at load and texture sharing by file name (reference counted) | ModelRenderer::LoadModel |
+| Two-sided rendering for foliage cards (no-cull rasterizer state) | TownDecor::Draw |
 | Additive blending | Renderer::SetAddBlendEnable |
 | Mipmapped texture loading | DirectXTex, TileMap |
 | Emissive materials | pointLitPS, Monsters (hit flash, status tints) |
@@ -112,6 +114,9 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Clustered resource placement with depth-weighted rarity | TileMap::PlaceOre |
 | Guaranteed early resources (first veins are copper) | TileMap::PlaceOre |
 | Hand-authored hub level (town, floor 0) | TileMap::GenerateTown |
+| Seeded prop scattering: jittered grid (forest), rejection sampling with spacing and keep-clear zones (field props), clustered placement (flower beds) | TownDecor::Build |
+| Height-aware placement for a fixed camera (props near the camera kept low so they never hide the play area) | TownDecor::Build |
+| Solid-prop occupancy grid layered over the tile map | TileMap::Blocks, m_PropSolid |
 | 4-connected flood fill with timed propagation (Earth vein breaks) | Player::QueueVein |
 
 ## Gameplay, AI and physics

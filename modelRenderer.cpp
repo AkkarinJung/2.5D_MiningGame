@@ -12,6 +12,11 @@
 
 std::unordered_map<std::string, MODEL*> ModelRenderer::m_ModelPool;
 
+// Textures shared between models: many models use the same file (all trees use one bark
+// texture), so it is loaded once. Every subset that uses it holds one reference (AddRef), and
+// UnloadAll releases each subset's reference as before, so the counts stay balanced.
+static std::unordered_map<std::string, ID3D11ShaderResourceView*> g_TextureCache;
+
 
 void ModelRenderer::Draw()
 {
@@ -88,6 +93,7 @@ void ModelRenderer::UnloadAll()
 	}
 
 	m_ModelPool.clear();
+	g_TextureCache.clear();		// its textures were released with the subsets above
 }
 
 
@@ -164,12 +170,31 @@ void ModelRenderer::LoadModel( const char *FileName, MODEL *Model, bool FlipU)
 			Model->SubsetArray[i].Material.Texture = nullptr;
 
 			// テクスチャ読み込み
+			const std::string textureName = modelObj.SubsetArray[i].Material.TextureName;
+			auto cached = g_TextureCache.find(textureName);
+			if (!textureName.empty() && cached != g_TextureCache.end())
+			{
+				Model->SubsetArray[i].Material.Texture = cached->second;
+				cached->second->AddRef();
+				Model->SubsetArray[i].Material.Material.TextureEnable = true;
+				continue;
+			}
 			TexMetadata metadata;
 			ScratchImage image;
 			wchar_t wc[256];
 			mbstowcs(wc, modelObj.SubsetArray[i].Material.TextureName, sizeof(wc));
 			HRESULT hr = LoadFromWICFile(wc, WIC_FLAGS_NONE, &metadata, image);
-			CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &Model->SubsetArray[i].Material.Texture);
+			// Mipmaps: smaller copies of the texture for distant pixels, so detailed textures
+			// (leaves, grass) do not shimmer when the model is small on screen
+			ScratchImage mips;
+			if (SUCCEEDED(hr) && metadata.mipLevels <= 1 &&
+				SUCCEEDED(GenerateMipMaps(image.GetImages(), image.GetImageCount(), metadata, TEX_FILTER_DEFAULT, 0, mips)))
+				CreateShaderResourceView(Renderer::GetDevice(), mips.GetImages(), mips.GetImageCount(), mips.GetMetadata(), &Model->SubsetArray[i].Material.Texture);
+			else if (SUCCEEDED(hr))
+				CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &Model->SubsetArray[i].Material.Texture);
+
+			if (Model->SubsetArray[i].Material.Texture && !textureName.empty())
+				g_TextureCache[textureName] = Model->SubsetArray[i].Material.Texture;
 
 			if (Model->SubsetArray[i].Material.Texture)
 				Model->SubsetArray[i].Material.Material.TextureEnable = true;

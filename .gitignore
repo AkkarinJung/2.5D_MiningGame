@@ -433,3 +433,6 @@ imgui.ini
 # The VS rule [Oo]bj/ above (build folders) also caught model folders named OBJ / obj
 # inside asset/ (Windows git ignores case), so nothing in them could be added. Keep them.
 !asset/**/[Oo][Bb][Jj]/
+
+# Binary model / texture cache the game writes on first load (safe to delete)
+/cache/

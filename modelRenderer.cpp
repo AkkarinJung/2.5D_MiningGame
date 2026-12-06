@@ -11,6 +11,8 @@
 #include <thread>
 #include <atomic>
 #include <objbase.h>
+#include <sys/stat.h>
+#include <cstdint>
 
 
 
@@ -27,6 +29,173 @@ static std::unordered_map<std::string, ID3D11ShaderResourceView*> g_TextureCache
 static std::recursive_mutex g_PoolMutex;
 static std::thread g_PreloadThread;
 static std::atomic<bool> g_PreloadStop(false);
+static std::atomic<bool> g_PreloadRunning(false);	// set before the thread starts, cleared when it ends
+
+// ---- Binary cache (folder "cache", made on first use, safe to delete at any time)
+// An OBJ is text: loading it means reading every number twice with fscanf, which is slow for
+// big models (a tree is ~1 MB of text). After the first load the finished arrays (vertices,
+// indices, subsets with their materials) are written as raw bytes to cache\mesh, and the next
+// run reads them back in one go. Textures are kept as DDS with their mipmaps already made
+// (cache\tex), so no PNG decode or mipmap generation either.
+// Freshness: the mesh file stores the OBJ's and MTL's size and time and is rebuilt when either
+// differs; a texture's cache file name contains the PNG's size and time.
+namespace
+{
+	const uint32_t kMeshMagic = 0x4853454Du;	// "MESH"
+	const uint32_t kMeshVersion = 1;
+
+	struct MeshHeader
+	{
+		uint32_t magic, version, flipU, vertexSize, subsetSize;
+		int64_t objSize, objTime, mtlSize, mtlTime;
+		uint32_t vertexNum, indexNum, subsetNum;
+	};
+
+	void FileStamp(const std::string& path, int64_t& size, int64_t& time)
+	{
+		struct _stat64 st;
+		if (_stat64(path.c_str(), &st) == 0)
+		{
+			size = st.st_size;
+			time = st.st_mtime;
+		}
+		else
+			size = time = -1;
+	}
+
+	// "asset\model\X.obj" -> "cache\mesh\asset_model_X_obj"
+	std::string CachePath(const char* folder, const std::string& source, const char* suffix)
+	{
+		std::string name = source;
+		for (char& c : name)
+			if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')))
+				c = '_';
+		CreateDirectoryA("cache", nullptr);		// fails harmlessly when it already exists
+		CreateDirectoryA((std::string("cache\\") + folder).c_str(), nullptr);
+		return std::string("cache\\") + folder + "\\" + name + suffix;
+	}
+
+	// the .mtl next to the .obj (the Nature pack and the weapons name it after the model)
+	std::string MtlPath(const char* objFile)
+	{
+		std::string mtl = objFile;
+		const size_t dot = mtl.find_last_of('.');
+		return (dot == std::string::npos ? mtl : mtl.substr(0, dot)) + ".mtl";
+	}
+
+	void FillHeader(MeshHeader& h, const char* fileName, bool flipU)
+	{
+		memset(&h, 0, sizeof(h));
+		h.magic = kMeshMagic;
+		h.version = kMeshVersion;
+		h.flipU = flipU ? 1u : 0u;
+		h.vertexSize = sizeof(VERTEX_3D);
+		h.subsetSize = sizeof(SUBSET);
+		FileStamp(fileName, h.objSize, h.objTime);
+		FileStamp(MtlPath(fileName), h.mtlSize, h.mtlTime);
+	}
+
+	bool ReadMeshCache(const char* fileName, bool flipU, MODEL_OBJ* obj)
+	{
+		MeshHeader want, got;
+		FillHeader(want, fileName, flipU);
+		if (want.objSize < 0)
+			return false;
+		FILE* f = fopen(CachePath("mesh", std::string(fileName) + (flipU ? "" : "_nf"), ".bin").c_str(), "rb");
+		if (!f)
+			return false;
+		bool ok = fread(&got, sizeof(got), 1, f) == 1 &&
+			got.magic == want.magic && got.version == want.version && got.flipU == want.flipU &&
+			got.vertexSize == want.vertexSize && got.subsetSize == want.subsetSize &&
+			got.objSize == want.objSize && got.objTime == want.objTime &&
+			got.mtlSize == want.mtlSize && got.mtlTime == want.mtlTime &&
+			got.vertexNum > 0 && got.indexNum > 0;
+		if (ok)
+		{
+			obj->VertexNum = got.vertexNum;
+			obj->IndexNum = got.indexNum;
+			obj->SubsetNum = got.subsetNum;
+			obj->VertexArray = new VERTEX_3D[got.vertexNum];
+			obj->IndexArray = new unsigned int[got.indexNum];
+			obj->SubsetArray = new SUBSET[got.subsetNum > 0 ? got.subsetNum : 1];
+			ok = fread(obj->VertexArray, sizeof(VERTEX_3D), got.vertexNum, f) == got.vertexNum &&
+				fread(obj->IndexArray, sizeof(unsigned int), got.indexNum, f) == got.indexNum &&
+				fread(obj->SubsetArray, sizeof(SUBSET), got.subsetNum, f) == got.subsetNum;
+			if (!ok)
+			{
+				delete[] obj->VertexArray;
+				delete[] obj->IndexArray;
+				delete[] obj->SubsetArray;
+			}
+			else
+				for (unsigned int i = 0; i < got.subsetNum; i++)
+					obj->SubsetArray[i].Material.Texture = nullptr;	// a pointer from the old run
+		}
+		fclose(f);
+		return ok;
+	}
+
+	void WriteMeshCache(const char* fileName, bool flipU, const MODEL_OBJ* obj)
+	{
+		MeshHeader h;
+		FillHeader(h, fileName, flipU);
+		if (h.objSize < 0)
+			return;
+		h.vertexNum = obj->VertexNum;
+		h.indexNum = obj->IndexNum;
+		h.subsetNum = obj->SubsetNum;
+		const std::string path = CachePath("mesh", std::string(fileName) + (flipU ? "" : "_nf"), ".bin");
+		const std::string temp = path + ".tmp";	// written whole, then renamed: never half a file
+		FILE* f = fopen(temp.c_str(), "wb");
+		if (!f)
+			return;
+		const bool ok = fwrite(&h, sizeof(h), 1, f) == 1 &&
+			fwrite(obj->VertexArray, sizeof(VERTEX_3D), obj->VertexNum, f) == obj->VertexNum &&
+			fwrite(obj->IndexArray, sizeof(unsigned int), obj->IndexNum, f) == obj->IndexNum &&
+			fwrite(obj->SubsetArray, sizeof(SUBSET), obj->SubsetNum, f) == obj->SubsetNum;
+		fclose(f);
+		if (ok)
+			MoveFileExA(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+		else
+			DeleteFileA(temp.c_str());
+	}
+
+	// A texture with mipmaps: from cache\tex if there, else from the PNG (then cached)
+	HRESULT LoadTextureCached(const std::string& file, ID3D11ShaderResourceView** srv)
+	{
+		int64_t size, time;
+		FileStamp(file, size, time);
+		if (size < 0)
+			return E_FAIL;
+		char stamp[64];
+		snprintf(stamp, sizeof(stamp), "_%lld_%lld.dds", (long long)size, (long long)time);
+		const std::string cachePath = CachePath("tex", file, stamp);
+		wchar_t wcache[MAX_PATH], wfile[MAX_PATH];
+		MultiByteToWideChar(CP_ACP, 0, cachePath.c_str(), -1, wcache, MAX_PATH);
+		MultiByteToWideChar(CP_ACP, 0, file.c_str(), -1, wfile, MAX_PATH);
+
+		TexMetadata metadata;
+		ScratchImage image;
+		if (SUCCEEDED(LoadFromDDSFile(wcache, DDS_FLAGS_NONE, &metadata, image)))
+			return CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, srv);
+
+		HRESULT hr = LoadFromWICFile(wfile, WIC_FLAGS_NONE, &metadata, image);
+		if (FAILED(hr))
+			return hr;
+		// Mipmaps: smaller copies of the texture for distant pixels, so detailed textures
+		// (leaves, grass) do not shimmer when the model is small on screen
+		ScratchImage mips;
+		if (metadata.mipLevels <= 1 &&
+			SUCCEEDED(GenerateMipMaps(image.GetImages(), image.GetImageCount(), metadata, TEX_FILTER_DEFAULT, 0, mips)))
+		{
+			const std::wstring temp = std::wstring(wcache) + L".tmp";
+			if (SUCCEEDED(SaveToDDSFile(mips.GetImages(), mips.GetImageCount(), mips.GetMetadata(), DDS_FLAGS_NONE, temp.c_str())))
+				MoveFileExW(temp.c_str(), wcache, MOVEFILE_REPLACE_EXISTING);
+			return CreateShaderResourceView(Renderer::GetDevice(), mips.GetImages(), mips.GetImageCount(), mips.GetMetadata(), srv);
+		}
+		return CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, srv);
+	}
+}
 
 
 void ModelRenderer::Draw()
@@ -111,6 +280,7 @@ void ModelRenderer::PreloadAsync(std::vector<std::string> files, bool FlipU)
 	if (g_PreloadThread.joinable())
 		return;						// already started (the title screen can come back)
 	g_PreloadStop = false;
+	g_PreloadRunning = true;
 	g_PreloadThread = std::thread([files, FlipU]()
 	{
 		CoInitializeEx(nullptr, COINIT_MULTITHREADED);	// WIC texture loading needs COM on this thread
@@ -127,7 +297,15 @@ void ModelRenderer::PreloadAsync(std::vector<std::string> files, bool FlipU)
 			m_ModelPool[key] = model;
 		}
 		CoUninitialize();
+		g_PreloadRunning = false;
 	});
+}
+
+void ModelRenderer::WaitPreload()
+{
+	// a flag rather than join(): Manager::Uninit may join the thread at the same time
+	while (g_PreloadRunning)
+		Sleep(5);
 }
 
 void ModelRenderer::StopPreload()
@@ -185,7 +363,11 @@ void ModelRenderer::LoadModel( const char *FileName, MODEL *Model, bool FlipU)
 {
 
 	MODEL_OBJ modelObj;
-	LoadObj( FileName, &modelObj, FlipU );
+	if (!ReadMeshCache(FileName, FlipU, &modelObj))	// binary cache first (see above)
+	{
+		LoadObj( FileName, &modelObj, FlipU );
+		WriteMeshCache(FileName, FlipU, &modelObj);
+	}
 
 
 
@@ -246,19 +428,8 @@ void ModelRenderer::LoadModel( const char *FileName, MODEL *Model, bool FlipU)
 				Model->SubsetArray[i].Material.Material.TextureEnable = true;
 				continue;
 			}
-			TexMetadata metadata;
-			ScratchImage image;
-			wchar_t wc[256];
-			mbstowcs(wc, modelObj.SubsetArray[i].Material.TextureName, sizeof(wc));
-			HRESULT hr = LoadFromWICFile(wc, WIC_FLAGS_NONE, &metadata, image);
-			// Mipmaps: smaller copies of the texture for distant pixels, so detailed textures
-			// (leaves, grass) do not shimmer when the model is small on screen
-			ScratchImage mips;
-			if (SUCCEEDED(hr) && metadata.mipLevels <= 1 &&
-				SUCCEEDED(GenerateMipMaps(image.GetImages(), image.GetImageCount(), metadata, TEX_FILTER_DEFAULT, 0, mips)))
-				CreateShaderResourceView(Renderer::GetDevice(), mips.GetImages(), mips.GetImageCount(), mips.GetMetadata(), &Model->SubsetArray[i].Material.Texture);
-			else if (SUCCEEDED(hr))
-				CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &Model->SubsetArray[i].Material.Texture);
+			if (!textureName.empty())
+				LoadTextureCached(textureName, &Model->SubsetArray[i].Material.Texture);	// mipmapped, via cache\tex
 
 			if (Model->SubsetArray[i].Material.Texture && !textureName.empty())
 				g_TextureCache[textureName] = Model->SubsetArray[i].Material.Texture;

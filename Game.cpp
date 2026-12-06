@@ -23,10 +23,17 @@
 #include "GameState.h"
 #include "SaveData.h"
 #include "Lighting.h"
+#include "TownDecor.h"
+#include "modelRenderer.h"
 
 void Game::LoadAssets()
 {
     Player::LoadAssets();               // the FBX imports: the slowest part of starting a run
+    // The nature models (started on the title screen; does nothing if they are already loaded or
+    // loading). Waiting here keeps the spinner up: otherwise Game::Init would wait for them on
+    // the main thread after the fade, with nothing drawn (a black screen).
+    TownDecor::PreloadModels();
+    ModelRenderer::WaitPreload();
 }
 
 void Game::Init()

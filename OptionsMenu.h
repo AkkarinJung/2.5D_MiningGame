@@ -34,6 +34,8 @@ class OptionsMenu : public GameObject
 private:
     bool m_BlockedLastFrame = true; // something else was open last frame: Esc belongs to it
     bool m_Dirty = false;           // a slider changed: save when the menu closes
+    bool m_FromTitle = false;       // on the title screen: opened from its menu, no corner button,
+                                    // Esc only closes it, "Back" instead of "Back to game"
 
     void Open();
     void Close();
@@ -41,6 +43,9 @@ private:
     void DrawButton();              // "Options (Esc)" in the top-right corner while it is closed
 
 public:
+    void SetTitleMode(bool on) { m_FromTitle = on; }
+    void Show() { Open(); }         // the title menu's "Options"
+
     void Init() override;
     void Uninit() override;
     void Update() override;

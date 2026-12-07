@@ -336,3 +336,11 @@ Yes, quit	終了する
 Cancel	キャンセル
 # --- loading screen
 Loading	ロード中
+# --- title screen
+Descend. Fight. Claim the treasure.	深淵へ降り、戦い、財宝をつかめ。
+Press Enter	Enterキーを押してください
+Start	はじめる
+Exit	終了
+Up / Down to choose, Enter to confirm	↑↓で選択、Enterで決定
+Back	戻る
+Mouse: drag the banners, the lantern or the spider. Click the water.	マウス：旗・ランタン・クモをドラッグ、水面をクリック

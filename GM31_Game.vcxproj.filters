@@ -132,6 +132,12 @@
     <ClCompile Include="Game.cpp">
       <Filter>Scenes</Filter>
     </ClCompile>
+    <ClCompile Include="TitleSim.cpp">
+      <Filter>Scenes</Filter>
+    </ClCompile>
+    <ClCompile Include="TitleStage.cpp">
+      <Filter>Scenes</Filter>
+    </ClCompile>
     <ClCompile Include="Title.cpp">
       <Filter>Scenes</Filter>
     </ClCompile>
@@ -332,6 +338,12 @@
     <ClInclude Include="Game.h">
       <Filter>Scenes</Filter>
     </ClInclude>
+    <ClInclude Include="TitleSim.h">
+      <Filter>Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="TitleStage.h">
+      <Filter>Scenes</Filter>
+    </ClInclude>
     <ClInclude Include="Title.h">
       <Filter>Scenes</Filter>
     </ClInclude>
@@ -443,6 +455,9 @@
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\common.hlsl">
+      <Filter>Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\envMapPS.hlsl">
       <Filter>Shaders</Filter>
     </FxCompile>
     <FxCompile Include="shader\pointLitPS.hlsl">

@@ -154,7 +154,7 @@ void OptionsMenu::Update()
         else
             DrawMenu();
     }
-    else
+    else if (!m_FromTitle)
     {
         if (esc && !blocked && !m_BlockedLastFrame)
             Open();
@@ -324,7 +324,7 @@ void OptionsMenu::DrawMenu()
     ImGui::Spacing();
     Prompts* prompts = Manager::GetGameObj<Prompts>();
     const float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
-    if (ImGui::Button(Tr("Back to game"), ImVec2(bw, 40.0f * s)))
+    if (ImGui::Button(m_FromTitle ? Tr("Back") : Tr("Back to game"), ImVec2(bw, 40.0f * s)))
         Close();
     ImGui::SameLine();
     ImGui::BeginDisabled(prompts == nullptr);       // only during a run

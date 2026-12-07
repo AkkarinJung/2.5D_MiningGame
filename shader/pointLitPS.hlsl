@@ -60,6 +60,27 @@ cbuffer ShadowBuffer : register(b7)
     float4 LampParams; // x = lamp shadows on, y = bias, z = 2 / face size, w = near plane
 }
 
+#ifdef ENV_MAP
+// envMapPS (title screen): environment mapping as taught in class (WavePS / glassPS). The view
+// ray is reflected off the surface and looks up a panorama (equirectangular) picture of the hall;
+// the Fresnel term f = f0 + (1 - f0)(1 - d)^n mixes it in, stronger at grazing angles.
+//   Material.Specular.x = f0 (reflectivity looking straight at the surface)
+//   Material.Specular.y = n (the Fresnel power: higher = only at grazing angles)
+//   Material.Specular.z = how much the reflection also makes the surface opaque (water: alpha = f)
+//   Material.Specular.w = the panorama's mip level (0 sharp, higher blurrier)
+//   Material.Shininess  = refraction ratio for refract() (0 = none): the crystal shows the hall bent through it
+Texture2D g_EnvMap : register(t4);
+static const float ENV_PI = 3.141592653589f;
+// panorama texture coordinate for a direction (same formula as the class shaders)
+float2 PanoramaTexCoord(float3 v)
+{
+    float2 t;
+    t.x = -atan2(v.x, v.z) / (ENV_PI * 2.0f) - 0.25f;
+    t.y = acos(clamp(v.y, -1.0f, 1.0f)) / ENV_PI;
+    return t;
+}
+#endif
+
 Texture2D g_Texture : register(t0);
 SamplerState g_SamplerState : register(s0);
 Texture2D<float> g_ShadowMap : register(t1);
@@ -209,9 +230,39 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     glow += RimColor.rgb * pow(1.0f - saturate(dot(N, V)), max(RimColor.w, 0.5f));
 #endif
     float3 color = ApplyFogOfWar(base.rgb * light + glow, P); // unseen: black, glow too
+    float alpha = base.a;
+#ifdef ENV_MAP
+    {
+        // eye vector (camera -> pixel), reflection vector and refraction vector
+        const float3 eyev = normalize(P - CameraPosition.xyz);
+        const float3 refv = reflect(eyev, N);
+
+        // environment mapping texture coordinate (panorama)
+        const float2 envTexCoord = PanoramaTexCoord(refv);
+
+        // Fresnel reflectance
+        const float d = saturate(dot(N, refv));
+        const float f0 = Material.Specular.x;
+        const float f = saturate(f0 + (1.0f - f0) * pow(1.0f - d, max(Material.Specular.y, 1.0f)));
+
+        const float level = Material.Specular.w;
+        const float3 envColor = g_EnvMap.SampleLevel(g_SamplerState, envTexCoord, level).rgb * lerp(0.55f, 1.0f, shadow);
+
+        // refraction mapping: what is behind, seen bent through the surface, tinted by its colour
+        if (Material.Shininess > 0.0f)
+        {
+            const float3 refracv = refract(eyev, N, Material.Shininess);
+            const float3 refColor = g_EnvMap.SampleLevel(g_SamplerState, PanoramaTexCoord(refracv), level + 1.0f).rgb;
+            color = lerp(color, refColor * base.rgb * 2.0f + glow, 0.55f);
+        }
+
+        color = lerp(color, envColor, f) + glow * f;    // the glow still shows through the mirror
+        alpha = saturate(alpha + f * Material.Specular.z);
+    }
+#endif
 
     const float d = length(P - CameraPosition.xyz);
     const float fog = saturate((d - FogColorStart.w) / max(FogEndEnabled.x - FogColorStart.w, 0.001f));
     const float brightness = FogEndEnabled.z > 0.0f ? FogEndEnabled.z : 1.0f; // Options brightness
-    outDiffuse = float4(lerp(color, FogColorStart.rgb, fog) * brightness, base.a);
+    outDiffuse = float4(lerp(color, FogColorStart.rgb, fog) * brightness, alpha);
 }

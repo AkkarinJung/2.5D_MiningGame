@@ -145,7 +145,7 @@ void Manager::Init()
 	Audio::InitMaster();
 	Sfx::Init();               // hit, swing and mining sounds (asset\Audio\sfx)
 
-	ChangeScene<Title>(0.0f);
+	ChangeScene(new Title());	// the title loads its own models in Init (no loading screen first)
 }
 
 

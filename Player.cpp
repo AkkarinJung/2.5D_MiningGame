@@ -48,7 +48,7 @@ namespace
     // Impact feel (P2, tune here): only when the swing actually hit a monster
     const float kHitStopNormal = 0.04f;     // seconds of freeze on an ordinary hit
     const float kHitStopBig = 0.08f;        // crit or kill
-    const float kHitStopFinisher = 0.10f;   // third combo swing
+    const float kHitStopFinisher = 0.10f;   // last combo swing (the finisher)
     const float kKickNormal = 0.07f;        // camera push along the swing, tiles
     const float kKickFinisher = 0.14f;
     const float kHeavySwing = 0.65f;        // swings this slow (seconds) use the heavy whoosh
@@ -59,7 +59,7 @@ namespace
     const float kStartupMax = 0.16f;        // ...and at most this: the hit never feels late
     const float kComboWindow = 0.6f;        // seconds after a swing ends in which the next continues the combo
     const float kBufferTime = 0.15f;        // a press this early is kept until the cooldown ends
-    const float kComboFinisherDamage = 1.2f;    // third combo swing
+    const float kComboFinisherDamage = 1.2f;    // last combo swing (the finisher)
     const float kThrustArc = 0.55f;             // a stab's hit area: about 30 degrees wide...
     const float kThrustReach = 1.3f;            // ...and 30% longer than the slash
     const float kAttackMoveScale = 0.55f;   // walk speed during the wind-up (the swing plants the feet)
@@ -890,9 +890,11 @@ void Player::UpdateAction()
 }
 
 // The button was pressed (or held) and the cooldown is over: aim now, then pick the swing.
-//   bolt weapons    the throw clip; the bolt leaves the hand at its release
-//   blocks only     the overhead mining swing (no monster within reach)
-//   otherwise       the next combo swing: Attack1 -> 2 -> 3, the third hitting harder
+//   bolt weapons    the throw clip; the bolt leaves the hand at its release. A class with no throw
+//                   clip (the Mage) casts on its combo swings instead
+//   blocks only     the overhead mining swing (no monster within reach), or the normal combo
+//                   swing for a class with no mining clip (the Mage)
+//   otherwise       the next combo swing: Attack1 -> 2 -> 3 (the Mage: 1 -> 2), the last hitting harder
 void Player::StartAttack()
 {
     // A swing cut short by this one (spamming) lands now, with its own shape, direction and damage,
@@ -905,10 +907,35 @@ void Player::StartAttack()
     m_ActionDamageScale = 1.0f;
     m_SnapTurn = true;          // P4: the swing faces the aim at once (no smooth turn)
 
+    const CharacterDef& ch = CharacterTable()[(int)m_Class];
+    const int swings = std::max(1, std::min(3, ch.comboSwings));
+    // The next combo swing: picks the clip, makes the cooldown wait for a slow move, and plays it
+    // as the given action (a melee swing, a bolt cast or a mining swing)
+    auto comboSwing = [&](Action action)
+    {
+        if (m_ComboTimer <= 0.0f)
+            m_Combo = 0;                    // too long since the last swing: start over
+        m_Combo %= swings;
+        const int clip = ClipAttack1 + m_Combo;
+        // A slower move (the thrust, the Mage's casts) plays longer, and the next swing waits for it
+        const float swing = duration * g_Clips[clip].time;
+        m_AttackCooldown = std::max(m_AttackCooldown, swing);
+        if (action != Action::Mine && swings > 1 && m_Combo == swings - 1)
+            m_ActionDamageScale = kComboFinisherDamage;
+        m_SlashDir = (clip == ClipAttack2) ? -1.0f : 1.0f;     // the middle swing goes the other way
+        m_Thrust = action == Action::Attack && g_Clips[clip].thrust;   // the Warrior's second attack is a stab
+        m_Combo = (m_Combo + 1) % swings;
+        m_ComboTimer = swing + kComboWindow;
+        PlayAction(action, clip, swing, true);
+    };
+
     if (w.bolt)
     {
         m_AttackAngle = AimAngle(7.0f);
-        PlayAction(Action::Bolt, ClipThrow, duration, true);
+        if (ch.throwClip)
+            PlayAction(Action::Bolt, ClipThrow, duration, true);
+        else
+            comboSwing(Action::Bolt);       // the Mage swings her staff and the bolt leaves at the hit
         return;
     }
 
@@ -925,26 +952,19 @@ void Player::StartAttack()
     }
     if (mining)
     {
-        m_Combo = 0;
         m_Thrust = false;
-        PlayAction(Action::Mine, ClipMine, duration, true);
+        if (ch.mineClip)
+        {
+            m_Combo = 0;
+            PlayAction(Action::Mine, ClipMine, duration, true);
+        }
+        else
+            comboSwing(Action::Mine);       // no mining clip: the normal swing breaks the blocks
         Sfx::Play(SfxId::SwingHeavy, 0.6f);
         return;
     }
 
-    if (m_ComboTimer <= 0.0f)
-        m_Combo = 0;                    // too long since the last swing: start over
-    const int clip = ClipAttack1 + m_Combo;
-    // A slower move (the thrust) plays longer, and the next swing waits for it
-    const float swing = duration * g_Clips[clip].time;
-    m_AttackCooldown = std::max(m_AttackCooldown, swing);
-    if (m_Combo == 2)
-        m_ActionDamageScale = kComboFinisherDamage;
-    m_SlashDir = (clip == ClipAttack2) ? -1.0f : 1.0f;     // the middle swing goes the other way
-    m_Thrust = g_Clips[clip].thrust;                        // the Warrior's second attack is a stab
-    m_Combo = (m_Combo + 1) % 3;
-    m_ComboTimer = swing + kComboWindow;
-    PlayAction(Action::Attack, clip, swing, true);
+    comboSwing(Action::Attack);
     // The whoosh starts with the wind-up, so its loudest part meets the hit
     Sfx::Play(duration >= kHeavySwing ? SfxId::SwingHeavy : SfxId::Swing, 0.7f, 0.1f);
 }
@@ -1510,7 +1530,7 @@ void Player::ThrowBombItem()
     m_Bag.Take(MatId::Bomb, 1);
     float tx, tz;
     ThrowTarget(kBombThrowRange, kBombAutoDistance, tx, tz);
-    if (!IsBusyAttacking())             // the throw clip, from just before its release
+    if (!IsBusyAttacking() && CharacterTable()[(int)m_Class].throwClip)   // the throw clip, from just before its release
         PlayAction(Action::Throw, ClipThrow, 0.45f, true);
     const float x = m_Position.x, z = m_Position.z;
     projectiles->ThrowBomb(x, z, tx, tz,

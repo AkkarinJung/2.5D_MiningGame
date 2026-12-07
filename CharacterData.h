@@ -4,9 +4,8 @@
 // its own model) means editing this file, not Player.cpp.
 //
 // Every class shares the same Mixamo skeleton (mixamorig:Hips, mixamorig:RightHand...), so
-// any clip plays on any class. The Miner and the Warrior have their own models; the Mage and
-// Rogue use the Miner's model and clips until theirs are rigged. Then point their row at the
-// new files.
+// any clip plays on any class. The Miner, the Warrior and the Mage have their own models; the
+// Rogue uses the Miner's model and clips until hers is rigged. Then point her row at the new files.
 //
 // Held weapons are the OBJ meshes in asset\model\<Class>\<Weapon>. Each is drawn on the hand
 // bone (AnimationModel::GetBoneMatrix) with the grip below. The numbers were measured from the
@@ -67,6 +66,30 @@ static const ClipFile kWarriorClips[ClipCount] =
     { "asset\\model\\Miner\\Throw.fbx",                                       "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Warrior\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Warrior\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+};
+
+// The Mage (witch girl, Tripo model rigged in Mixamo). Idle.fbx carries the skinned model and its
+// embedded textures as well as the idle. Her combo is only two swings, each casting her bolt at
+// its hit, and both are slow (time 1.5: a swing and its cooldown last 1.5x the staff's pace). She
+// has no mining swing (her normal attack mines) and no throw (a bomb leaves her hand without a
+// clip): see CharacterDef::comboSwings, mineClip, throwClip. The Attack3, Mine and Throw rows below
+// are never played; they point at her own files so nothing extra loads.
+// Her two slashes are the same Mixamo moves as the Miner's but cut differently (the inward slash
+// is 2.20 s, not 2.03 s), so their hit times were measured again from her files: the frame where
+// the whole body moves fastest (the outward slash peaks at 0.80 s, the inward slash at 1.10 s),
+// with the hit set at or just before that peak. Fine-tune in F1 > Character.
+static const ClipFile kMageClips[ClipCount] =
+{
+    //  file                                                                 name       loop   start  hit    end    blend
+    { "asset\\model\\Mage\\Idle.fbx",                                        "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
+    { "asset\\model\\Mage\\Iv_Pole_Walking.fbx",                             "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
+    { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx",          "Attack1", false, 0.40f, 0.75f, 1.20f, 0.05f, false, 1.5f },
+    { "asset\\model\\Mage\\Stable_Sword_Inward_Slash_Attack2.fbx",           "Attack2", false, 0.65f, 1.10f, 1.40f, 0.05f, false, 1.5f },
+    { "asset\\model\\Mage\\Stable_Sword_Inward_Slash_Attack2.fbx",           "Attack3", false, 0.65f, 1.10f, 1.40f, 0.05f, false, 1.5f },  // unused (2-swing combo)
+    { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx",          "Mine",    false, 0.40f, 0.75f, 1.20f, 0.05f },                // unused (mineClip false)
+    { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx",          "Throw",   false, 0.40f, 0.75f, 1.20f, 0.05f },                // unused (throwClip false)
+    { "asset\\model\\Mage\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
+    { "asset\\model\\Mage\\Drinking.fbx",                                    "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
 };
 
 // ---- Held weapon meshes ----
@@ -136,6 +159,10 @@ struct CharacterDef
     uint32_t color;             // P5: class colour (rim light, silhouette behind walls), 0xRRGGBB
     bool hair = false;          // the hair hanging below the head swings (AnimationModel::SetHair;
                                 // F1 > Character > Hair). The Miner's long lock; the Warrior wears a helmet.
+    int  comboSwings = 3;       // swings in the attack combo (2 or 3); the last one is the finisher
+    bool mineClip = true;       // false: no mining swing, breaking blocks plays the normal combo swing
+    bool throwClip = true;      // false: no throw clip. Bolt weapons cast on the combo swings, and a
+                                // bomb leaves the hand without an animation
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -149,9 +176,10 @@ inline CharacterDef* CharacterTable()
         // Miner
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
           { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a, true },
-        // Mage (Miner's rig for now)
-        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true },
+        // Mage (witch girl; her walk is a slower stride than the Miner's: 1.57 s a cycle, not 1.32 s.
+        // Grip starts from the Miner's, tune in F1 > Character)
+        { "asset\\model\\Mage\\Idle.fbx", 1.0f, kMageClips, 0.72f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false },   // 2-swing combo, no mine or throw clip
         // Rogue (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
           { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true },

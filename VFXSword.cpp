@@ -716,11 +716,37 @@ bool VFX::ReplacesSlash()
     return SwordOn() && S().replaceOldSlash && ((S().trail && g_Settings.ribbon.enabled) || S().crescent) && RibbonShaderReady();
 }
 
-void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick)
+void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick,
+                bool heavy)
 {
+    if (heavy && g_Settings.axeFx)
+    {
+        // the chop lands in the floor in front, a beat into the swing (works without the crescent shader too)
+        const float r = reach * 0.8f;
+        AxeChop(x + cosf(angle) * r, z + sinf(angle) * r, angle, finisher, elem);
+    }
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddCrescent(x, z, angle, reach, arc, dir, finisher, LookOf(elem), 0.0f);
+    if (heavy && g_Settings.axeFx)
+    {
+        // a thicker band: a second crescent just inside the first, and a few heavy speed lines
+        AddCrescent(x, z, angle, reach * 0.82f, arc * 0.95f, dir, finisher, LookOf(elem), 0.015f);
+        const XMFLOAT3 sc = SparkColor(LookOf(elem));
+        const float a0 = angle - dir * arc * 0.5f;
+        for (int i = 0; i < (finisher ? 5 : 3); i++)
+        {
+            const float k = (i + Rand(0.3f, 0.7f)) / (finisher ? 5 : 3);
+            const float a = a0 + dir * arc * k, rr = reach * 0.9f * S().crescentSize;
+            Part& q = NewPart(KSpark, VFX::TexStreak, XMFLOAT3(x + cosf(a) * rr, Rand(0.35f, 0.65f), z + sinf(a) * rr),
+                              Rand(0.16f, 0.24f), 0.04f, 0.0f);
+            const float tx = -sinf(a) * dir, tz = cosf(a) * dir, spd = Rand(3.0f, 5.0f);
+            q.v = XMFLOAT3(tx * spd, -0.8f, tz * spd);      // heavy: they sink as they fly
+            q.len = Rand(0.4f, 0.6f);
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+        return;
+    }
     if (quick)
         DaggerFlair(x, z, angle, reach, arc, dir, finisher, LookOf(elem));
     else if (S().flair)

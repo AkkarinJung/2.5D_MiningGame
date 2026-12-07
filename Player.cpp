@@ -90,7 +90,7 @@ namespace
         return ok;
     }
 }
-static_assert((int)WeaponMesh::Count == 6, "Player::m_WeaponModel has one slot per WeaponMesh");
+static_assert((int)WeaponMesh::Count == 7, "Player::m_WeaponModel has one slot per WeaponMesh");
 
 void Player::LoadAssets()
 {
@@ -1027,7 +1027,8 @@ void Player::OnActionHit()
             VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem);
         else
             VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem,
-                       w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers);    // daggers: quick X cuts
+                       w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers,     // daggers: quick X cuts
+                       w.fam == WFam::Heavy);                                          // axes, hammers: a heavy chop
         if (!m_Thrust && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }

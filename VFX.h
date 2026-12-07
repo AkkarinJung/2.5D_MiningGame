@@ -148,6 +148,7 @@ public:
         bool  poisonFx = true;          // Toxic Cloud, venom bolts and splashes, bubbles on poisoned monsters
         bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
         bool  staffFx = true;           // staff bolts: arcane orb trail, sparkles on the cast
+        bool  axeFx = true;             // axes and hammers: a heavy chop into the floor (crack, chips, dust, a little shake)
         bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
@@ -236,7 +237,11 @@ public:
     // ---- sword (VFXSword.cpp)
     // A melee swing landed: centred on (x, z), facing angle, out to reach, arc radians wide
     // quick: a dagger (fast, light): sharp X cut marks and a shadow wisp instead of the heavy sword flair
-    static void Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick = false);
+    // heavy: an axe or hammer: a thicker crescent and a chop into the floor in front
+    static void Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick = false,
+                      bool heavy = false);
+    // Axe / hammer: the blow lands in the floor at (x, z): a crack, chips and dust (big: the floor splits along angle)
+    static void AxeChop(float x, float z, float angle, bool big, Elem elem);
     // A stab landed: an arrow-like streak of light shoots forward along angle, out past reach
     static void Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem);
     static bool ReplacesSlash();        // Player: skip Juice::Slash

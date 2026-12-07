@@ -1637,6 +1637,33 @@ void VFX::RockSpikes(float x, float z, float radius, int count, bool ring, float
     DustRing(x, z, radius * S, delay + 0.05f, ring ? 10 : 6);
 }
 
+// An axe or hammer blow lands in the floor: a short star of cracks, chips thrown up, a burst of dust
+// and a little shake. A finisher splits the floor ahead along the swing and throws more.
+void VFX::AxeChop(float x, float z, float angle, bool big, Elem elem)
+{
+    if (!g_Settings.axeFx)
+        return;
+    const float S = g_Settings.skillSize * (big ? 1.3f : 1.0f);
+    for (int k = 0; k < (big ? 5 : 3); k++)
+        Crack(x, z, angle + Rand(-1.3f, 1.3f), Rand(0.35f, 0.6f) * S, 0.2f * S, 0.0f, 0.8f);
+    if (big)
+        Crack(x, z, angle + Rand(-0.1f, 0.1f), 1.4f * S, 0.32f * S, 0.0f, 1.1f);
+    Chunks(x, 0.15f, z, big ? 7 : 4, 1.4f * S, 0.0f);
+    if (TexOn(TexDirtBurst))
+    {
+        Sprite& b = NewSprite(TexDirtBurst, false, x, 0.3f, z, 0.3f, (big ? 1.4f : 0.9f) * S, 0.4f, 0x7a6e60, 0.85f);
+        b.lit = true;
+    }
+    DustRing(x, z, (big ? 0.8f : 0.5f) * S, 0.0f, big ? 8 : 5);
+    if (elem != Elem::None && TexOn(TexGlow))
+    {
+        // a flash of the weapon's element where it bites
+        Sprite& g = NewSprite(TexGlow, true, x, 0.06f, z, 0.3f, (big ? 1.3f : 0.8f) * S, 0.25f, kElem[(int)elem].color, 0.6f);
+        g.flat = true;
+    }
+    Juice::Shake(big ? 0.12f : 0.05f);
+}
+
 // Earthsplitter: the floor splits open along the line, cracks branching off it, dust puffing up as
 // the split runs, chunks thrown out of it
 void VFX::Fissure(float ax, float az, float bx, float bz, float delay)
@@ -2586,6 +2613,8 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Dagger", &s.daggerFx);
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Staff", &s.staffFx);
+        ImGui::Checkbox("Axe / hammer", &s.axeFx);
+        ImGui::SetItemTooltip("Quarry Axe, Thunder Hammer: a thicker crescent and heavy speed lines; the blow chops into\nthe floor in front (cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
         ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
         ImGui::SetItemTooltip("Bow release flash and speed lines, the air streak behind arrows, arrow hits,\narrows sticking in the floor and walls for a moment.");
@@ -2647,6 +2676,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Arrow hit"))
                 ArrowHit(pos.x + 1.5f, pos.z, 0.0f, 0xfff07a);
+            ImGui::SameLine();
+            if (ImGui::Button("Axe chop"))
+                AxeChop(pos.x + 1.2f, pos.z, 0.0f, true, Elem::Earth);
 
         }
         ImGui::TreePop();

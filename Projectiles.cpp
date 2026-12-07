@@ -217,7 +217,7 @@ void Projectiles::Uninit()
 }
 
 void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
-                           float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow, bool knife)
+                           float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow, bool knife, bool javelin)
 {
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     speed = std::max(speed, 1.0f);
@@ -240,8 +240,9 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.earth = rgb == kElem[(int)Elem::Earth].color;
     b.frost = rgb == kElem[(int)Elem::Frost].color;
     b.shock = rgb == kElem[(int)Elem::Shock].color;
-    b.arrow = arrow;
+    b.arrow = arrow || javelin;     // a javelin flies, hits and sticks like an arrow, only bigger
     b.knife = knife;
+    b.javelin = javelin;
     b.arcane = rgb == 0xb090ff && !arrow && !knife;    // Player::DoAttack's colour for a bolt with no element
     m_Bolts.push_back(b);
 }
@@ -465,6 +466,8 @@ void Projectiles::Update()
                 sa.angle = atan2f(ended.vz, ended.vx);
                 sa.life = 1.6f;
                 sa.wall = wallHit;
+                sa.len = ended.javelin ? 1.4f : 0.75f;
+                sa.wid = ended.javelin ? 0.26f : 0.19f;
                 if (m_Stuck.size() >= 24)
                     m_Stuck.erase(m_Stuck.begin());
                 m_Stuck.push_back(sa);
@@ -651,7 +654,8 @@ void Projectiles::Draw()
                 continue;
             b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
             // RotationY(t) takes +x to (cos t, 0, -sin t): t = atan2(-vz, vx) points it along the flight
-            Renderer::SetWorldMatrix(XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationY(atan2f(-b.vz, b.vx)) *
+            const float len = b.javelin ? 1.4f : 0.75f, wid = b.javelin ? 0.26f : 0.19f;
+            Renderer::SetWorldMatrix(XMMatrixScaling(len, 1.0f, wid) * XMMatrixRotationY(atan2f(-b.vz, b.vx)) *
                 XMMatrixTranslation(bx, 0.45f, bz));
             ctx->Draw(4, 0);
         }
@@ -668,11 +672,11 @@ void Projectiles::Draw()
             const float dx = cosf(sa.angle), dz = sinf(sa.angle);
             XMMATRIX w;
             if (sa.wall)
-                w = XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationZ(-0.1f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
-                    XMMatrixTranslation(sa.x - dx * 0.12f, 0.45f, sa.z - dz * 0.12f);
+                w = XMMatrixScaling(sa.len, 1.0f, sa.wid) * XMMatrixRotationZ(-0.1f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
+                    XMMatrixTranslation(sa.x - dx * sa.len * 0.16f, 0.45f, sa.z - dz * sa.len * 0.16f);
             else
-                w = XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationZ(-0.65f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
-                    XMMatrixTranslation(sa.x, 0.2f, sa.z);
+                w = XMMatrixScaling(sa.len, 1.0f, sa.wid) * XMMatrixRotationZ(-0.65f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
+                    XMMatrixTranslation(sa.x, sa.len * 0.27f, sa.z);
             Renderer::SetWorldMatrix(w);
             ctx->Draw(4, 0);
         }

@@ -290,8 +290,12 @@ void WeaponSkills::Use(Player& player)
 
     case WeaponId::BarbedSpear:         // Javelin: speed 16, pierces everything, life 0.7 s, 200%
         if (projectiles)
-            projectiles->FireBolt(x, z, player.AimAt(9.0f), player.RollSkillDamage(2.0f), player.GetMinePower(),
-                16.0f, -1, 0.0f, rgb, 0.7f);
+        {
+            const float a = player.AimAt(9.0f);
+            projectiles->FireBolt(x, z, a, player.RollSkillDamage(2.0f), player.GetMinePower(),
+                16.0f, -1, 0.0f, rgb, 0.7f, false, false, true);           // drawn as a thrown spear
+            VFX::Thrust(x, z, a, 1.6f, true, w.elem, true);                 // a big stab flash as it leaves
+        }
         break;
 
     case WeaponId::RockbreakerMaul:     // Quake: breaks ore within 2.8 the pick allows; hits and stuns 1.4 s

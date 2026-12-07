@@ -26,6 +26,7 @@ struct Bolt
     bool  shock;        // a shock bolt: crackles in flight, arcs and sparks where it lands (VFX)
     bool  arrow;        // shot from a bow: drawn as an arrow along its flight instead of the round bolt
     bool  knife;        // a thrown knife (Fan of Knives): drawn as a spinning knife
+    bool  javelin;      // a thrown spear (Javelin): the arrow drawn long, with the arrow's trail and hits
     bool  arcane;       // the Mage's Staff bolt (no element, violet): an arcane orb trail (VFX)
     BlendPos blend;     // smooth drawing between updates
 };
@@ -54,6 +55,7 @@ struct StuckArrow       // an arrow left in the floor or a wall for a moment (dr
     float x, z, angle;
     float t, life;
     bool  wall;         // in a wall: level; in the floor: head down at a slant
+    float len, wid;     // drawn size (a javelin is bigger)
 };
 
 struct Ring
@@ -98,7 +100,7 @@ public:
     // C7: life > 0 overrides the flight time; pierce < 0 = pierces every monster (Javelin).
     void FireBolt(float x, float z, float angle, float damage, float mine,
                   float speed, int pierce, float burst, uint32_t rgb, float life = 0.0f, bool arrow = false,
-                  bool knife = false);
+                  bool knife = false, bool javelin = false);
     // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
     // small flash and shake, few debris.
     // C7: mine > 0 also mines the blocks in the radius (Earthsplitter).

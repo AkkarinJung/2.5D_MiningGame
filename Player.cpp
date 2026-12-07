@@ -1023,13 +1023,14 @@ void Player::OnActionHit()
         // The slash arc shows exactly where the swing reached (whiffs get it too)
         const uint32_t rgb = w.elem == Elem::None ? 0xfff3d6 : kElem[(int)w.elem].color;
         // VFX (sword): the crescent flash on the swing plane; it can replace the old slash band
-        if (m_Thrust)                   // a stab: an arrow-like streak forward, no sweeping band
-            VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem);
+        const bool spear = m_Weapon == WeaponId::BarbedSpear && VFX::GetSettings().spearFx;
+        if (m_Thrust || spear)          // a stab: an arrow-like streak forward, no sweeping band (a spear always stabs)
+            VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem, spear);
         else
             VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem,
                        w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers,     // daggers: quick X cuts
                        w.fam == WFam::Heavy);                                          // axes, hammers: a heavy chop
-        if (!m_Thrust && !VFX::ReplacesSlash())
+        if (!m_Thrust && !spear && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }
     // Weight only when something was hit: a whiff gets the whoosh and the arc, nothing else.

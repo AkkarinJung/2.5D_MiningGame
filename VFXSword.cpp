@@ -753,8 +753,10 @@ void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir
         SwingFlair(x, z, angle, reach, arc, dir, finisher, LookOf(elem));
 }
 
-void VFX::Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem)
+void VFX::Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem, bool spear)
 {
+    if (spear)
+        SpearRings(x, z, angle, reach, finisher, elem);     // sprites: shows even without the crescent shader
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddThrust(x, z, angle, reach, finisher, LookOf(elem));

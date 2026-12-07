@@ -2542,6 +2542,63 @@ void VFX::ArcaneTrail(float x, float z, float vx, float vz)
     }
 }
 
+// A spear stab: rings of air standing across the stab line, popping open one after another from
+// the hands to past the tip (a drill of wind), a sharp flash at the tip, a puff at the feet. A
+// finisher drives more rings further and bursts at the tip.
+void VFX::SpearRings(float x, float z, float angle, float reach, bool big, Elem elem)
+{
+    if (!g_Settings.spearFx)
+        return;
+    const uint32_t rgb = elem == Elem::None ? 0xfff6e0 : kElem[(int)elem].color;
+    const float S = g_Settings.skillSize * (big ? 1.25f : 1.0f);
+    const float dx = cosf(angle), dz = sinf(angle);
+    const int rings = big ? 5 : 3;
+    const float len = reach * (big ? 1.25f : 1.0f);
+    if (TexOn(TexRing))
+        for (int k = 0; k < rings; k++)
+        {
+            const float t = (k + 1.0f) / rings;                 // near the hands .. past the tip
+            const float d = 0.4f + (len - 0.4f) * t;
+            Sprite& r = NewSprite(TexRing, true, x + dx * d, 0.5f, z + dz * d, 0.1f, (0.35f + 0.3f * t) * S,
+                0.16f, k == rings - 1 ? 0xffffff : rgb, 0.75f);
+            r.upright = true;
+            r.yaw = angle;
+            r.angle = 0.0f;
+            r.delay = 0.025f * k;
+            r.pop = 0.4f;
+        }
+    const float tx = x + dx * len, tz = z + dz * len;
+    if (TexOn(TexStar1))
+    {
+        Sprite& f = NewSprite(TexStar1, true, tx, 0.5f, tz, 0.15f, (big ? 0.9f : 0.55f) * S, 0.1f, 0xffffff, 1.0f);
+        f.delay = 0.025f * (rings - 1);
+    }
+    if (TexOn(TexGlow))
+    {
+        Sprite& g = NewSprite(TexGlow, true, tx, 0.5f, tz, 0.2f, (big ? 1.0f : 0.6f) * S, 0.14f, rgb, 0.8f);
+        g.delay = 0.025f * (rings - 1);
+    }
+    if (big && TexOn(TexStreak))
+        for (int k = 0; k < 6; k++)
+        {
+            // the finisher bursts out of the tip
+            const float a = angle + Rand(-0.9f, 0.9f), l = Rand(0.3f, 0.6f) * S;
+            Sprite& st = NewSprite(TexStreak, true, tx, 0.5f + Rand(-0.1f, 0.1f), tz, 0.04f, 0.03f, 0.12f, k & 1 ? 0xffffff : rgb, 1.0f);
+            st.beam = true;
+            st.bx = tx + cosf(a) * l; st.by = st.y; st.bz = tz + sinf(a) * l;
+            st.delay = 0.025f * (rings - 1);
+            st.fadeIn = 0.0f;
+        }
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& p = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x - dx * 0.1f, 0.1f, z - dz * 0.1f, 0.12f, 0.4f * S, 0.4f, 0xb0a490, 0.45f);
+        p.vx = -dx * 0.8f;
+        p.vz = -dz * 0.8f;
+        p.drag = 3.0f;
+        p.lit = true;
+    }
+}
+
 void VFX::Clear()
 {
     g_SpriteCount = 0;
@@ -2614,6 +2671,9 @@ void VFX::DrawDebugUI()
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Staff", &s.staffFx);
         ImGui::Checkbox("Axe / hammer", &s.axeFx);
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Spear", &s.spearFx);
+        ImGui::SetItemTooltip("Barbed Spear: every attack shows as a stab, with rings of air drilling along it and a\nflash at the tip (finishers: more rings, a burst). Javelin: a thrown spear and a big stab flash.");
         ImGui::SetItemTooltip("Quarry Axe, Thunder Hammer: a thicker crescent and heavy speed lines; the blow chops into\nthe floor in front (cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
         ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
@@ -2679,6 +2739,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Axe chop"))
                 AxeChop(pos.x + 1.2f, pos.z, 0.0f, true, Elem::Earth);
+            ImGui::SameLine();
+            if (ImGui::Button("Spear stab"))
+                SpearRings(pos.x, pos.z, 0.0f, 2.4f, true, Elem::Venom);
 
         }
         ImGui::TreePop();

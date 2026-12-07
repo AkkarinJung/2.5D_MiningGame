@@ -149,6 +149,7 @@ public:
         bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
         bool  staffFx = true;           // staff bolts: arcane orb trail, sparkles on the cast
         bool  axeFx = true;             // axes and hammers: a heavy chop into the floor (crack, chips, dust, a little shake)
+        bool  spearFx = true;           // spears: stabs with rings of air drilling along them, a tip flash; Javelin throw
         bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
@@ -243,7 +244,9 @@ public:
     // Axe / hammer: the blow lands in the floor at (x, z): a crack, chips and dust (big: the floor splits along angle)
     static void AxeChop(float x, float z, float angle, bool big, Elem elem);
     // A stab landed: an arrow-like streak of light shoots forward along angle, out past reach
-    static void Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem);
+    // spear: rings of air drilling along the stab and a flash at the tip (SpearRings)
+    static void Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem, bool spear = false);
+    static void SpearRings(float x, float z, float angle, float reach, bool big, Elem elem);
     static bool ReplacesSlash();        // Player: skip Juice::Slash
     static void TestSwing(int look);    // F1
 

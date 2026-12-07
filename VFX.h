@@ -121,6 +121,9 @@ public:
         bool  bladeGlow = true;         // glow along the blade and a point light on it
         // swing
         bool  crescent = true;          float crescentSize = 1.0f;
+        // flair on top of the crescent: an echo crescent, speed lines flying off the arc, a sweep of
+        // dust along the floor, glints where the swing ends; finishers add a burst and a third crescent
+        bool  flair = true;
     };
 
     struct Settings

@@ -61,7 +61,7 @@ namespace
         bool thrust;                    // an arrow-like streak shooting forward instead of an arc
         int look;
     };
-    const int kMaxCrescents = 8;
+    const int kMaxCrescents = 16;           // a finisher uses 3 (main, echo, outer)
     Crescent g_Crescents[kMaxCrescents];
     int g_CrescentCount = 0;
 
@@ -370,6 +370,99 @@ namespace
             po = o; pi = in; uPrev = u;
         }
     }
+    // Swing flair (toon): speed lines flung off the arc along the swing, an echo crescent inside the
+    // main one, a gust of dust swept along the floor, glints where the blade stops. A finisher adds
+    // a wider third crescent, a flash and a starburst of streaks at the end of the arc.
+    void SwingFlair(float x, float z, float angle, float reach, float arc, float dir, bool big, int look)
+    {
+        const XMFLOAT3 sc = SparkColor(look);
+        const float size = S().crescentSize * (big ? 1.15f : 1.0f);
+        const float outer = reach * 0.92f * size;
+        const float a0 = angle - dir * arc * 0.5f;
+        // echo crescent: smaller, a beat later, so the swing reads as two blades of light
+        AddCrescent(x, z, angle, reach * 0.72f, arc * 0.85f, dir, false, look, 0.035f);
+        if (big)
+            AddCrescent(x, z, angle, reach * 1.2f, arc * 1.05f, dir, true, look, 0.06f);
+        // speed lines: thin streaks leaving the arc's outer edge, flying on along the swing
+        const int lines = big ? 9 : 6;
+        for (int i = 0; i < lines; i++)
+        {
+            const float k = (i + Rand(0.2f, 0.8f)) / lines;
+            const float a = a0 + dir * arc * k;
+            const float r = outer * Rand(0.85f, 1.05f);
+            const XMFLOAT3 p(x + cosf(a) * r, Rand(0.4f, 0.7f), z + sinf(a) * r);
+            Part& q = NewPart(KSpark, VFX::TexStreak, p, Rand(0.14f, 0.22f), Rand(0.015f, 0.025f), 0.0f);
+            const float tx = -sinf(a) * dir, tz = cosf(a) * dir;           // along the swing
+            const float spd = Rand(4.0f, 7.0f);
+            q.v = XMFLOAT3((tx * 0.85f + cosf(a) * 0.35f) * spd, 0.0f, (tz * 0.85f + sinf(a) * 0.35f) * spd);
+            q.len = Rand(0.25f, 0.45f) * size;
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+        // a gust of dust swept along the floor under the arc
+        for (int i = 0; i < (big ? 6 : 4); i++)
+        {
+            const float k = (i + 0.5f) / (big ? 6 : 4);
+            const float a = a0 + dir * arc * k;
+            const float r = outer * Rand(0.55f, 0.9f);
+            Part& q = NewPart(KSmoke, VFX::TexSmoke1 + i % 4, XMFLOAT3(x + cosf(a) * r, 0.12f, z + sinf(a) * r),
+                              Rand(0.35f, 0.5f), 0.12f * size, 0.42f * size);
+            const float tx = -sinf(a) * dir, tz = cosf(a) * dir;
+            q.v = XMFLOAT3(tx * 2.0f + cosf(a) * 0.6f, 0.1f, tz * 2.0f + sinf(a) * 0.6f);
+            q.rot = Rand(0.0f, 6.283f);
+            q.spin = Rand(-2.0f, 2.0f);
+            q.r = 0.82f; q.g = 0.8f; q.b = 0.74f;
+        }
+        // glints where the blade stops
+        const float aEnd = a0 + dir * arc;
+        const XMFLOAT3 end(x + cosf(aEnd) * outer, 0.55f, z + sinf(aEnd) * outer);
+        for (int i = 0; i < (big ? 4 : 2); i++)
+        {
+            Part& q = NewPart(KShard, VFX::TexGlint, XMFLOAT3(end.x + Rand(-0.1f, 0.1f), end.y + Rand(-0.1f, 0.1f),
+                              end.z + Rand(-0.1f, 0.1f)), Rand(0.25f, 0.4f), Rand(0.14f, 0.22f) * size, 0.0f);
+            q.spin = Rand(-4.0f, 4.0f);
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+        if (!big)
+            return;
+        // finisher: a flash and a starburst of streaks at the end of the arc
+        Part& flash = NewPart(KFlash, VFX::TexLight, end, 0.16f, 0.2f * size, 0.9f * size);
+        flash.r = sc.x; flash.g = sc.y; flash.b = sc.z;
+        for (int i = 0; i < 8; i++)
+        {
+            const float a = i * 6.283f / 8 + Rand(-0.2f, 0.2f);
+            Part& q = NewPart(KSpark, VFX::TexStreak, end, Rand(0.12f, 0.18f), 0.025f, 0.0f);
+            const float spd = Rand(4.0f, 6.0f);
+            q.v = XMFLOAT3(cosf(a) * spd, Rand(-0.5f, 1.5f), sinf(a) * spd);
+            q.len = 0.3f * size;
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+    }
+
+    // Thrust flair: speed lines rushing past along the stab and a puff of dust kicked up at the feet
+    void ThrustFlair(float x, float z, float angle, float reach, bool big, int look)
+    {
+        const XMFLOAT3 sc = SparkColor(look);
+        const float size = S().crescentSize * (big ? 1.15f : 1.0f);
+        const float dx = cosf(angle), dz = sinf(angle);
+        for (int i = 0; i < (big ? 6 : 4); i++)
+        {
+            const float side = Rand(-0.35f, 0.35f) * reach * size, d = Rand(0.2f, 0.6f) * reach * size;
+            const XMFLOAT3 p(x + dx * d - dz * side, Rand(0.35f, 0.75f), z + dz * d + dx * side);
+            Part& q = NewPart(KSpark, VFX::TexStreak, p, Rand(0.12f, 0.18f), 0.018f, 0.0f);
+            const float spd = Rand(6.0f, 9.0f);
+            q.v = XMFLOAT3(dx * spd, 0.0f, dz * spd);
+            q.len = Rand(0.3f, 0.5f) * size;
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Part& q = NewPart(KSmoke, VFX::TexSmoke1 + i, XMFLOAT3(x - dx * 0.1f, 0.1f, z - dz * 0.1f),
+                              0.4f, 0.12f * size, 0.38f * size);
+            q.v = XMFLOAT3(-dx * 0.8f + Rand(-0.4f, 0.4f), 0.1f, -dz * 0.8f + Rand(-0.4f, 0.4f));
+            q.rot = Rand(0.0f, 6.283f);
+            q.r = 0.82f; q.g = 0.8f; q.b = 0.74f;
+        }
+    }
 }
 
 // ---- driven by VFX (VFXInternal.h) ------------------------------------------------------------
@@ -540,6 +633,8 @@ namespace vfx
         ImGui::SameLine(170.0f);
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderFloat("##crescentSize", &sv.crescentSize, 0.3f, 2.0f, "size %.2f");
+        ImGui::Checkbox("Swing flair", &sv.flair);
+        ImGui::SetItemTooltip("Echo crescent, speed lines off the arc, a gust of dust along the floor, glints where the\nblade stops; finishers add a third crescent and a starburst. Stabs get speed lines and dust.");
 
         ImGui::TextDisabled("Test swing:");
         for (int look = 0; look < VFX::LookCount; look++)
@@ -566,6 +661,8 @@ void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddCrescent(x, z, angle, reach, arc, dir, finisher, LookOf(elem), 0.0f);
+    if (S().flair)
+        SwingFlair(x, z, angle, reach, arc, dir, finisher, LookOf(elem));
 }
 
 void VFX::Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem)
@@ -573,6 +670,8 @@ void VFX::Thrust(float x, float z, float angle, float reach, bool finisher, Elem
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddThrust(x, z, angle, reach, finisher, LookOf(elem));
+    if (S().flair)
+        ThrustFlair(x, z, angle, reach, finisher, LookOf(elem));
 }
 
 void VFX::TestSwing(int look)
@@ -587,5 +686,9 @@ void VFX::TestSwing(int look)
     g_Trail[2].active = false;
     const Vector3& pp = player->GetPosition();
     if (S().crescent && RibbonShaderReady())
+    {
         AddCrescent(pp.x, pp.z, g_TestAngle, 1.3f, 2.2f, g_TestDir, false, g_TestLook, kTestSweep * 0.6f);
+        if (S().flair)
+            SwingFlair(pp.x, pp.z, g_TestAngle, 1.3f, 2.2f, g_TestDir, false, g_TestLook);
+    }
 }

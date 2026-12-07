@@ -203,6 +203,8 @@ public:
     static void ShockBurst(float x, float z, float size);
     static void ShockHit(float x, float z, float height);
     static void ShockStatic(float x, float z, float height);
+    // Bows: the string snaps as an arrow leaves (volley: wider and brighter)
+    static void BowRelease(float x, float z, float angle, Elem elem, bool volley = false);
     static void FlameArc(float x, float z, float facing, float reach, float arc);
     static void FireTrail(float x, float z, float vx, float vz);           // a fire bolt in flight (every update)
     static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands

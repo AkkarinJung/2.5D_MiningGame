@@ -253,8 +253,8 @@ Barbed Spear	トゲの槍
 Rockbreaker Maul	岩砕きの大槌
 Fire Staff	炎の杖
 Frost Wand	氷のワンド
-Spark Crossbow	スパーククロスボウ
-Venom Blowgun	毒の吹き矢
+Spark Bow	スパークボウ
+Venom Bow	毒の弓
 Frostfang Daggers	氷牙の短剣
 # --- C6: elements and new monsters
 Ember Slime	残り火スライム

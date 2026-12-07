@@ -114,7 +114,7 @@ static const ClipFile kRogueClips[ClipCount] =
 };
 
 // ---- Held weapon meshes ----
-enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Count };
+enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Bow, Count };
 
 struct WeaponMeshDef
 {
@@ -137,6 +137,9 @@ inline WeaponMeshDef* WeaponMeshTable()
         { "asset\\model\\Warrior\\Sword\\Sword\\sword.obj",  {  0.0f,   0.08f, 0.0f   }, 0.55f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
         { "asset\\model\\Rogue\\Dagger\\Dagger\\dagger.obj", {  0.0f,   0.10f, 0.0f   }, 0.30f, { -0.4f,  179.2f, 35.8f }, {  1.1f, -0.2f, 34.3f } },
         { "asset\\model\\Mage\\Staff\\Staff\\staff.obj",     { -0.032f, 0.45f, 0.0f   }, 0.80f, { -0.4f,  179.3f, 79.1f }, {  1.1f, -0.1f, 77.6f } },
+        // made in code (asset/model/Bow): tips at y 0 and 1, the grip in the middle of the belly. Held
+        // upright at the side (the staff's turn minus a quarter turn of roll), never in reverse grip
+        { "asset\\model\\Bow\\bow.obj",                     {  0.0f,   0.50f, 0.13f  }, 0.75f, { -0.4f,  179.3f, -10.9f }, {  1.1f, -0.1f, -12.4f } },
     };
     return table;
 }
@@ -162,7 +165,8 @@ inline WeaponMesh WeaponMeshFor(WeaponId id, bool* dual = nullptr)
     case WFam::Pole:  return WeaponMesh::Staff;      // spear and maul
     case WFam::Magic: return WeaponMesh::Staff;
     case WFam::Knife: return WeaponMesh::Dagger;
-    default:          return WeaponMesh::None;       // crossbow and blowgun: no mesh yet
+    case WFam::Shot:  return WeaponMesh::Bow;        // Spark Bow, Venom Bow
+    default:          return WeaponMesh::None;
     }
 }
 

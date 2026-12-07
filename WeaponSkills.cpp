@@ -44,7 +44,7 @@ namespace
         switch (id)
         {
         case WeaponId::FireStaff:    t = { 6.0f, 4.0f, 2.0f }; return true;    // Meteor
-        case WeaponId::VenomBlowgun: t = { 5.0f, 3.0f, 1.7f }; return true;    // Toxic Cloud
+        case WeaponId::VenomBow: t = { 5.0f, 3.0f, 1.7f }; return true;    // Toxic Cloud
         case WeaponId::MageStaff:    t = { 3.2f, 3.2f, 0.3f }; return true;    // Blink (radius: the player's size)
         default: return false;
         }
@@ -351,18 +351,19 @@ void WeaponSkills::Use(Player& player)
         Lighting::Flash(x, 1.2f, z, 6.0f, rgb, 4.0f);
         break;
 
-    case WeaponId::SparkCrossbow:       // Volley: 5 bolts, 0.2 rad apart
+    case WeaponId::SparkBow:            // Volley: 5 arrows, 0.2 rad apart
         if (projectiles)
         {
             const float a = player.AimAt(7.0f);
             const float dmg = player.RollSkillDamage(1.0f);
             for (int k = -2; k <= 2; k++)
                 projectiles->FireBolt(x, z, a + 0.2f * k, dmg, player.GetMinePower(),
-                    w.boltSpeed, w.pierce, w.burst, rgb);
+                    w.boltSpeed, w.pierce, w.burst, rgb, 0.0f, true);
+            VFX::BowRelease(x, z, a, w.elem, true);
         }
         break;
 
-    case WeaponId::VenomBlowgun:        // Toxic Cloud: r 1.7 at the aim (up to 5 tiles; 3 auto), 6 ticks every 0.5 s, 35% + poison
+    case WeaponId::VenomBow:        // Toxic Cloud: r 1.7 at the aim (up to 5 tiles; 3 auto), 6 ticks every 0.5 s, 35% + poison
     {
         Event e{};
         e.kind = EventKind::CloudTick;

@@ -88,6 +88,57 @@ void Projectiles::Init()
     Renderer::GetDevice()->CreateShaderResourceView(texture, nullptr, &m_RingTexture);
     texture->Release();
 
+    // Arrow texture (toon): pointing +x, a steel head on the right, a wooden shaft, white
+    // fletching on the left, all with a dark outline. Drawn untinted; the element shows in its VFX trail.
+    {
+        const int aw = 128, ah = 32;
+        std::vector<uint32_t> px(aw * ah, 0u);
+        auto put = [&](int x, int y, uint32_t abgr) { if (x >= 0 && x < aw && y >= 0 && y < ah) px[y * aw + x] = abgr; };
+        auto inside = [&](float u, float v, int& part)      // u 0..1 along, v -1..1 across
+            {
+                const float av = fabsf(v);
+                if (u > 0.78f && av < (1.0f - u) / 0.22f * 0.85f) { part = 0; return true; }            // head
+                if (u > 0.06f && u <= 0.8f && av < 0.12f) { part = 1; return true; }                    // shaft
+                if (u <= 0.3f && u > 0.02f)                                                              // fletching
+                {
+                    const float k = (u - 0.02f) / 0.28f;
+                    if (av >= 0.12f && av < 0.12f + 0.75f * (1.0f - k)) { part = 2; return true; }   // vanes: widest at the tail
+                }
+                return false;
+            };
+        const uint32_t kCol[3] = { 0xffd8d0c8u, 0xff2a5a8cu, 0xfff4f4f4u };     // ABGR: steel, wood, feather
+        for (int y = 0; y < ah; y++)
+            for (int x = 0; x < aw; x++)
+            {
+                const float u = (x + 0.5f) / aw, v = ((y + 0.5f) / ah) * 2.0f - 1.0f;
+                int part = 0;
+                if (inside(u, v, part))
+                {
+                    // dark outline: any neighbour outside the shape
+                    bool edge = false;
+                    for (int dy = -1; dy <= 1 && !edge; dy++)
+                        for (int dx = -1; dx <= 1 && !edge; dx++)
+                        {
+                            int p2 = 0;
+                            edge = !inside((x + dx + 0.5f) / aw, ((y + dy + 0.5f) / ah) * 2.0f - 1.0f, p2);
+                        }
+                    put(x, y, edge ? 0xff1a1410u : kCol[part]);
+                }
+            }
+        D3D11_TEXTURE2D_DESC ad = td;
+        ad.Width = aw;
+        ad.Height = ah;
+        D3D11_SUBRESOURCE_DATA ai{};
+        ai.pSysMem = px.data();
+        ai.SysMemPitch = aw * 4;
+        ID3D11Texture2D* at = nullptr;
+        if (SUCCEEDED(Renderer::GetDevice()->CreateTexture2D(&ad, &ai, &at)) && at)
+        {
+            Renderer::GetDevice()->CreateShaderResourceView(at, nullptr, &m_ArrowTexture);
+            at->Release();
+        }
+    }
+
     // Flat unit quad on the floor, centred on the origin, facing up
     const XMFLOAT3 up(0, 1, 0);
     const XMFLOAT4 white(1, 1, 1, 1);
@@ -108,6 +159,7 @@ void Projectiles::Init()
 void Projectiles::Uninit()
 {
     SafeRelease(m_BoltVB);
+    SafeRelease(m_ArrowTexture);
     SafeRelease(m_BombVB);
     SafeRelease(m_RingVB);
     SafeRelease(m_Atlas);
@@ -121,7 +173,7 @@ void Projectiles::Uninit()
 }
 
 void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
-                           float speed, int pierce, float burst, uint32_t rgb, float life)
+                           float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow)
 {
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     speed = std::max(speed, 1.0f);
@@ -144,6 +196,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.earth = rgb == kElem[(int)Elem::Earth].color;
     b.frost = rgb == kElem[(int)Elem::Frost].color;
     b.shock = rgb == kElem[(int)Elem::Shock].color;
+    b.arrow = arrow;
     m_Bolts.push_back(b);
 }
 
@@ -466,7 +519,7 @@ void Projectiles::Draw()
     ctx->IASetVertexBuffers(0, 1, &m_BoltVB, &stride, &offset);
     for (const Bolt& b : m_Bolts)
     {
-        if (hidden(b.x, b.z, 0.5f))
+        if (hidden(b.x, b.z, 0.5f) || (b.arrow && m_ArrowTexture))
             continue;
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
@@ -500,6 +553,24 @@ void Projectiles::Draw()
         Renderer::SetWorldMatrix(XMMatrixScaling(0.5f, 0.5f, 1.0f) * XMMatrixRotationZ(m_Time * 12.0f) *
             invView * XMMatrixTranslation(bx, by, bz));
         ctx->Draw(4, 0);
+    }
+
+    // Arrows: the arrow texture on a flat quad at chest height, turned along the flight
+    if (m_ArrowTexture)
+    {
+        ctx->PSSetShaderResources(0, 1, &m_ArrowTexture);
+        ctx->IASetVertexBuffers(0, 1, &m_RingVB, &stride, &offset);
+        for (const Bolt& b : m_Bolts)
+        {
+            if (!b.arrow || hidden(b.x, b.z, 0.5f))
+                continue;
+            b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
+            // RotationY(t) takes +x to (cos t, 0, -sin t): t = atan2(-vz, vx) points it along the flight
+            Renderer::SetWorldMatrix(XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationY(atan2f(-b.vz, b.vx)) *
+                XMMatrixTranslation(bx, 0.45f, bz));
+            ctx->Draw(4, 0);
+        }
+        ctx->PSSetShaderResources(0, 1, &m_Atlas);
     }
 
     Renderer::SetATCEnable(false);

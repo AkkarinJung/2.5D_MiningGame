@@ -1,0 +1,32 @@
+newmtl bow_wood
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.550 0.330 0.160
+Ks 0.2 0.2 0.2
+d 1.0
+illum 2
+
+newmtl bow_grip
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.220 0.130 0.080
+Ks 0.2 0.2 0.2
+d 1.0
+illum 2
+
+newmtl bow_string
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.920 0.900 0.820
+Ks 0.2 0.2 0.2
+d 1.0
+illum 2
+
+newmtl bow_tip
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.850 0.680 0.250
+Ks 0.2 0.2 0.2
+d 1.0
+illum 2
+

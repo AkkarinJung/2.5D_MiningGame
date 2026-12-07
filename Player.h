@@ -58,7 +58,7 @@ private:
     Aim   m_Aiming = Aim::None;
 
     // P4 character template (CharacterData.h)
-    class ModelRenderer* m_WeaponModel[5] = {};     // one per WeaponMesh (None has none)
+    class ModelRenderer* m_WeaponModel[6] = {};     // one per WeaponMesh (None has none)
     int   m_LegClip = 1;            // lower-body layer: the clip the legs play (Run)...
     float m_LegTime = 0.0f;         // ...its time in seconds, playback speed...
     float m_LegSpeed = 1.0f;

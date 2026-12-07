@@ -14,7 +14,7 @@ enum class WeaponId : uint8_t
 {
     WarriorSword, MinerMattock, MageStaff, RogueDaggers,       // class starters
     EmberSword, CrystalBlade, QuarryAxe, ThunderHammer, BarbedSpear,
-    RockbreakerMaul, FireStaff, FrostWand, SparkCrossbow, VenomBlowgun, FrostfangDaggers,
+    RockbreakerMaul, FireStaff, FrostWand, SparkBow, VenomBow, FrostfangDaggers,
     Count
 };
 
@@ -64,9 +64,9 @@ static const WeaponDef kWeapon[kWeaponCount] =
       { { { MatId::Gold, 3 }, { MatId::Crystal, 1 }, { MatId::Gel, 3 } }, 3 } },
     { "Frost Wand",        -1, WFam::Magic, Elem::Frost, true,  0.38f, 0.0f,  0.0f, 2, 0.6f, 13.0f, 0, 0.0f, 0.0f, false, 0.0f,
       { { { MatId::Silver, 3 }, { MatId::Crystal, 1 }, { MatId::Gel, 2 } }, 3 } },
-    { "Spark Crossbow",    -1, WFam::Shot,  Elem::Shock, true,  0.55f, 0.0f,  0.0f, 2, 0.6f, 15.0f, 1, 0.0f, 0.0f, false, 0.0f,
+    { "Spark Bow",         -1, WFam::Shot,  Elem::Shock, true,  0.55f, 0.0f,  0.0f, 2, 0.6f, 15.0f, 1, 0.0f, 0.0f, false, 0.0f,
       { { { MatId::Copper, 3 }, { MatId::Silver, 2 }, { MatId::Fang, 2 } }, 3 } },
-    { "Venom Blowgun",     -1, WFam::Shot,  Elem::Venom, true,  0.42f, 0.0f,  0.0f, 1, 0.4f, 16.0f, 2, 0.0f, 0.0f, false, 0.0f,
+    { "Venom Bow",         -1, WFam::Shot,  Elem::Venom, true,  0.42f, 0.0f,  0.0f, 1, 0.4f, 16.0f, 2, 0.0f, 0.0f, false, 0.0f,
       { { { MatId::Copper, 2 }, { MatId::Fang, 3 }, { MatId::Gel, 2 } }, 3 } },
     { "Frostfang Daggers", -1, WFam::Knife, Elem::Frost, false, 0.18f, 1.05f, 1.4f, 1, 0.7f,  0.0f, 0, 0.0f, 0.0f, false, 0.15f,
       { { { MatId::Silver, 4 }, { MatId::Fang, 3 } }, 2 } },

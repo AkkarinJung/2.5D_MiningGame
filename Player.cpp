@@ -90,7 +90,7 @@ namespace
         return ok;
     }
 }
-static_assert((int)WeaponMesh::Count == 5, "Player::m_WeaponModel has one slot per WeaponMesh");
+static_assert((int)WeaponMesh::Count == 6, "Player::m_WeaponModel has one slot per WeaponMesh");
 
 void Player::LoadAssets()
 {
@@ -788,7 +788,7 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
         walk = XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, std::min(1.0f, m_WalkPose)));
     }
     // Reverse grip: half a turn about the mesh's x axis at the grip, so the blade leaves the bottom of the fist
-    const XMMATRIX flip = ch.reverseGrip ? XMMatrixRotationX(XM_PI) : XMMatrixIdentity();
+    const XMMATRIX flip = (ch.reverseGrip && mesh != WeaponMesh::Bow) ? XMMatrixRotationX(XM_PI) : XMMatrixIdentity();   // a bow is never held in reverse
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
@@ -1216,9 +1216,11 @@ int Player::DoAttack(float angle, float damageScale)
             const float spread[3] = { 0.0f, -0.28f, 0.28f };
             for (int k = 0; k < shots; k++)
                 projectiles->FireBolt(m_Position.x, m_Position.z, angle + spread[k], RollDamage(AttackNow() * damageScale),
-                    GetMinePower(), w.boltSpeed, w.pierce, w.burst, rgb);
+                    GetMinePower(), w.boltSpeed, w.pierce, w.burst, rgb, 0.0f, w.fam == WFam::Shot);
         }
-        if (m_Class == PlayerClass::Mage)
+        if (w.fam == WFam::Shot)
+            VFX::BowRelease(m_Position.x, m_Position.z, angle, w.elem);   // the string snaps: speed lines and a puff
+        else if (m_Class == PlayerClass::Mage)
             VFX::CastCircle(m_Position.x, m_Position.z, angle, rgb);     // a rune circle in front, facing the shot
         return 0;                       // bolts hit later (Projectiles)
     }
@@ -1381,7 +1383,7 @@ void Player::MineTile(int x, int z, float power)
 }
 
 // C2: mining power = the class's mining + the pickaxe tier's bonus (0 / 2 / 4 / 7 / 11)
-// C5: times the held weapon's mining multiplier (Thunder Hammer x2.0 ... Venom Blowgun x0.4)
+// C5: times the held weapon's mining multiplier (Thunder Hammer x2.0 ... Venom Bow x0.4)
 float Player::GetMinePower() const
 {
     const float base = m_MinePower + kPickTier[std::min(std::max(m_PickTier, 0), kPickTierCount - 1)].value;

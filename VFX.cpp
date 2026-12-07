@@ -2268,6 +2268,46 @@ void VFX::PoisonBubbles(float x, float z, float height)
     }
 }
 
+// A bow shot: a flash and a ring of air at the bow, speed lines rushing out along the shot, a puff of
+// dust at the feet; in the element's colour (white for none)
+void VFX::BowRelease(float x, float z, float angle, Elem elem, bool volley)
+{
+    if (!g_Settings.enabled)
+        return;
+    const uint32_t rgb = elem == Elem::None ? 0xfff6e0 : kElem[(int)elem].color;
+    const float S = g_Settings.skillSize * (volley ? 1.3f : 1.0f);
+    const float dx = cosf(angle), dz = sinf(angle);
+    const float bx = x + dx * 0.35f, bz = z + dz * 0.35f;
+    if (TexOn(TexGlow))
+        NewSprite(TexGlow, true, bx, 0.5f, bz, 0.15f, 0.6f * S, 0.1f, rgb, 0.9f);
+    if (TexOn(TexRing))
+    {
+        // a ring of air standing up, facing the shot
+        Sprite& r = NewSprite(TexRing, true, bx + dx * 0.15f, 0.5f, bz + dz * 0.15f, 0.1f, 0.55f * S, 0.16f, rgb, 0.7f);
+        r.upright = true;
+        r.yaw = angle;
+    }
+    if (TexOn(TexStreak))
+        for (int k = 0; k < (volley ? 7 : 4); k++)
+        {
+            const float side = Rand(-0.18f, 0.18f) * S, up = Rand(-0.12f, 0.12f);
+            Sprite& st = NewSprite(TexStreak, true, bx - dz * side, 0.5f + up, bz + dx * side, 0.05f, 0.05f, Rand(0.1f, 0.15f), rgb, 0.9f);
+            st.beam = true;
+            const float len = Rand(0.5f, 0.9f) * S;
+            st.bx = st.x + dx * len; st.by = st.y; st.bz = st.z + dz * len;     // beams do not move: just flash
+            st.fadeIn = 0.0f;
+        }
+    if (TexOn(TexSmoke1))
+        for (int k = 0; k < 2; k++)
+        {
+            Sprite& d = NewSprite(TexSmoke1 + k, false, x - dx * 0.15f, 0.12f, z - dz * 0.15f, 0.15f, 0.45f * S, 0.4f, 0xb0a490, 0.45f);
+            d.vx = -dx * 0.7f + Rand(-0.3f, 0.3f);
+            d.vz = -dz * 0.7f + Rand(-0.3f, 0.3f);
+            d.drag = 3.0f;
+            d.lit = true;
+        }
+}
+
 void VFX::Clear()
 {
     g_SpriteCount = 0;

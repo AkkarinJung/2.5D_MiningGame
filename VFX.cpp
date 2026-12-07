@@ -319,11 +319,11 @@ namespace
     }
 
     // A jagged lightning bolt from the left edge to the right one, with a branch: a white core and a glow
-    ID3D11ShaderResourceView* MakeZap()
+    ID3D11ShaderResourceView* MakeZap(uint32_t seed)
     {
         const int w = 256, h = 64;
         std::vector<uint32_t> px(w * h);
-        std::mt19937 rng(0x2A9u);
+        std::mt19937 rng(seed);
         std::uniform_real_distribution<float> jit(-1.0f, 1.0f);
         const int pts = 12;
         float py[pts + 1];
@@ -378,6 +378,9 @@ namespace
         bool  hold;                     // stays fully visible for 60% of its life, then fades
         bool  upright;                  // stands up facing along yaw (a cast circle in front of the staff)
         float yaw;                      // upright: the direction it faces (radians, like the aim angle)
+        bool  beam;                     // a bolt from (x, y, z) to (bx, by, bz), its width turned to the camera
+        float bx, by, bz;
+        bool  flipV;                    // mirror the texture across (another bolt shape from the same one)
         float fadeIn;                   // seconds to fade in (0 = full from the first frame)
     };
     const int kMaxSprites = 384;
@@ -405,6 +408,9 @@ namespace
         s.hold = false;
         s.upright = false;
         s.yaw = 0.0f;
+        s.beam = false;
+        s.bx = s.by = s.bz = 0.0f;
+        s.flipV = false;
         s.fadeIn = additive ? 0.0f : 0.06f;     // flashes are full at once; smoke and dirt ease in
         return s;
     }
@@ -469,6 +475,28 @@ namespace
                 ease = 1.0f - (1.0f - e) * (1.0f - e) * (1.0f - e);        // shoots out, then holds
             }
             const float size = sp.size0 + (sp.size1 - sp.size0) * ease;
+            if (sp.beam)
+            {
+                // a bolt between two points: as wide as size, the width across the view
+                const XMVECTOR a = XMVectorSet(sp.x, sp.y, sp.z, 0.0f), b = XMVectorSet(sp.bx, sp.by, sp.bz, 0.0f);
+                const XMVECTOR mid = (a + b) * 0.5f;
+                const float len = XMVectorGetX(XMVector3Length(b - a));
+                if (len < 0.01f || !Culling::SphereVisible(XMVectorGetX(mid), XMVectorGetY(mid), XMVectorGetZ(mid), len * 0.5f + size))
+                    continue;
+                XMVECTOR side = XMVector3Cross(b - a, XMLoadFloat3(&view.fwd));
+                if (XMVectorGetX(XMVector3LengthSq(side)) < 1e-8f)
+                    side = XMLoadFloat3(&view.right);
+                side = XMVector3Normalize(side) * (size * 0.5f);
+                float ba = sp.a * (1.0f - k);
+                const float gain = additive ? VFX::kBoost * g_Settings.intensity : 1.0f;
+                const XMFLOAT4 col(sp.r * gain, sp.g * gain, sp.b * gain, ba);
+                XMFLOAT3 p0, p1, p2, p3;
+                XMStoreFloat3(&p0, a + side); XMStoreFloat3(&p1, b + side);
+                XMStoreFloat3(&p2, a - side); XMStoreFloat3(&p3, b - side);
+                const float v0 = sp.flipV ? 1.0f : 0.0f, v1 = 1.0f - v0;
+                Quad(p0, p1, p2, p3, XMFLOAT2(0, v0), XMFLOAT2(1, v0), XMFLOAT2(0, v1), XMFLOAT2(1, v1), col, col, col, col);
+                continue;
+            }
             if (!Culling::SphereVisible(sp.x, sp.y, sp.z, size * std::max(1.0f, sp.stretch)))
                 continue;
             const float fadeIn = sp.fadeIn > 0.0f ? std::min(1.0f, (sp.maxLife - sp.life) / sp.fadeIn) : 1.0f;
@@ -1257,34 +1285,124 @@ void VFX::RockSpikes(float x, float z, float radius, int count, bool ring, float
     }
 }
 
-// Thunderclap: bolts strike down around the hammer, a white flash and a crackling ring
+namespace
+{
+    // One bolt between two points that flickers: a few short-lived beams one after another, each a
+    // different bolt shape, plus a thin white-hot core that lasts the whole strike
+    void Bolt(float ax, float ay, float az, float bx, float by, float bz, float width, float delay, float time,
+              uint32_t rgb, int flickers)
+    {
+        if (!TexOn(VFX::TexZap))
+            return;
+        for (int f = 0; f < flickers; f++)
+        {
+            Sprite& s = NewSprite(f & 1 ? VFX::TexZap2 : VFX::TexZap, true, ax + Rand(-0.08f, 0.08f), ay,
+                az + Rand(-0.08f, 0.08f), width, width, time / flickers * 1.3f, rgb, 1.0f);
+            s.beam = true;
+            s.bx = bx; s.by = by; s.bz = bz;
+            s.flipV = Rand(0.0f, 1.0f) < 0.5f;
+            s.delay = delay + f * time / flickers;
+            s.fadeIn = 0.0f;
+        }
+        Sprite& core = NewSprite(VFX::TexZap, true, ax, ay, az, width * 0.45f, width * 0.45f, time, 0xffffff, 0.8f);
+        core.beam = true;
+        core.bx = bx; core.by = by; core.bz = bz;
+        core.delay = delay;
+        core.fadeIn = 0.0f;
+    }
+
+    // Where a strike lands: a white flash, a glow and a scorch on the floor, sparks bursting out
+    void StrikeGround(float x, float z, float size, float delay, uint32_t rgb)
+    {
+        if (TexOn(VFX::TexLight))
+        {
+            Sprite& f = NewSprite(VFX::TexLight, true, x, 0.4f, z, 0.3f, 1.4f * size, 0.14f, 0xfff8e0, 1.0f);
+            f.delay = delay;
+        }
+        if (TexOn(VFX::TexGlow))
+        {
+            Sprite& g = NewSprite(VFX::TexGlow, true, x, 0.05f, z, 0.4f, 1.6f * size, 0.35f, rgb, 0.7f);
+            g.flat = true;
+            g.delay = delay;
+        }
+        if (TexOn(VFX::TexRing))
+        {
+            Sprite& r = NewSprite(VFX::TexRing, false, x, 0.03f, z, 0.3f, 1.0f * size, 0.6f, 0x241c14, 0.7f);
+            r.flat = true;
+            r.delay = delay;
+        }
+        if (TexOn(VFX::TexStreak))
+            for (int k = 0; k < 7; k++)
+            {
+                Sprite& st = NewSprite(VFX::TexStreak, true, x, 0.2f, z, 0.06f, 0.26f * size, Rand(0.12f, 0.2f), rgb, 1.0f);
+                st.angle = k * 6.283f / 7 + Rand(-0.3f, 0.3f);
+                st.stretch = 4.0f;
+                st.base = true;
+                st.delay = delay;
+            }
+    }
+}
+
+// Thunderclap: bolts crash down around the hammer one after another, each flickering through a
+// few shapes with a white-hot core; arcs crawl over the floor between where they land
 void VFX::ThunderStrike(float x, float z, float radius)
 {
     if (!g_Settings.stormFx || !TexOn(TexZap))
         return;
     const float S = g_Settings.skillSize;
-    for (int k = 0; k < 6; k++)
+    const uint32_t rgb = 0xfff07a;
+    const int n = 7;
+    float px[n], pz[n];
+    for (int k = 0; k < n; k++)
     {
-        const float a = k * XM_2PI / 6.0f + Rand(-0.3f, 0.3f), d = k == 0 ? 0.0f : radius * Rand(0.35f, 0.8f);
-        const float bx = x + cosf(a) * d, bz = z + sinf(a) * d;
-        Sprite& b = NewSprite(TexZap, true, bx, 0.0f, bz, 0.7f * S, 0.8f * S, Rand(0.16f, 0.24f), 0xfff0a0, 1.0f);
-        b.angle = XM_PIDIV2 + Rand(-0.12f, 0.12f);
-        b.stretch = 6.0f;
-        b.base = true;
-        b.delay = k * 0.035f;
-        if (TexOn(TexGlow))
-        {
-            Sprite& g = NewSprite(TexGlow, true, bx, 0.1f, bz, 0.4f, 1.2f * S, 0.25f, 0xffe070, 0.8f);
-            g.delay = b.delay;
-        }
+        const float a = k * XM_2PI / (n - 1) + Rand(-0.3f, 0.3f), d = k == 0 ? 0.0f : radius * Rand(0.4f, 0.85f);
+        px[k] = x + cosf(a) * d;
+        pz[k] = z + sinf(a) * d;
+        const float delay = k == 0 ? 0.0f : 0.04f + k * 0.035f;
+        Bolt(px[k] + Rand(-0.6f, 0.6f), 7.0f, pz[k] + Rand(-0.3f, 0.3f), px[k], 0.0f, pz[k],
+             (k == 0 ? 1.3f : 0.9f) * S, delay, 0.22f, rgb, 3);
+        StrikeGround(px[k], pz[k], (k == 0 ? 1.4f : 1.0f) * S, delay, rgb);
+    }
+    // arcs over the floor from the centre strike out to the others, and around the ring
+    for (int k = 1; k < n; k++)
+    {
+        Bolt(px[0], 0.15f, pz[0], px[k], 0.15f, pz[k], 0.45f * S, 0.05f + k * 0.035f, 0.18f, rgb, 2);
+        const int j = k == n - 1 ? 1 : k + 1;
+        Bolt(px[k], 0.12f, pz[k], px[j], 0.12f, pz[j], 0.35f * S, 0.12f + k * 0.03f, 0.15f, rgb, 2);
     }
     if (TexOn(TexLight))
-        NewSprite(TexLight, true, x, 0.8f, z, 0.8f, radius * 1.8f * S, 0.18f, 0xfff8d0, 1.0f);
+        NewSprite(TexLight, true, x, 0.8f, z, 0.8f, radius * 1.8f * S, 0.2f, 0xfff8d0, 1.0f);
     if (TexOn(TexHitRing))
     {
-        Sprite& r = NewSprite(TexHitRing, true, x, 0.05f, z, 0.5f, radius * 2.2f * S, 0.3f, 0xffe070, 0.8f);
+        Sprite& r = NewSprite(TexHitRing, true, x, 0.05f, z, 0.5f, radius * 2.2f * S, 0.3f, rgb, 0.8f);
         r.flat = true;
     }
+}
+
+// One strike where a Thunder Hammer swing lands: a bolt from above, short arcs over the floor
+void VFX::ZapStrike(float x, float z, float size)
+{
+    if (!g_Settings.stormFx || !TexOn(TexZap))
+        return;
+    const float S = g_Settings.skillSize * size;
+    const uint32_t rgb = 0xfff07a;
+    Bolt(x + Rand(-0.4f, 0.4f), 5.0f, z + Rand(-0.2f, 0.2f), x, 0.0f, z, 0.8f * S, 0.0f, 0.16f, rgb, 2);
+    StrikeGround(x, z, 0.9f * S, 0.0f, rgb);
+    for (int k = 0; k < 3; k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.6f, 1.0f) * S;
+        Bolt(x, 0.12f, z, x + cosf(a) * d, 0.12f, z + sinf(a) * d, 0.3f * S, 0.02f, 0.12f, rgb, 2);
+    }
+}
+
+// A shock chain: a bolt jumps from one monster to the next at body height
+void VFX::ChainZap(float ax, float az, float bx, float bz)
+{
+    if (!g_Settings.stormFx || !TexOn(TexZap))
+        return;
+    Bolt(ax, 0.6f, az, bx, 0.6f, bz, 0.45f * g_Settings.skillSize, 0.0f, 0.18f, 0xfff07a, 3);
+    if (TexOn(TexGlow))
+        NewSprite(TexGlow, true, bx, 0.6f, bz, 0.2f, 0.8f, 0.18f, 0xfff07a, 0.9f);
 }
 
 // Flame Arc: flames lick up all along the swept arc, from the start of the sweep to its end
@@ -1414,6 +1532,12 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Thunder"))
                 ThunderStrike(pos.x, pos.z, 2.5f);
+            ImGui::SameLine();
+            if (ImGui::Button("Zap"))
+            {
+                ZapStrike(pos.x + 1.1f, pos.z, 1.0f);
+                ChainZap(pos.x + 1.1f, pos.z, pos.x + 2.6f, pos.z + 1.2f);
+            }
             if (ImGui::Button("Meteor mark"))
                 MeteorMark(pos.x + 2.0f, pos.z, 2.0f, 0.45f);
             ImGui::SameLine();
@@ -1503,8 +1627,9 @@ void VFX::Init()
     // Drawn in code: the pack has no magic circle, spike or long bolt
     g_Tex[TexMagic] = MakeMagicCircle();
     g_Tex[TexShard] = MakeShard();
-    g_Tex[TexZap] = MakeZap();
-    for (int t : { (int)TexMagic, (int)TexShard, (int)TexZap })
+    g_Tex[TexZap] = MakeZap(0x2A9u);
+    g_Tex[TexZap2] = MakeZap(0x51F3u);
+    for (int t : { (int)TexMagic, (int)TexShard, (int)TexZap, (int)TexZap2 })
         g_TexLoaded[t] = g_Tex[t] != nullptr;
     for (int t = 0; t < kFileTextures; t++)
     {

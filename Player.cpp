@@ -1235,8 +1235,11 @@ int Player::DoAttack(float angle, float damageScale)
             RollDamage(ceilf(AttackNow() * 0.7f)), GetMinePower() * 0.5f);
 
     if (w.shock > 0.0f && projectiles)      // Thunder Hammer: shockwave 1.1 tiles ahead, 50% damage
+    {
         projectiles->SoftBlast(m_Position.x + cosf(facing) * 1.1f, m_Position.z + sinf(facing) * 1.1f,
             w.shock, RollDamage(ceilf(AttackNow() * 0.5f)), rgb);
+        VFX::ZapStrike(m_Position.x + cosf(facing) * 1.1f, m_Position.z + sinf(facing) * 1.1f, 1.0f);   // lightning lands there
+    }
 
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)

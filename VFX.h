@@ -48,6 +48,7 @@ public:
         TexMagic,                                       // built-in magic circle (rings, runes, hexagram)
         TexShard,                                       // built-in spike pointing +x (ice and rock spikes)
         TexZap,                                         // built-in jagged lightning bolt pointing +x
+        TexZap2,                                        // a second bolt shape (strikes flicker between them)
         TexCount
     };
     static const int kFileTextures = TexDot;            // textures loaded from files
@@ -179,6 +180,8 @@ public:
     static void IceBurst(float x, float z, float size);                    // a small cluster of ice (dash start, freezes)
     static void RockSpikes(float x, float z, float radius, int count, bool ring, float delay = 0.0f);
     static void ThunderStrike(float x, float z, float radius);
+    static void ZapStrike(float x, float z, float size);                   // one lightning strike (Thunder Hammer hits)
+    static void ChainZap(float ax, float az, float bx, float bz);           // a shock chain jumping between two monsters
     static void FlameArc(float x, float z, float facing, float reach, float arc);
     static void ToxicPuff(float x, float z, float radius);
     static void Clear();                // new floor: drop every sprite, particle and ribbon

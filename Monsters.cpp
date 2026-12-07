@@ -23,6 +23,7 @@
 #include "Lighting.h"
 #include "Sfx.h"
 #include "Util.h"
+#include "VFX.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -906,6 +907,7 @@ void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
         {
             Monster& o = *targets[t];
             Elements::AddLightning(m.x, m.z, o.x, o.z);
+            VFX::ChainZap(m.x, m.z, o.x, o.z);      // a flickering bolt jumps between them
             Lighting::Flash(o.x, 0.8f, o.z, 2.5f, Elements::Color(Elem::Shock), 1.5f);
             Damage(o, damage * es.chainFraction, m.x, m.z, 1.0f, false, Elem::Shock, true);
         }

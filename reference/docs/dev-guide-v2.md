@@ -168,7 +168,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Player:** class, position, HP, god mode, heal, skill cooldown, +1 potion
 - **Level:** level and XP, give 10 XP, force a level-up pick
 - **Mining:** pickaxe tier, mining power
-- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; on dungeon floors the cave grass (on / off, cover, sway, re-place, counts); in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, instancing, grass sway (strength, radius, wind), density, re-place, and counts of props, visible copies and draw calls
+- **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; on dungeon floors the cave grass (on / off, cover, sway, re-place, counts) the dungeon kit's 3D stone floor tiles and wall faces (each on / off), and the small dungeon kit props (off by default for now; barrels, crates, kegs, trunks and candles against the walls; torches, banners, plaques and shelves on the wall faces, from asset/model/Dungeon: on / off, amount, wall torches give light); in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, instancing, grass sway (strength, radius, wind), density, re-place, and counts of props, visible copies and draw calls
 - **Monsters:** spawn by type, kill all, freeze AI, freeze / burn / poison all
 - **Elements:** every element number, weakness markers
 - **Bag:** add materials, clear, slot count, magnet radius, bag-full test

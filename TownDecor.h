@@ -24,6 +24,17 @@
 // Cave grass (BuildCave): on dungeon floors the same system scatters patches of grass, clover,
 // ferns, mushrooms and pebbles over open floor tiles. It sways the same way. Nothing in a cave
 // blocks movement, and cutoutPS applies the fog of war, so unseen grass stays dark.
+//
+// Dungeon tiles (also BuildCave): the dungeon kit in asset/model/Dungeon/obj (built 4 units to a
+// tile, so it is drawn at 0.25). Every tile that is not wall gets a stone floor tile (now and then
+// the rocky one), and every wall side that faces open ground gets a stone wall face, flush with
+// the wall's side and a hair outside it. The baked wall cubes stay underneath as the wall tops and
+// the shadow casters (TileMap bakes them 0.99 high then, just under the 1.0 kit faces).
+//
+// Dungeon props (also BuildCave, off by default for now): along the walls: barrels, crates, kegs, trunks and candles on the
+// floor, and torches, banners, sword-and-shield plaques and candle shelves hung on the wall faces.
+// Only real walls get them (never ore, which can be mined away). The wall torches give light
+// (WallLights, added by TileMap::Update). Nothing blocks movement: they stand against the wall.
 
 #include <vector>
 #include <cstdint>
@@ -54,6 +65,14 @@ public:
         // Dungeon floors: patches of grass on the open floor (applies on the next floor or re-place)
         bool  caveGrass = true;
         float caveDensity = 0.7f;       // how much of the floor the patches cover (0.7: about 6 patches)
+        // Dungeon floors: the kit's stone floor tiles and wall faces (applies on the next floor or re-place)
+        bool  kitFloor = true;          // a stone floor tile on every tile that is not wall
+        bool  kitWalls = true;          // a stone wall face on every wall side that faces open ground
+        float kitRockyFloor = 0.03f;    // share of floor tiles that are the rocky one (0 = none)
+        // Dungeon floors: the small kit props along the walls (off for now: not wanted yet)
+        bool  dungeonProps = false;
+        float dungeonDensity = 1.0f;    // how many clusters and wall pieces (1: about 25 clusters a floor)
+        bool  wallTorches = true;       // wall torches give light
     };
     static Settings& GetSettings();
 
@@ -76,11 +95,18 @@ public:
 
     // Place everything for this seed. solid (w * h) gets 1 on field tiles a prop now blocks.
     void Build(uint32_t seed, const Layout& layout, std::vector<uint8_t>& solid);
-    // Dungeon floor: grass patches on tiles where open[z * w + x] is 1 (floor, not stairs)
-    void BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open);
+    // Dungeon floor: grass patches on tiles where open[z * w + x] is 1 (floor, not stairs), and the
+    // dungeon props against tiles where wall[z * w + x] is 1 (Tile::Wall: never mined away)
+    void BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                   const std::vector<uint8_t>& wall);
+    // The lit wall torches of this floor (TileMap::Update turns them into lights)
+    struct WallLight { float x, y, z; };
+    const std::vector<WallLight>& WallLights() const { return m_WallLights; }
+    // The kit's wall faces are on and loaded, so TileMap may hide its cube sides behind them
+    bool KitWallsLoaded() const;
     // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
     void Update(float playerX, float playerZ, float dt);
-    void Clear() { m_Props.clear(); }
+    void Clear() { m_Props.clear(); m_WallLights.clear(); }
     bool Ready() const { return GetSettings().enabled && !m_Props.empty(); }
 
     // litPS is the caller's normal pixel shader (the fallback when cutoutPS.cso is missing).
@@ -98,7 +124,9 @@ private:
     {
         uint8_t kind;
         float x, z, yaw, scale;
+        float y = 0.0f;                 // height of the model's origin (wall-hung dungeon pieces)
     };
+    std::vector<WallLight> m_WallLights;
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)
     std::vector<int> m_KindStart;       // first prop of each kind in m_Props (kind count + 1 entries)
     // Sway: per prop, the lean of its top (x, z per unit of height) and how fast it changes
@@ -126,6 +154,10 @@ private:
     ID3D11RasterizerState* m_NoCull = nullptr;
 
     void LoadModels();
+    void BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open);
+    void BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& wall);
+    void BuildDungeonProps(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                           const std::vector<uint8_t>& wall);
     bool Visible(const Prop& p) const;
     bool CastsShadow(const Prop& p) const;
     void DrawProps(bool shadowPass);

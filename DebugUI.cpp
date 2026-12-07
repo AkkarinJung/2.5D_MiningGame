@@ -373,7 +373,7 @@ void DebugUI::EndFrame()
                     // Cave grass (TownDecor::BuildCave)
                     TownDecor& decor = map->GetDecor();
                     TownDecor::Settings& ds = TownDecor::GetSettings();
-                    ImGui::SeparatorText("Cave grass");
+                    ImGui::SeparatorText("Cave grass and dungeon props");
                     bool rebuild = ImGui::Checkbox("Grass on the floor##cave", &ds.caveGrass);
                     ImGui::SetItemTooltip("Patches of grass, clover, ferns, mushrooms and pebbles on open floor tiles (Nature models).");
                     if (ds.caveGrass && !ds.enabled)
@@ -391,6 +391,26 @@ void DebugUI::EndFrame()
                         ImGui::SliderFloat("Sway radius##cave", &ds.swayRadius, 0.2f, 2.0f, "%.2f tiles");
                         ImGui::SliderFloat("Wind##cave", &ds.wind, 0.0f, 0.3f, "%.2f");
                     }
+                    ImGui::SeparatorText("Dungeon kit (3D floor and walls)");
+                    if (ImGui::Checkbox("Stone floor tiles", &ds.kitFloor))
+                        rebuild = true;
+                    ImGui::SameLine();
+                    if (ImGui::Checkbox("Stone wall faces", &ds.kitWalls))
+                        rebuild = true;
+                    ImGui::SetItemTooltip("asset/model/Dungeon: a floor tile on every tile that is not wall, and a wall face on\nevery wall side that faces open ground. Off: the old flat floor and textured cubes.");
+                    ImGui::SliderFloat("Rocky floor tiles", &ds.kitRockyFloor, 0.0f, 0.3f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;
+                    ImGui::SeparatorText("Dungeon props");
+                    if (ImGui::Checkbox("Small props along the walls", &ds.dungeonProps))
+                        rebuild = true;
+                    ImGui::SetItemTooltip("Barrels, crates, kegs, trunks and candles against the walls; torches, banners,\nplaques and shelves on the wall faces (asset/model/Dungeon).");
+                    ImGui::SliderFloat("Amount##dungeon", &ds.dungeonDensity, 0.0f, 3.0f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;
+                    ImGui::Checkbox("Wall torches give light", &ds.wallTorches);
+                    ImGui::SameLine();
+                    ImGui::Text("(%d)", (int)decor.WallLights().size());
                     if (ImGui::Button("Re-place grass") || rebuild)
                         map->RebuildTownDecor();
                     ImGui::SameLine();
@@ -545,6 +565,17 @@ void DebugUI::EndFrame()
                     bag.SetSlotCount(slots);
                 Pickups::Settings& ps = Pickups::GetSettings();
                 ImGui::SliderFloat("Magnet radius", &ps.magnetRadius, 0.5f, 5.0f, "%.2f");
+                ImGui::Checkbox("3D potion bottle", &ps.potion3D);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(120.0f);
+                ImGui::SliderFloat("Bottle size", &ps.potionSize, 0.2f, 0.8f, "%.2f");
+                if (ps.potion3D)
+                {
+                    ImGui::SliderFloat("Bottle float", &ps.potionHover, 0.0f, 0.5f, "%.2f");
+                    ImGui::SliderFloat("Bottle bob", &ps.potionBob, 0.0f, 0.2f, "%.2f");
+                    ImGui::SliderFloat("Bottle spin", &ps.potionSpin, 0.0f, 6.0f, "%.1f rad/s");
+                    ImGui::Checkbox("Bottle shine (light + glint)", &ps.potionShine);
+                }
                 ImGui::SliderFloat("Dropped: walk past magnet by", &ps.dropAwayMargin, 0.0f, 3.0f, "%.2f tiles");
                 ImGui::SliderFloat("Retry delay (bag full)", &ps.retryDelay, 0.2f, 3.0f, "%.1f s");
             }

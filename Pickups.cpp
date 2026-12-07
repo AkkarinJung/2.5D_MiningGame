@@ -18,6 +18,8 @@
 #include "DebugUI.h"
 #include "Text.h"
 #include "Util.h"
+#include "modelRenderer.h"
+#include <io.h>
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -80,6 +82,10 @@ namespace
         return (id == MatId::Potion || id == MatId::Torch) ? 0.55f : 0.42f;
     }
 
+    // The potion's 3D model: a labelled bottle from the dungeon kit (0.89 kit units tall)
+    const char* kPotionModel = "asset\\model\\Dungeon\\obj\\bottle_A_labeled_brown.obj";
+    const float kPotionModelHeight = 0.89f;
+
 }
 
 Pickups::Settings& Pickups::GetSettings() { return g_Settings; }
@@ -97,6 +103,69 @@ void Pickups::Init()
     for (int k = 0; k < kSpriteCount; k++)
         m_QuadVB[k] = SpriteAtlas::CreateQuad(k, kSpriteCount);
     m_PointSampler = SpriteAtlas::CreatePointSampler();
+
+    if (_access(kPotionModel, 0) == 0)      // the loader asserts on a missing file: check first
+    {
+        m_PotionModel = new ModelRenderer(this);    // not a component: drawn by DrawPotions
+        m_PotionModel->Load(kPotionModel, false);   // Blender UVs: no U flip
+    }
+}
+
+bool Pickups::UsePotionModel(MatId id) const
+{
+    return id == MatId::Potion && m_PotionModel && g_Settings.potion3D;
+}
+
+// Lying on the floor, the bottle floats above it and bobs up and down (in the air it just flies)
+float Pickups::PotionHover(const Item& item) const
+{
+    if (!item.onGround)
+        return 0.0f;
+    return g_Settings.potionHover + sinf(m_Time * 3.0f + item.x * 3.0f) * g_Settings.potionBob;
+}
+
+// Shine (every update, after the fog fade): a small warm light on each bottle in sight, pulsing,
+// and now and then a star glint at its shoulder
+void Pickups::ShinePotions()
+{
+    if (!g_Settings.potionShine)
+        return;
+    for (const Item& item : m_Items)
+    {
+        if (!item.active || !UsePotionModel(item.id) || item.fade < 0.5f)
+            continue;
+        const float pulse = 0.75f + 0.25f * sinf(m_Time * 4.0f + item.x * 5.0f);
+        const float y = item.y + PotionHover(item) + g_Settings.potionSize * 0.6f;
+        Lighting::AddLight(item.x, y + 0.15f, item.z, 1.6f, 0xffd890, 0.9f * pulse * item.fade);
+        // a glint about every 1.6 s per bottle, each bottle at its own moment
+        const float phase = fmodf(m_Time + item.x * 0.37f + item.z * 0.61f, 1.6f);
+        if (phase < 1.0f / 60.0f && !GamePaused())    // paused, m_Time stands still: no glint every frame
+            Juice::Spark(item.x + 0.05f, y + g_Settings.potionSize * 0.25f, item.z, 0xfff2c0, 0.45f);
+    }
+}
+
+// Potions as the 3D bottle: standing on the floor (bobbing like the sprites) and turning slowly.
+// The model sets its own material and texture; fog of war hides it once it fades out of sight.
+void Pickups::DrawPotions(bool shadowPass)
+{
+    for (const Item& item : m_Items)
+    {
+        if (!item.active || !UsePotionModel(item.id) || item.fade < 0.5f)
+            continue;
+        const float bob = PotionHover(item);
+        const float h = g_Settings.potionSize;
+        float bx, by, bz;
+        item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
+        if (!Culling::SphereVisible(bx, by + bob + h * 0.5f, bz, h * 0.75f))
+            continue;
+        const float s = h / kPotionModelHeight;
+        // Spins on its own like a dropped item in an action game, with a slight tilt so the light
+        // runs over the glass as it turns
+        Renderer::SetWorldMatrix(XMMatrixScaling(s, s, s) * XMMatrixRotationZ(0.18f) *
+            XMMatrixRotationY(m_Time * g_Settings.potionSpin + item.x * 2.0f) *
+            XMMatrixTranslation(bx, by + bob, bz));
+        m_PotionModel->Draw();
+    }
 }
 
 void Pickups::Uninit()
@@ -109,6 +178,8 @@ void Pickups::Uninit()
     SafeRelease(m_ShadowPS);
     SafeRelease(m_Atlas);
     SafeRelease(m_PointSampler);
+    delete m_PotionModel;                   // the mesh stays in ModelRenderer's pool (freed by UnloadAll)
+    m_PotionModel = nullptr;
     GameObject::Uninit();
 }
 
@@ -254,6 +325,8 @@ void Pickups::Update()
         }
     }
 
+    ShinePotions();                         // lights are asked for every update, paused or not
+
     if (GamePaused())
         return;
     const float dt = 1.0f / 60.0f;
@@ -369,6 +442,8 @@ void Pickups::Draw()
             continue;
         if (item.fade <= 0.01f)
             continue;                       // fog of war: out of sight (faded out)
+        if (UsePotionModel(item.id))
+            continue;                       // drawn as the 3D bottle below
 
         float r = 1.0f, g = 1.0f, b = 1.0f;
         if (Tinted(item.id))
@@ -395,6 +470,8 @@ void Pickups::Draw()
     ctx->PSSetSamplers(0, 1, &oldSampler);
     if (oldSampler)
         oldSampler->Release();              // PSGetSamplers added a reference
+
+    DrawPotions(false);                     // the 3D bottles, with the normal (smooth) sampler
 }
 
 // Shadow pass: alpha-tested silhouettes, like the monsters
@@ -426,6 +503,8 @@ void Pickups::DrawShadow()
             continue;
         if (item.fade < 0.5f)
             continue;                       // no shadow while out of sight
+        if (UsePotionModel(item.id))
+            continue;                       // the 3D bottle casts its own below
         const float h = SpriteHeight(item.id);
         float bx, by, bz;
         item.blend.At(item.x, item.y, item.z, Manager::GetRenderAlpha(), bx, by, bz);
@@ -440,4 +519,6 @@ void Pickups::DrawShadow()
     ctx->PSSetSamplers(0, 1, &oldSampler);
     if (oldSampler)
         oldSampler->Release();
+
+    DrawPotions(true);
 }

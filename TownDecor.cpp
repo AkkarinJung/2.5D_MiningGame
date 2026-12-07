@@ -17,11 +17,12 @@
 namespace
 {
     TownDecor::Settings g_Settings;
+    const char* const kDungeonDir = "asset\\model\\Dungeon\\obj\\";
 
     // ---- the models. width / height: the model's size at scale 1 (measured from the OBJ),
     // used for culling spheres and to scale each kind to a size that fits the 1-tile grid
     // (the player is about 1 unit tall, hedges 0.7-0.9).
-    struct KindDef { const char* name; float width, height; };
+    struct KindDef { const char* name; float width, height; const char* dir = nullptr; };   // dir: nullptr = kModelDir
     const KindDef kKinds[] =
     {
         { "CommonTree_1", 4.6f, 7.3f }, { "CommonTree_2", 4.5f, 7.6f }, { "CommonTree_3", 4.2f, 9.4f },
@@ -44,8 +45,26 @@ namespace
         { "RockPath_Round_Wide", 2.1f, 0.1f }, { "RockPath_Round_Thin", 2.1f, 0.1f },
         { "RockPath_Round_Small_1", 1.5f, 0.1f }, { "RockPath_Round_Small_2", 1.4f, 0.1f },
         { "Rock_Medium_1", 3.2f, 2.3f }, { "Rock_Medium_2", 3.1f, 1.9f }, { "Rock_Medium_3", 3.5f, 2.3f },
+        // Dungeon kit (index 50 on). Floor props stand on their base; wall pieces hang from the wall
+        // face at z = 0 and stick out along +z. Sizes are in kit units (4 = one tile).
+        { "barrel_large", 1.8f, 2.0f, kDungeonDir }, { "barrel_small", 1.0f, 1.0f, kDungeonDir },
+        { "barrel_small_stack", 1.9f, 1.8f, kDungeonDir }, { "box_large", 1.5f, 1.5f, kDungeonDir },
+        { "box_small", 1.0f, 1.0f, kDungeonDir }, { "crates_stacked", 2.2f, 2.1f, kDungeonDir },
+        { "keg", 2.0f, 2.1f, kDungeonDir }, { "trunk_small_A", 0.7f, 0.5f, kDungeonDir },
+        { "trunk_medium_A", 1.0f, 0.7f, kDungeonDir }, { "candle_triple", 0.5f, 0.9f, kDungeonDir },
+        { "candle_melted", 0.35f, 0.7f, kDungeonDir }, { "bottle_A_brown", 0.4f, 0.9f, kDungeonDir },
+        { "torch_mounted", 0.6f, 1.1f, kDungeonDir },
+        { "banner_red", 1.5f, 3.7f, kDungeonDir }, { "banner_blue", 1.5f, 3.7f, kDungeonDir },
+        { "banner_patternA_yellow", 1.5f, 3.7f, kDungeonDir }, { "banner_shield_red", 2.3f, 3.7f, kDungeonDir },
+        { "banner_thin_green", 1.1f, 3.7f, kDungeonDir },
+        { "sword_shield", 2.3f, 1.7f, kDungeonDir }, { "shelf_small_candles", 1.0f, 1.0f, kDungeonDir },
+        // Dungeon tiles (index 70 on): a 4 x 4 floor tile (top at y 0.05) and a 4 wide, 4 high,
+        // 1 deep wall face centred on z = 0
+        { "floor_tile_large", 4.0f, 0.15f, kDungeonDir }, { "floor_tile_large_rocks", 4.0f, 0.3f, kDungeonDir },
+        { "wall", 4.0f, 4.0f, kDungeonDir }, { "wall_cracked", 4.0f, 4.0f, kDungeonDir },
     };
     const int kKindCount = (int)(sizeof(kKinds) / sizeof(kKinds[0]));
+    static_assert(sizeof(kKinds) / sizeof(kKinds[0]) == 74, "the kind index constants below must match the table");
 
     // Groups: first index and count in kKinds
     struct Group { int first, count; };
@@ -53,6 +72,14 @@ namespace
     const Group kBushes{ 16, 2 }, kGrass{ 18, 4 }, kGreenGrass{ 18, 2 }, kFlowers{ 22, 4 }, kClovers{ 26, 2 }, kPetals{ 28, 4 };
     const int kFern = 32, kPlant = 33, kPlantFlat = 34;
     const Group kMushrooms{ 35, 2 }, kPebbles{ 37, 6 }, kPathWide{ 43, 2 }, kPathSmall{ 45, 2 }, kRocks{ 47, 3 };
+    // Dungeon kit
+    const int kBarrelLarge = 50, kBarrelSmall = 51, kBarrelStack = 52, kBoxLarge = 53, kBoxSmall = 54, kCrates = 55;
+    const int kKeg = 56, kTrunkSmall = 57, kTrunkMedium = 58, kCandles = 59, kCandleMelted = 60, kBottle = 61;
+    const int kWallTorch = 62, kSwordShield = 68, kCandleShelf = 69;
+    const Group kBanners{ 63, 5 };
+    const int kFloorTile = 70, kFloorRocks = 71, kWallFace = 72, kWallCracked = 73;
+    bool KitTile(int k) { return k >= kFloorTile && k <= kWallCracked; }
+    const float kKitScale = 0.25f;      // the kit is 4 units to a tile; the map is 1
 
     const char* kModelDir = "asset\\model\\Nature\\OBJ\\";
     const int kMaxInstances = 1024;     // instance buffer size; a bigger batch is drawn in parts
@@ -69,6 +96,11 @@ namespace
     bool SwayKind(int k)
     {
         return (k >= kGrass.first && k < kClovers.first + kClovers.count) || k == kFern || k == kPlant;
+    }
+
+    void ModelPath(int k, char* out, size_t size)
+    {
+        snprintf(out, size, "%s%s.obj", kKinds[k].dir ? kKinds[k].dir : kModelDir, kKinds[k].name);
     }
 
     bool FileExists(const char* path)
@@ -168,7 +200,7 @@ void TownDecor::LoadModels()
     {
         if (Unused(k))
             continue;
-        snprintf(path, sizeof(path), "%s%s.obj", kModelDir, kKinds[k].name);
+        ModelPath(k, path, sizeof(path));
         if (!FileExists(path))
             continue;                   // the loader asserts on a missing file: skip it instead
         m_Models[k] = new ModelRenderer(m_Owner);
@@ -185,7 +217,7 @@ void TownDecor::PreloadModels()
     {
         if (Unused(k))
             continue;
-        snprintf(path, sizeof(path), "%s%s.obj", kModelDir, kKinds[k].name);
+        ModelPath(k, path, sizeof(path));
         if (FileExists(path))
             files.push_back(path);
     }
@@ -474,12 +506,25 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
 // Dungeon floor: a few patches of growth around random open tiles (thick in the middle, thinning
 // out at the edge), plus the odd lone tuft. Mostly green grass and clover; ferns and plants where
 // the floor meets a wall, mushrooms and pebbles here and there. Nothing blocks movement.
-void TownDecor::BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open)
+void TownDecor::BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                          const std::vector<uint8_t>& wall)
 {
     m_Props.clear();
-    if (!g_Settings.enabled || !g_Settings.caveGrass || (int)open.size() != w * h)
+    m_WallLights.clear();
+    if (!g_Settings.enabled || (int)open.size() != w * h)
         return;
     LoadModels();
+    if ((g_Settings.kitFloor || g_Settings.kitWalls) && (int)wall.size() == w * h)
+        BuildDungeonTiles(seed, floorNo, w, h, wall);
+    if (g_Settings.caveGrass)
+        BuildCaveGrass(seed, floorNo, w, h, open);
+    if (g_Settings.dungeonProps && (int)wall.size() == w * h)
+        BuildDungeonProps(seed, floorNo, w, h, open, wall);
+    FinishBuild();
+}
+
+void TownDecor::BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open)
+{
 
     std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x85EBCA6Bu) ^ 0xC4FEu);
     auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
@@ -544,7 +589,163 @@ void TownDecor::BuildCave(uint32_t seed, int floorNo, int w, int h, const std::v
             else                add(pick(kGreenGrass), x, z, rnd(0.35f, 0.45f), false);
         }
     }
-    FinishBuild();
+}
+
+bool TownDecor::KitWallsLoaded() const
+{
+    return g_Settings.enabled && g_Settings.kitWalls && (int)m_Models.size() == kKindCount &&
+           m_Models[kWallFace] != nullptr && !m_Props.empty();
+}
+
+// The kit's floor and walls. A floor tile on every tile that is not wall (open floor, ore, stairs),
+// turned a random quarter so the pattern does not repeat, now and then the rocky one (kitRockyFloor). A wall face on
+// every side of a wall tile that faces open ground: 0.25 deep, its outer side flush with the wall's
+// side (a hair outside, so it never flickers against the baked cube), its front (+z) facing out.
+void TownDecor::BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& wall)
+{
+    std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x165667B1u) ^ 0x711Eu);
+    auto add = [&](int kind, float x, float z, float yaw)
+    {
+        if (kind < 0 || kind >= kKindCount || !m_Models[kind])
+            return;
+        m_Props.push_back({ (uint8_t)kind, x, z, yaw, kKitScale });
+    };
+    const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+    const float depth = 0.5f * kKitScale;          // half the face's depth (1 kit unit)
+    for (int t = 0; t < w * h; t++)
+    {
+        const int x = t % w, z = t / w;
+        if (!wall[t])
+        {
+            if (g_Settings.kitFloor)
+            {
+                const bool rocky = (rng() % 1000) < (uint32_t)(g_Settings.kitRockyFloor * 1000.0f);
+                add(rocky ? kFloorRocks : kFloorTile, x + 0.5f, z + 0.5f, (float)(rng() % 4) * XM_PIDIV2);
+            }
+            continue;
+        }
+        if (!g_Settings.kitWalls)
+            continue;
+        for (int d = 0; d < 4; d++)
+        {
+            const int nx = x + dx[d], nz = z + dz[d];
+            if (nx < 0 || nz < 0 || nx >= w || nz >= h || wall[nz * w + nx])
+                continue;                           // that side is buried in more wall
+            const float out = 0.5f - depth + 0.004f;    // from the tile centre to the face's centre
+            add(rng() % 5 == 0 ? kWallCracked : kWallFace, x + 0.5f + dx[d] * out, z + 0.5f + dz[d] * out,
+                atan2f((float)dx[d], (float)dz[d]));
+        }
+    }
+}
+
+// The dungeon kit along the walls. Every open tile beside a real wall may get a floor cluster
+// pushed against that wall, and the wall face may get one hung piece. Torches keep 4 tiles apart,
+// banners 3, so they read as placed, not sprinkled.
+void TownDecor::BuildDungeonProps(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                                  const std::vector<uint8_t>& wall)
+{
+    std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x27D4EB2Du) ^ 0xD06Eu);
+    auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+    auto chance = [&](float p) { return rnd(0.0f, 1.0f) < p; };
+    const float density = std::max(0.0f, std::min(3.0f, g_Settings.dungeonDensity));
+    auto isWall = [&](int x, int z) { return x < 0 || z < 0 || x >= w || z >= h || wall[z * w + x]; };
+    auto add = [&](int kind, float x, float y, float z, float yaw, float scale)
+    {
+        if (kind < 0 || kind >= kKindCount || !m_Models[kind])
+            return false;
+        Prop p{ (uint8_t)kind, x, z, yaw, scale };
+        p.y = y;
+        m_Props.push_back(p);
+        return true;
+    };
+    const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+    struct Spot { float x, z; };
+    std::vector<Spot> torches, banners;
+    auto farFrom = [](const std::vector<Spot>& list, float x, float z, float d)
+    {
+        for (const Spot& s : list)
+            if ((s.x - x) * (s.x - x) + (s.z - z) * (s.z - z) < d * d)
+                return false;
+        return true;
+    };
+
+    for (int t = 0; t < w * h; t++)
+    {
+        if (!open[t])
+            continue;
+        const int tx = t % w, tz = t / w;
+        int sides[4], n = 0;
+        for (int d = 0; d < 4; d++)
+            if (isWall(tx + dx[d], tz + dz[d]))
+                sides[n++] = d;
+        if (n == 0)
+            continue;
+        const int d = sides[rng() % (uint32_t)n];      // the wall this tile's props lean on
+        const float cx = tx + 0.5f, cz = tz + 0.5f;
+        const float wx = (float)dx[d], wz = (float)dz[d];   // toward the wall
+        const float px = -wz, pz = wx;                      // along the wall
+        const float faceYaw = atan2f(-wx, -wz);             // +z of a hung piece points away from the wall
+
+        // ---- a cluster on the floor, against the wall
+        if (chance(0.11f * density))
+        {
+            const float u = rnd(0.0f, 1.0f);
+            auto at = [&](float along, float in) { return Spot{ cx + wx * in + px * along, cz + wz * in + pz * along }; };
+            auto put = [&](int kind, Spot s, float size)
+            {
+                add(kind, s.x, 0.0f, s.z, rnd(0.0f, XM_2PI), kKitScale * size);
+            };
+            if (u < 0.30f)
+            {   // barrels: a big one with a small one or two beside it
+                put(kBarrelLarge, at(rnd(-0.1f, 0.1f), 0.22f), rnd(0.9f, 1.05f));
+                if (chance(0.7f)) put(kBarrelSmall, at(0.32f, 0.3f), rnd(0.9f, 1.1f));
+                if (chance(0.4f)) put(kBarrelSmall, at(-0.3f, 0.32f), rnd(0.9f, 1.1f));
+            }
+            else if (u < 0.55f)
+            {   // crates
+                if (chance(0.4f)) put(kCrates, at(0.0f, 0.2f), rnd(0.85f, 1.0f));
+                else
+                {
+                    put(kBoxLarge, at(-0.12f, 0.24f), rnd(0.9f, 1.05f));
+                    if (chance(0.7f)) put(kBoxSmall, at(0.28f, 0.3f), rnd(0.85f, 1.05f));
+                }
+            }
+            else if (u < 0.68f) put(chance(0.5f) ? kKeg : kBarrelStack, at(0.0f, 0.24f), rnd(0.85f, 1.0f));
+            else if (u < 0.82f)
+            {   // a trunk set square to the wall
+                add(chance(0.5f) ? kTrunkMedium : kTrunkSmall, cx + wx * 0.3f, 0.0f, cz + wz * 0.3f,
+                    faceYaw + rnd(-0.15f, 0.15f), kKitScale * rnd(0.95f, 1.1f));
+            }
+            else
+            {   // candles and a bottle
+                put(chance(0.6f) ? kCandles : kCandleMelted, at(rnd(-0.2f, 0.2f), 0.36f), rnd(0.9f, 1.1f));
+                if (chance(0.6f)) put(kBottle, at(0.25f, 0.34f), rnd(0.8f, 1.0f));
+                if (chance(0.4f)) put(kCandleMelted, at(-0.25f, 0.38f), rnd(0.8f, 1.0f));
+            }
+        }
+
+        // ---- one piece hung on that wall face (a hair off the face, so it never sinks into it)
+        const float fx = cx + wx * 0.49f, fz = cz + wz * 0.49f;
+        const float u = rnd(0.0f, 1.0f);
+        if (u < 0.07f * density && farFrom(torches, fx, fz, 4.0f))
+        {
+            if (add(kWallTorch, fx, 0.62f, fz, faceYaw, kKitScale))
+            {
+                torches.push_back({ fx, fz });
+                m_WallLights.push_back({ fx - wx * 0.14f, 0.78f, fz - wz * 0.14f });   // the flame
+            }
+        }
+        else if (u < 0.12f * density && farFrom(banners, fx, fz, 3.0f) && farFrom(torches, fx, fz, 1.0f))
+        {
+            const int kind = kBanners.first + (int)(rng() % (uint32_t)kBanners.count);
+            if (add(kind, fx, 0.0f, fz, faceYaw, kKitScale))
+                banners.push_back({ fx, fz });
+        }
+        else if (u < 0.135f * density && farFrom(torches, fx, fz, 1.0f))
+            add(kSwordShield, fx, 0.55f, fz, faceYaw, kKitScale);
+        else if (u < 0.15f * density && farFrom(torches, fx, fz, 1.0f))
+            add(kCandleShelf, fx, 0.5f, fz, faceYaw, kKitScale);
+    }
 }
 
 void TownDecor::FinishBuild()
@@ -629,7 +830,7 @@ void TownDecor::PropWorld(int index, float out[16]) const
             world = world * lean;
         }
     }
-    world = world * XMMatrixTranslation(p.x, 0.0f, p.z);
+    world = world * XMMatrixTranslation(p.x, p.y, p.z);
     XMFLOAT4X4 m;
     XMStoreFloat4x4(&m, world);
     memcpy(out, &m, sizeof(m));
@@ -641,13 +842,14 @@ bool TownDecor::Visible(const Prop& p) const
 {
     const KindDef& d = kKinds[p.kind];
     const float r = 0.5f * sqrtf(d.width * d.width + d.height * d.height) * p.scale;
-    return Culling::SphereVisible(p.x, d.height * 0.5f * p.scale, p.z, r);
+    return Culling::SphereVisible(p.x, p.y + d.height * 0.5f * p.scale, p.z, r);
 }
 
 // The small field props are too low to matter in the shadow map
 bool TownDecor::CastsShadow(const Prop& p) const
 {
-    return kKinds[p.kind].height * p.scale >= 0.45f;
+    // Kit floor tiles are flat, and the baked wall cubes already cast the walls' shadows
+    return !KitTile(p.kind) && kKinds[p.kind].height * p.scale >= 0.45f;
 }
 
 // All copies of one model: cull each one, put the visible ones in the instance buffer, and draw

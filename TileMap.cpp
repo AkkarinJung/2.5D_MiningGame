@@ -253,6 +253,7 @@ void TileMap::Uninit()
     m_Decor.Uninit();
     SafeRelease(m_CubeVB);
     SafeRelease(m_WallVB);
+    SafeRelease(m_WallTopVB);
     SafeRelease(m_FloorVB);
     SafeRelease(m_QuadVB);
     SafeRelease(m_VertexLayout);
@@ -309,6 +310,15 @@ void TileMap::Update()
         for (size_t t = 0; t < m_Torches.size(); t++)
             Lighting::AddLight(m_Torches[t].x, 1.1f, m_Torches[t].z, kTorchRadius, kTorchColor,
                                1.4f * Lighting::Flicker(10.0f + t * 2.3f));
+
+        // The dungeon kit's wall torches (TownDecor); the lighting keeps the nearest ones
+        if (m_Decor.Ready() && TownDecor::GetSettings().wallTorches)
+        {
+            const std::vector<TownDecor::WallLight>& lights = m_Decor.WallLights();
+            for (size_t t = 0; t < lights.size(); t++)
+                Lighting::AddLight(lights[t].x, lights[t].y, lights[t].z, 3.4f, 0xff9a40,
+                                   1.1f * Lighting::Flicker(40.0f + t * 1.7f));
+        }
     }
 
     GameObject::Update();
@@ -536,10 +546,14 @@ void TileMap::RebuildTownDecor()
     if (!IsTown())
     {
         // Cave grass grows on open floor only (not the stairs; ore blocks are not Floor)
-        std::vector<uint8_t> open(W * H, 0);
+        std::vector<uint8_t> open(W * H, 0), wall(W * H, 0);
         for (int i = 0; i < W * H; i++)
+        {
             open[i] = m_Tiles[i] == Tile::Floor ? 1 : 0;
-        m_Decor.BuildCave(m_Seed, m_FloorNo, W, H, open);
+            wall[i] = m_Tiles[i] == Tile::Wall ? 1 : 0;     // dungeon props hang only on walls, never on ore
+        }
+        m_Decor.BuildCave(m_Seed, m_FloorNo, W, H, open, wall);
+        BuildWallMesh();                    // after the decor loaded its models: caps only if the kit faces exist
         return;
     }
     TownDecor::Layout layout{ W, H, kTownX0, kTownX1, kTownZ0, kTownZ1, kTownStartX, kTownStartZ, kGateX, kGateZ, kTownMargin };
@@ -591,11 +605,16 @@ void TileMap::BuildWallMesh()
     std::vector<VERTEX_3D> vertices;
     vertices.reserve(m_VisibleWalls.size() * m_CubeVertices.size());
 
+    // Kit wall faces (TownDecor) are 1.0 high: the cubes behind them stay just under, all level, so
+    // only the faces show from the side and the cubes make the wall tops
+    const TownDecor::Settings& kit = TownDecor::GetSettings();
+    const bool kitWalls = !IsTown() && kit.enabled && kit.kitWalls && m_Decor.KitWallsLoaded();
     for (int index : m_VisibleWalls)
     {
         const int x = index % W, z = index / W;
         const float height = IsTown()
             ? 0.70f + ((x * 7 + z * 13) % 5) * 0.05f                    // hedges 0.7-0.9
+            : kitWalls ? 0.99f
             : 1.05f + ((x * 7 + z * 13) % 5) * 0.04f;                   // slight height variation
 
         for (VERTEX_3D v : m_CubeVertices)
@@ -611,6 +630,62 @@ void TileMap::BuildWallMesh()
     m_WallVertexCount = (UINT)vertices.size();
     if (m_WallVertexCount > 0)
         m_WallVB = CreateVB(vertices.data(), m_WallVertexCount);
+
+    // Kit walls: each wall tile becomes a block with no sides toward open ground (the kit's wall faces
+    // stand there): a flat cap a hair under the faces' tops (1.0, so where they overlap the faces
+    // win), and a side toward every next tile that is wall or the map's edge, so there is never a
+    // gap under the cap or a hole in a room's corner.
+    SafeRelease(m_WallTopVB);
+    m_WallTopVertexCount = 0;
+    if (kitWalls)
+    {
+        std::vector<VERTEX_3D> top;
+        top.reserve(m_VisibleWalls.size() * 12);
+        const float y = 0.995f;
+        // One quad, a b c d around its edge, turned to face n (the winding test AddTri uses)
+        auto quad = [&](XMFLOAT3 a, XMFLOAT3 b, XMFLOAT3 c, XMFLOAT3 d, XMFLOAT3 n)
+        {
+            const XMVECTOR va = XMLoadFloat3(&a), vb = XMLoadFloat3(&b), vc = XMLoadFloat3(&c);
+            if (XMVectorGetX(XMVector3Dot(XMVector3Cross(vb - va, vc - va), XMLoadFloat3(&n))) < 0.0f)
+                std::swap(b, d);
+            const XMFLOAT3 p[6] = { a, b, c, a, c, d };
+            const XMFLOAT2 uv[6] = { { 0, 1 }, { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
+            for (int i = 0; i < 6; i++)
+            {
+                VERTEX_3D vtx{};
+                vtx.Position = p[i];
+                vtx.Normal = n;
+                vtx.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+                vtx.TexCoord = uv[i];
+                top.push_back(vtx);
+            }
+        };
+        for (int index : m_VisibleWalls)
+        {
+            const int tx = index % W, tz = index / W;
+            const float x0 = (float)tx, z0 = (float)tz, x1 = x0 + 1.0f, z1 = z0 + 1.0f;
+            quad({ x0, y, z0 }, { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 }, { 0.0f, 1.0f, 0.0f });
+            for (int d = 0; d < 4; d++)
+            {
+                const int nx = tx + kDX[d], nz = tz + kDZ[d];
+                const bool inside = nx >= 0 && nz >= 0 && nx < W && nz < H;
+                if (inside && Get(nx, nz) != Tile::Wall)
+                    continue;           // open ground: a kit face is there
+                // Sides toward other walls stay too: the kit face is recessed in its middle (only
+                // the base and the top trim are full depth), so at an inside corner of a room the
+                // two faces leave a notch into the corner tile, and this side fills it
+                const float fx = kDX[d] > 0 ? x1 : x0, fz = kDZ[d] > 0 ? z1 : z0;
+                const XMFLOAT3 n((float)kDX[d], 0.0f, (float)kDZ[d]);
+                if (kDX[d] != 0)
+                    quad({ fx, 0.0f, z0 }, { fx, y, z0 }, { fx, y, z1 }, { fx, 0.0f, z1 }, n);
+                else
+                    quad({ x0, 0.0f, fz }, { x0, y, fz }, { x1, y, fz }, { x1, 0.0f, fz }, n);
+            }
+        }
+        m_WallTopVertexCount = (UINT)top.size();
+        if (m_WallTopVertexCount > 0)
+            m_WallTopVB = CreateVB(top.data(), m_WallTopVertexCount);
+    }
 }
 
 // 7. Ore veins on tiles more than 2 steps from the start; rarer grades deeper.
@@ -851,7 +926,21 @@ void TileMap::Draw()
     // Walls: one draw call for the whole floor (hedges in the town)
     ctx->PSSetShaderResources(0, 1, town ? &m_HedgeTexture : &m_WallTexture);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    if (m_WallVB)
+    if (m_WallTopVB && !town)
+    {
+        // Kit walls: only the dark caps here; the kit's wall faces are drawn with the decor and the
+        // cubes only cast the shadows (DrawShadow), so no cube side sits on top of a kit face
+        // plain dark slate (no brick texture), close to the kit's blue-grey stone
+        material.TextureEnable = FALSE;
+        material.Diffuse = XMFLOAT4(0.22f, 0.24f, 0.28f, 1.0f);
+        Renderer::SetMaterial(material);
+        ctx->IASetVertexBuffers(0, 1, &m_WallTopVB, &stride, &offset);
+        ctx->Draw(m_WallTopVertexCount, 0);
+        material.TextureEnable = TRUE;
+        material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+        Renderer::SetMaterial(material);
+    }
+    else if (m_WallVB)
     {
         ctx->IASetVertexBuffers(0, 1, &m_WallVB, &stride, &offset);
         ctx->Draw(m_WallVertexCount, 0);

@@ -60,6 +60,10 @@ private:
     ID3D11Buffer* m_CubeVB = nullptr;
     ID3D11Buffer* m_WallVB = nullptr;           // every visible wall baked into one mesh
     UINT m_WallVertexCount = 0;
+    // Kit walls on (TownDecor): the cubes above are only the shadow casters; the camera sees the
+    // kit's wall faces and this flat dark cap over each wall tile instead (no cube sides showing)
+    ID3D11Buffer* m_WallTopVB = nullptr;
+    UINT m_WallTopVertexCount = 0;
     std::vector<VERTEX_3D> m_CubeVertices;      // CPU copy of the unit cube, used for baking
     ID3D11Buffer* m_FloorVB = nullptr;
     ID3D11Buffer* m_QuadVB = nullptr;

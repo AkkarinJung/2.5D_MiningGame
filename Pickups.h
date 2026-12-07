@@ -21,6 +21,12 @@ public:
         float collectRadius = 0.45f;        // picked up within this distance
         float retryDelay = 1.2f;            // full bag: wait this long before trying again
         float bagFullMessageGap = 1.5f;     // "Bag full" at most this often
+        bool  potion3D = true;              // potions lie as the dungeon kit's 3D bottle, not a sprite
+        float potionSize = 0.42f;           // the bottle's height (world units)
+        float potionHover = 0.16f;          // floats this high over the floor...
+        float potionBob = 0.06f;            // ...bobbing up and down this much
+        float potionSpin = 2.2f;            // turns on its own (radians per second)
+        bool  potionShine = true;           // a soft pulsing light on it and a star glint now and then
     };
 
 private:
@@ -53,8 +59,13 @@ private:
     ID3D11PixelShader*  m_ShadowPS = nullptr;
     ID3D11ShaderResourceView* m_Atlas = nullptr;
     ID3D11SamplerState* m_PointSampler = nullptr;
+    class ModelRenderer* m_PotionModel = nullptr;   // asset/model/Dungeon/obj/bottle_A_labeled_brown.obj
+    bool UsePotionModel(MatId id) const;            // potion, the 3D bottle on and loaded
+    void DrawPotions(bool shadowPass);
+    float PotionHover(const Item& item) const;      // height over the floor right now (float and bob)
+    void ShinePotions();                            // light and glints, once per update
 
-    Item* NewItem();                        // a free pool slot, or nullptr when full
+    Item* NewItem();                       // a free pool slot, or nullptr when full
     void  Collect(Item& item);
 
 public:

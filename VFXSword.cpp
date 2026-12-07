@@ -717,18 +717,22 @@ bool VFX::ReplacesSlash()
 }
 
 void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick,
-                bool heavy)
+                bool heavy, bool hammer)
 {
-    if (heavy && g_Settings.axeFx)
+    const bool heavyFx = heavy && (hammer ? g_Settings.hammerFx : g_Settings.axeFx);
+    if (heavyFx)
     {
-        // the chop lands in the floor in front, a beat into the swing (works without the crescent shader too)
+        // the blow lands in the floor in front (works without the crescent shader too)
         const float r = reach * 0.8f;
-        AxeChop(x + cosf(angle) * r, z + sinf(angle) * r, angle, finisher, elem);
+        if (hammer)
+            HammerSmash(x + cosf(angle) * r, z + sinf(angle) * r, finisher, elem);
+        else
+            AxeChop(x + cosf(angle) * r, z + sinf(angle) * r, angle, finisher, elem);
     }
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddCrescent(x, z, angle, reach, arc, dir, finisher, LookOf(elem), 0.0f);
-    if (heavy && g_Settings.axeFx)
+    if (heavyFx)
     {
         // a thicker band: a second crescent just inside the first, and a few heavy speed lines
         AddCrescent(x, z, angle, reach * 0.82f, arc * 0.95f, dir, finisher, LookOf(elem), 0.015f);

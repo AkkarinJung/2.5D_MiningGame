@@ -1029,7 +1029,8 @@ void Player::OnActionHit()
         else
             VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem,
                        w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers,     // daggers: quick X cuts
-                       w.fam == WFam::Heavy);                                          // axes, hammers: a heavy chop
+                       w.fam == WFam::Heavy || m_Weapon == WeaponId::RockbreakerMaul,  // axes, hammers: a heavy blow
+                       m_Weapon == WeaponId::ThunderHammer || m_Weapon == WeaponId::RockbreakerMaul);   // hammers smash
         if (!m_Thrust && !spear && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }

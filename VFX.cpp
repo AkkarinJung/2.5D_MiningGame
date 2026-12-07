@@ -1664,6 +1664,49 @@ void VFX::AxeChop(float x, float z, float angle, bool big, Elem elem)
     Juice::Shake(big ? 0.12f : 0.05f);
 }
 
+// A hammer smashes into the floor: an impact star, a shockwave ring rolling out over the floor, a dark
+// crater with cracks running out of it all round, rocks jumping, a ring of dust and a solid shake.
+// A finisher sends a second ring and pushes a ring of small rock spikes up round the crater.
+void VFX::HammerSmash(float x, float z, bool big, Elem elem)
+{
+    if (!g_Settings.hammerFx)
+        return;
+    const float S = g_Settings.skillSize * (big ? 1.35f : 1.0f);
+    const uint32_t rgb = elem == Elem::None ? 0xfff0d0 : kElem[(int)elem].color;
+    if (TexOn(TexStar1))
+    {
+        Sprite& f = NewSprite(TexStar1, true, x, 0.35f, z, 0.2f, 1.1f * S, 0.12f, 0xffffff, 1.0f);
+        f.spin = 2.0f;
+    }
+    if (TexOn(TexHitRing))
+        for (int k = 0; k < (big ? 2 : 1); k++)
+        {
+            Sprite& r = NewSprite(TexHitRing, true, x, 0.05f, z, 0.3f, (1.8f + 0.9f * k) * S, 0.3f + 0.08f * k, rgb, 0.8f);
+            r.flat = true;
+            r.delay = 0.07f * k;
+        }
+    if (TexOn(TexGlow))
+    {
+        // the crater: a dark dent that stays a moment
+        Sprite& c = NewSprite(TexGlow, false, x, 0.03f, z, 0.3f, 0.9f * S, 1.0f, 0x1e160e, 0.8f);
+        c.flat = true;
+        c.pop = 0.1f;
+        c.hold = true;
+    }
+    for (int k = 0; k < (big ? 8 : 6); k++)
+        Crack(x, z, k * XM_2PI / (big ? 8 : 6) + Rand(-0.25f, 0.25f), Rand(0.5f, 0.85f) * S, 0.24f * S, 0.0f, 0.9f);
+    Chunks(x, 0.2f, z, big ? 9 : 6, 1.8f * S, 0.0f);
+    DustRing(x, z, (big ? 1.0f : 0.7f) * S, 0.02f, big ? 10 : 7);
+    if (big && TexOn(TexShard))
+        for (int k = 0; k < 6; k++)
+        {
+            const float a = k * XM_2PI / 6 + Rand(-0.2f, 0.2f), d = 0.55f * S;
+            Spike(false, x + cosf(a) * d, z + sinf(a) * d, Rand(0.3f, 0.5f) * S, Rand(0.18f, 0.26f) * S, a, 0.35f,
+                0.04f, 0.6f, k & 1 ? 0x8a7560 : 0x6e5e4e);
+        }
+    Juice::Shake(big ? 0.2f : 0.09f);
+}
+
 // Earthsplitter: the floor splits open along the line, cracks branching off it, dust puffing up as
 // the split runs, chunks thrown out of it
 void VFX::Fissure(float ax, float az, float bx, float bz, float delay)
@@ -2670,11 +2713,14 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Dagger", &s.daggerFx);
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Staff", &s.staffFx);
-        ImGui::Checkbox("Axe / hammer", &s.axeFx);
+        ImGui::Checkbox("Axe", &s.axeFx);
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Spear", &s.spearFx);
         ImGui::SetItemTooltip("Barbed Spear: every attack shows as a stab, with rings of air drilling along it and a\nflash at the tip (finishers: more rings, a burst). Javelin: a thrown spear and a big stab flash.");
-        ImGui::SetItemTooltip("Quarry Axe, Thunder Hammer: a thicker crescent and heavy speed lines; the blow chops into\nthe floor in front (cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
+        ImGui::SetItemTooltip("Quarry Axe: a thicker crescent and heavy speed lines; the blow chops into the floor in front\n(cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Hammer", &s.hammerFx);
+        ImGui::SetItemTooltip("Thunder Hammer, Rockbreaker Maul: a thicker crescent; the blow smashes the floor in front\n(shockwave ring, crater, cracks all round, rocks, dust, a solid shake). Finishers: a second ring, rock spikes.");
         ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
         ImGui::SetItemTooltip("Bow release flash and speed lines, the air streak behind arrows, arrow hits,\narrows sticking in the floor and walls for a moment.");
@@ -2739,6 +2785,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Axe chop"))
                 AxeChop(pos.x + 1.2f, pos.z, 0.0f, true, Elem::Earth);
+            ImGui::SameLine();
+            if (ImGui::Button("Hammer smash"))
+                HammerSmash(pos.x + 1.2f, pos.z, true, Elem::Shock);
             ImGui::SameLine();
             if (ImGui::Button("Spear stab"))
                 SpearRings(pos.x, pos.z, 0.0f, 2.4f, true, Elem::Venom);

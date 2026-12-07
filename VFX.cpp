@@ -297,6 +297,30 @@ namespace
         return MakeTexture(n, n, px);
     }
 
+    // A bubble: a thin bright rim, a faint inside and a small shine at the upper left
+    ID3D11ShaderResourceView* MakeBubble()
+    {
+        const int n = 64;
+        std::vector<uint32_t> px(n * n);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                const float u = (x + 0.5f) / (n * 0.5f) - 1.0f, v = (y + 0.5f) / (n * 0.5f) - 1.0f;
+                const float r = sqrtf(u * u + v * v);
+                float a = 0.0f;
+                if (r < 1.0f)
+                {
+                    const float rim = std::max(0.0f, 1.0f - fabsf(r - 0.86f) / 0.1f);
+                    a = std::max(0.18f * r * r, rim);
+                }
+                const float sx = u + 0.38f, sy = v + 0.38f;
+                const float shine = std::max(0.0f, 1.0f - sqrtf(sx * sx + sy * sy) / 0.2f);
+                a = std::min(1.0f, std::max(a, shine * 1.2f));
+                px[y * n + x] = Pack(1.0f, 1.0f, 1.0f, a);
+            }
+        return MakeTexture(n, n, px);
+    }
+
     // A spike pointing +x, its wide base on the left edge: the upper facet light, the lower one
     // darker (tinted per use: glowing ice, or lit rock)
     ID3D11ShaderResourceView* MakeShard()
@@ -382,6 +406,7 @@ namespace
         float bx, by, bz;
         bool  flipV;                    // mirror the texture across (another bolt shape from the same one)
         float fadeIn;                   // seconds to fade in (0 = full from the first frame)
+        float fall;                     // gravity (units/s^2): droplets arc down and stop on the floor
     };
     const int kMaxSprites = 384;
     Sprite g_Sprites[kMaxSprites];
@@ -412,6 +437,7 @@ namespace
         s.bx = s.by = s.bz = 0.0f;
         s.flipV = false;
         s.fadeIn = additive ? 0.0f : 0.06f;     // flashes are full at once; smoke and dirt ease in
+        s.fall = 0.0f;
         return s;
     }
 
@@ -453,6 +479,16 @@ namespace
             s.vx *= keep; s.vz *= keep;
             if (!s.lit)
                 s.vy *= keep;                   // smoke keeps rising
+            if (s.fall > 0.0f)
+            {
+                s.vy -= s.fall * dt;
+                if (s.y + s.vy * dt < 0.03f)
+                {
+                    s.y = 0.03f;           // landed: it stops there and fades
+                    s.vx = s.vy = s.vz = 0.0f;
+                    s.fall = 0.0f;
+                }
+            }
             s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
             s.angle += s.spin * dt;
             i++;
@@ -1585,27 +1621,186 @@ void VFX::BurnFlames(float x, float z, float height)
         Embers(x, height * 0.6f, z, 1, 0.15f, 0.0f);
 }
 
-// Toxic Cloud tick: green vapour rolling over the cloud, bubbles popping
+namespace
+{
+    const uint32_t kVenomBright = 0xa8ff4a;     // glowing drops, bubble shine
+    const uint32_t kVenomMid    = 0x6ad02a;
+    const uint32_t kVenomDark   = 0x2c5a14;     // the pool on the floor, the heavy vapour
+
+    // A bubble that swells, holds a moment and pops into a few specks
+    void Bubble(float x, float y, float z, float size, float delay, float rise)
+    {
+        if (!TexOn(VFX::TexBubble))
+            return;
+        Sprite& b = NewSprite(VFX::TexBubble, true, x, y, z, size * 0.3f, size, Rand(0.35f, 0.6f), kVenomBright, 0.9f);
+        b.pop = 0.6f;
+        b.hold = true;
+        b.vy = rise;
+        b.drag = 1.0f;
+        b.delay = delay;
+        b.angle = 0.0f;
+        if (!TexOn(VFX::TexGlow))
+            return;
+        // the pop: specks fly off right as it bursts
+        const float popAt = delay + b.maxLife * 0.85f, py = y + rise * b.maxLife * 0.6f;
+        for (int k = 0; k < 3; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI);
+            Sprite& s = NewSprite(VFX::TexGlow, true, x, py, z, size * 0.25f, 0.02f, 0.25f, kVenomBright, 1.0f);
+            s.vx = cosf(a) * 1.2f;
+            s.vz = sinf(a) * 1.2f;
+            s.vy = Rand(0.6f, 1.4f);
+            s.fall = 6.0f;
+            s.delay = popAt;
+        }
+    }
+
+    // Drops of venom thrown out in arcs; they land and leave a small green splat
+    void Droplets(float x, float y, float z, int count, float speed, float delay)
+    {
+        if (!TexOn(VFX::TexGlow))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), sp = speed * Rand(0.5f, 1.0f);
+            Sprite& d = NewSprite(VFX::TexGlow, true, x, y, z, Rand(0.1f, 0.16f), 0.1f, Rand(0.6f, 0.9f),
+                Rand(0.0f, 1.0f) < 0.5f ? kVenomBright : kVenomMid, 1.0f);
+            d.vx = cosf(a) * sp;
+            d.vz = sinf(a) * sp;
+            d.vy = Rand(1.5f, 3.0f);
+            d.fall = 9.0f;
+            d.delay = delay + Rand(0.0f, 0.05f);
+        }
+    }
+
+    // A dark green pool soaking the floor, glowing a little at its heart
+    void Pool(float x, float z, float size, float life, float delay)
+    {
+        if (TexOn(VFX::TexGlow))
+        {
+            Sprite& p = NewSprite(VFX::TexGlow, false, x, 0.02f, z, size * 0.4f, size, life, kVenomDark, 0.75f);
+            p.flat = true;
+            p.pop = 0.15f;
+            p.hold = true;
+            p.delay = delay;
+        }
+        if (TexOn(VFX::TexGlow))
+        {
+            Sprite& g = NewSprite(VFX::TexGlow, true, x, 0.03f, z, size * 0.3f, size * 0.7f, life * 0.8f, kVenomMid, 0.4f);
+            g.flat = true;
+            g.pop = 0.2f;
+            g.delay = delay;
+        }
+    }
+}
+
+// Toxic Cloud tick: a sickly pool on the floor, heavy green vapour rolling low over it with a
+// lighter haze curling up, bubbles swelling and popping, now and then a drop flicked out
 void VFX::ToxicPuff(float x, float z, float radius)
 {
-    if (!g_Settings.stormFx || !TexOn(TexSmoke1))
+    if (!g_Settings.poisonFx || !TexOn(TexSmoke1))
         return;
     const float S = g_Settings.skillSize;
+    Pool(x, z, radius * 2.0f * S, 0.9f, 0.0f);
+    // heavy vapour: low, wide, drifting outward and barely rising
+    for (int k = 0; k < 5; k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.2f, radius * 0.85f);
+        Sprite& v = NewSprite(TexSmoke1 + k % 4, false, x + cosf(a) * d, 0.2f, z + sinf(a) * d,
+            0.7f * S, 1.6f * S, Rand(0.9f, 1.3f), k & 1 ? kVenomDark : 0x4a8a22, 0.6f);
+        v.vx = cosf(a) * 0.35f;
+        v.vz = sinf(a) * 0.35f;
+        v.vy = 0.12f;
+        v.drag = 0.8f;
+        v.spin = Rand(-0.6f, 0.6f);
+        v.lit = true;
+        v.fadeIn = 0.2f;
+    }
+    // light haze curling up, glowing faintly
+    for (int k = 0; k < 2; k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius * 0.5f);
+        Sprite& h = NewSprite(TexSmoke1 + (k + 2) % 4, true, x + cosf(a) * d, 0.4f, z + sinf(a) * d,
+            0.5f * S, 1.2f * S, Rand(0.7f, 1.0f), kVenomMid, 0.25f);
+        h.vy = 0.5f;
+        h.spin = Rand(-1.0f, 1.0f);
+        h.delay = Rand(0.0f, 0.2f);
+    }
+    // bubbles on the pool
     for (int k = 0; k < 4; k++)
     {
         const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius * 0.8f);
-        Sprite& v = NewSprite(TexSmoke1 + k % 4, false, x + cosf(a) * d, 0.3f, z + sinf(a) * d,
-            0.6f, 1.5f * S, Rand(0.8f, 1.2f), 0x5aa030, 0.55f);
-        v.vy = 0.3f;
-        v.spin = Rand(-0.8f, 0.8f);
-        v.lit = true;
+        Bubble(x + cosf(a) * d, 0.08f, z + sinf(a) * d, Rand(0.15f, 0.3f) * S, Rand(0.0f, 0.4f), 0.15f);
     }
-    for (int k = 0; k < 5 && TexOn(TexGlow); k++)
+    if (Rand(0.0f, 1.0f) < 0.5f)
     {
-        const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius);
-        Sprite& b = NewSprite(TexGlow, true, x + cosf(a) * d, 0.15f, z + sinf(a) * d, 0.05f, 0.3f * S, 0.4f, 0x90ff50, 0.8f);
-        b.vy = 0.8f;
-        b.delay = Rand(0.0f, 0.3f);
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius * 0.6f);
+        Droplets(x + cosf(a) * d, 0.1f, z + sinf(a) * d, 2, 0.8f, Rand(0.0f, 0.3f));
+    }
+}
+
+// A venom bolt in flight: a glowing green head, a thin wisp behind it and drops falling off
+void VFX::VenomTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.poisonFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize;
+    Sprite& head = NewSprite(TexGlow, true, x, 0.55f, z, 0.4f * S, 0.3f * S, 0.06f, kVenomBright, 1.0f);
+    head.spin = Rand(-4.0f, 4.0f);
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& w = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), true, x - vx * 0.02f, 0.55f, z - vz * 0.02f,
+            0.15f * S, 0.4f * S, Rand(0.25f, 0.35f), kVenomMid, 0.35f);
+        w.vx = -vx * 0.1f;
+        w.vz = -vz * 0.1f;
+        w.drag = 3.0f;
+        w.spin = Rand(-2.0f, 2.0f);
+    }
+    if (Rand(0.0f, 1.0f) < 0.35f)
+    {
+        // a drop falls off and splats on the floor
+        Sprite& d = NewSprite(TexGlow, true, x, 0.5f, z, 0.12f, 0.08f, 0.6f, kVenomBright, 1.0f);
+        d.vx = vx * 0.1f;
+        d.vz = vz * 0.1f;
+        d.fall = 9.0f;
+    }
+}
+
+// Where venom lands: a splash of drops in every direction, a pool, bubbles and a puff of vapour
+void VFX::VenomSplash(float x, float z, float size)
+{
+    if (!g_Settings.poisonFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize * size;
+    Sprite& f = NewSprite(TexGlow, true, x, 0.45f, z, 0.3f * S, 1.0f * S, 0.2f, kVenomBright, 0.9f);
+    f.angle = 0.0f;
+    Droplets(x, 0.45f, z, (int)(6 + 4 * size), 2.0f * S, 0.0f);
+    Pool(x, z, 1.1f * S, 1.2f, 0.08f);
+    for (int k = 0; k < 3; k++)
+        Bubble(x + Rand(-0.25f, 0.25f) * S, 0.08f, z + Rand(-0.25f, 0.25f) * S, Rand(0.12f, 0.22f) * S,
+               0.15f + Rand(0.0f, 0.4f), 0.1f);
+    if (TexOn(TexSmoke1))
+        for (int k = 0; k < 2; k++)
+        {
+            Sprite& v = NewSprite(TexSmoke1 + k, false, x, 0.35f, z, 0.3f * S, 0.9f * S, 0.7f, 0x4a8a22, 0.5f);
+            v.vy = 0.3f;
+            v.spin = Rand(-1.0f, 1.0f);
+            v.lit = true;
+        }
+}
+
+// A poisoned monster: green bubbles rising off it and popping, now and then a drip
+void VFX::PoisonBubbles(float x, float z, float height)
+{
+    if (!g_Settings.poisonFx || Rand(0.0f, 1.0f) > 0.12f)
+        return;
+    const float h = std::max(0.5f, height);
+    Bubble(x + Rand(-0.25f, 0.25f), h * Rand(0.4f, 0.9f), z + Rand(-0.2f, 0.2f), Rand(0.1f, 0.18f) * h, 0.0f, 0.5f);
+    if (Rand(0.0f, 1.0f) < 0.3f && TexOn(TexGlow))
+    {
+        Sprite& d = NewSprite(TexGlow, true, x + Rand(-0.2f, 0.2f), h * 0.5f, z + Rand(-0.15f, 0.15f),
+            0.1f, 0.07f, 0.6f, kVenomMid, 1.0f);
+        d.fall = 6.0f;
     }
 }
 
@@ -1672,8 +1867,10 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Rock", &s.rockFx);
         ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes burst out of the floor and sink back.");
         ImGui::SameLine(170.0f);
-        ImGui::Checkbox("Lightning / flame / venom", &s.stormFx);
-        ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc flames, Toxic Cloud vapour, the falling meteor.");
+        ImGui::Checkbox("Lightning / flame", &s.stormFx);
+        ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc, fire bolts and burning monsters, the falling meteor.");
+        ImGui::Checkbox("Poison", &s.poisonFx);
+        ImGui::SetItemTooltip("Toxic Cloud pool, vapour and bubbles, venom bolt drips and splashes, bubbles on poisoned monsters.");
         ImGui::SliderFloat("Skill effect size", &s.skillSize, 0.5f, 2.0f, "%.2f");
         if (Player* p = Manager::GetGameObj<Player>())
         {
@@ -1706,6 +1903,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Toxic"))
                 ToxicPuff(pos.x + 2.0f, pos.z, 1.7f);
+            ImGui::SameLine();
+            if (ImGui::Button("Venom splash"))
+                VenomSplash(pos.x + 1.5f, pos.z, 1.0f);
         }
         ImGui::TreePop();
     }
@@ -1789,7 +1989,8 @@ void VFX::Init()
     g_Tex[TexShard] = MakeShard();
     g_Tex[TexZap] = MakeZap(0x2A9u);
     g_Tex[TexZap2] = MakeZap(0x51F3u);
-    for (int t : { (int)TexMagic, (int)TexShard, (int)TexZap, (int)TexZap2 })
+    g_Tex[TexBubble] = MakeBubble();
+    for (int t : { (int)TexMagic, (int)TexShard, (int)TexZap, (int)TexZap2, (int)TexBubble })
         g_TexLoaded[t] = g_Tex[t] != nullptr;
     for (int t = 0; t < kFileTextures; t++)
     {

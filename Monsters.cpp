@@ -434,6 +434,8 @@ void Monsters::Update()
             Juice::Embers(m.x, kMonster[(int)m.type].height * 0.5f, m.z, 0xff7a2a, 1, 0.5f);
         if (m.burn > 0.0f && m.fade > 0.3f)
             VFX::BurnFlames(m.x, m.z, kMonster[(int)m.type].height);     // flames licking up its body
+        if (m.poison > 0.0f && m.fade > 0.3f)
+            VFX::PoisonBubbles(m.x, m.z, kMonster[(int)m.type].height);  // green bubbles rising off it
     }
     RemoveDead();                   // poison can kill
 

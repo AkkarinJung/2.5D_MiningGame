@@ -49,6 +49,7 @@ public:
         TexShard,                                       // built-in spike pointing +x (ice and rock spikes)
         TexZap,                                         // built-in jagged lightning bolt pointing +x
         TexZap2,                                        // a second bolt shape (strikes flicker between them)
+        TexBubble,                                      // built-in bubble: a thin rim with a shine (poison)
         TexCount
     };
     static const int kFileTextures = TexDot;            // textures loaded from files
@@ -140,7 +141,8 @@ public:
         bool  magicCircles = true;      // mage casts, Blink, the Meteor's mark
         bool  iceFx = true;             // Ice Nova and Blizzard Step: ice spikes, frost mist, shards
         bool  rockFx = true;            // Ground Slam, Earthsplitter, Quake: rock spikes out of the floor
-        bool  stormFx = true;           // Thunderclap lightning, Flame Arc, Toxic Cloud, falling meteor
+        bool  stormFx = true;           // Thunderclap lightning, Flame Arc, fire bolts, falling meteor
+        bool  poisonFx = true;          // Toxic Cloud, venom bolts and splashes, bubbles on poisoned monsters
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
         HitSettings hit;
@@ -187,6 +189,10 @@ public:
     static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands
     static void BurnFlames(float x, float z, float height);                // a burning monster (call every update)
     static void ToxicPuff(float x, float z, float radius);
+    // Poison: a venom bolt's dripping trail, the splash where it lands, a poisoned monster's bubbles
+    static void VenomTrail(float x, float z, float vx, float vz);
+    static void VenomSplash(float x, float z, float size);
+    static void PoisonBubbles(float x, float z, float height);
     static void Clear();                // new floor: drop every sprite, particle and ribbon
 
     // ---- hits (VFXParticles.cpp): a player hit on a monster. True if the hit sparks drew it and

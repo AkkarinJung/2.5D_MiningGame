@@ -20,6 +20,7 @@ struct Bolt
     float burst;        // > 0: soft explosion of this radius where it stops (70% damage)
     float r, g, b;      // tint (the weapon's element colour)
     bool  fire;         // a fire bolt: flames trail behind it and burst where it lands (VFX)
+    bool  venom;        // a venom bolt: drips behind it and splashes where it lands (VFX)
     BlendPos blend;     // smooth drawing between updates
 };
 

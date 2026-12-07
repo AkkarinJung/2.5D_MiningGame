@@ -146,6 +146,7 @@ public:
         bool  rockFx = true;            // Ground Slam, Earthsplitter, Quake: rock spikes out of the floor
         bool  stormFx = true;           // Thunderclap lightning, Flame Arc, fire bolts, falling meteor
         bool  poisonFx = true;          // Toxic Cloud, venom bolts and splashes, bubbles on poisoned monsters
+        bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
         HitSettings hit;
@@ -205,6 +206,9 @@ public:
     static void ShockStatic(float x, float z, float height);
     // Bows: the string snaps as an arrow leaves (volley: wider and brighter)
     static void BowRelease(float x, float z, float angle, Elem elem, bool volley = false);
+    static void ArrowTrail(float x, float z, float vx, float vz);          // a thin streak of air behind it
+    static void ArrowHit(float x, float z, float angle, uint32_t rgb);     // an arrow strikes a monster
+    static void ArrowThud(float x, float z, float angle, bool wall);       // it sticks: dust or chips, a twang
     static void FlameArc(float x, float z, float facing, float reach, float arc);
     static void FireTrail(float x, float z, float vx, float vz);           // a fire bolt in flight (every update)
     static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands

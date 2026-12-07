@@ -334,6 +334,16 @@ void Projectiles::Update()
         return;                     // card pick open
     m_Time += dt;
 
+    // Stuck arrows: fade and go
+    for (size_t i = 0; i < m_Stuck.size();)
+    {
+        m_Stuck[i].t += dt;
+        if (m_Stuck[i].t >= m_Stuck[i].life)
+            m_Stuck.erase(m_Stuck.begin() + i);
+        else
+            i++;
+    }
+
     // Bolts: 3 substeps per tick so they never skip through a one-tile wall
     for (size_t i = 0; i < m_Bolts.size();)
     {
@@ -341,6 +351,7 @@ void Projectiles::Update()
         b.life -= dt;
         bool dead = b.life <= 0.0f;
         bool hit = false;               // stopped by a wall, block or monster (not by running out)
+        bool wallHit = false;           // stopped by a wall or block (an arrow sticks in it)
         for (int s = 0; s < 3 && !dead; s++)
         {
             const float nx = b.x + b.vx * dt / 3.0f, nz = b.z + b.vz * dt / 3.0f;
@@ -348,13 +359,13 @@ void Projectiles::Update()
             const Tile t = map->Get(tx, tz);
             if (t == Tile::Wall)
             {
-                dead = hit = true; break;
+                dead = hit = wallHit = true; break;
             }
             if (t == Tile::Block)
             {
                 if (player)
                     player->MineTile(tx, tz, b.mine);
-                dead = hit = true;
+                dead = hit = wallHit = true;
                 break;
             }
             b.x = nx;
@@ -362,18 +373,26 @@ void Projectiles::Update()
             if (!monsters)
                 continue;
             const float fromX = b.x - b.vx * 0.05f, fromZ = b.z - b.vz * 0.05f;
+            int struck = 0;
             if (b.hitId < 0)
             {
                 if (monsters->HitAtPoint(b.x, b.z, 0.2f, b.damage, fromX, fromZ))
+                {
                     dead = hit = true;
+                    struck = 1;
+                }
             }
             else
             {
                 // Piercing: each monster once, until the bolt has no hits left
-                b.hitsLeft -= monsters->HitPierce(b.x, b.z, 0.2f, b.damage, b.hitId, fromX, fromZ, b.hitsLeft);
+                struck = monsters->HitPierce(b.x, b.z, 0.2f, b.damage, b.hitId, fromX, fromZ, b.hitsLeft);
+                b.hitsLeft -= struck;
                 if (b.hitsLeft <= 0)
                     dead = hit = true;
             }
+            if (struck > 0 && b.arrow)
+                VFX::ArrowHit(b.x, b.z, atan2f(b.vz, b.vx),
+                    ((uint32_t)(b.r * 255.0f) << 16) | ((uint32_t)(b.g * 255.0f) << 8) | (uint32_t)(b.b * 255.0f));
         }
         if (dead)
         {
@@ -391,6 +410,20 @@ void Projectiles::Update()
                 VFX::FrostBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
             if (ended.shock)
                 VFX::ShockBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
+            // an arrow that hit a wall or ran out stays stuck there a moment (one that hit a monster is gone)
+            if (ended.arrow && (wallHit || !hit) && VFX::GetSettings().bowFx)
+            {
+                StuckArrow sa{};
+                sa.x = ended.x;
+                sa.z = ended.z;
+                sa.angle = atan2f(ended.vz, ended.vx);
+                sa.life = 1.6f;
+                sa.wall = wallHit;
+                if (m_Stuck.size() >= 24)
+                    m_Stuck.erase(m_Stuck.begin());
+                m_Stuck.push_back(sa);
+                VFX::ArrowThud(sa.x, sa.z, sa.angle, sa.wall);
+            }
         }
         else
         {
@@ -404,6 +437,8 @@ void Projectiles::Update()
                 VFX::FrostTrail(b.x, b.z, b.vx, b.vz);
             if (b.shock)
                 VFX::ShockTrail(b.x, b.z, b.vx, b.vz);
+            if (b.arrow)
+                VFX::ArrowTrail(b.x, b.z, b.vx, b.vz);
             i++;
         }
     }
@@ -478,7 +513,7 @@ void Projectiles::Update()
 void Projectiles::Draw()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
-    if (!camera || (m_Bolts.empty() && m_Waves.empty() && m_Bombs.empty() && m_Rings.empty()))
+    if (!camera || (m_Bolts.empty() && m_Waves.empty() && m_Bombs.empty() && m_Rings.empty() && m_Stuck.empty()))
         return;
 
     // Fog of war: these are drawn unlit, so the shader cannot hide them; skip the ones out of
@@ -570,6 +605,29 @@ void Projectiles::Draw()
                 XMMatrixTranslation(bx, 0.45f, bz));
             ctx->Draw(4, 0);
         }
+        // stuck arrows: in a wall level, pulled back a little; in the floor head down at a slant.
+        // A small quiver for the first moment, then they fade out (cut-out, so the fade dithers)
+        for (const StuckArrow& sa : m_Stuck)
+        {
+            if (hidden(sa.x, sa.z, 0.5f))
+                continue;
+            const float fade = std::min(1.0f, (sa.life - sa.t) / 0.4f);
+            material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, fade);
+            Renderer::SetMaterial(material);
+            const float quiver = sa.t < 0.3f ? sinf(sa.t * 70.0f) * 0.12f * (1.0f - sa.t / 0.3f) : 0.0f;
+            const float dx = cosf(sa.angle), dz = sinf(sa.angle);
+            XMMATRIX w;
+            if (sa.wall)
+                w = XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationZ(-0.1f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
+                    XMMatrixTranslation(sa.x - dx * 0.12f, 0.45f, sa.z - dz * 0.12f);
+            else
+                w = XMMatrixScaling(0.75f, 1.0f, 0.19f) * XMMatrixRotationZ(-0.65f + quiver) * XMMatrixRotationY(atan2f(-dz, dx)) *
+                    XMMatrixTranslation(sa.x, 0.2f, sa.z);
+            Renderer::SetWorldMatrix(w);
+            ctx->Draw(4, 0);
+        }
+        material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+        Renderer::SetMaterial(material);
         ctx->PSSetShaderResources(0, 1, &m_Atlas);
     }
 

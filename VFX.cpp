@@ -2272,7 +2272,7 @@ void VFX::PoisonBubbles(float x, float z, float height)
 // dust at the feet; in the element's colour (white for none)
 void VFX::BowRelease(float x, float z, float angle, Elem elem, bool volley)
 {
-    if (!g_Settings.enabled)
+    if (!g_Settings.bowFx)
         return;
     const uint32_t rgb = elem == Elem::None ? 0xfff6e0 : kElem[(int)elem].color;
     const float S = g_Settings.skillSize * (volley ? 1.3f : 1.0f);
@@ -2305,6 +2305,95 @@ void VFX::BowRelease(float x, float z, float angle, Elem elem, bool volley)
             d.vz = -dz * 0.7f + Rand(-0.3f, 0.3f);
             d.drag = 3.0f;
             d.lit = true;
+        }
+}
+
+// An arrow in flight: a thin white streak from where it was a moment ago, fading, so it draws a line
+// of air behind it; now and then a little wisp
+void VFX::ArrowTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.bowFx || !TexOn(TexStreak))
+        return;
+    const float dt = 1.0f / 60.0f;
+    Sprite& st = NewSprite(TexStreak, true, x - vx * dt * 0.5f, 0.45f, z - vz * dt * 0.5f, 0.035f, 0.02f, 0.14f, 0xf4f8ff, 0.55f);
+    st.beam = true;
+    st.bx = x - vx * dt * 1.6f; st.by = 0.45f; st.bz = z - vz * dt * 1.6f;
+    st.fadeIn = 0.0f;
+    if (Rand(0.0f, 1.0f) < 0.15f && TexOn(TexSmoke1))
+    {
+        Sprite& w = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), true, x, 0.45f, z, 0.08f, 0.25f, 0.25f, 0xe8f0ff, 0.18f);
+        w.spin = Rand(-3.0f, 3.0f);
+    }
+}
+
+// An arrow strikes: a sharp flash, a spray of streaks carrying on the way it flew, wood splinters
+// falling, a small ring; tinted by the arrow's element
+void VFX::ArrowHit(float x, float z, float angle, uint32_t rgb)
+{
+    if (!g_Settings.bowFx)
+        return;
+    const float dx = cosf(angle), dz = sinf(angle);
+    if (TexOn(TexStar1))
+    {
+        Sprite& f = NewSprite(TexStar1, true, x, 0.45f, z, 0.15f, 0.6f, 0.1f, 0xffffff, 1.0f);
+        f.angle = angle;
+    }
+    if (TexOn(TexGlow))
+        NewSprite(TexGlow, true, x, 0.45f, z, 0.2f, 0.7f, 0.14f, rgb, 0.8f);
+    if (TexOn(TexStreak))
+        for (int k = 0; k < 5; k++)
+        {
+            const float a = angle + Rand(-0.5f, 0.5f), len = Rand(0.3f, 0.6f);
+            Sprite& st = NewSprite(TexStreak, true, x, 0.45f + Rand(-0.08f, 0.08f), z, 0.04f, 0.03f, Rand(0.08f, 0.13f), k & 1 ? 0xffffff : rgb, 1.0f);
+            st.beam = true;
+            st.bx = x + cosf(a) * len; st.by = st.y; st.bz = z + sinf(a) * len;
+            st.fadeIn = 0.0f;
+        }
+    if (TexOn(TexDirtSmall))
+        for (int k = 0; k < 3; k++)
+        {
+            Sprite& c = NewSprite(TexDirtSmall, false, x, 0.45f, z, 0.08f, 0.08f, 0.6f, 0x8c5a2a, 1.0f);
+            c.vx = dx * Rand(0.5f, 1.5f) + Rand(-0.8f, 0.8f);
+            c.vz = dz * Rand(0.5f, 1.5f) + Rand(-0.8f, 0.8f);
+            c.vy = Rand(1.0f, 2.2f);
+            c.fall = 10.0f;
+            c.spin = Rand(-10.0f, 10.0f);
+            c.lit = true;
+            c.fadeIn = 0.0f;
+        }
+    if (TexOn(TexRing))
+    {
+        Sprite& r = NewSprite(TexRing, true, x, 0.45f, z, 0.1f, 0.5f, 0.15f, rgb, 0.6f);
+        r.upright = true;
+        r.yaw = angle;
+    }
+}
+
+// An arrow sticks in the floor (ran out) or a wall: a puff of dust or stone chips and a quiver
+void VFX::ArrowThud(float x, float z, float angle, bool wall)
+{
+    if (!g_Settings.bowFx)
+        return;
+    const float dx = cosf(angle), dz = sinf(angle);
+    const float y = wall ? 0.45f : 0.05f;
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& d = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x + dx * 0.3f, y, z + dz * 0.3f, 0.1f, 0.35f, 0.4f,
+            wall ? 0x8a8278 : 0xa08c6c, 0.5f);
+        d.vy = 0.3f;
+        d.lit = true;
+    }
+    if (TexOn(TexDirtSmall))
+        for (int k = 0; k < (wall ? 4 : 2); k++)
+        {
+            Sprite& c = NewSprite(TexDirtSmall, false, x + dx * 0.3f, y, z + dz * 0.3f, 0.07f, 0.07f, 0.5f, wall ? 0x6e665c : 0x7a6650, 1.0f);
+            c.vx = -dx * Rand(0.5f, 1.2f) + Rand(-0.6f, 0.6f);
+            c.vz = -dz * Rand(0.5f, 1.2f) + Rand(-0.6f, 0.6f);
+            c.vy = Rand(0.8f, 1.8f);
+            c.fall = 10.0f;
+            c.spin = Rand(-10.0f, 10.0f);
+            c.lit = true;
+            c.fadeIn = 0.0f;
         }
 }
 
@@ -2374,6 +2463,9 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Lightning / flame", &s.stormFx);
         ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc, fire bolts and burning monsters, the falling meteor.\nShock bolts, shock hits, chains, crackle on shocked monsters, sparks.");
         ImGui::Checkbox("Poison", &s.poisonFx);
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Bow", &s.bowFx);
+        ImGui::SetItemTooltip("Bow release flash and speed lines, the air streak behind arrows, arrow hits,\narrows sticking in the floor and walls for a moment.");
         ImGui::SetItemTooltip("Toxic Cloud pool, vapour and bubbles, venom bolt drips and splashes, bubbles on poisoned monsters.");
         ImGui::SliderFloat("Skill effect size", &s.skillSize, 0.5f, 2.0f, "%.2f");
         if (Player* p = Manager::GetGameObj<Player>())
@@ -2429,6 +2521,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Chain zap"))
                 ChainZap(pos.x + 1.0f, pos.z, pos.x + 3.0f, pos.z + 1.0f);
+            ImGui::SameLine();
+            if (ImGui::Button("Arrow hit"))
+                ArrowHit(pos.x + 1.5f, pos.z, 0.0f, 0xfff07a);
         }
         ImGui::TreePop();
     }

@@ -47,6 +47,13 @@ struct Bomb
     BlendPos blend;
 };
 
+struct StuckArrow       // an arrow left in the floor or a wall for a moment (drawn only)
+{
+    float x, z, angle;
+    float t, life;
+    bool  wall;         // in a wall: level; in the floor: head down at a slant
+};
+
 struct Ring
 {
     float x, z, radius;
@@ -61,6 +68,7 @@ private:
     std::vector<Wave> m_Waves;
     std::vector<Bomb> m_Bombs;
     std::vector<Ring> m_Rings;
+    std::vector<StuckArrow> m_Stuck;
     float m_Time = 0.0f;
 
     ID3D11Buffer* m_BoltVB = nullptr;

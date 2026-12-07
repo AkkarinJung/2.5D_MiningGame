@@ -149,6 +149,7 @@ public:
         bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
         bool  staffFx = true;           // staff bolts: arcane orb trail, sparkles on the cast
         bool  axeFx = true;             // axes: a heavy chop into the floor (crack, chips, dust, a little shake)
+        bool  mattockFx = true;         // Miner's Mattock: the pick point bites the floor (stone sparks, chips, a short crack)
         bool  hammerFx = true;          // hammers (Thunder Hammer, Rockbreaker Maul): a smash: shockwave, crater, cracks, rocks
         bool  spearFx = true;           // spears: stabs with rings of air drilling along them, a tip flash; Javelin throw
         bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
@@ -245,6 +246,8 @@ public:
                       bool heavy = false, bool hammer = false);
     // Hammer: the head smashes into the floor at (x, z): shockwave ring, crater, cracks, rocks jumping (big: more)
     static void HammerSmash(float x, float z, bool big, Elem elem);
+    // Mattock: the pick point bites the floor at (x, z): stone sparks, chips, a short crack (big: harder)
+    static void PickStrike(float x, float z, float angle, bool big);
     // Axe / hammer: the blow lands in the floor at (x, z): a crack, chips and dust (big: the floor splits along angle)
     static void AxeChop(float x, float z, float angle, bool big, Elem elem);
     // A stab landed: an arrow-like streak of light shoots forward along angle, out past reach

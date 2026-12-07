@@ -1707,6 +1707,52 @@ void VFX::HammerSmash(float x, float z, bool big, Elem elem)
     Juice::Shake(big ? 0.2f : 0.09f);
 }
 
+// The mattock's pick point bites the floor: a hot white glint where it strikes, stone sparks spraying
+// up and bouncing, a few chips, a short star of cracks and a puff of dust. Lighter than the axe or
+// hammer (it swings fast). A finisher bites harder: a crack runs on ahead, more sparks, a small shake.
+void VFX::PickStrike(float x, float z, float angle, bool big)
+{
+    if (!g_Settings.mattockFx)
+        return;
+    const float S = g_Settings.skillSize * (big ? 1.25f : 1.0f);
+    if (TexOn(TexGlint))
+    {
+        Sprite& g = NewSprite(TexGlint, true, x, 0.12f, z, 0.25f, 0.6f * S, 0.12f, 0xfff4d8, 1.0f);
+        g.spin = 6.0f;
+    }
+    if (TexOn(TexGlow))
+    {
+        Sprite& h = NewSprite(TexGlow, true, x, 0.04f, z, 0.15f, 0.5f * S, 0.25f, 0xffb050, 0.6f);
+        h.flat = true;
+    }
+    if (TexOn(TexGlow))
+        for (int k = 0; k < (big ? 10 : 6); k++)
+        {
+            // stone sparks: thrown up and back toward the swinger, they fall and blink out
+            const float a = angle + XM_PI + Rand(-1.4f, 1.4f), sp = Rand(1.0f, 2.6f) * S;
+            Sprite& s = NewSprite(TexGlow, true, x, 0.1f, z, Rand(0.06f, 0.1f), 0.03f, Rand(0.3f, 0.5f),
+                Rand(0.0f, 1.0f) < 0.5f ? 0xffe0a0 : 0xff9a40, 1.0f);
+            s.vx = cosf(a) * sp;
+            s.vz = sinf(a) * sp;
+            s.vy = Rand(1.5f, 3.2f);
+            s.fall = 12.0f;
+        }
+    for (int k = 0; k < 3; k++)
+        Crack(x, z, angle + Rand(-1.2f, 1.2f), Rand(0.25f, 0.4f) * S, 0.16f * S, 0.0f, 0.7f);
+    if (big)
+        Crack(x, z, angle + Rand(-0.1f, 0.1f), 0.9f * S, 0.24f * S, 0.0f, 0.9f);
+    Chunks(x, 0.1f, z, big ? 5 : 3, 1.1f * S, 0.0f);
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& d = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x, 0.12f, z, 0.15f, 0.5f * S, 0.45f, 0xa08c6c, 0.5f);
+        d.vy = 0.3f;
+        d.spin = Rand(-1.5f, 1.5f);
+        d.lit = true;
+    }
+    if (big)
+        Juice::Shake(0.06f);
+}
+
 // Earthsplitter: the floor splits open along the line, cracks branching off it, dust puffing up as
 // the split runs, chunks thrown out of it
 void VFX::Fissure(float ax, float az, float bx, float bz, float delay)
@@ -2720,6 +2766,8 @@ void VFX::DrawDebugUI()
         ImGui::SetItemTooltip("Quarry Axe: a thicker crescent and heavy speed lines; the blow chops into the floor in front\n(cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Hammer", &s.hammerFx);
+        ImGui::Checkbox("Mattock", &s.mattockFx);
+        ImGui::SetItemTooltip("Miner's Mattock: the pick point bites the floor in front: a hot glint, stone sparks,\nchips, a short star of cracks, dust. Finishers: a crack running ahead and a small shake.");
         ImGui::SetItemTooltip("Thunder Hammer, Rockbreaker Maul: a thicker crescent; the blow smashes the floor in front\n(shockwave ring, crater, cracks all round, rocks, dust, a solid shake). Finishers: a second ring, rock spikes.");
         ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
@@ -2788,6 +2836,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Hammer smash"))
                 HammerSmash(pos.x + 1.2f, pos.z, true, Elem::Shock);
+            ImGui::SameLine();
+            if (ImGui::Button("Pick strike"))
+                PickStrike(pos.x + 1.0f, pos.z, 0.0f, true);
             ImGui::SameLine();
             if (ImGui::Button("Spear stab"))
                 SpearRings(pos.x, pos.z, 0.0f, 2.4f, true, Elem::Venom);

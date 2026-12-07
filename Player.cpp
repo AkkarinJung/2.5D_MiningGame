@@ -1031,6 +1031,12 @@ void Player::OnActionHit()
                        w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers,     // daggers: quick X cuts
                        w.fam == WFam::Heavy || m_Weapon == WeaponId::RockbreakerMaul,  // axes, hammers: a heavy blow
                        m_Weapon == WeaponId::ThunderHammer || m_Weapon == WeaponId::RockbreakerMaul);   // hammers smash
+        if (m_Weapon == WeaponId::MinerMattock)
+        {
+            // the pick point bites the floor in front (whiffs too: it hits the ground either way)
+            const float r = HitReach() * 0.8f;
+            VFX::PickStrike(m_Position.x + cosf(m_AttackAngle) * r, m_Position.z + sinf(m_AttackAngle) * r, m_AttackAngle, finisher);
+        }
         if (!m_Thrust && !spear && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }

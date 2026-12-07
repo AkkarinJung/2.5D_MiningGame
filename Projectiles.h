@@ -23,6 +23,7 @@ struct Bolt
     bool  venom;        // a venom bolt: drips behind it and splashes where it lands (VFX)
     bool  earth;        // an earth bolt: dust behind it, rocks burst up where it lands (VFX)
     bool  frost;        // a frost bolt: icy mist and snow behind it, frost bursts where it lands (VFX)
+    bool  shock;        // a shock bolt: crackles in flight, arcs and sparks where it lands (VFX)
     BlendPos blend;     // smooth drawing between updates
 };
 

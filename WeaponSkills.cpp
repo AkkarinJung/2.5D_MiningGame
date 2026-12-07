@@ -281,7 +281,7 @@ void WeaponSkills::Use(Player& player)
         if (projectiles)
             projectiles->SoftBlast(x, z, 2.5f, player.RollSkillDamage(1.6f), rgb);
         if (monsters)
-            monsters->StunInRadius(x, z, 2.8f, 1.2f);
+            monsters->StunInRadius(x, z, 2.8f, 1.2f, true);
         VFX::ThunderStrike(x, z, 2.5f);
         Lighting::Flash(x, 1.5f, z, 8.0f, rgb, 4.0f);
         Juice::Shake(0.25f);

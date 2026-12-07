@@ -52,6 +52,7 @@ struct Monster
     float chillTimer = 0.0f;            // stacks reset when it runs out
     float frozen = 0.0f;                // > 0: frozen solid: no movement, no contact damage
     float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
+    float shocked = 0.0f;               // > 0: just hit by shock: crackles (VFX only)
     float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight (drawn while > 0)
 
     BlendPos blend;                     // smooth drawing between updates
@@ -132,7 +133,7 @@ public:
     int HitInRadius(float x, float z, float radius, float damage, float knock, float slow = 0.0f, bool attack = true,
                     Elem elem = Elem::Count);
     // C7 weapon skills: stun or freeze every monster touching the circle for some seconds
-    void StunInRadius(float x, float z, float radius, float seconds);
+    void StunInRadius(float x, float z, float radius, float seconds, bool shock = false);   // shock: crackles while stunned
     void FreezeInRadius(float x, float z, float radius, float seconds);
     // C7 Blizzard Step: freeze monsters within (their radius + extra), each once per hitId
     void FreezeOnce(float x, float z, float extra, int hitId, float seconds);

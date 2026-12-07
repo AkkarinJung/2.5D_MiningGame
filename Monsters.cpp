@@ -438,6 +438,8 @@ void Monsters::Update()
             VFX::PoisonBubbles(m.x, m.z, kMonster[(int)m.type].height);  // green bubbles rising off it
         if ((m.chill > 0 || m.slow > 0.0f) && m.frozen <= 0.0f && m.fade > 0.3f)
             VFX::ChillFrost(m.x, m.z, kMonster[(int)m.type].height);     // cold mist curling off it
+        if (m.shocked > 0.0f && m.fade > 0.3f)
+            VFX::ShockStatic(m.x, m.z, kMonster[(int)m.type].height);    // arcs crawling over it
     }
     RemoveDead();                   // poison can kill
 
@@ -520,6 +522,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
     m.slow -= dt;
     m.frozen -= dt;
     m.stun -= dt;
+    m.shocked -= dt;
     if (m.chill > 0)
     {
         m.chillTimer -= dt;
@@ -883,6 +886,8 @@ void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
 
     case Elem::Shock:
     {
+        m.shocked = 1.0f;
+        VFX::ShockHit(m.x, m.z, kMonster[(int)m.type].height);
         // Jump to the nearest monsters within chainRadius (each at most once)
         Monster* targets[8] = {};
         const int count = std::min(std::max(es.chainCount, 0), 8);
@@ -1027,7 +1032,7 @@ int Monsters::HitInRadius(float x, float z, float radius, float damage, float kn
     return kills;
 }
 
-void Monsters::StunInRadius(float x, float z, float radius, float seconds)
+void Monsters::StunInRadius(float x, float z, float radius, float seconds, bool shock)
 {
     for (Monster& m : m_List)
     {
@@ -1036,6 +1041,8 @@ void Monsters::StunInRadius(float x, float z, float radius, float seconds)
         if (m.hp > 0.0f && dx * dx + dz * dz <= r * r)
         {
             m.stun = std::max(m.stun, seconds);
+            if (shock)
+                m.shocked = std::max(m.shocked, seconds);
             m.awake = true;
         }
     }

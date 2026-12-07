@@ -143,6 +143,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.venom = rgb == kElem[(int)Elem::Venom].color;
     b.earth = rgb == kElem[(int)Elem::Earth].color;
     b.frost = rgb == kElem[(int)Elem::Frost].color;
+    b.shock = rgb == kElem[(int)Elem::Shock].color;
     m_Bolts.push_back(b);
 }
 
@@ -335,6 +336,8 @@ void Projectiles::Update()
                 VFX::RockBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
             if (ended.frost)
                 VFX::FrostBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
+            if (ended.shock)
+                VFX::ShockBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
         }
         else
         {
@@ -346,6 +349,8 @@ void Projectiles::Update()
                 VFX::RockTrail(b.x, b.z, b.vx, b.vz);
             if (b.frost)
                 VFX::FrostTrail(b.x, b.z, b.vx, b.vz);
+            if (b.shock)
+                VFX::ShockTrail(b.x, b.z, b.vx, b.vz);
             i++;
         }
     }

@@ -1773,6 +1773,43 @@ namespace
     }
 }
 
+namespace
+{
+    const uint32_t kShock = 0xfff07a;
+
+    // Short arcs snapping between random points around (x, y, z), one after another
+    void Crackle(float x, float y, float z, float spread, int count, float delay)
+    {
+        if (!TexOn(VFX::TexZap))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), b = a + Rand(1.8f, 4.4f);
+            const float ay = y + Rand(-spread, spread) * 0.6f, by = y + Rand(-spread, spread) * 0.6f;
+            Bolt(x + cosf(a) * spread, ay, z + sinf(a) * spread, x + cosf(b) * spread, by, z + sinf(b) * spread,
+                 0.22f, delay + k * Rand(0.04f, 0.08f), 0.08f, kShock, 2);
+        }
+    }
+
+    // Bright sparks spraying out: they fall, hit the floor and blink out
+    void Sparks(float x, float y, float z, int count, float speed, float delay)
+    {
+        if (!TexOn(VFX::TexGlow))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), sp = speed * Rand(0.4f, 1.0f);
+            Sprite& s = NewSprite(VFX::TexGlow, true, x, y, z, Rand(0.07f, 0.12f), 0.05f, Rand(0.35f, 0.6f),
+                Rand(0.0f, 1.0f) < 0.6f ? 0xffffff : kShock, 1.0f);
+            s.vx = cosf(a) * sp;
+            s.vz = sinf(a) * sp;
+            s.vy = Rand(1.0f, 3.0f);
+            s.fall = 12.0f;
+            s.delay = delay + Rand(0.0f, 0.05f);
+        }
+    }
+}
+
 // Thunderclap: bolts crash down around the hammer one after another, each flickering through a
 // few shapes with a white-hot core; arcs crawl over the floor between where they land
 void VFX::ThunderStrike(float x, float z, float radius)
@@ -1807,6 +1844,13 @@ void VFX::ThunderStrike(float x, float z, float radius)
         Sprite& r = NewSprite(TexHitRing, true, x, 0.05f, z, 0.5f, radius * 2.2f * S, 0.3f, rgb, 0.8f);
         r.flat = true;
     }
+    // the ground stays live for a moment: arcs keep crawling where the bolts hit, sparks bounce
+    for (int k = 0; k < n; k++)
+    {
+        const float delay = k == 0 ? 0.0f : 0.04f + k * 0.035f;
+        Sparks(px[k], 0.2f, pz[k], k == 0 ? 8 : 4, 2.5f * S, delay);
+        Crackle(px[k], 0.15f, pz[k], 0.4f * S, 2, delay + 0.15f);
+    }
 }
 
 // One strike where a Thunder Hammer swing lands: a bolt from above, short arcs over the floor
@@ -1823,6 +1867,7 @@ void VFX::ZapStrike(float x, float z, float size)
         const float a = Rand(0.0f, XM_2PI), d = Rand(0.6f, 1.0f) * S;
         Bolt(x, 0.12f, z, x + cosf(a) * d, 0.12f, z + sinf(a) * d, 0.3f * S, 0.02f, 0.12f, rgb, 2);
     }
+    Sparks(x, 0.2f, z, 5, 2.2f * S, 0.0f);
 }
 
 // A shock chain: a bolt jumps from one monster to the next at body height
@@ -1833,6 +1878,71 @@ void VFX::ChainZap(float ax, float az, float bx, float bz)
     Bolt(ax, 0.6f, az, bx, 0.6f, bz, 0.45f * g_Settings.skillSize, 0.0f, 0.18f, 0xfff07a, 3);
     if (TexOn(TexGlow))
         NewSprite(TexGlow, true, bx, 0.6f, bz, 0.2f, 0.8f, 0.18f, 0xfff07a, 0.9f);
+    Sparks(bx, 0.6f, bz, 4, 2.0f, 0.0f);
+    Crackle(bx, 0.6f, bz, 0.35f, 2, 0.02f);
+}
+
+// A shock bolt in flight: a white-hot crackling ball, little arcs snapping off it, a fading streak behind
+void VFX::ShockTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.stormFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize;
+    NewSprite(TexGlow, true, x, 0.55f, z, 0.45f * S, 0.35f * S, 0.05f, kShock, 1.0f);
+    NewSprite(TexGlow, true, x, 0.55f, z, 0.2f * S, 0.15f * S, 0.05f, 0xffffff, 1.0f);
+    if (TexOn(TexStreak))
+    {
+        // the streak it leaves, pointing back along its path
+        Sprite& st = NewSprite(TexStreak, true, x, 0.55f, z, 0.08f * S, 0.08f * S, 0.1f, kShock, 0.8f);
+        st.stretch = 6.0f;
+        st.base = true;
+        st.angle = 0.0f;
+        st.beam = true;
+        st.bx = x - vx * 0.05f; st.by = 0.55f; st.bz = z - vz * 0.05f;
+    }
+    if (Rand(0.0f, 1.0f) < 0.5f)
+        Crackle(x, 0.55f, z, 0.35f * S, 1, 0.0f);
+    if (Rand(0.0f, 1.0f) < 0.2f)
+        Sparks(x, 0.55f, z, 1, 1.0f, 0.0f);
+}
+
+// Where shock lands: a white flash, a scorch, arcs crawling out over the floor, sparks bouncing
+void VFX::ShockBurst(float x, float z, float size)
+{
+    if (!g_Settings.stormFx || !TexOn(TexZap))
+        return;
+    const float S = g_Settings.skillSize * size;
+    StrikeGround(x, z, 0.8f * S, 0.0f, kShock);
+    for (int k = 0; k < 4; k++)
+    {
+        const float a = k * XM_PIDIV2 + Rand(-0.5f, 0.5f), d = Rand(0.6f, 1.0f) * S;
+        Bolt(x, 0.1f, z, x + cosf(a) * d, 0.08f, z + sinf(a) * d, 0.3f * S, k * 0.03f, 0.14f, kShock, 2);
+    }
+    Crackle(x, 0.4f, z, 0.5f * S, 3, 0.05f);
+    Sparks(x, 0.3f, z, (int)(5 + 4 * size), 2.5f * S, 0.0f);
+}
+
+// A shock weapon's hit: an arc snapping across the body and a spray of sparks
+void VFX::ShockHit(float x, float z, float height)
+{
+    if (!g_Settings.stormFx || !TexOn(TexZap))
+        return;
+    const float h = std::max(0.5f, height);
+    Crackle(x, h * 0.5f, z, 0.4f * h, 2, 0.0f);
+    Sparks(x, h * 0.5f, z, 4, 2.0f, 0.0f);
+    if (TexOn(TexGlow))
+        NewSprite(TexGlow, true, x, h * 0.5f, z, 0.3f, 0.9f * h, 0.12f, kShock, 0.9f);
+}
+
+// A shocked monster (a shock hit, or stunned by Thunderclap): arcs crawling over it now and then, a spark dropping off
+void VFX::ShockStatic(float x, float z, float height)
+{
+    if (!g_Settings.stormFx || Rand(0.0f, 1.0f) > 0.12f)
+        return;
+    const float h = std::max(0.5f, height);
+    Crackle(x, h * Rand(0.3f, 0.7f), z, 0.35f * h, 1, 0.0f);
+    if (Rand(0.0f, 1.0f) < 0.4f)
+        Sparks(x, h * 0.5f, z, 1, 1.0f, 0.0f);
 }
 
 namespace
@@ -2222,7 +2332,7 @@ void VFX::DrawDebugUI()
         ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes, cracks, flying chunks, dust.\nEarth bolts: dust trail and a rock burst. Earth hits: dust and chips.");
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Lightning / flame", &s.stormFx);
-        ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc, fire bolts and burning monsters, the falling meteor.");
+        ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc, fire bolts and burning monsters, the falling meteor.\nShock bolts, shock hits, chains, crackle on shocked monsters, sparks.");
         ImGui::Checkbox("Poison", &s.poisonFx);
         ImGui::SetItemTooltip("Toxic Cloud pool, vapour and bubbles, venom bolt drips and splashes, bubbles on poisoned monsters.");
         ImGui::SliderFloat("Skill effect size", &s.skillSize, 0.5f, 2.0f, "%.2f");
@@ -2274,6 +2384,11 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Shatter"))
                 IceShatter(pos.x + 1.5f, pos.z, 1.0f);
+            if (ImGui::Button("Shock burst"))
+                ShockBurst(pos.x + 1.5f, pos.z, 1.0f);
+            ImGui::SameLine();
+            if (ImGui::Button("Chain zap"))
+                ChainZap(pos.x + 1.0f, pos.z, pos.x + 3.0f, pos.z + 1.0f);
         }
         ImGui::TreePop();
     }

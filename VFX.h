@@ -195,6 +195,11 @@ public:
     static void ThunderStrike(float x, float z, float radius);
     static void ZapStrike(float x, float z, float size);                   // one lightning strike (Thunder Hammer hits)
     static void ChainZap(float ax, float az, float bx, float bz);           // a shock chain jumping between two monsters
+    // Shock: a shock bolt's trail and landing, a shock hit, crackle on a shocked monster
+    static void ShockTrail(float x, float z, float vx, float vz);
+    static void ShockBurst(float x, float z, float size);
+    static void ShockHit(float x, float z, float height);
+    static void ShockStatic(float x, float z, float height);
     static void FlameArc(float x, float z, float facing, float reach, float arc);
     static void FireTrail(float x, float z, float vx, float vz);           // a fire bolt in flight (every update)
     static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands

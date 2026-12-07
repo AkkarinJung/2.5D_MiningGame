@@ -716,6 +716,7 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
         return;
     bool dual = false;
     const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
+    dual = dual && CharacterTable()[(int)m_Class].dualWield;
     ModelRenderer* model = m_WeaponModel[(int)mesh];
     if (mesh == WeaponMesh::None || !model)
         return;
@@ -768,6 +769,7 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
 {
     bool dual = false;
     const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
+    dual = dual && CharacterTable()[(int)m_Class].dualWield;
     if (mesh == WeaponMesh::None || !m_AnimationModel || (hand == 1 && !dual))
         return false;
     const WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
@@ -785,10 +787,30 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
         const XMVECTOR q = XMQuaternionRotationRollPitchYaw(XMConvertToRadians(wr[0]), XMConvertToRadians(wr[1]), XMConvertToRadians(wr[2]));
         walk = XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, std::min(1.0f, m_WalkPose)));
     }
-    out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
+    // Reverse grip: half a turn about the mesh's x axis at the grip, so the blade leaves the bottom of the fist
+    const XMMATRIX flip = ch.reverseGrip ? XMMatrixRotationX(XM_PI) : XMMatrixIdentity();
+    out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
           walk * XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
+    // Walking with a staff like a pole: turn the weapon about its grip so the blade (the mesh's y
+    // axis) points straight up in the world, by walkUpright x how much the walk shows
+    const float upright = hand == 0 ? ch.walkUpright * std::min(1.0f, m_WalkPose) : 0.0f;
+    if (upright > 0.0f)
+    {
+        const XMVECTOR gripPt = XMVector3TransformCoord(XMVectorSet(wm.grip[0], wm.grip[1], wm.grip[2], 1.0f), out);
+        const XMVECTOR blade = XMVector3Normalize(XMVector3TransformNormal(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), out));
+        const XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+        const XMVECTOR axis = XMVector3Cross(blade, up);
+        const float len = XMVectorGetX(XMVector3Length(axis));
+        if (len > 1e-4f)
+        {
+            const float angle = atan2f(len, XMVectorGetX(XMVector3Dot(blade, up))) * upright;
+            const XMMATRIX turn = XMMatrixRotationAxis(XMVectorScale(axis, 1.0f / len), angle);
+            const XMMATRIX toGrip = XMMatrixTranslationFromVector(XMVectorNegate(gripPt));
+            out = out * toGrip * turn * XMMatrixTranslationFromVector(gripPt);
+        }
+    }
     return true;
 }
 

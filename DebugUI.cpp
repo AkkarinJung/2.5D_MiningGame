@@ -831,6 +831,7 @@ void DebugUI::EndFrame()
                     // Live tuning of the held weapon; copy the numbers into CharacterData.h when happy
                     bool dual = false;
                     const WeaponMesh mesh = WeaponMeshFor(player->GetWeapon(), &dual);
+                    dual = dual && CharacterTable()[(int)player->GetClass()].dualWield;
                     if (mesh == WeaponMesh::None)
                         ImGui::TextDisabled("This weapon has no mesh yet.");
                     else
@@ -844,6 +845,8 @@ void DebugUI::EndFrame()
                         ImGui::DragFloat3("Right palm", ch.rightGrip, 0.001f, -0.2f, 0.2f, "%.4f");
                         ImGui::DragFloat3("Walk rot", ch.walkWeaponRot, 0.5f, -180.0f, 180.0f, "%.1f");
                         ImGui::SameLine(); ImGui::TextDisabled("(while walking)");
+                        ImGui::SliderFloat("Walk upright", &ch.walkUpright, 0.0f, 1.0f, "%.2f");
+                        ImGui::Checkbox("Reverse grip", &ch.reverseGrip);
                         if (dual)
                         {
                             ImGui::DragFloat3("Left rot", wm.left, 0.5f, -180.0f, 180.0f, "%.1f");

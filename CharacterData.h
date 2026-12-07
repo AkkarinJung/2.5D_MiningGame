@@ -4,8 +4,7 @@
 // its own model) means editing this file, not Player.cpp.
 //
 // Every class shares the same Mixamo skeleton (mixamorig:Hips, mixamorig:RightHand...), so
-// any clip plays on any class. The Miner, the Warrior and the Mage have their own models; the
-// Rogue uses the Miner's model and clips until hers is rigged. Then point her row at the new files.
+// any clip plays on any class. Every class has its own model and clips.
 //
 // Held weapons are the OBJ meshes in asset\model\<Class>\<Weapon>. Each is drawn on the hand
 // bone (AnimationModel::GetBoneMatrix) with the grip below. The numbers were measured from the
@@ -92,6 +91,28 @@ static const ClipFile kMageClips[ClipCount] =
     { "asset\\model\\Mage\\Drinking.fbx",                                    "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
 };
 
+// The Rogue (Mixamo rig, like the Miner: no lying-down fix needed). T-Pose.fbx carries the skinned
+// model and its embedded texture; the idle is Knife_Idle. Two sword-and-shield slashes and an outward
+// slash make her combo. She has no mining swing (her normal attack mines, as the Mage's does). Her
+// throw, hurt and drink are the same Mixamo files as the Miner's, so they keep his times. The slash
+// hits were measured from her files: the frame where the whole body moves fastest (Attack1 peaks at
+// 0.57-0.70 s, Attack2 at 0.93-1.00 s, Attack3 at 0.83-0.93 s), with the hit at or just before it.
+// The Mine row is never played; it points at her own file so nothing extra loads.
+// Fine-tune in F1 > Character.
+static const ClipFile kRogueClips[ClipCount] =
+{
+    //  file                                                                 name       loop   start  hit    end    blend
+    { "asset\\model\\Rogue\\Knife_Idle.fbx",                                "Idle",    true,  0.0f,  0.0f,  0.0f,  0.15f },
+    { "asset\\model\\Rogue\\Standing_Walk_Forward.fbx",                     "Run",     true,  0.0f,  0.0f,  0.0f,  0.12f },
+    { "asset\\model\\Rogue\\Sword_And_Shield_Slash_Attack1.fbx",            "Attack1", false, 0.20f, 0.57f, 0.95f, 0.05f },
+    { "asset\\model\\Rogue\\Sword_And_Shield_Slash_Attack2.fbx",            "Attack2", false, 0.50f, 0.92f, 1.30f, 0.05f },
+    { "asset\\model\\Rogue\\Stable_Sword_Outward_Slash_Attack3.fbx",        "Attack3", false, 0.40f, 0.82f, 1.20f, 0.05f },
+    { "asset\\model\\Rogue\\Sword_And_Shield_Slash_Attack1.fbx",            "Mine",    false, 0.20f, 0.57f, 0.95f, 0.05f },   // unused (mineClip false)
+    { "asset\\model\\Rogue\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
+    { "asset\\model\\Rogue\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
+    { "asset\\model\\Rogue\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+};
+
 // ---- Held weapon meshes ----
 enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Count };
 
@@ -170,6 +191,12 @@ struct CharacterDef
                                 // clip plays (pitch, yaw, roll degrees, in the hand). The Mage's pole walk
                                 // holds the fist upright, which stood the weapon straight up.
                                 // F1 > Character > Walk rot
+    float walkUpright = 0.0f;   // while walking, stand the right-hand weapon this much toward straight up
+                                // in the world (0 = as the hand holds it, 1 = exactly vertical). The Mage's
+                                // staff, like a walking pole. F1 > Character > Walk upright
+    bool dualWield = true;      // knives and daggers show one in each hand; false: only the right hand
+    bool reverseGrip = false;   // the blade points down out of the bottom of the fist (the Rogue's
+                                // dagger). F1 > Character > Reverse grip
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -186,10 +213,11 @@ inline CharacterDef* CharacterTable()
         // Mage (witch girl; her walk is a slower stride than the Miner's: 1.57 s a cycle, not 1.32 s.
         // Grip starts from the Miner's, tune in F1 > Character)
         { "asset\\model\\Mage\\Idle.fbx", 1.0f, kMageClips, 0.72f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false, -90.0f, 0.45f, { -66.0f, 35.0f, 33.0f } },   // 2-swing combo, no mine or throw clip; Tripo rig lies down; calmer hair
-        // Rogue (Miner's rig for now)
-        { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false, -90.0f, 0.45f, { 0.0f, 0.0f, 0.0f }, 1.0f },   // 2-swing combo, no mine or throw clip; Tripo rig lies down; calmer hair; the pole walk holds the weapon upright
+        // Rogue (her walk is a quicker stride than the Miner's: 1.18 s a cycle, not 1.32 s.
+        // Grip starts from the Miner's, tune in F1 > Character)
+        { "asset\\model\\Rogue\\T-Pose.fbx", 1.0f, kRogueClips, 0.95f, "mixamorig:RightHand", "mixamorig:LeftHand",
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true, 3, false, true, 0.0f, 1.0f, { 0.0f, 0.0f, 0.0f }, 0.0f, false, true },   // no mining clip; one knife, reverse grip
     };
     return table;
 }

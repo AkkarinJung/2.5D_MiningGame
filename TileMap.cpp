@@ -624,11 +624,25 @@ void TileMap::BuildWallMesh()
             : kitWalls ? TownDecor::KitWallHeight(x, z) - 0.01f        // just under the caps
             : TownDecor::KitWallHeight(x, z);                           // 1.05-1.21: slight height variation
 
+        // Kit walls: on each side with a kit face, the shadow cube stops behind the face instead of at
+        // the tile edge. The face's recessed middle lies inside the tile (only its trims and some
+        // bricks reach the edge), so a full cube stood in front of it and the lamp's shadow map saw
+        // the middle as shadowed: black, with only the sticking-out bricks lit.
+        float inset[4] = { 0.0f, 0.0f, 0.0f, 0.0f };        // -x, +x, -z, +z
+        if (kitWalls)
+        {
+            const float kBehindFace = 0.26f;                // the face is 0.25 deep, from the tile edge in
+            auto openAt = [&](int nx, int nz) { return nx >= 0 && nz >= 0 && nx < W && nz < H && Get(nx, nz) != Tile::Wall; };
+            if (openAt(x - 1, z)) inset[0] = kBehindFace;
+            if (openAt(x + 1, z)) inset[1] = kBehindFace;
+            if (openAt(x, z - 1)) inset[2] = kBehindFace;
+            if (openAt(x, z + 1)) inset[3] = kBehindFace;
+        }
         for (VERTEX_3D v : m_CubeVertices)
         {
-            v.Position.x = v.Position.x + x + 0.5f;
+            v.Position.x = v.Position.x < 0.0f ? x + inset[0] : x + 1.0f - inset[1];
             v.Position.y = (v.Position.y + 0.5f) * height;              // cube sits on the floor
-            v.Position.z = v.Position.z + z + 0.5f;
+            v.Position.z = v.Position.z < 0.0f ? z + inset[2] : z + 1.0f - inset[3];
             vertices.push_back(v);
         }
     }
@@ -1201,6 +1215,15 @@ void TileMap::DrawShadow()
                 ctx->Draw(m_TreeVertexCount, 0);
             }
         }
+    }
+    else if (m_WallTopVB)
+    {
+        // Kit walls: the caps, the slate bands above the faces and the sides cast too (the cubes
+        // stop behind the faces), then the faces themselves (last: TownDecor sets its own shaders)
+        Renderer::SetWorldMatrix(XMMatrixIdentity());
+        ctx->IASetVertexBuffers(0, 1, &m_WallTopVB, &stride, &offset);
+        ctx->Draw(m_WallTopVertexCount, 0);
+        m_Decor.DrawWallShadows();
     }
 }
 

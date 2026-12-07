@@ -19,9 +19,9 @@ namespace PostFX
     {
         bool  enabled = true;
         bool  bloom = true;
-        float bloomThreshold = 0.85f;   // brightness where bloom starts (soft knee below it)
-        float bloomKnee = 0.4f;
-        float bloomIntensity = 0.6f;
+        float bloomThreshold = 0.7f;    // brightness where bloom starts (soft knee below it)
+        float bloomKnee = 0.5f;
+        float bloomIntensity = 0.95f;
         int   toneMap = 1;              // 0 off (clip), 1 soft (keeps the look below 0.8), 2 ACES filmic
         float exposure = 1.0f;
         float saturation = 1.05f;

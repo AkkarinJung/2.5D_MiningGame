@@ -7,6 +7,7 @@
 #include "Game.h"
 #include "GameObject.h"
 #include "Fade.h"
+#include "Loading.h"
 #include "ClassSelect.h"
 #include "TownDecor.h"
 
@@ -29,7 +30,7 @@ void Title::Update()
 	{
 		//Manager::ChangeScene<Game>(3.0f);
 		//Manager::AddGameObj<Fade>()->Init(true, new Game());
-		Manager::AddGameObj<Fade>()->Init(true, new ClassSelect());
+		Loading::Go(new ClassSelect());		// every scene change shows the loading screen
 	}
 }
 

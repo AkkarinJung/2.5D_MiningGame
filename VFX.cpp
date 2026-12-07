@@ -208,6 +208,154 @@ namespace
         return srv;
     }
 
+    // A texture made in code (RGBA, 0xAABBGGRR per pixel), with mipmaps so it does not shimmer small
+    ID3D11ShaderResourceView* MakeTexture(int w, int h, const std::vector<uint32_t>& pixels)
+    {
+        ScratchImage image;
+        if (FAILED(image.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM, w, h, 1, 1)))
+            return nullptr;
+        const Image* img = image.GetImage(0, 0, 0);
+        for (int y = 0; y < h; y++)
+            memcpy(img->pixels + y * img->rowPitch, &pixels[y * w], w * 4);
+        ScratchImage mips;
+        const bool hasMips = SUCCEEDED(GenerateMipMaps(image.GetImages(), image.GetImageCount(),
+            image.GetMetadata(), TEX_FILTER_DEFAULT, 0, mips));
+        const ScratchImage& use = hasMips ? mips : image;
+        ID3D11ShaderResourceView* srv = nullptr;
+        CreateShaderResourceView(Renderer::GetDevice(), use.GetImages(), use.GetImageCount(), use.GetMetadata(), &srv);
+        return srv;
+    }
+
+    uint32_t Pack(float r, float g, float b, float a)
+    {
+        auto c = [](float v) { return (uint32_t)(std::min(1.0f, std::max(0.0f, v)) * 255.0f + 0.5f); };
+        return (c(a) << 24) | (c(b) << 16) | (c(g) << 8) | c(r);
+    }
+
+    float SegDist(float px, float py, float ax, float ay, float bx, float by)
+    {
+        const float dx = bx - ax, dy = by - ay;
+        const float t = std::min(1.0f, std::max(0.0f, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+        const float ex = ax + dx * t - px, ey = ay + dy * t - py;
+        return sqrtf(ex * ex + ey * ey);
+    }
+
+    // Magic circle, white on transparent: two outer rings with rune marks between them, a hexagram,
+    // an inner ring and a centre ring. Every line has a soft glow around it.
+    ID3D11ShaderResourceView* MakeMagicCircle()
+    {
+        const int n = 256;
+        std::vector<uint32_t> px(n * n);
+        const float aa = 1.6f / n;
+        // hexagram: two triangles on radius 0.80
+        float tri[6][2];
+        for (int k = 0; k < 6; k++)
+        {
+            const float a = k * XM_2PI / 6.0f + XM_PIDIV2;
+            tri[k][0] = cosf(a) * 0.80f;
+            tri[k][1] = sinf(a) * 0.80f;
+        }
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                const float u = (x + 0.5f) / n * 2.0f - 1.0f, v = (y + 0.5f) / n * 2.0f - 1.0f;
+                const float r = sqrtf(u * u + v * v);
+                const float ang = atan2f(v, u);
+                float d = 10.0f;
+                auto ring = [&](float radius, float width) { d = std::min(d, fabsf(r - radius) - width * 0.5f); };
+                ring(0.95f, 0.035f);
+                ring(0.84f, 0.018f);
+                ring(0.44f, 0.022f);
+                ring(0.14f, 0.020f);
+                // runes: a short mark every 10 degrees between the outer rings, every third a dot
+                const float step = XM_2PI / 36.0f;
+                const float slot = floorf(ang / step + 0.5f);
+                const float ma = slot * step;
+                const float mx = cosf(ma), my = sinf(ma);
+                if (((int)slot % 3 + 3) % 3 == 0)
+                {
+                    const float cx = mx * 0.895f, cy = my * 0.895f;
+                    d = std::min(d, sqrtf((u - cx) * (u - cx) + (v - cy) * (v - cy)) - 0.022f);
+                }
+                else
+                    d = std::min(d, SegDist(u, v, mx * 0.865f, my * 0.865f, mx * 0.925f, my * 0.925f) - 0.007f);
+                // the hexagram and the spokes inside the inner ring
+                for (int k = 0; k < 6; k++)
+                {
+                    const int a = k, b = (k + 2) % 6;
+                    d = std::min(d, SegDist(u, v, tri[a][0], tri[a][1], tri[b][0], tri[b][1]) - 0.008f);
+                    if (r < 0.44f)
+                        d = std::min(d, SegDist(u, v, tri[k][0] * 0.17f, tri[k][1] * 0.17f,
+                                                tri[k][0] * 0.53f, tri[k][1] * 0.53f) - 0.005f);
+                }
+                if (r > 0.99f)
+                    d = std::max(d, (r - 0.99f) * 4.0f);
+                const float line = std::min(1.0f, std::max(0.0f, 1.0f - d / aa));
+                const float glow = 0.35f * std::max(0.0f, 1.0f - std::max(0.0f, d) / 0.06f);
+                px[y * n + x] = Pack(1.0f, 1.0f, 1.0f, std::max(line, glow * glow));
+            }
+        return MakeTexture(n, n, px);
+    }
+
+    // A spike pointing +x, its wide base on the left edge: the upper facet light, the lower one
+    // darker (tinted per use: glowing ice, or lit rock)
+    ID3D11ShaderResourceView* MakeShard()
+    {
+        const int w = 128, h = 64;
+        std::vector<uint32_t> px(w * h);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                const float u = (x + 0.5f) / w, v = (y + 0.5f) / h * 2.0f - 1.0f;     // v: -1..1 across
+                const float half = 0.92f * powf(1.0f - u, 0.85f);                      // tapers to the tip
+                const float edge = (half - fabsf(v)) * h * 0.5f;                       // pixels inside the edge
+                const float a = std::min(1.0f, std::max(0.0f, edge));
+                const float shade = v < 0.0f ? 1.0f : 0.62f;                           // two facets
+                const float rim = std::max(0.0f, 1.0f - edge / 3.0f) * 0.35f;          // bright outline
+                const float c = std::min(1.0f, shade + rim);
+                px[y * w + x] = Pack(c, c, c, a);
+            }
+        return MakeTexture(w, h, px);
+    }
+
+    // A jagged lightning bolt from the left edge to the right one, with a branch: a white core and a glow
+    ID3D11ShaderResourceView* MakeZap()
+    {
+        const int w = 256, h = 64;
+        std::vector<uint32_t> px(w * h);
+        std::mt19937 rng(0x2A9u);
+        std::uniform_real_distribution<float> jit(-1.0f, 1.0f);
+        const int pts = 12;
+        float py[pts + 1];
+        py[0] = 0.0f;
+        for (int k = 1; k <= pts; k++)
+            py[k] = std::min(0.55f, std::max(-0.55f, py[k - 1] + jit(rng) * 0.35f));
+        py[pts] *= 0.3f;
+        // branch from point 5, going off to one side
+        float bx[4], by[4];
+        bx[0] = 5.0f / pts; by[0] = py[5];
+        for (int k = 1; k < 4; k++)
+        {
+            bx[k] = bx[k - 1] + 0.07f;
+            by[k] = by[k - 1] + 0.22f + jit(rng) * 0.1f;
+        }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                const float u = (x + 0.5f) / w, v = (y + 0.5f) / h * 2.0f - 1.0f;
+                // distance in "u" units (the texture is 4x wider than tall)
+                float d = 10.0f;
+                for (int k = 0; k < pts; k++)
+                    d = std::min(d, SegDist(u * 4.0f, v, (float)k / pts * 4.0f, py[k], (float)(k + 1) / pts * 4.0f, py[k + 1]));
+                for (int k = 0; k < 3; k++)
+                    d = std::min(d, SegDist(u * 4.0f, v, bx[k] * 4.0f, by[k], bx[k + 1] * 4.0f, by[k + 1]) + 0.02f);
+                const float core = std::min(1.0f, std::max(0.0f, 1.0f - (d - 0.03f) / 0.03f));
+                const float glow = std::max(0.0f, 1.0f - d / 0.28f);
+                px[y * w + x] = Pack(1.0f, 1.0f, 1.0f, std::max(core, glow * glow * 0.55f));
+            }
+        return MakeTexture(w, h, px);
+    }
+
     // A world-effect texture can be used: object alive, F1 on, file found
     bool TexOn(int tex)
     {
@@ -226,6 +374,10 @@ namespace
         int   tex;
         bool  additive, flat, lit, base;    // base: the quad's left edge sits on the point (tongues, streaks)
         bool  cools;                    // fire: shifts from yellow toward red as it fades
+        float pop;                      // > 0: reaches size1 at this share of its life, then holds (spikes)
+        bool  hold;                     // stays fully visible for 60% of its life, then fades
+        bool  upright;                  // stands up facing along yaw (a cast circle in front of the staff)
+        float yaw;                      // upright: the direction it faces (radians, like the aim angle)
         float fadeIn;                   // seconds to fade in (0 = full from the first frame)
     };
     const int kMaxSprites = 384;
@@ -249,6 +401,10 @@ namespace
         s.tex = tex;
         s.additive = additive;
         s.flat = s.lit = s.base = s.cools = false;
+        s.pop = 0.0f;
+        s.hold = false;
+        s.upright = false;
+        s.yaw = 0.0f;
         s.fadeIn = additive ? 0.0f : 0.06f;     // flashes are full at once; smoke and dirt ease in
         return s;
     }
@@ -306,12 +462,19 @@ namespace
             if (sp.tex != tex || sp.additive != additive || sp.delay > 0.0f)
                 continue;
             const float k = 1.0f - sp.life / std::max(sp.maxLife, 0.001f);     // 0 -> 1
-            const float ease = 1.0f - (1.0f - k) * (1.0f - k);
+            float ease = 1.0f - (1.0f - k) * (1.0f - k);
+            if (sp.pop > 0.0f)
+            {
+                const float e = std::min(1.0f, k / sp.pop);
+                ease = 1.0f - (1.0f - e) * (1.0f - e) * (1.0f - e);        // shoots out, then holds
+            }
             const float size = sp.size0 + (sp.size1 - sp.size0) * ease;
             if (!Culling::SphereVisible(sp.x, sp.y, sp.z, size * std::max(1.0f, sp.stretch)))
                 continue;
             const float fadeIn = sp.fadeIn > 0.0f ? std::min(1.0f, (sp.maxLife - sp.life) / sp.fadeIn) : 1.0f;
             float a = sp.a * fadeIn * (additive ? (1.0f - k) * (1.0f - k) : (1.0f - k));
+            if (sp.hold)
+                a = sp.a * fadeIn * (k < 0.6f ? 1.0f : 1.0f - (k - 0.6f) / 0.4f);
             if (a <= 0.004f)
                 continue;
             float r = sp.r, g = sp.g, b = sp.b;
@@ -334,7 +497,20 @@ namespace
                 a = std::min(1.0f, a * 1.6f);       // the textures' alpha peaks near 0.56
             const XMFLOAT4 col(r, g, b, a);
             const float c = cosf(sp.angle), s = sinf(sp.angle);
-            if (sp.flat)
+            if (sp.upright)
+            {
+                // standing up, its face toward yaw: x across the aim, y straight up
+                const float h = size * 0.5f;
+                const float ax = -sinf(sp.yaw), az = cosf(sp.yaw);
+                auto P = [&](float lx, float ly)
+                    {
+                        const float px = lx * c - ly * s, py = lx * s + ly * c;
+                        return XMFLOAT3(sp.x + ax * px, sp.y + py, sp.z + az * px);
+                    };
+                Quad(P(-h, h), P(h, h), P(-h, -h), P(h, -h),
+                     XMFLOAT2(0, 0), XMFLOAT2(1, 0), XMFLOAT2(0, 1), XMFLOAT2(1, 1), col, col, col, col);
+            }
+            else if (sp.flat)
             {
                 // on the floor: the quad's x along world x, its y along world z
                 const float h = size * 0.5f;
@@ -622,9 +798,546 @@ void VFX::FinisherRing(float x, float z, float reach, uint32_t rgb)
     ring.flat = true;
 }
 
+// ---- skills -----------------------------------------------------------------------------------
+
+namespace
+{
+    float g_LastCast = -10.0f;          // CastCircle: only one floor circle every 0.3 s (fast casters)
+
+    // ---- 3D spikes: ice crystals and rock spikes that burst out of the floor (lit meshes made in
+    // code). Without the lit shaders they fall back to the flat TexShard sprite.
+    struct Spike3D
+    {
+        float x, z, height, radius;
+        float out, tilt;                // leans tilt radians toward the out angle
+        float yaw;
+        float delay, t, life;
+        bool  ice;
+        int   shape;                    // rock: which of the rock meshes
+        float r, g, b;
+        bool  shattered;                // ice: glints thrown when it breaks
+    };
+    std::vector<Spike3D> g_Spikes;
+    const int kMaxSpikes = 220;
+    const int kRockShapes = 3;
+    ID3D11Buffer* g_IceVB = nullptr;
+    UINT g_IceCount = 0;
+    ID3D11Buffer* g_RockVB[kRockShapes] = {};
+    UINT g_RockCount[kRockShapes] = {};
+    ID3D11VertexShader* g_LitVS = nullptr;
+    ID3D11InputLayout* g_LitLayout = nullptr;
+    ID3D11PixelShader* g_LitPS = nullptr;
+
+    // A flat-shaded triangle whose front faces away from centre (the winding TileMap uses)
+    void FlatTri(std::vector<VERTEX_3D>& out, XMFLOAT3 a, XMFLOAT3 b, XMFLOAT3 c, XMFLOAT3 centre)
+    {
+        const XMVECTOR va = XMLoadFloat3(&a), vb = XMLoadFloat3(&b), vc = XMLoadFloat3(&c);
+        XMVECTOR n = XMVector3Normalize(XMVector3Cross(vb - va, vc - va));
+        const XMVECTOR mid = (va + vb + vc) / 3.0f - XMLoadFloat3(&centre);
+        if (XMVectorGetX(XMVector3Dot(n, mid)) < 0.0f)
+        {
+            std::swap(b, c);
+            n = -n;
+        }
+        VERTEX_3D v{};
+        XMStoreFloat3(&v.Normal, n);
+        v.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+        v.Position = a; out.push_back(v);
+        v.Position = b; out.push_back(v);
+        v.Position = c; out.push_back(v);
+    }
+
+    // A spike from rings of points: base ring at y0, a middle ring, a tip (all in unit space, y 0..1)
+    void SpikeMesh(std::vector<VERTEX_3D>& out, const std::vector<XMFLOAT3>& base, const std::vector<XMFLOAT3>& mid,
+                   XMFLOAT3 tip)
+    {
+        const int n = (int)base.size();
+        for (int k = 0; k < n; k++)
+        {
+            const int j = (k + 1) % n;
+            const XMFLOAT3 c1(0.0f, (base[k].y + mid[k].y) * 0.5f, 0.0f);
+            FlatTri(out, base[k], mid[k], mid[j], c1);
+            FlatTri(out, base[k], mid[j], base[j], c1);
+            FlatTri(out, mid[k], tip, mid[j], XMFLOAT3(0.0f, mid[k].y * 0.8f, 0.0f));
+        }
+    }
+
+    void BuildSpikeMeshes()
+    {
+        std::vector<VERTEX_3D> v;
+        // Ice: a six-sided crystal, straight sides, a long point
+        {
+            std::vector<XMFLOAT3> base, mid;
+            for (int k = 0; k < 6; k++)
+            {
+                const float a = k * XM_2PI / 6.0f;
+                base.push_back(XMFLOAT3(cosf(a), -0.05f, sinf(a)));
+                mid.push_back(XMFLOAT3(cosf(a) * 0.85f, 0.6f, sinf(a) * 0.85f));
+            }
+            SpikeMesh(v, base, mid, XMFLOAT3(0.0f, 1.0f, 0.0f));
+            g_IceCount = (UINT)v.size();
+            D3D11_BUFFER_DESC bd{};
+            bd.Usage = D3D11_USAGE_DEFAULT;
+            bd.ByteWidth = sizeof(VERTEX_3D) * g_IceCount;
+            bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+            D3D11_SUBRESOURCE_DATA sd{};
+            sd.pSysMem = v.data();
+            Renderer::GetDevice()->CreateBuffer(&bd, &sd, &g_IceVB);
+        }
+        // Rock: lumpy five or six-sided spikes, the middle and the tip off centre
+        std::mt19937 rng(0x5E0Cu);
+        std::uniform_real_distribution<float> u(-1.0f, 1.0f);
+        for (int s = 0; s < kRockShapes; s++)
+        {
+            v.clear();
+            const int n = 5 + s % 2;
+            std::vector<XMFLOAT3> base, mid;
+            const float mx = u(rng) * 0.12f, mz = u(rng) * 0.12f;
+            for (int k = 0; k < n; k++)
+            {
+                const float a = k * XM_2PI / n + u(rng) * 0.25f;
+                const float rb = 1.0f + u(rng) * 0.18f, rm = 0.58f + u(rng) * 0.12f;
+                base.push_back(XMFLOAT3(cosf(a) * rb, -0.08f, sinf(a) * rb));
+                mid.push_back(XMFLOAT3(mx + cosf(a) * rm, 0.42f + u(rng) * 0.08f, mz + sinf(a) * rm));
+            }
+            SpikeMesh(v, base, mid, XMFLOAT3(mx * 1.6f + u(rng) * 0.08f, 1.0f, mz * 1.6f + u(rng) * 0.08f));
+            g_RockCount[s] = (UINT)v.size();
+            D3D11_BUFFER_DESC bd{};
+            bd.Usage = D3D11_USAGE_DEFAULT;
+            bd.ByteWidth = sizeof(VERTEX_3D) * g_RockCount[s];
+            bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+            D3D11_SUBRESOURCE_DATA sd{};
+            sd.pSysMem = v.data();
+            Renderer::GetDevice()->CreateBuffer(&bd, &sd, &g_RockVB[s]);
+        }
+    }
+
+    bool Spikes3DReady() { return g_LitVS && g_LitPS && g_LitLayout && g_IceVB && g_RockVB[0]; }
+
+    // One spike out of the floor at (x, z), leaning tilt radians toward the out angle. Ice is a
+    // glowing crystal (with two small ones at its foot); rock is lit stone.
+    void Spike(bool ice, float x, float z, float length, float thick, float out, float tilt, float delay, float life, uint32_t rgb)
+    {
+        if (!Spikes3DReady())
+        {
+            // flat fallback: the TexShard sprite, leaning on screen
+            Sprite& s = NewSprite(VFX::TexShard, ice, x, 0.0f, z, thick * 0.15f, thick, life, rgb, ice ? 0.9f : 1.0f);
+            s.angle = XM_PIDIV2 - cosf(out) * tilt;
+            s.stretch = length / thick;
+            s.base = true;
+            s.delay = delay;
+            s.pop = 0.14f;
+            s.hold = true;
+            s.lit = !ice;
+            s.fadeIn = 0.0f;
+            return;
+        }
+        auto add = [&](float px, float pz, float h, float r, float o, float t, float d)
+        {
+            Spike3D sp{};
+            sp.x = px; sp.z = pz; sp.height = h; sp.radius = r;
+            sp.out = o; sp.tilt = t;
+            sp.yaw = Rand(0.0f, XM_2PI);
+            sp.delay = d; sp.t = 0.0f; sp.life = life;
+            sp.ice = ice;
+            sp.shape = (int)Rand(0.0f, kRockShapes - 0.01f);
+            Rgb(rgb, sp.r, sp.g, sp.b);
+            if ((int)g_Spikes.size() < kMaxSpikes)
+                g_Spikes.push_back(sp);
+            else
+                g_Spikes[(size_t)Rand(0.0f, kMaxSpikes - 0.01f)] = sp;
+        };
+        add(x, z, length, thick * (ice ? 0.42f : 0.62f), out, tilt, delay);
+        if (ice)
+            for (int k = 0; k < 2; k++)
+            {
+                const float a = out + (k ? 1.3f : -1.3f) + Rand(-0.3f, 0.3f);
+                add(x + cosf(a) * thick * 0.45f, z + sinf(a) * thick * 0.45f, length * Rand(0.35f, 0.55f),
+                    thick * 0.24f, a, std::min(1.35f, tilt + 0.4f), delay + 0.03f);
+            }
+    }
+
+    void UpdateSpikes(float dt)
+    {
+        for (size_t i = 0; i < g_Spikes.size();)
+        {
+            Spike3D& s = g_Spikes[i];
+            if (s.delay > 0.0f)
+            {
+                s.delay -= dt;
+                i++;
+                continue;
+            }
+            s.t += dt;
+            const float k = s.t / s.life;
+            if (s.ice && !s.shattered && k > 0.72f)
+            {
+                s.shattered = true;         // the crystal breaks: a burst of ice twinkles
+                Glints(s.x, s.height * 0.5f, s.z, 0xd8f2ff, 2, 1.2f, 0.4f, 0.4f);
+            }
+            if (k >= 1.0f)
+            {
+                g_Spikes[i] = g_Spikes.back();
+                g_Spikes.pop_back();
+                continue;
+            }
+            i++;
+        }
+    }
+
+    // Lit, solid meshes (depth written), drawn before the see-through sprites
+    void DrawSpikes()
+    {
+        if (g_Spikes.empty() || !Spikes3DReady())
+            return;
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        ctx->IASetInputLayout(g_LitLayout);
+        ctx->VSSetShader(g_LitVS, NULL, 0);
+        ctx->PSSetShader(g_LitPS, NULL, 0);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        UINT stride = sizeof(VERTEX_3D), offset = 0;
+        MATERIAL m{};
+        m.Ambient = XMFLOAT4(1, 1, 1, 1);
+        m.TextureEnable = FALSE;
+        for (const Spike3D& s : g_Spikes)
+        {
+            if (s.delay > 0.0f)
+                continue;
+            const float k = s.t / s.life;
+            // bursts out (fast, a little overshoot), holds, then ice shrinks away and rock sinks back
+            const float e = std::min(1.0f, k / 0.12f);
+            float rise = 1.0f - (1.0f - e) * (1.0f - e) * (1.0f - e);
+            if (k < 0.12f)
+                rise *= 1.0f + 0.12f * sinf(e * XM_PI);
+            float width = 1.0f, sink = 0.0f;
+            if (s.ice && k > 0.72f)
+            {
+                const float f = (k - 0.72f) / 0.28f;
+                rise *= 1.0f - f;
+                width = 1.0f - f * 0.7f;
+            }
+            else if (!s.ice && k > 0.65f)
+                sink = s.height * (k - 0.65f) / 0.35f;
+            if (rise <= 0.01f || !Culling::SphereVisible(s.x, s.height * 0.5f, s.z, s.height))
+                continue;
+            const XMVECTOR axis = XMVectorSet(sinf(s.out), 0.0f, -cosf(s.out), 0.0f);    // up x out: + tilt leans outward
+            const XMMATRIX world = XMMatrixScaling(s.radius * width, s.height * rise, s.radius * width) *
+                XMMatrixRotationY(s.yaw) * XMMatrixRotationAxis(axis, s.tilt) *
+                XMMatrixTranslation(s.x, -sink - (s.ice ? s.radius * width * sinf(s.tilt) * 0.5f : 0.0f), s.z);   // tilted ice: foot under the floor
+            Renderer::SetWorldMatrix(world);
+            if (s.ice)
+            {
+                // pale glassy blue that glows from inside (blooms), facets catch the lamp
+                m.Diffuse = XMFLOAT4(0.62f + s.r * 0.2f, 0.85f + s.g * 0.1f, 1.0f, 1.0f);
+                m.Emission = XMFLOAT4(s.r * 0.25f, s.g * 0.45f, s.b * 0.7f, 0.0f);
+                ctx->IASetVertexBuffers(0, 1, &g_IceVB, &stride, &offset);
+                Renderer::SetMaterial(m);
+                ctx->Draw(g_IceCount, 0);
+            }
+            else
+            {
+                m.Diffuse = XMFLOAT4(s.r, s.g, s.b, 1.0f);
+                m.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+                ctx->IASetVertexBuffers(0, 1, &g_RockVB[s.shape], &stride, &offset);
+                Renderer::SetMaterial(m);
+                ctx->Draw(g_RockCount[s.shape], 0);
+            }
+        }
+    }
+}
+
+// The rune circle: the big one turning one way, a smaller copy turning the other, twinkles rising
+void VFX::MagicCircle(float x, float z, float radius, uint32_t rgb, float life)
+{
+    if (!g_Settings.magicCircles || !TexOn(TexMagic))
+        return;
+    const float d = radius * 2.0f * g_Settings.skillSize;
+    Sprite& a = NewSprite(TexMagic, true, x, 0.04f, z, d * 0.55f, d, life, rgb, 0.85f);
+    a.flat = true;
+    a.spin = 1.1f;
+    a.pop = 0.25f;
+    a.hold = true;
+    Sprite& b = NewSprite(TexMagic, true, x, 0.05f, z, d * 0.3f, d * 0.55f, life, Lighten(rgb), 0.6f);
+    b.flat = true;
+    b.spin = -2.2f;
+    b.pop = 0.3f;
+    b.hold = true;
+    if (TexOn(TexGlow))
+    {
+        Sprite& g = NewSprite(TexGlow, true, x, 0.06f, z, d * 0.4f, d * 0.9f, life * 0.8f, rgb, 0.35f);
+        g.flat = true;
+    }
+    Glints(x, 0.1f, z, Lighten(rgb), 4 + (int)(radius * 4.0f), radius * 0.7f, 1.3f, life);
+}
+
+// A bolt cast: a rune circle standing up in front of the staff, facing where the bolt goes (the
+// bolt flies out through it), and a flare at its centre. Fast casters: one circle every 0.15 s.
+void VFX::CastCircle(float x, float z, float angle, uint32_t rgb)
+{
+    if (!g_Settings.magicCircles || !g_Instance)
+        return;
+    const float fx = x + cosf(angle) * 0.7f, fz = z + sinf(angle) * 0.7f;
+    const float y = 0.75f;
+    if ((g_Clock - g_LastCast > 0.15f || g_Clock < g_LastCast) && TexOn(TexMagic))
+    {
+        const float d = 1.0f * g_Settings.skillSize;
+        const float life = 0.2f;        // gone quickly: a flash of runes as the bolt leaves
+        Sprite& a = NewSprite(TexMagic, true, fx, y, fz, d * 0.4f, d, life, rgb, 0.9f);
+        a.upright = true;
+        a.yaw = angle;
+        a.spin = 4.0f;
+        a.pop = 0.35f;
+        Sprite& b = NewSprite(TexMagic, true, fx + cosf(angle) * 0.12f, y, fz + sinf(angle) * 0.12f,
+            d * 0.2f, d * 0.55f, life, Lighten(rgb), 0.7f);
+        b.upright = true;
+        b.yaw = angle;
+        b.spin = -6.0f;
+        b.pop = 0.35f;
+        g_LastCast = g_Clock;
+    }
+    if (TexOn(TexFlare))
+        NewSprite(TexFlare, true, fx, y, fz, 0.3f, 0.9f * g_Settings.skillSize, 0.14f, Lighten(rgb), 1.0f);
+}
+
+// Blink: a circle where you left and where you land, and a line of twinkles between them
+void VFX::BlinkFx(float fromX, float fromZ, float toX, float toZ)
+{
+    const uint32_t violet = 0xb090ff;
+    MagicCircle(fromX, fromZ, 0.75f, violet, 0.5f);
+    MagicCircle(toX, toZ, 0.75f, violet, 0.6f);
+    if (!g_Settings.magicCircles)
+        return;
+    for (int k = 1; k < 6; k++)
+    {
+        const float t = k / 6.0f;
+        Glints(fromX + (toX - fromX) * t, 0.6f, fromZ + (toZ - fromZ) * t, 0xd8c8ff, 2, 0.3f, 0.4f, 0.4f);
+    }
+    if (TexOn(TexLight))
+        NewSprite(TexLight, true, toX, 0.6f, toZ, 0.4f, 1.6f * g_Settings.skillSize, 0.18f, violet, 0.9f);
+}
+
+// Meteor: the circle marks the spot while a fireball falls onto it (time = until it lands)
+void VFX::MeteorMark(float x, float z, float radius, float time)
+{
+    MagicCircle(x, z, radius, 0xff7030, time + 0.15f);
+    if (!g_Settings.stormFx || !TexOn(TexFire1))
+        return;
+    const float h = 6.0f;
+    for (int k = 0; k < 3; k++)
+    {
+        Sprite& f = NewSprite(k == 1 ? TexFire2 : TexFire1, true, x - 1.2f, h + k * 0.25f, z + 0.6f,
+            0.9f - k * 0.2f, 1.3f - k * 0.25f, time, 0xffb050, 1.0f - k * 0.25f);
+        f.vx = 1.2f / time;
+        f.vy = -(h + k * 0.25f - 0.4f) / time;
+        f.vz = -0.6f / time;
+        f.spin = Rand(-4.0f, 4.0f);
+        f.fadeIn = 0.0f;
+        f.delay = k * 0.03f;
+    }
+}
+
+// Ice Nova: a frost circle, rings of ice spikes shooting out of the floor from the centre outward,
+// frost mist rolling out, shards flying and a cold flash
+void VFX::IceNova(float x, float z, float radius)
+{
+    if (!g_Settings.iceFx || !TexOn(TexShard))
+        return;
+    const float S = g_Settings.skillSize;
+    const uint32_t ice = 0x9ad8ff;
+    if (TexOn(TexMagic))
+    {
+        Sprite& c = NewSprite(TexMagic, true, x, 0.04f, z, radius * 1.2f, radius * 2.1f * S, 0.8f, 0x70c8ff, 0.7f);
+        c.flat = true;
+        c.spin = 0.6f;
+        c.pop = 0.2f;
+        c.hold = true;
+    }
+    // The ice bursts out from the centre: a star of crystals at the caster's feet pointing out
+    // along the floor, then rings further out, each a little later and standing a little more
+    // upright, all pointing away from the centre, so it reads as one wave of ice spreading out
+    const int rings = 4;
+    for (int ring = 0; ring < rings; ring++)
+    {
+        const float f = (float)ring / (rings - 1);                  // 0 centre .. 1 edge
+        const int n = 6 + ring * 4;
+        const float rr = radius * (0.12f + 0.78f * f);
+        const float tilt = 1.2f - 0.45f * f;                        // flat out at the centre, steeper at the edge
+        for (int k = 0; k < n; k++)
+        {
+            const float a = k * XM_2PI / n + Rand(-0.12f, 0.12f) + ring * 0.4f;
+            const float d = rr * Rand(0.9f, 1.08f);
+            const float len = (0.55f + 0.5f * f) * Rand(0.85f, 1.2f) * S;
+            Spike(true, x + cosf(a) * d, z + sinf(a) * d, len, Rand(0.2f, 0.3f) * S,
+                a, tilt + Rand(-0.08f, 0.08f), 0.03f + f * 0.22f, 0.95f - f * 0.1f, ice);
+        }
+    }
+    if (TexOn(TexLight))
+        NewSprite(TexLight, true, x, 0.6f, z, 0.6f, radius * 1.6f * S, 0.22f, 0xc8ecff, 1.0f);
+    for (int k = 0; k < 10 && TexOn(TexSmoke2); k++)
+    {
+        const float a = Rand(0.0f, XM_2PI);
+        Sprite& m = NewSprite(TexSmoke1 + k % 4, true, x, 0.25f, z, 0.6f, 1.6f * S, Rand(0.7f, 1.0f), 0x5aa8e0, 0.35f);
+        m.vx = cosf(a) * radius * 1.4f;
+        m.vz = sinf(a) * radius * 1.4f;
+        m.drag = 2.2f;
+        m.spin = Rand(-1.0f, 1.0f);
+    }
+    for (int k = 0; k < 12 && TexOn(TexCrystal); k++)
+    {
+        const float a = Rand(0.0f, XM_2PI);
+        Sprite& c = NewSprite(TexCrystal, true, x, 0.5f, z, Rand(0.15f, 0.3f), 0.05f, Rand(0.5f, 0.8f), 0xd8f2ff, 1.0f);
+        c.vx = cosf(a) * Rand(2.0f, 4.5f);
+        c.vz = sinf(a) * Rand(2.0f, 4.5f);
+        c.vy = Rand(1.0f, 2.5f);
+        c.drag = 1.8f;
+        c.spin = Rand(-8.0f, 8.0f);
+    }
+}
+
+// A few ice spikes in a tight cluster, a crystal flash and mist (dash start, a freeze)
+void VFX::IceBurst(float x, float z, float size)
+{
+    if (!g_Settings.iceFx || !TexOn(TexShard))
+        return;
+    const float S = g_Settings.skillSize * size;
+    for (int k = 0; k < 5; k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.05f, 0.35f) * S;
+        Spike(true, x + cosf(a) * d, z + sinf(a) * d, Rand(0.4f, 0.75f) * S, Rand(0.16f, 0.24f) * S,
+            a, 0.5f, Rand(0.0f, 0.05f), 0.7f, 0x9ad8ff);
+    }
+    if (TexOn(TexCrystal))
+        NewSprite(TexCrystal, true, x, 0.5f, z, 0.3f, 1.1f * S, 0.3f, 0xd8f2ff, 1.0f);
+    Glints(x, 0.4f, z, 0xd8f2ff, 5, 1.0f, 0.6f, 0.5f);
+}
+
+// Rock spikes bursting out of the floor (in a ring, or scattered over the radius), with a crack
+// wave, a dirt burst and dust
+void VFX::RockSpikes(float x, float z, float radius, int count, bool ring, float delay)
+{
+    if (!g_Settings.rockFx || !TexOn(TexShard))
+        return;
+    const float S = g_Settings.skillSize;
+    static const uint32_t kRock[3] = { 0x8a7560, 0x6e5e4e, 0x9a8a78 };
+    for (int k = 0; k < count; k++)
+    {
+        float a, d;
+        if (ring)
+        {
+            a = k * XM_2PI / count + Rand(-0.12f, 0.12f);
+            d = radius * Rand(0.75f, 1.0f);
+        }
+        else
+        {
+            a = Rand(0.0f, XM_2PI);
+            d = radius * sqrtf(Rand(0.0f, 1.0f));
+        }
+        const float sx = x + cosf(a) * d, sz = z + sinf(a) * d;
+        const float wait = delay + d * 0.07f;
+        Spike(false, sx, sz, Rand(0.55f, 1.05f) * S, Rand(0.3f, 0.45f) * S, a, 0.25f + Rand(-0.1f, 0.15f),
+            wait, Rand(0.75f, 0.95f), kRock[k % 3]);
+        if (k % 2 == 0 && TexOn(TexDirtSmall))
+        {
+            Sprite& p = NewSprite(TexDirtSmall, false, sx, 0.25f, sz, 0.3f, 0.8f * S, 0.45f, 0x7a6a5a, 0.8f);
+            p.delay = wait;
+            p.lit = true;
+        }
+    }
+    if (TexOn(TexRing))
+    {
+        Sprite& crack = NewSprite(TexRing, false, x, 0.04f, z, 0.3f, radius * 2.3f * S, 0.45f, 0x3a2e24, 0.9f);
+        crack.flat = true;
+        crack.delay = delay;
+    }
+    if (TexOn(TexDirtBurst))
+    {
+        Sprite& b = NewSprite(TexDirtBurst, false, x, 0.4f, z, 0.5f, std::min(2.2f, radius * 1.3f) * S, 0.5f, 0x6e6258, 0.9f);
+        b.lit = true;
+        b.delay = delay;
+    }
+}
+
+// Thunderclap: bolts strike down around the hammer, a white flash and a crackling ring
+void VFX::ThunderStrike(float x, float z, float radius)
+{
+    if (!g_Settings.stormFx || !TexOn(TexZap))
+        return;
+    const float S = g_Settings.skillSize;
+    for (int k = 0; k < 6; k++)
+    {
+        const float a = k * XM_2PI / 6.0f + Rand(-0.3f, 0.3f), d = k == 0 ? 0.0f : radius * Rand(0.35f, 0.8f);
+        const float bx = x + cosf(a) * d, bz = z + sinf(a) * d;
+        Sprite& b = NewSprite(TexZap, true, bx, 0.0f, bz, 0.7f * S, 0.8f * S, Rand(0.16f, 0.24f), 0xfff0a0, 1.0f);
+        b.angle = XM_PIDIV2 + Rand(-0.12f, 0.12f);
+        b.stretch = 6.0f;
+        b.base = true;
+        b.delay = k * 0.035f;
+        if (TexOn(TexGlow))
+        {
+            Sprite& g = NewSprite(TexGlow, true, bx, 0.1f, bz, 0.4f, 1.2f * S, 0.25f, 0xffe070, 0.8f);
+            g.delay = b.delay;
+        }
+    }
+    if (TexOn(TexLight))
+        NewSprite(TexLight, true, x, 0.8f, z, 0.8f, radius * 1.8f * S, 0.18f, 0xfff8d0, 1.0f);
+    if (TexOn(TexHitRing))
+    {
+        Sprite& r = NewSprite(TexHitRing, true, x, 0.05f, z, 0.5f, radius * 2.2f * S, 0.3f, 0xffe070, 0.8f);
+        r.flat = true;
+    }
+}
+
+// Flame Arc: flames lick up all along the swept arc, from the start of the sweep to its end
+void VFX::FlameArc(float x, float z, float facing, float reach, float arc)
+{
+    if (!g_Settings.stormFx || !TexOn(TexLick1))
+        return;
+    const float S = g_Settings.skillSize;
+    const int n = 14;
+    for (int k = 0; k < n; k++)
+    {
+        const float t = (float)k / (n - 1);
+        const float a = facing - arc * 0.5f + arc * t;
+        const float d = reach * Rand(0.6f, 1.0f);
+        Sprite& f = NewSprite(k & 1 ? TexLick2 : TexLick1, true, x + cosf(a) * d, 0.0f, z + sinf(a) * d,
+            0.3f, Rand(0.7f, 1.0f) * S, Rand(0.35f, 0.5f), 0xffa040, 1.0f);
+        f.angle = XM_PIDIV2;
+        f.stretch = 1.4f;
+        f.base = true;
+        f.delay = t * 0.12f;
+        f.cools = true;
+        f.vy = 0.6f;
+    }
+}
+
+// Toxic Cloud tick: green vapour rolling over the cloud, bubbles popping
+void VFX::ToxicPuff(float x, float z, float radius)
+{
+    if (!g_Settings.stormFx || !TexOn(TexSmoke1))
+        return;
+    const float S = g_Settings.skillSize;
+    for (int k = 0; k < 4; k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius * 0.8f);
+        Sprite& v = NewSprite(TexSmoke1 + k % 4, false, x + cosf(a) * d, 0.3f, z + sinf(a) * d,
+            0.6f, 1.5f * S, Rand(0.8f, 1.2f), 0x5aa030, 0.55f);
+        v.vy = 0.3f;
+        v.spin = Rand(-0.8f, 0.8f);
+        v.lit = true;
+    }
+    for (int k = 0; k < 5 && TexOn(TexGlow); k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.0f, radius);
+        Sprite& b = NewSprite(TexGlow, true, x + cosf(a) * d, 0.15f, z + sinf(a) * d, 0.05f, 0.3f * S, 0.4f, 0x90ff50, 0.8f);
+        b.vy = 0.8f;
+        b.delay = Rand(0.0f, 0.3f);
+    }
+}
+
 void VFX::Clear()
 {
     g_SpriteCount = 0;
+    g_Spikes.clear();
     PartsClear();
     RibbonClear();
     SwordClear();
@@ -671,6 +1384,44 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Rock burst"))
                 BlockBreak(pos.x + 1.2f, pos.z, 0x58c8e8, 3);
+        }
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNodeEx("Skills", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::Checkbox("Magic circles", &s.magicCircles);
+        ImGui::SetItemTooltip("Mage bolt casts (a circle standing in front of the staff, facing the shot), Blink, the Meteor's mark.");
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Ice", &s.iceFx);
+        ImGui::SetItemTooltip("Frost Nova (Mage), Ice Nova and Blizzard Step: 3D ice crystals, frost mist, flying shards.");
+        ImGui::Checkbox("Rock", &s.rockFx);
+        ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes burst out of the floor and sink back.");
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Lightning / flame / venom", &s.stormFx);
+        ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc flames, Toxic Cloud vapour, the falling meteor.");
+        ImGui::SliderFloat("Skill effect size", &s.skillSize, 0.5f, 2.0f, "%.2f");
+        if (Player* p = Manager::GetGameObj<Player>())
+        {
+            const Vector3 pos = p->GetPosition();
+            if (ImGui::Button("Magic circle"))
+                MagicCircle(pos.x, pos.z, 1.2f, 0xb090ff, 1.2f);
+            ImGui::SameLine();
+            if (ImGui::Button("Ice nova"))
+                IceNova(pos.x, pos.z, 3.2f);
+            ImGui::SameLine();
+            if (ImGui::Button("Rock spikes"))
+                RockSpikes(pos.x, pos.z, 2.8f, 18, true);
+            ImGui::SameLine();
+            if (ImGui::Button("Thunder"))
+                ThunderStrike(pos.x, pos.z, 2.5f);
+            if (ImGui::Button("Meteor mark"))
+                MeteorMark(pos.x + 2.0f, pos.z, 2.0f, 0.45f);
+            ImGui::SameLine();
+            if (ImGui::Button("Flame arc"))
+                FlameArc(pos.x, pos.z, 0.0f, 1.9f, 4.2f);
+            ImGui::SameLine();
+            if (ImGui::Button("Toxic"))
+                ToxicPuff(pos.x + 2.0f, pos.z, 1.7f);
         }
         ImGui::TreePop();
     }
@@ -749,6 +1500,12 @@ void VFX::Init()
 
     g_Tex[TexDot] = MakeSoftDot();
     g_TexLoaded[TexDot] = false;
+    // Drawn in code: the pack has no magic circle, spike or long bolt
+    g_Tex[TexMagic] = MakeMagicCircle();
+    g_Tex[TexShard] = MakeShard();
+    g_Tex[TexZap] = MakeZap();
+    for (int t : { (int)TexMagic, (int)TexShard, (int)TexZap })
+        g_TexLoaded[t] = g_Tex[t] != nullptr;
     for (int t = 0; t < kFileTextures; t++)
     {
         g_Tex[t] = g_PreTex[t].exchange(nullptr);      // decoded on the loading screen?
@@ -765,6 +1522,11 @@ void VFX::Init()
     PartsClear();
     RibbonInit();
     SwordInit();
+    // 3D ice and rock spikes: the world's lit shaders and meshes made here
+    Renderer::CreateVertexShader(&g_LitVS, &g_LitLayout, "shader\\pointLitVS.cso");
+    Renderer::CreatePixelShader(&g_LitPS, "shader\\pointLitPS.cso");
+    BuildSpikeMeshes();
+    g_Spikes.clear();
 }
 
 void VFX::Uninit()
@@ -776,6 +1538,13 @@ void VFX::Uninit()
     SafeRelease(g_Layout);
     SafeRelease(g_PS);
     SafeRelease(g_VB);
+    SafeRelease(g_LitVS);
+    SafeRelease(g_LitLayout);
+    SafeRelease(g_LitPS);
+    SafeRelease(g_IceVB);
+    for (ID3D11Buffer*& vb : g_RockVB)
+        SafeRelease(vb);
+    g_Spikes.clear();
     for (auto& t : g_Tex)
         SafeRelease(t);
     for (bool& l : g_TexLoaded)
@@ -792,6 +1561,7 @@ void VFX::Update()
     // the sword hold still (F1: freeze in hit-stop) and always in menus
     const float dt = 1.0f / 60.0f;
     UpdateSprites(dt);
+    UpdateSpikes(dt);
     g_Frozen = GamePaused() && (g_Settings.freezeInHitStop || MenuOpen());
     if (g_Frozen)
         return;
@@ -808,6 +1578,7 @@ void VFX::Draw()
     Camera* camera = Manager::GetGameObj<Camera>();
     if (!camera || !g_VS || !g_PS || !g_VB)
         return;
+    DrawSpikes();                       // solid ice and rock first: the sprites test against them
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(g_Layout);

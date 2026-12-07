@@ -92,6 +92,20 @@ void Prompts::Update()
         return;
     }
 
+    // Stairs: the loading screen fades in, the next floor is built behind it, then it fades out
+    if (m_State == State::Descending)
+    {
+        PromptOpen() = true;        // frozen while it shows
+        if (m_Loading.Update())
+            BuildNextFloor();
+        if (!m_Loading.Busy())
+        {
+            m_State = State::None;
+            PromptOpen() = false;
+        }
+        return;
+    }
+
     if (m_State == State::None)
     {
         if (player->IsDead())
@@ -133,7 +147,19 @@ void Prompts::Update()
 
 // ---------------------------------------------------------------- actions
 
+void Prompts::Uninit()
+{
+    m_Loading.Release();
+    GameObject::Uninit();
+}
+
 void Prompts::Descend()
+{
+    m_State = State::Descending;
+    m_Loading.Start();
+}
+
+void Prompts::BuildNextFloor()
 {
     Player* player = Manager::GetGameObj<Player>();
     TileMap* map = Manager::GetGameObj<TileMap>();
@@ -146,15 +172,13 @@ void Prompts::Descend()
     map->Generate(map->GetSeed(), map->GetFloor() + 1);
     player->SetPosition(map->GetStartPosition());
     SaveData::RecordFloor(player->GetClass(), map->GetFloor());
-    Manager::AddGameObj<Fade>()->Init(false, nullptr);      // fade in on the new floor
 
     if (fromTown)
         DebugUI::Log("You step into the dungeon.");
     else
         DebugUI::Log("Floor %d. The air feels more hostile.", map->GetFloor());
 
-    m_State = State::None;
-    m_StairLock = false;
+    m_StairLock = false;            // the loading screen fades out next (Update), then play goes on
 }
 
 void Prompts::RestartRun(bool sameClass)
@@ -168,9 +192,9 @@ void Prompts::RestartRun(bool sameClass)
     m_State = State::None;
     m_Leaving = true;
     if (sameClass)
-        Manager::AddGameObj<Fade>()->Init(true, new Loading(new Game(), Game::LoadAssets));   // SelectedClass() is unchanged
+        Loading::Go(new Game(), Game::LoadAssets);      // SelectedClass() is unchanged
     else
-        Manager::AddGameObj<Fade>()->Init(true, new ClassSelect());
+        Loading::Go(new ClassSelect());
 }
 
 // ---------------------------------------------------------------- windows

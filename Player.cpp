@@ -1218,6 +1218,8 @@ int Player::DoAttack(float angle, float damageScale)
                 projectiles->FireBolt(m_Position.x, m_Position.z, angle + spread[k], RollDamage(AttackNow() * damageScale),
                     GetMinePower(), w.boltSpeed, w.pierce, w.burst, rgb);
         }
+        if (m_Class == PlayerClass::Mage)
+            VFX::CastCircle(m_Position.x, m_Position.z, angle, rgb);     // a rune circle in front, facing the shot
         return 0;                       // bolts hit later (Projectiles)
     }
 
@@ -1305,6 +1307,7 @@ void Player::UseSkill()
             }
         if (projectiles)
             projectiles->AddRing(x, z, 3.5f, 0x6fdcea, 0.45f);
+        VFX::IceNova(x, z, 3.5f);       // ice spikes out of the floor, frost mist, flying shards
         Lighting::Flash(x, 1.2f, z, 6.0f, 0x6fdcea, 4.0f);
         DebugUI::Log("Frost Nova!");
         break;

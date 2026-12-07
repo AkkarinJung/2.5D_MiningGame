@@ -73,10 +73,30 @@ void Loading::Update()
     if (m_OldFinish)
         alpha = std::max(0.0f, 1.0f - (m_Time - m_DoneTime) / kFadeTime);
     m_Spinner->SetAlpha(alpha);
+    DrawCorner(ImGui::GetBackgroundDrawList(), alpha, m_Time, nullptr);    // the spinner object draws the icon
+}
+
+void Loading::Go(Scene* next, Work work)
+{
+    Manager::AddGameObj<Fade>()->Init(true, new Loading(next, work));
+}
+
+void Loading::DrawCorner(ImDrawList* draw, float alpha, float time, ID3D11ShaderResourceView* icon)
+{
+    if (icon)
+    {
+        // the icon, turning like the Spinner object (1.2 turns a second)
+        const float cx = SCREEN_WIDTH - kMargin - kIconSize * 0.5f, cy = SCREEN_HEIGHT - kMargin - kIconSize * 0.5f;
+        const float a = time * 1.2f * XM_2PI, h = kIconSize * 0.5f;
+        const float c = cosf(a), s = sinf(a);
+        auto corner = [&](float x, float y) { return ImVec2(cx + x * c - y * s, cy + x * s + y * c); };
+        draw->AddImageQuad((ImTextureID)(intptr_t)icon, corner(-h, -h), corner(h, -h), corner(h, h), corner(-h, h),
+            ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1), ImVec2(0, 1), IM_COL32(255, 255, 255, (int)(alpha * 255)));
+    }
 
     static const char* const kDots[4] = { "", ".", "..", "..." };
     char text[64];
-    snprintf(text, sizeof(text), "%s%s", Tr("Loading"), kDots[(int)(m_Time * 3.0f) % 4]);
+    snprintf(text, sizeof(text), "%s%s", Tr("Loading"), kDots[(int)(time * 3.0f) % 4]);
     char widest[64];
     snprintf(widest, sizeof(widest), "%s...", Tr("Loading"));   // measure with all dots: the text must not jump
 
@@ -84,7 +104,68 @@ void Loading::Update()
     const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, widest);
     const ImVec2 pos(SCREEN_WIDTH - kMargin - kIconSize - 16.0f - textSize.x,
                      SCREEN_HEIGHT - kMargin - kIconSize * 0.5f - textSize.y * 0.5f);
-    ImDrawList* draw = ImGui::GetBackgroundDrawList();
     draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + 2.0f, pos.y + 2.0f), IM_COL32(0, 0, 0, (int)(alpha * 180)), text);
     draw->AddText(ImGui::GetFont(), size, pos, IM_COL32(255, 210, 150, (int)(alpha * 255)), text);
+}
+
+// ------------------------------------------------------------------------------- overlay
+
+void LoadingOverlay::Start()
+{
+    if (m_Active)
+        return;
+    m_Active = true;
+    m_Done = false;
+    m_Time = 0.0f;
+    if (!m_Icon)
+    {
+        TexMetadata metadata;
+        ScratchImage image;
+        if (SUCCEEDED(LoadFromWICFile(L"asset\\texture\\load.png", WIC_FLAGS_NONE, &metadata, image)))
+            CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &m_Icon);
+    }
+}
+
+bool LoadingOverlay::Update()
+{
+    if (!m_Active)
+        return false;
+    const float dt = 1.0f / 60.0f;
+    m_Time += dt;
+
+    // black: fades in over kFadeTime, holds while loading (at least kMinTime), fades out
+    bool doWork = false;
+    if (!m_Done && m_Time >= kFadeTime)
+    {
+        m_Done = true;
+        m_DoneTime = m_Time;
+        doWork = true;              // the screen is fully black now
+    }
+    const float fadeBack = m_Done ? m_DoneTime + kMinTime : FLT_MAX;
+    float black = std::min(1.0f, m_Time / kFadeTime);
+    if (m_Time > fadeBack)
+        black = std::max(0.0f, 1.0f - (m_Time - fadeBack) / kFadeTime);
+    // the corner shows once the screen is black, and goes with the black
+    float corner = m_Done ? std::min(1.0f, (m_Time - m_DoneTime) / 0.2f) : 0.0f;
+    if (m_Time > fadeBack)
+        corner = black;
+
+    ImDrawList* draw = ImGui::GetForegroundDrawList();
+    draw->AddRectFilled(ImVec2(0, 0), ImVec2((float)SCREEN_WIDTH, (float)SCREEN_HEIGHT), IM_COL32(0, 0, 0, (int)(black * 255)));
+    if (corner > 0.0f)
+        Loading::DrawCorner(draw, corner, m_Time, m_Icon);
+
+    if (m_Done && m_Time >= fadeBack + kFadeTime)
+        m_Active = false;           // faded back into the game
+    return doWork;
+}
+
+void LoadingOverlay::Release()
+{
+    if (m_Icon)
+    {
+        m_Icon->Release();
+        m_Icon = nullptr;
+    }
+    m_Active = false;
 }

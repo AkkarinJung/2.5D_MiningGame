@@ -124,6 +124,7 @@ public:
     // The caller has set the input layout, vertex shader and per-frame constants (TileMap::Draw).
     void Draw(ID3D11PixelShader* litPS);
     void DrawShadow();                  // sun shadow pass: alpha-tested, so leaves cast leaf shadows
+    void DrawWallShadows();             // dungeon shadow passes: only the kit wall faces
 
     int PropCount() const { return (int)m_Props.size(); }
     int DrawnLastFrame() const { return m_Drawn; }          // copies that passed culling (camera pass)
@@ -149,6 +150,7 @@ private:
     std::vector<ModelRenderer*> m_Models;   // one per kind, nullptr if its file is missing
     GameObject* m_Owner = nullptr;
     bool m_Loaded = false;
+    bool m_WallShadowsOnly = false;     // DrawWallShadows is running: CastsShadow takes only wall faces
     int m_Drawn = 0;
     int m_DrawCalls = 0;
 

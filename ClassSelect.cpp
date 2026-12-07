@@ -36,7 +36,7 @@ void ClassSelect::Choose(int index)
         return;
     m_Chosen = true;
     SelectedClass() = (PlayerClass)index;
-    Manager::AddGameObj<Fade>()->Init(true, new Loading(new Game(), Game::LoadAssets));
+    Loading::Go(new Game(), Game::LoadAssets);
 }
 
 void ClassSelect::Update()

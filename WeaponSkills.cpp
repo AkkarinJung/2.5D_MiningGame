@@ -13,6 +13,7 @@
 #include "TileMap.h"
 #include "GameState.h"
 #include "Juice.h"
+#include "VFX.h"
 #include "Lighting.h"
 #include "DebugUI.h"
 #include "Text.h"
@@ -201,13 +202,17 @@ void WeaponSkills::Use(Player& player)
     case WeaponId::MinerMattock:        // Ground Slam: explosion at the player, r 1.7, 120%, mining x3
         if (projectiles)
             projectiles->QueueExplosion(x, z, 0.01f, 1.7f, player.RollSkillDamage(1.2f), player.GetMinePower() * 3.0f);
+        VFX::RockSpikes(x, z, 1.7f, 12, true);
         break;
 
     case WeaponId::MageStaff:           // Blink: to the aim, up to 3.2 tiles, 0.3 s invincible
     {
         float d;
         const float a = player.AimPoint(target.reach, target.autoDistance, d, useMouse);
+        const float fromX = x, fromZ = z;
         player.Blink(a, d, 0.3f);
+        const Vector3 to = player.GetPosition();
+        VFX::BlinkFx(fromX, fromZ, to.x, to.z);
         break;
     }
 
@@ -236,6 +241,7 @@ void WeaponSkills::Use(Player& player)
         }
         if (projectiles)
             projectiles->AddRing(x, z, reach, rgb, 0.3f);
+        VFX::FlameArc(x, z, facing, reach, 4.2f);
         Lighting::Flash(x, 1.0f, z, 5.0f, rgb, 3.0f);
         Juice::Shake(0.12f);
         break;
@@ -275,6 +281,7 @@ void WeaponSkills::Use(Player& player)
             projectiles->SoftBlast(x, z, 2.5f, player.RollSkillDamage(1.6f), rgb);
         if (monsters)
             monsters->StunInRadius(x, z, 2.8f, 1.2f);
+        VFX::ThunderStrike(x, z, 2.5f);
         Lighting::Flash(x, 1.5f, z, 8.0f, rgb, 4.0f);
         Juice::Shake(0.25f);
         break;
@@ -312,6 +319,8 @@ void WeaponSkills::Use(Player& player)
                 }
         if (projectiles)
             projectiles->AddRing(x, z, 2.8f, rgb, 0.5f);
+        VFX::RockSpikes(x, z, 2.8f, 18, true);
+        VFX::RockSpikes(x, z, 1.4f, 7, false, 0.05f);
         Juice::Shake(0.3f);
         break;
     }
@@ -325,6 +334,7 @@ void WeaponSkills::Use(Player& player)
             projectiles->AddRing(mx, mz, 2.0f, rgb, 0.45f);
             projectiles->QueueExplosion(mx, mz, 0.45f, 2.0f, player.RollSkillDamage(2.5f), player.GetMinePower() * 2.0f);
         }
+        VFX::MeteorMark(mx, mz, 2.0f, 0.45f);
         break;
     }
 
@@ -336,6 +346,7 @@ void WeaponSkills::Use(Player& player)
         }
         if (projectiles)
             projectiles->AddRing(x, z, 3.2f, rgb, 0.45f);
+        VFX::IceNova(x, z, 3.2f);
         Lighting::Flash(x, 1.2f, z, 6.0f, rgb, 4.0f);
         break;
 
@@ -365,6 +376,7 @@ void WeaponSkills::Use(Player& player)
     }
 
     case WeaponId::FrostfangDaggers:    // Blizzard Step: dash 0.15 s, freezes every monster passed 1.6 s
+        VFX::IceBurst(x, z, 1.0f);
         player.StartDash(player.AimAt(4.0f), 0.15f, 24.0f, 0.0f, 1.6f, 0.2f);
         break;
 
@@ -396,6 +408,7 @@ void WeaponSkills::UpdateEvents(Player& player, float dt)
         case EventKind::SoftBlast:
             if (projectiles)
                 projectiles->SoftBlast(e.x, e.z, e.radius, e.damage, e.rgb, e.mine);
+            VFX::RockSpikes(e.x, e.z, e.radius * 0.8f, 5, false);     // Earthsplitter
             break;
         case EventKind::Mine:
             player.MineTile(e.tileX, e.tileZ, 1.0e6f);     // breaks it outright (the pick was checked)
@@ -405,6 +418,7 @@ void WeaponSkills::UpdateEvents(Player& player, float dt)
                 monsters->HitInRadius(e.x, e.z, e.radius, e.damage, 0.0f, 0.0f, true, Elem::Venom);
             if (projectiles)
                 projectiles->AddRing(e.x, e.z, e.radius, e.rgb, 0.5f);
+            VFX::ToxicPuff(e.x, e.z, e.radius);
             Juice::Debris(e.x, 0.3f, e.z, e.rgb, 6, 0.5f);
             if (e.ticksLeft > 0)
             {

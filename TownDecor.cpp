@@ -831,8 +831,27 @@ bool TownDecor::Visible(const Prop& p) const
 // The small field props are too low to matter in the shadow map
 bool TownDecor::CastsShadow(const Prop& p) const
 {
-    // Kit floor tiles are flat, and the baked wall cubes already cast the walls' shadows
+    if (m_WallShadowsOnly)
+        return p.kind == kWallFace || p.kind == kWallCracked;
+    // Kit floor tiles are flat, and the wall faces cast in DrawWallShadows
     return !KitTile(p.kind) && kKinds[p.kind].height * p.scale >= 0.45f;
+}
+
+// Dungeon shadow pass: only the kit wall faces. TileMap's shadow cubes stop behind the faces (a full
+// cube stood in front of a face's recessed middle and shadowed it), so the faces themselves cast
+// the front part of each wall's shadow, out to the tile edge as before.
+void TownDecor::DrawWallShadows()
+{
+    if (!KitWallsLoaded() || m_Props.empty())
+        return;
+    m_WallShadowsOnly = true;
+    if (m_ShadowPS)                     // walls always cast (the "props cast shadows" switch is for the nature props)
+    {
+        Renderer::GetDeviceContext()->PSSetShader(m_ShadowPS, NULL, 0);
+        DrawProps(true);
+        Renderer::GetDeviceContext()->PSSetShader(nullptr, NULL, 0);
+    }
+    m_WallShadowsOnly = false;
 }
 
 // All copies of one model: cull each one, put the visible ones in the instance buffer, and draw

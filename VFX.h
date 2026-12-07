@@ -45,6 +45,9 @@ public:
         TexCrystal,                                     // star with a halo (frost, rare ore)
         TexLick1, TexLick2,                             // flames licking upward (fire aura)
         TexDot,                                         // built-in soft dot (stands in for missing files)
+        TexMagic,                                       // built-in magic circle (rings, runes, hexagram)
+        TexShard,                                       // built-in spike pointing +x (ice and rock spikes)
+        TexZap,                                         // built-in jagged lightning bolt pointing +x
         TexCount
     };
     static const int kFileTextures = TexDot;            // textures loaded from files
@@ -132,6 +135,12 @@ public:
         bool  monsterDeath = true;      // glow and a puff in the monster's colour
         bool  levelUpHeal = true;       // swirls on the floor, flash, rising twinkles
         bool  swingTip = true;          // old slash band: flare on the blade tip, finisher ring
+        // skill effects (VFX.cpp, "Skills"): magic circles, ice, rock, lightning, flame, venom
+        bool  magicCircles = true;      // mage casts, Blink, the Meteor's mark
+        bool  iceFx = true;             // Ice Nova and Blizzard Step: ice spikes, frost mist, shards
+        bool  rockFx = true;            // Ground Slam, Earthsplitter, Quake: rock spikes out of the floor
+        bool  stormFx = true;           // Thunderclap lightning, Flame Arc, Toxic Cloud, falling meteor
+        float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
         HitSettings hit;
         SwordSettings sword;
@@ -159,6 +168,19 @@ public:
     static void LevelUp(float x, float z);
     static void SwingTip(float x, float z, uint32_t rgb, bool big);    // old slash band's sweeping head
     static void FinisherRing(float x, float z, float reach, uint32_t rgb);
+
+    // ---- skills ("Skills" in F1)
+    // A glowing rune circle turning on the floor: radius in tiles, life in seconds
+    static void MagicCircle(float x, float z, float radius, uint32_t rgb, float life);
+    static void CastCircle(float x, float z, float angle, uint32_t rgb);    // a bolt cast: circle standing in front, facing the shot
+    static void BlinkFx(float fromX, float fromZ, float toX, float toZ);
+    static void MeteorMark(float x, float z, float radius, float time);    // circle at the target, fireball falling for time
+    static void IceNova(float x, float z, float radius);
+    static void IceBurst(float x, float z, float size);                    // a small cluster of ice (dash start, freezes)
+    static void RockSpikes(float x, float z, float radius, int count, bool ring, float delay = 0.0f);
+    static void ThunderStrike(float x, float z, float radius);
+    static void FlameArc(float x, float z, float facing, float reach, float arc);
+    static void ToxicPuff(float x, float z, float radius);
     static void Clear();                // new floor: drop every sprite, particle and ribbon
 
     // ---- hits (VFXParticles.cpp): a player hit on a monster. True if the hit sparks drew it and

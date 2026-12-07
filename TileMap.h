@@ -69,6 +69,21 @@ private:
     ID3D11Buffer* m_QuadVB = nullptr;
     UINT m_CubeVertexCount = 0;
 
+    // Ore blocks (TownDecor::Settings::oreRocks): a lumpy grey rock with pieces of the ore sticking
+    // out of it: metal nuggets for copper, silver and gold, pointed crystals for crystal. Made in
+    // code at Init (BuildOreMeshes): a few rock shapes, one nugget and one crystal.
+    static const int kOreRockShapes = 3;
+    ID3D11Buffer* m_OreRockVB[kOreRockShapes] = {};
+    UINT m_OreRockVertexCount = 0;
+    std::vector<XMFLOAT3> m_OreRockSpots[kOreRockShapes];     // upper surface points where pieces sit
+    ID3D11Buffer* m_NuggetVB = nullptr;
+    UINT m_NuggetVertexCount = 0;
+    ID3D11Buffer* m_CrystalVB = nullptr;
+    UINT m_CrystalVertexCount = 0;
+    void BuildOreMeshes();
+    XMMATRIX OreBlockWorld(int i, float size, float wobble) const;   // rock's place, size and turn
+    void DrawOreBlock(int i, float size, float wobble, MATERIAL& material);
+
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
     ID3D11PixelShader* m_PixelShader = nullptr;

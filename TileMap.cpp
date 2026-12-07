@@ -1,7 +1,8 @@
 // TileMap.cpp
 // Floor generation (border, 14 wall pieces, seal unreachable tiles, stairs on the
 // farthest tile, ore veins), mining, and drawing: the floor is one textured quad,
-// all walls are baked into one mesh per floor (one draw call), ore blocks are cubes.
+// all walls are baked into one mesh per floor (one draw call), ore blocks are rocks with
+// nuggets or crystals of the ore in them (made in code, BuildOreMeshes).
 // Floor 0 (C8) is the town: an open grass field fenced by hedges, a ring of trees,
 // and the dungeon gate at the far (north) end, which works like the stairs.
 
@@ -19,6 +20,7 @@
 #include <random>
 #include <cmath>
 #include <algorithm>
+#include <array>
 
 namespace
 {
@@ -188,6 +190,7 @@ void TileMap::Init()
     AddFace(cube, XMFLOAT3(-1, 0, 0), XMFLOAT3(0, 0, -1), XMFLOAT3(0, 1, 0), 0.70f); // left
     m_CubeVertexCount = (UINT)cube.size();
     m_CubeVB = CreateVB(cube.data(), m_CubeVertexCount);
+    BuildOreMeshes();
 
     // Floor: one quad over the whole map, texture repeats once per tile.
     const XMFLOAT3 up(0, 1, 0);
@@ -252,6 +255,10 @@ void TileMap::Uninit()
 {
     m_Decor.Uninit();
     SafeRelease(m_CubeVB);
+    for (ID3D11Buffer*& vb : m_OreRockVB)
+        SafeRelease(vb);
+    SafeRelease(m_NuggetVB);
+    SafeRelease(m_CrystalVB);
     SafeRelease(m_WallVB);
     SafeRelease(m_WallTopVB);
     SafeRelease(m_FloorVB);
@@ -968,7 +975,8 @@ void TileMap::Draw()
     }
     m_DrawnWalls = (int)m_VisibleWalls.size();
 
-    // Ore blocks: tinted cubes that shrink a little as they take damage
+    // Ore blocks: rocks with ore pieces (or the old tinted cubes), shrinking a little as they take damage
+    const bool oreRocks = TownDecor::GetSettings().oreRocks && m_OreRockVB[0] && m_NuggetVB && m_CrystalVB;
     ctx->IASetVertexBuffers(0, 1, &m_CubeVB, &stride, &offset);
     for (int i = 0; i < W * H; i++)
     {
@@ -981,6 +989,11 @@ void TileMap::Draw()
         const Vector3 center(x + 0.5f + wobble, size * 0.5f, z + 0.5f - wobble * 0.6f);
         if (!Culling::SphereVisible(center.x, center.y, center.z, size * 0.87f))
             continue;                       // frustum culling: off screen
+        if (oreRocks)
+        {
+            DrawOreBlock(i, size, wobble, material);
+            continue;
+        }
 
         const OreDef& ore = kOre[m_OreGrade[i]];
         material.Diffuse = XMFLOAT4(ore.r, ore.g, ore.b, 1.0f);
@@ -996,6 +1009,11 @@ void TileMap::Draw()
             XMMatrixTranslation(center.x, center.y, center.z));
         ctx->Draw(m_CubeVertexCount, 0);
     }
+    material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+    material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+    material.TextureEnable = TRUE;
+    Renderer::SetMaterial(material);
+    ctx->PSSetShaderResources(0, 1, &m_WallTexture);
 
     if (town)
     {
@@ -1133,6 +1151,8 @@ void TileMap::DrawShadow()
         ctx->Draw(m_WallVertexCount, 0);
     }
 
+    // Ore blocks: the rock shape casts the shadow when ore is drawn as rocks (the pieces are too small to matter)
+    const bool oreRocks = TownDecor::GetSettings().oreRocks && m_OreRockVB[0];
     ctx->IASetVertexBuffers(0, 1, &m_CubeVB, &stride, &offset);
     for (int i = 0; i < W * H; i++)
     {
@@ -1142,10 +1162,19 @@ void TileMap::DrawShadow()
         const float size = 0.8f * (1.0f - damage * 0.18f);
         if (!Culling::SphereVisible(i % W + 0.5f, size * 0.5f, i / W + 0.5f, size * 0.87f + 0.05f))
             continue;                       // outside this shadow camera (moon box or lamp cube face)
+        if (oreRocks)
+        {
+            Renderer::SetWorldMatrix(OreBlockWorld(i, size, WobbleOffset(i)));
+            ctx->IASetVertexBuffers(0, 1, &m_OreRockVB[i % kOreRockShapes], &stride, &offset);
+            ctx->Draw(m_OreRockVertexCount, 0);
+            continue;
+        }
+        ctx->IASetVertexBuffers(0, 1, &m_CubeVB, &stride, &offset);
         Renderer::SetWorldMatrix(XMMatrixScaling(size, size, size) *
             XMMatrixTranslation(i % W + 0.5f + WobbleOffset(i), size * 0.5f, i / W + 0.5f));
         ctx->Draw(m_CubeVertexCount, 0);
     }
+    ctx->IASetVertexBuffers(0, 1, &m_CubeVB, &stride, &offset);
 
     if (IsTown())
     {
@@ -1363,4 +1392,229 @@ float TileMap::WobbleOffset(int i) const
     if (!js.wobble || m_BlockShake.empty() || m_BlockShake[i] <= 0.0f)
         return 0.0f;
     return sinf(m_Time * 90.0f + i) * 0.05f * js.wobbleStrength * (m_BlockShake[i] / 0.15f);
+}
+
+// ------------------------------------------------------------------------------- ore blocks
+
+namespace
+{
+    // Flat-shaded triangle list from points and faces (each face's normal points away from centre)
+    void AddFlatFaces(std::vector<VERTEX_3D>& out, const std::vector<XMFLOAT3>& p,
+                      const std::vector<std::array<int, 3>>& faces, XMFLOAT3 centre)
+    {
+        const XMVECTOR c = XMLoadFloat3(&centre);
+        for (const auto& f : faces)
+        {
+            const XMVECTOR a = XMLoadFloat3(&p[f[0]]), b = XMLoadFloat3(&p[f[1]]), d = XMLoadFloat3(&p[f[2]]);
+            XMVECTOR n = XMVector3Normalize(XMVector3Cross(b - a, d - a));
+            if (XMVectorGetX(XMVector3Dot(n, (a + b + d) / 3.0f - c)) < 0.0f)
+                n = -n;
+            XMFLOAT3 nf;
+            XMStoreFloat3(&nf, n);
+            AddTri(out, p[f[0]], p[f[1]], p[f[2]], nf, XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f));
+        }
+    }
+
+    // Unit icosahedron, optionally split once (12 points / 20 faces, or 42 / 80)
+    void Icosphere(bool split, std::vector<XMFLOAT3>& p, std::vector<std::array<int, 3>>& faces)
+    {
+        const float t = (1.0f + sqrtf(5.0f)) * 0.5f;
+        p = { { -1, t, 0 }, { 1, t, 0 }, { -1, -t, 0 }, { 1, -t, 0 }, { 0, -1, t }, { 0, 1, t },
+              { 0, -1, -t }, { 0, 1, -t }, { t, 0, -1 }, { t, 0, 1 }, { -t, 0, -1 }, { -t, 0, 1 } };
+        faces = { { 0, 11, 5 }, { 0, 5, 1 }, { 0, 1, 7 }, { 0, 7, 10 }, { 0, 10, 11 }, { 1, 5, 9 }, { 5, 11, 4 },
+                  { 11, 10, 2 }, { 10, 7, 6 }, { 7, 1, 8 }, { 3, 9, 4 }, { 3, 4, 2 }, { 3, 2, 6 }, { 3, 6, 8 },
+                  { 3, 8, 9 }, { 4, 9, 5 }, { 2, 4, 11 }, { 6, 2, 10 }, { 8, 6, 7 }, { 9, 8, 1 } };
+        if (split)
+        {
+            std::vector<std::array<int, 3>> next;
+            std::vector<std::pair<long long, int>> cache;
+            auto mid = [&](int a, int b)
+            {
+                const long long key = (long long)std::min(a, b) * 1000 + std::max(a, b);
+                for (const auto& e : cache)
+                    if (e.first == key)
+                        return e.second;
+                p.push_back(XMFLOAT3((p[a].x + p[b].x) * 0.5f, (p[a].y + p[b].y) * 0.5f, (p[a].z + p[b].z) * 0.5f));
+                cache.push_back({ key, (int)p.size() - 1 });
+                return (int)p.size() - 1;
+            };
+            for (const auto& f : faces)
+            {
+                const int ab = mid(f[0], f[1]), bc = mid(f[1], f[2]), ca = mid(f[2], f[0]);
+                next.push_back({ f[0], ab, ca });
+                next.push_back({ f[1], bc, ab });
+                next.push_back({ f[2], ca, bc });
+                next.push_back({ ab, bc, ca });
+            }
+            faces = next;
+        }
+        for (XMFLOAT3& v : p)
+        {
+            const float len = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+            v = XMFLOAT3(v.x / len, v.y / len, v.z / len);
+        }
+    }
+
+    float Hash01(uint32_t n)
+    {
+        n = (n ^ 61u) ^ (n >> 16);
+        n *= 9u;
+        n ^= n >> 4;
+        n *= 0x27d4eb2du;
+        n ^= n >> 15;
+        return (n & 0xFFFFFF) / 16777216.0f;
+    }
+}
+
+// The rock shapes, the nugget and the crystal, all in the ore block's unit space: x and z about
+// -0.5..0.5, sitting on y = -0.5 and reaching about y = 0.5 (the old cube's box)
+void TileMap::BuildOreMeshes()
+{
+    std::vector<XMFLOAT3> p;
+    std::vector<std::array<int, 3>> faces;
+    for (int s = 0; s < kOreRockShapes; s++)
+    {
+        Icosphere(true, p, faces);
+        std::mt19937 rng(0x0BE5u + s * 7919u);
+        std::uniform_real_distribution<float> bump(0.82f, 1.12f);
+        for (XMFLOAT3& v : p)
+        {
+            const float r = 0.5f * bump(rng);
+            v = XMFLOAT3(v.x * r * 1.08f, v.y * r, v.z * r * 1.08f);
+            v.y = std::max(v.y, -0.30f);           // a flat bottom, so it sits on the floor
+        }
+        float lo = 1e9f, hi = -1e9f;
+        for (const XMFLOAT3& v : p) { lo = std::min(lo, v.y); hi = std::max(hi, v.y); }
+        for (XMFLOAT3& v : p)
+            v.y = -0.5f + (v.y - lo) / (hi - lo);  // fill y -0.5..0.5 exactly
+        std::vector<VERTEX_3D> out;
+        AddFlatFaces(out, p, faces, XMFLOAT3(0.0f, -0.1f, 0.0f));
+        m_OreRockVertexCount = (UINT)out.size();
+        m_OreRockVB[s] = CreateVB(out.data(), m_OreRockVertexCount);
+        m_OreRockSpots[s].clear();
+        for (const XMFLOAT3& v : p)
+            if (v.y > -0.25f)                       // on the sides and top, not by the floor
+                m_OreRockSpots[s].push_back(v);
+    }
+
+    // Nugget: a lumpy little ball of radius about 1
+    {
+        Icosphere(false, p, faces);
+        std::mt19937 rng(0x60D1u);
+        std::uniform_real_distribution<float> bump(0.75f, 1.15f);
+        for (XMFLOAT3& v : p)
+        {
+            const float r = bump(rng);
+            v = XMFLOAT3(v.x * r, v.y * r * 0.8f, v.z * r);
+        }
+        std::vector<VERTEX_3D> out;
+        AddFlatFaces(out, p, faces, XMFLOAT3(0.0f, 0.0f, 0.0f));
+        m_NuggetVertexCount = (UINT)out.size();
+        m_NuggetVB = CreateVB(out.data(), m_NuggetVertexCount);
+    }
+
+    // Crystal: a six-sided prism with a pointed tip, radius 1, base at y = 0 and tip at y = 1
+    {
+        p.clear();
+        faces.clear();
+        const int n = 6;
+        for (int k = 0; k < n; k++)
+        {
+            const float a = k * XM_2PI / n;
+            p.push_back(XMFLOAT3(cosf(a), 0.0f, sinf(a)));
+            p.push_back(XMFLOAT3(cosf(a), 0.7f, sinf(a)));
+        }
+        p.push_back(XMFLOAT3(0.0f, 1.0f, 0.0f));   // tip
+        const int tip = n * 2;
+        for (int k = 0; k < n; k++)
+        {
+            const int b0 = k * 2, t0 = k * 2 + 1, b1 = ((k + 1) % n) * 2, t1 = b1 + 1;
+            faces.push_back({ b0, t0, t1 });
+            faces.push_back({ b0, t1, b1 });
+            faces.push_back({ t0, tip, t1 });
+        }
+        std::vector<VERTEX_3D> out;
+        AddFlatFaces(out, p, faces, XMFLOAT3(0.0f, 0.4f, 0.0f));
+        m_CrystalVertexCount = (UINT)out.size();
+        m_CrystalVB = CreateVB(out.data(), m_CrystalVertexCount);
+    }
+}
+
+// The rock's world matrix: the tile's own turn, the block's size (it shrinks as it is hit) and the hit wobble
+XMMATRIX TileMap::OreBlockWorld(int i, float size, float wobble) const
+{
+    const float x = i % W + 0.5f + wobble, z = i / W + 0.5f - wobble * 0.6f;
+    return XMMatrixRotationY(Hash01((uint32_t)i * 31u + 7u) * XM_2PI) *
+           XMMatrixScaling(size * 1.1f, size, size * 1.1f) * XMMatrixTranslation(x, size * 0.5f, z);
+}
+
+// One ore block: the grey rock (a little of the ore's colour in it), then its ore pieces. The
+// pieces come off one by one as the block takes damage, so you can see it is nearly broken.
+void TileMap::DrawOreBlock(int i, float size, float wobble, MATERIAL& material)
+{
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    UINT stride = sizeof(VERTEX_3D);
+    UINT offset = 0;
+    const int grade = m_OreGrade[i];
+    const OreDef& ore = kOre[grade];
+    const TownDecor::Settings& ds = TownDecor::GetSettings();
+    const int shape = i % kOreRockShapes;
+    const XMMATRIX rock = OreBlockWorld(i, size, wobble);
+
+    // the rock
+    material.TextureEnable = FALSE;
+    const float mix = 0.14f;                    // how much of the ore's colour shows in the stone
+    material.Diffuse = XMFLOAT4(0.42f + (ore.r - 0.42f) * mix, 0.40f + (ore.g - 0.40f) * mix,
+                                0.39f + (ore.b - 0.39f) * mix, 1.0f);
+    material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+    Renderer::SetMaterial(material);
+    Renderer::SetWorldMatrix(rock);
+    ctx->IASetVertexBuffers(0, 1, &m_OreRockVB[shape], &stride, &offset);
+    ctx->Draw(m_OreRockVertexCount, 0);
+
+    // the ore pieces: bright, a little glow so they read in the dark (gold and crystal more)
+    const bool crystal = grade == 3;
+    const float glow[kOreCount] = { 0.10f, 0.12f, 0.22f, 0.45f };
+    material.Diffuse = XMFLOAT4(ore.r, ore.g, ore.b, 1.0f);
+    material.Emission = XMFLOAT4(ore.r * glow[grade], ore.g * glow[grade], ore.b * glow[grade], 0.0f);
+    Renderer::SetMaterial(material);
+    ctx->IASetVertexBuffers(0, 1, crystal ? &m_CrystalVB : &m_NuggetVB, &stride, &offset);
+    const UINT count = crystal ? m_CrystalVertexCount : m_NuggetVertexCount;
+
+    const std::vector<XMFLOAT3>& spots = m_OreRockSpots[shape];
+    if (spots.empty())
+        return;
+    const float damage = std::min(1.0f, m_BlockDamage[i] / m_BlockHp[i]);
+    const int pieces = std::max(1, (int)((crystal ? 5 : 7) * ds.oreAmount + 0.5f));
+    const int shown = std::max(1, (int)ceilf(pieces * (1.0f - damage * 0.7f)));
+    const float k = ds.orePieceSize;
+    for (int n = 0; n < shown; n++)
+    {
+        const uint32_t h = (uint32_t)i * 977u + (uint32_t)n * 131u;
+        const XMFLOAT3 at = spots[(size_t)(Hash01(h) * spots.size()) % spots.size()];
+        const XMVECTOR pos = XMLoadFloat3(&at);
+        XMMATRIX local;
+        if (crystal)
+        {
+            // pointing outward and up from the rock, a little sunk into it
+            XMVECTOR dir = XMVector3Normalize(pos + XMVectorSet(0.0f, 0.45f, 0.0f, 0.0f));
+            const XMVECTOR up = XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f);
+            const XMVECTOR axis = XMVector3Cross(up, dir);
+            const float angle = acosf(std::min(1.0f, std::max(-1.0f, XMVectorGetX(XMVector3Dot(up, dir)))));
+            const XMMATRIX turn = XMVectorGetX(XMVector3LengthSq(axis)) > 1e-6f
+                ? XMMatrixRotationAxis(axis, angle) : XMMatrixIdentity();
+            const float len = (0.28f + Hash01(h + 1u) * 0.30f) * k, r = (0.06f + Hash01(h + 2u) * 0.04f) * k;
+            local = XMMatrixScaling(r, len, r) * XMMatrixRotationY(Hash01(h + 3u) * XM_2PI) * turn *
+                    XMMatrixTranslation(at.x * 0.88f, at.y * 0.88f, at.z * 0.88f);
+        }
+        else
+        {
+            // a nugget half sunk into the stone
+            const float r = (0.07f + Hash01(h + 1u) * 0.06f) * k;
+            local = XMMatrixScaling(r, r, r) * XMMatrixRotationY(Hash01(h + 3u) * XM_2PI) *
+                    XMMatrixTranslation(at.x * 0.96f, at.y * 0.96f, at.z * 0.96f);
+        }
+        Renderer::SetWorldMatrix(local * rock);
+        ctx->Draw(count, 0);
+    }
 }

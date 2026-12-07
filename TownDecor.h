@@ -76,6 +76,11 @@ public:
         bool  dungeonProps = false;
         float dungeonDensity = 1.0f;    // how many clusters and wall pieces (1: about 25 clusters a floor)
         bool  wallTorches = true;       // wall torches give light
+        // Ore blocks (drawn by TileMap): a lumpy grey rock with nuggets or crystals of the ore sticking
+        // out, instead of a tinted cube. The pieces come off as the block is hit.
+        bool  oreRocks = true;
+        float oreAmount = 1.0f;         // how many pieces (1: 7 nuggets, or 5 crystals)
+        float orePieceSize = 1.0f;      // how big the pieces are
     };
     static Settings& GetSettings();
 

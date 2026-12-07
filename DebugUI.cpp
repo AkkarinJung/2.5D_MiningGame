@@ -418,6 +418,14 @@ void DebugUI::EndFrame()
                     ImGui::Checkbox("Wall torches give light", &ds.wallTorches);
                     ImGui::SameLine();
                     ImGui::Text("(%d)", (int)decor.WallLights().size());
+                    ImGui::SeparatorText("Ore blocks");
+                    ImGui::Checkbox("Ore as rocks with ore pieces", &ds.oreRocks);
+                    ImGui::SetItemTooltip("A lumpy grey rock with nuggets (copper, silver, gold) or crystals sticking out.\nThe pieces come off as you mine it. Off: the old tinted cubes.");
+                    if (ds.oreRocks)
+                    {
+                        ImGui::SliderFloat("Ore pieces", &ds.oreAmount, 0.3f, 2.5f, "%.2f");
+                        ImGui::SliderFloat("Ore piece size", &ds.orePieceSize, 0.5f, 2.0f, "%.2f");
+                    }
                     if (ImGui::Button("Re-place grass") || rebuild)
                         map->RebuildTownDecor();
                     ImGui::SameLine();

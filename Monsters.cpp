@@ -931,6 +931,7 @@ void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
         knock *= es.knockbackMultiplier;
         if (alive)
             m.stun = std::max(m.stun, es.staggerTime);
+        VFX::EarthHit(m.x, m.z);        // dust and chips knocked off
         break;
 
     default:

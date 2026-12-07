@@ -141,6 +141,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.b = (rgb & 0xFF) / 255.0f;
     b.fire = rgb == kElem[(int)Elem::Fire].color;
     b.venom = rgb == kElem[(int)Elem::Venom].color;
+    b.earth = rgb == kElem[(int)Elem::Earth].color;
     m_Bolts.push_back(b);
 }
 
@@ -329,6 +330,8 @@ void Projectiles::Update()
                 VFX::FireBurst(ended.x, ended.z, hit ? 0.8f : 0.4f);
             if (ended.venom)
                 VFX::VenomSplash(ended.x, ended.z, hit ? 0.8f : 0.4f);
+            if (ended.earth)
+                VFX::RockBurst(ended.x, ended.z, hit ? 0.8f : 0.5f);
         }
         else
         {
@@ -336,6 +339,8 @@ void Projectiles::Update()
                 VFX::FireTrail(b.x, b.z, b.vx, b.vz);
             if (b.venom)
                 VFX::VenomTrail(b.x, b.z, b.vx, b.vz);
+            if (b.earth)
+                VFX::RockTrail(b.x, b.z, b.vx, b.vz);
             i++;
         }
     }

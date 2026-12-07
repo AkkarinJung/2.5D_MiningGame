@@ -576,13 +576,14 @@ namespace
             }
             else if (sp.flat)
             {
-                // on the floor: the quad's x along world x, its y along world z
-                const float h = size * 0.5f;
+                // on the floor: the quad's x along world x, its y along world z (stretch and base as standing)
+                const float h = size * 0.5f, w = size * sp.stretch;
+                const float x0 = sp.base ? 0.0f : -w * 0.5f, x1 = x0 + w;
                 auto P = [&](float lx, float ly)
                     {
                         return XMFLOAT3(sp.x + (lx * c - ly * s), sp.y, sp.z + (lx * s + ly * c));
                     };
-                Quad(P(-h, h), P(h, h), P(-h, -h), P(h, -h),
+                Quad(P(x0, h), P(x1, h), P(x0, -h), P(x1, -h),
                      XMFLOAT2(0, 0), XMFLOAT2(1, 0), XMFLOAT2(0, 1), XMFLOAT2(1, 1), col, col, col, col);
             }
             else
@@ -1317,6 +1318,73 @@ void VFX::IceBurst(float x, float z, float size)
 
 // Rock spikes bursting out of the floor (in a ring, or scattered over the radius), with a crack
 // wave, a dirt burst and dust
+namespace
+{
+    const uint32_t kEarthCrack = 0x241a12;      // cracks in the floor
+    const uint32_t kEarthDust  = 0xa08c6c;      // dust kicked up
+    const uint32_t kEarthRock  = 0x7a6650;      // chunks of rock
+
+    // A jagged crack racing over the floor from (x, z) along angle
+    void Crack(float x, float z, float angle, float len, float width, float delay, float life)
+    {
+        if (!TexOn(VFX::TexZap))
+            return;
+        Sprite& c = NewSprite(VFX::TexZap, false, x, 0.035f, z, width, width, life, kEarthCrack, 1.0f);
+        c.flat = true;
+        c.base = true;
+        c.angle = angle;
+        c.stretch = len / width;
+        c.pop = 0.12f;
+        c.hold = true;
+        c.flipV = Rand(0.0f, 1.0f) < 0.5f;
+        c.delay = delay;
+        c.fadeIn = 0.0f;
+    }
+
+    // Chunks of rock thrown up in arcs: they tumble, land and stay a moment
+    void Chunks(float x, float y, float z, int count, float speed, float delay)
+    {
+        if (!TexOn(VFX::TexDirtSmall))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), sp = speed * Rand(0.4f, 1.0f);
+            Sprite& c = NewSprite(VFX::TexDirtSmall, false, x, y, z, Rand(0.14f, 0.26f), Rand(0.14f, 0.24f),
+                Rand(0.8f, 1.1f), k & 1 ? kEarthRock : 0x5e4e3e, 1.0f);
+            c.vx = cosf(a) * sp;
+            c.vz = sinf(a) * sp;
+            c.vy = Rand(2.5f, 4.5f);
+            c.fall = 14.0f;
+            c.spin = Rand(-8.0f, 8.0f);
+            c.lit = true;
+            c.hold = true;
+            c.delay = delay + Rand(0.0f, 0.04f);
+            c.fadeIn = 0.0f;
+        }
+    }
+
+    // A ring of dust rolling outward along the floor
+    void DustRing(float x, float z, float radius, float delay, int count)
+    {
+        if (!TexOn(VFX::TexSmoke1))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = k * XM_2PI / count + Rand(-0.2f, 0.2f);
+            Sprite& d = NewSprite(VFX::TexSmoke1 + k % 4, false, x + cosf(a) * radius * 0.3f, 0.2f,
+                z + sinf(a) * radius * 0.3f, 0.3f, Rand(0.7f, 1.0f) * std::max(0.6f, radius * 0.6f), Rand(0.6f, 0.8f),
+                kEarthDust, 0.6f);
+            d.vx = cosf(a) * radius * 2.2f;
+            d.vz = sinf(a) * radius * 2.2f;
+            d.vy = 0.25f;
+            d.drag = 3.0f;
+            d.spin = Rand(-1.0f, 1.0f);
+            d.lit = true;
+            d.delay = delay;
+        }
+    }
+}
+
 void VFX::RockSpikes(float x, float z, float radius, int count, bool ring, float delay)
 {
     if (!g_Settings.rockFx || !TexOn(TexShard))
@@ -1359,6 +1427,103 @@ void VFX::RockSpikes(float x, float z, float radius, int count, bool ring, float
         b.lit = true;
         b.delay = delay;
     }
+    // cracks race out from the centre, rocks fly, dust rolls away along the floor
+    const int cracks = ring ? 7 : 4;
+    for (int k = 0; k < cracks; k++)
+        Crack(x, z, k * XM_2PI / cracks + Rand(-0.3f, 0.3f), radius * Rand(0.9f, 1.25f) * S, 0.3f * S, delay, 1.1f);
+    Chunks(x, 0.3f, z, std::min(10, 2 + count / 2), radius * 1.6f, delay + 0.03f);
+    DustRing(x, z, radius * S, delay + 0.05f, ring ? 10 : 6);
+}
+
+// Earthsplitter: the floor splits open along the line, cracks branching off it, dust puffing up as
+// the split runs, chunks thrown out of it
+void VFX::Fissure(float ax, float az, float bx, float bz, float delay)
+{
+    if (!g_Settings.rockFx || !TexOn(TexZap))
+        return;
+    const float S = g_Settings.skillSize;
+    const float dx = bx - ax, dz = bz - az, len = sqrtf(dx * dx + dz * dz);
+    if (len < 0.01f)
+        return;
+    const float a = atan2f(dz, dx);
+    const int segs = std::max(2, (int)(len / 0.8f));
+    const float step = len / segs;
+    for (int k = 0; k < segs; k++)
+    {
+        const float sx = ax + cosf(a) * step * k, sz = az + sinf(a) * step * k;
+        const float wait = delay + 0.02f * k;
+        Crack(sx, sz, a + Rand(-0.12f, 0.12f), step * 1.15f, 0.42f * S, wait, 1.3f);
+        if (k % 2 == 1)
+            Crack(sx, sz, a + (Rand(0.0f, 1.0f) < 0.5f ? 1.0f : -1.0f) * Rand(0.6f, 1.1f), step * Rand(0.5f, 0.8f),
+                0.25f * S, wait + 0.03f, 1.0f);
+        if (TexOn(TexSmoke1))
+        {
+            Sprite& d = NewSprite(TexSmoke1 + k % 4, false, sx, 0.2f, sz, 0.3f, 0.9f * S, 0.6f, kEarthDust, 0.55f);
+            d.vy = 0.6f;
+            d.spin = Rand(-1.0f, 1.0f);
+            d.lit = true;
+            d.delay = wait;
+        }
+        Chunks(sx, 0.1f, sz, 2, 1.0f, wait);
+    }
+}
+
+// An earth bolt in flight: a trail of dust, now and then a pebble dropping off
+void VFX::RockTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.rockFx || !TexOn(TexSmoke1))
+        return;
+    const float S = g_Settings.skillSize;
+    Sprite& d = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x - vx * 0.02f, 0.5f, z - vz * 0.02f,
+        0.15f * S, 0.45f * S, Rand(0.3f, 0.4f), kEarthDust, 0.45f);
+    d.vx = -vx * 0.1f;
+    d.vz = -vz * 0.1f;
+    d.drag = 3.0f;
+    d.spin = Rand(-2.0f, 2.0f);
+    d.lit = true;
+    if (Rand(0.0f, 1.0f) < 0.25f && TexOn(TexDirtSmall))
+    {
+        Sprite& p = NewSprite(TexDirtSmall, false, x, 0.5f, z, 0.12f, 0.12f, 0.7f, kEarthRock, 1.0f);
+        p.vx = vx * 0.1f;
+        p.vz = vz * 0.1f;
+        p.fall = 12.0f;
+        p.spin = Rand(-8.0f, 8.0f);
+        p.lit = true;
+        p.hold = true;
+    }
+}
+
+// Where an earth bolt lands: a few rock spikes jut out, a crack star, chunks and dust
+void VFX::RockBurst(float x, float z, float size)
+{
+    if (!g_Settings.rockFx || !TexOn(TexShard))
+        return;
+    const float S = g_Settings.skillSize * size;
+    for (int k = 0; k < 4; k++)
+    {
+        const float a = k * XM_2PI / 4 + Rand(-0.4f, 0.4f), d = Rand(0.15f, 0.35f) * S;
+        Spike(false, x + cosf(a) * d, z + sinf(a) * d, Rand(0.35f, 0.6f) * S, Rand(0.2f, 0.3f) * S, a, 0.4f,
+            0.0f, Rand(0.6f, 0.8f), k & 1 ? 0x8a7560 : 0x6e5e4e);
+    }
+    for (int k = 0; k < 4; k++)
+        Crack(x, z, k * XM_PIDIV2 + Rand(-0.4f, 0.4f), Rand(0.5f, 0.8f) * S, 0.22f * S, 0.0f, 0.9f);
+    Chunks(x, 0.3f, z, 4, 1.4f * S, 0.0f);
+    DustRing(x, z, 0.6f * S, 0.02f, 6);
+}
+
+// An earth weapon's hit: a puff of dust and a couple of chips knocked off
+void VFX::EarthHit(float x, float z)
+{
+    if (!g_Settings.rockFx)
+        return;
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& d = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x, 0.4f, z, 0.3f, 0.8f, 0.5f, kEarthDust, 0.5f);
+        d.vy = 0.4f;
+        d.spin = Rand(-1.5f, 1.5f);
+        d.lit = true;
+    }
+    Chunks(x, 0.5f, z, 3, 1.2f, 0.0f);
 }
 
 namespace
@@ -1865,7 +2030,7 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Ice", &s.iceFx);
         ImGui::SetItemTooltip("Frost Nova (Mage), Ice Nova and Blizzard Step: 3D ice crystals, frost mist, flying shards.");
         ImGui::Checkbox("Rock", &s.rockFx);
-        ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes burst out of the floor and sink back.");
+        ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes, cracks, flying chunks, dust.\nEarth bolts: dust trail and a rock burst. Earth hits: dust and chips.");
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Lightning / flame", &s.stormFx);
         ImGui::SetItemTooltip("Thunderclap bolts, Flame Arc, fire bolts and burning monsters, the falling meteor.");
@@ -1906,6 +2071,11 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Venom splash"))
                 VenomSplash(pos.x + 1.5f, pos.z, 1.0f);
+            if (ImGui::Button("Fissure"))
+                Fissure(pos.x, pos.z, pos.x + 3.8f, pos.z, 0.0f);
+            ImGui::SameLine();
+            if (ImGui::Button("Rock burst"))
+                RockBurst(pos.x + 1.5f, pos.z, 1.0f);
         }
         ImGui::TreePop();
     }

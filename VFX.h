@@ -181,6 +181,11 @@ public:
     static void IceNova(float x, float z, float radius);
     static void IceBurst(float x, float z, float size);                    // a small cluster of ice (dash start, freezes)
     static void RockSpikes(float x, float z, float radius, int count, bool ring, float delay = 0.0f);
+    // Earth: the floor splitting along a line, an earth bolt's dust trail and landing, an earth hit
+    static void Fissure(float ax, float az, float bx, float bz, float delay = 0.0f);
+    static void RockTrail(float x, float z, float vx, float vz);
+    static void RockBurst(float x, float z, float size);
+    static void EarthHit(float x, float z);
     static void ThunderStrike(float x, float z, float radius);
     static void ZapStrike(float x, float z, float size);                   // one lightning strike (Thunder Hammer hits)
     static void ChainZap(float ax, float az, float bx, float bz);           // a shock chain jumping between two monsters

@@ -273,6 +273,7 @@ void WeaponSkills::Use(Player& player)
             e.rgb = rgb;
             m_Events.push_back(e);
         }
+        VFX::Fissure(x + cosf(a) * 0.4f, z + sinf(a) * 0.4f, x + cosf(a) * 4.2f, z + sinf(a) * 4.2f);
         break;
     }
 

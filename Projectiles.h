@@ -26,6 +26,7 @@ struct Bolt
     bool  shock;        // a shock bolt: crackles in flight, arcs and sparks where it lands (VFX)
     bool  arrow;        // shot from a bow: drawn as an arrow along its flight instead of the round bolt
     bool  knife;        // a thrown knife (Fan of Knives): drawn as a spinning knife
+    bool  arcane;       // the Mage's Staff bolt (no element, violet): an arcane orb trail (VFX)
     BlendPos blend;     // smooth drawing between updates
 };
 

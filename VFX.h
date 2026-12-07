@@ -147,6 +147,7 @@ public:
         bool  stormFx = true;           // Thunderclap lightning, Flame Arc, fire bolts, falling meteor
         bool  poisonFx = true;          // Toxic Cloud, venom bolts and splashes, bubbles on poisoned monsters
         bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
+        bool  staffFx = true;           // staff bolts: arcane orb trail, sparkles on the cast
         bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
@@ -212,6 +213,8 @@ public:
     static void ArrowThud(float x, float z, float angle, bool wall);       // it sticks: dust or chips, a twang
     // Daggers: Fan of Knives thrown, a thrown knife's glint, Shadow Dash afterimages (every update of the dash)
     static void KnifeFan(float x, float z);
+    // Staff: the Mage's Staff bolt in flight (an arcane orb with sparks circling it)
+    static void ArcaneTrail(float x, float z, float vx, float vz);
     static void KnifeTrail(float x, float z, float vx, float vz);
     static void ShadowTrail(float x, float z, float angle);
     static void FlameArc(float x, float z, float facing, float reach, float arc);

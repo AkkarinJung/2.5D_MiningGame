@@ -1168,6 +1168,19 @@ void VFX::CastCircle(float x, float z, float angle, uint32_t rgb)
     }
     if (TexOn(TexFlare))
         NewSprite(TexFlare, true, fx, y, fz, 0.3f, 0.9f * g_Settings.skillSize, 0.14f, Lighten(rgb), 1.0f);
+    if (g_Settings.staffFx && TexOn(TexGlint))
+        for (int k = 0; k < 5; k++)
+        {
+            // sparkles thrown forward off the circle with the shot
+            const float a = angle + Rand(-0.6f, 0.6f), sp = Rand(1.5f, 3.5f);
+            Sprite& g = NewSprite(TexGlint, true, fx, y + Rand(-0.15f, 0.15f), fz, Rand(0.12f, 0.2f), 0.04f, Rand(0.25f, 0.4f),
+                k & 1 ? 0xffffff : Lighten(rgb), 1.0f);
+            g.vx = cosf(a) * sp;
+            g.vz = sinf(a) * sp;
+            g.vy = Rand(-0.3f, 0.5f);
+            g.drag = 3.0f;
+            g.spin = Rand(-8.0f, 8.0f);
+        }
 }
 
 // Blink: a circle where you left and where you land, and a line of twinkles between them
@@ -2462,6 +2475,46 @@ void VFX::ShadowTrail(float x, float z, float angle)
         }
 }
 
+// The Mage's Staff bolt: a white-hot core in a violet halo, two sparks circling it, stars left
+// twinkling behind and a faint streak
+void VFX::ArcaneTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.staffFx || !TexOn(TexGlow))
+        return;
+    const uint32_t violet = 0xb090ff, pale = 0xe0d4ff;
+    const float S = g_Settings.skillSize;
+    NewSprite(TexGlow, true, x, 0.5f, z, 0.55f * S, 0.45f * S, 0.05f, violet, 0.9f);
+    NewSprite(TexGlow, true, x, 0.5f, z, 0.22f * S, 0.18f * S, 0.05f, 0xffffff, 1.0f);
+    // two sparks circling the flight line (turning about it as it flies)
+    const float sp = sqrtf(vx * vx + vz * vz);
+    if (sp > 0.01f)
+    {
+        const float nx = -vz / sp, nz = vx / sp;
+        for (int k = 0; k < 2; k++)
+        {
+            const float ph = g_Clock * 20.0f + k * XM_PI;
+            const float r = 0.2f * S;
+            NewSprite(TexGlow, true, x + nx * cosf(ph) * r, 0.5f + sinf(ph) * r, z + nz * cosf(ph) * r,
+                0.1f * S, 0.04f, 0.18f, pale, 1.0f);
+        }
+    }
+    if (Rand(0.0f, 1.0f) < 0.45f && TexOn(TexGlint))
+    {
+        Sprite& g = NewSprite(TexGlint, true, x + Rand(-0.1f, 0.1f), 0.5f + Rand(-0.1f, 0.1f), z + Rand(-0.1f, 0.1f),
+            Rand(0.1f, 0.18f), 0.03f, Rand(0.3f, 0.5f), Rand(0.0f, 1.0f) < 0.5f ? pale : violet, 1.0f);
+        g.vy = 0.2f;
+        g.spin = Rand(-4.0f, 4.0f);
+    }
+    if (TexOn(TexStreak))
+    {
+        const float dt = 1.0f / 60.0f;
+        Sprite& st = NewSprite(TexStreak, true, x, 0.5f, z, 0.08f * S, 0.04f, 0.15f, violet, 0.5f);
+        st.beam = true;
+        st.bx = x - vx * dt * 1.8f; st.by = 0.5f; st.bz = z - vz * dt * 1.8f;
+        st.fadeIn = 0.0f;
+    }
+}
+
 void VFX::Clear()
 {
     g_SpriteCount = 0;
@@ -2531,6 +2584,9 @@ void VFX::DrawDebugUI()
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Bow", &s.bowFx);
         ImGui::Checkbox("Dagger", &s.daggerFx);
+        ImGui::SameLine(170.0f);
+        ImGui::Checkbox("Staff", &s.staffFx);
+        ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
         ImGui::SetItemTooltip("Bow release flash and speed lines, the air streak behind arrows, arrow hits,\narrows sticking in the floor and walls for a moment.");
         ImGui::SetItemTooltip("Toxic Cloud pool, vapour and bubbles, venom bolt drips and splashes, bubbles on poisoned monsters.");
@@ -2591,6 +2647,7 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Arrow hit"))
                 ArrowHit(pos.x + 1.5f, pos.z, 0.0f, 0xfff07a);
+
         }
         ImGui::TreePop();
     }

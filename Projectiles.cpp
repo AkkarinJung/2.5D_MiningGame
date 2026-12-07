@@ -242,6 +242,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.shock = rgb == kElem[(int)Elem::Shock].color;
     b.arrow = arrow;
     b.knife = knife;
+    b.arcane = rgb == 0xb090ff && !arrow && !knife;    // Player::DoAttack's colour for a bolt with no element
     m_Bolts.push_back(b);
 }
 
@@ -486,6 +487,8 @@ void Projectiles::Update()
                 VFX::ArrowTrail(b.x, b.z, b.vx, b.vz);
             if (b.knife)
                 VFX::KnifeTrail(b.x, b.z, b.vx, b.vz);
+            if (b.arcane)
+                VFX::ArcaneTrail(b.x, b.z, b.vx, b.vz);
             i++;
         }
     }

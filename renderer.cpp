@@ -5,6 +5,7 @@
 #include "PostFX.h"
 #include <io.h>
 #include <dxgi1_5.h>
+#include <dxgidebug.h>
 #pragma comment(lib, "dxgi.lib")
 
 // Swap chain (flip model): Windows shows our back buffer directly instead of copying it into the
@@ -310,17 +311,28 @@ void Renderer::Uninit()
 	m_SwapChain->Release();
 	m_DeviceContext->Release();
 
+	m_Device->Release();
+
 #ifdef _DEBUG
 	// Debug builds: list anything still alive, with its type (Texture2D, Buffer, ...), in the
-	// Output window. Only the device itself (and its internal objects) should be left here.
-	ID3D11Debug* debug = nullptr;
-	if (SUCCEEDED(m_Device->QueryInterface(__uuidof(ID3D11Debug), (void**)&debug)))
+	// Output window. Asked after the device is released, so a clean exit prints nothing (asking
+	// the device itself always listed the device, which we were still holding, as "live").
+	// Loaded by name: no extra library to link (DXGI_DEBUG_ALL is spelled out for the same reason)
+	typedef HRESULT(WINAPI* GetDebugFn)(UINT, REFIID, void**);
+	if (HMODULE dxgi = GetModuleHandleW(L"dxgi.dll"))
 	{
-		debug->ReportLiveDeviceObjects(D3D11_RLDO_DETAIL | D3D11_RLDO_IGNORE_INTERNAL);
-		debug->Release();
+		if (GetDebugFn getDebug = (GetDebugFn)GetProcAddress(dxgi, "DXGIGetDebugInterface1"))
+		{
+			IDXGIDebug* debug = nullptr;
+			if (SUCCEEDED(getDebug(0, __uuidof(IDXGIDebug), (void**)&debug)))
+			{
+				static const GUID kDebugAll = { 0xe48ae283, 0xda80, 0x490b, { 0x87, 0xe6, 0x43, 0xe9, 0xa9, 0xcf, 0xda, 0x08 } };
+				debug->ReportLiveObjects(kDebugAll, DXGI_DEBUG_RLO_FLAGS(DXGI_DEBUG_RLO_DETAIL | DXGI_DEBUG_RLO_IGNORE_INTERNAL));
+				debug->Release();
+			}
+		}
 	}
 #endif
-	m_Device->Release();
 
 }
 

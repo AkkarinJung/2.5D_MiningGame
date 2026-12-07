@@ -63,6 +63,7 @@ private:
     float m_LegTime = 0.0f;         // ...its time in seconds, playback speed...
     float m_LegSpeed = 1.0f;
     float m_LegWeight = 0.0f;       // ...and how much it overrides the hips and legs (0..1)
+    float m_WalkPose = 0.0f;        // how much the upper body shows the walk clip (0..1), for walkWeaponRot
     float m_TurnAngle = 0.0f;       // the yaw the model shows; turns toward m_Facing
     bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
     void DrawWeapons(bool shadow, ID3D11PixelShader* ps = nullptr);  // held weapon on the hand bone (ps: override)

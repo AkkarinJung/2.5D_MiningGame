@@ -163,6 +163,13 @@ struct CharacterDef
     bool mineClip = true;       // false: no mining swing, breaking blocks plays the normal combo swing
     bool throwClip = true;      // false: no throw clip. Bolt weapons cast on the combo swings, and a
                                 // bomb leaves the hand without an animation
+    float rootPitch = 0.0f;     // degrees: turns the whole skeleton about X, for a rig exported lying
+                                // down (the Tripo-rigged Mage). F1 > Character > Stand up (deg)
+    float hairSwing = 1.0f;     // how much this character's hair swings (1 = full). F1 > Character > Hair
+    float walkWeaponRot[3] = { 0.0f, 0.0f, 0.0f };  // extra turn of the right-hand weapon while the walk
+                                // clip plays (pitch, yaw, roll degrees, in the hand). The Mage's pole walk
+                                // holds the fist upright, which stood the weapon straight up.
+                                // F1 > Character > Walk rot
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -179,7 +186,7 @@ inline CharacterDef* CharacterTable()
         // Mage (witch girl; her walk is a slower stride than the Miner's: 1.57 s a cycle, not 1.32 s.
         // Grip starts from the Miner's, tune in F1 > Character)
         { "asset\\model\\Mage\\Idle.fbx", 1.0f, kMageClips, 0.72f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false },   // 2-swing combo, no mine or throw clip
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false, -90.0f, 0.45f, { -66.0f, 35.0f, 33.0f } },   // 2-swing combo, no mine or throw clip; Tripo rig lies down; calmer hair
         // Rogue (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
           { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true },

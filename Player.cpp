@@ -151,6 +151,8 @@ void Player::Init()
     if (ch.hair)
         m_AnimationModel->SetHair(HairSetup());     // long hair swings (defaults fit the Miner's model)
     m_AnimationModel->Load(ch.model);
+    m_AnimationModel->SetRootPitch(ch.rootPitch);   // a rig exported lying down stands up
+    m_AnimationModel->SetHairSwing(ch.hairSwing);   // per character share of the hair swing
     m_AnimationModel->SetTargetHeight(ch.height);   // player height in world units, any model
 
     for (int i = 0; i < ClipCount; i++)
@@ -601,6 +603,7 @@ void Player::Draw()
     const float step = between / 60.0f;
     const float linear = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? m_BlendRate * between : 0.0f));
     const float blend = linear * linear * (3.0f - 2.0f * linear);      // smoothstep: eases in and out
+    m_WalkPose = (m_AnimClip == ClipRun ? 1.0f - blend : 0.0f) + (m_NextClip == ClipRun ? blend : 0.0f);
     // AnimationModel counts time in 1/60 s frames
     m_AnimationModel->SetLowerLayer(m_LegWeight > 0.0f ? g_Clips[m_LegClip].name : nullptr,
         (m_LegTime + step * m_LegSpeed) * 60.0f, Smooth(m_LegWeight));
@@ -774,10 +777,18 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
         return false;
     const float* rot = hand ? wm.left : wm.right;
     const float* grip = hand ? ch.leftGrip : ch.rightGrip;
+    // While walking, a clip that holds the fist differently (the Mage's pole walk) turns the weapon back
+    XMMATRIX walk = XMMatrixIdentity();
+    const float* wr = ch.walkWeaponRot;
+    if (hand == 0 && m_WalkPose > 0.0f && (wr[0] != 0.0f || wr[1] != 0.0f || wr[2] != 0.0f))
+    {
+        const XMVECTOR q = XMQuaternionRotationRollPitchYaw(XMConvertToRadians(wr[0]), XMConvertToRadians(wr[1]), XMConvertToRadians(wr[2]));
+        walk = XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, std::min(1.0f, m_WalkPose)));
+    }
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
-          XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
+          walk * XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
     return true;
 }
 

@@ -112,6 +112,8 @@ private:
 
 	// Auto-scale (see SetTargetHeight)
 	float m_TargetHeight = 0.0f;   // 0 = off: draw the model at the size it was exported
+	float m_RootPitch = 0.0f;      // see SetRootPitch
+	float m_HairSwing = 1.0f;      // see SetHairSwing
 	float m_FitScale = 1.0f;
 	float m_FitOffsetY = 0.0f;
 	bool  m_FitDone = false;
@@ -204,6 +206,8 @@ public:
 
 	// Moving hair: call before Load. Nothing changes if the model has no hanging hair.
 	void SetHair(const HairSetup& Setup) { m_HairWanted = true; m_HairSetup = Setup; }
+	// This model's share of the hair swing (times F1 > Hair > Swing amount): 1 = full, 0.5 = half
+	void SetHairSwing(float Scale) { m_HairSwing = Scale; }
 	// The owner's world matrix for this frame (before Update), so the hair feels the character
 	// move and turn in the world, not only the animation. Without it only the animation moves it.
 	void SetHairWorld(const XMMATRIX& World) { XMStoreFloat4x4(&m_HairWorld, World); m_HairHasWorld = true; }
@@ -249,6 +253,8 @@ public:
 	// Make the model Height units tall (feet at y = 0), measured on its first pose.
 	// Leaves the owner's m_Scale at 1, so swapping models needs no scale tuning.
 	void SetTargetHeight(float Height) { m_TargetHeight = Height; m_FitDone = false; }
+	// Extra turn of the whole skeleton about X (degrees), for rigs exported lying down (Tripo)
+	void SetRootPitch(float Degrees) { if (Degrees != m_RootPitch) { m_RootPitch = Degrees; m_FitDone = false; } }
 
 	// Level of detail: draw Detail (0..1) of the model's triangles. Below 1 the model is
 	// simplified (MeshSimplify) the first time, which takes a moment; after that any level

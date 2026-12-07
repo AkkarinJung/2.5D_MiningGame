@@ -799,6 +799,12 @@ void DebugUI::EndFrame()
                     ImGui::SameLine();
                     ImGui::Checkbox("Hair stays out of body", &hp.collide);
                     ImGui::SliderFloat("Swing amount", &hp.amount, 0.0f, 1.0f, "%.2f");
+                    if (body && player)
+                    {
+                        CharacterDef& chh = CharacterTable()[(int)player->GetClass()];
+                        if (ImGui::SliderFloat("This character's swing", &chh.hairSwing, 0.0f, 1.5f, "%.2f"))
+                            body->SetHairSwing(chh.hairSwing);
+                    }
                     ImGui::SliderFloat("Stiffness", &hp.stiffness, 10.0f, 300.0f, "%.0f");
                     ImGui::SliderFloat("Bounce damping", &hp.damping, 0.0f, 30.0f, "%.1f");
                     ImGui::SliderFloat("Trail (air drag)", &hp.drag, 0.0f, 5.0f, "%.2f");
@@ -810,6 +816,14 @@ void DebugUI::EndFrame()
                     ImGui::SameLine();
                     if (ImGui::Button("Hair defaults"))
                         hp = HairPhysics();
+                }
+
+                if (AnimationModel* body = player ? player->GetAnimationModel() : nullptr)
+                {
+                    CharacterDef& chr = CharacterTable()[(int)player->GetClass()];
+                    if (ImGui::SliderFloat("Stand up (deg)", &chr.rootPitch, -180.0f, 180.0f, "%.0f"))
+                        body->SetRootPitch(chr.rootPitch);
+                    ImGui::TextDisabled("Turns the whole body about X. Mage (Tripo rig): -90 or 90");
                 }
 
                 if (player)
@@ -828,6 +842,8 @@ void DebugUI::EndFrame()
                         ImGui::DragFloat3("Grip (mesh)", wm.grip, 0.005f, -1.0f, 1.0f, "%.3f");
                         ImGui::DragFloat3("Right rot", wm.right, 0.5f, -180.0f, 180.0f, "%.1f");
                         ImGui::DragFloat3("Right palm", ch.rightGrip, 0.001f, -0.2f, 0.2f, "%.4f");
+                        ImGui::DragFloat3("Walk rot", ch.walkWeaponRot, 0.5f, -180.0f, 180.0f, "%.1f");
+                        ImGui::SameLine(); ImGui::TextDisabled("(while walking)");
                         if (dual)
                         {
                             ImGui::DragFloat3("Left rot", wm.left, 0.5f, -180.0f, 180.0f, "%.1f");

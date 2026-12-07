@@ -585,6 +585,11 @@
 
 			aiMatrix4x4 rootMatrix = aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f),
 			aiQuaternion((float)AI_MATH_PI, 0.0f, 0.0f), aiVector3D(0.0f, 0.0f, 0.0f));
+			if (m_RootPitch != 0.0f)
+			{
+				aiMatrix4x4 pitch;
+				rootMatrix = rootMatrix * aiMatrix4x4::RotationX(m_RootPitch * (float)AI_MATH_PI / 180.0f, pitch);
+			}
 
 			for (size_t n = 0; n < m_Nodes.size(); n++)
 			{
@@ -1397,7 +1402,7 @@
 	void AnimationModel::UpdateHair()
 	{
 		const HairPhysics& hp = HairSettings();
-		if (!hp.enabled || hp.amount <= 0.0f || (m_TargetHeight > 0.0f && !m_FitDone))
+		if (!hp.enabled || hp.amount * m_HairSwing <= 0.0f || (m_TargetHeight > 0.0f && !m_FitDone))
 		{
 			HairAtRest();       // also the first pose, which is measured for the auto-scale
 			return;
@@ -1551,7 +1556,7 @@
 				XMVectorSubtract(XMLoadFloat3(&m_HairPos[i]), XMLoadFloat3(&m_HairPos[i - 1])), toModel)));
 			return aiVector3D(d.x, d.y, d.z);    // the auto-scale is uniform: directions are the same
 		};
-		const float amount = std::min(1.0f, hp.amount);
+		const float amount = std::min(1.0f, hp.amount * m_HairSwing);
 		aiQuaternion swing1, swing2;
 		aiQuaternion::Interpolate(swing1, aiQuaternion(), RotationBetween(restModel[1] - restModel[0], modelDir(1)), amount);
 		const aiMatrix4x4 bone1 = RotateAbout(restModel[0], swing1) * head;

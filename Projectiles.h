@@ -25,6 +25,7 @@ struct Bolt
     bool  frost;        // a frost bolt: icy mist and snow behind it, frost bursts where it lands (VFX)
     bool  shock;        // a shock bolt: crackles in flight, arcs and sparks where it lands (VFX)
     bool  arrow;        // shot from a bow: drawn as an arrow along its flight instead of the round bolt
+    bool  knife;        // a thrown knife (Fan of Knives): drawn as a spinning knife
     BlendPos blend;     // smooth drawing between updates
 };
 
@@ -77,6 +78,7 @@ private:
     ID3D11ShaderResourceView* m_Atlas = nullptr;
     ID3D11ShaderResourceView* m_RingTexture = nullptr;
     ID3D11ShaderResourceView* m_ArrowTexture = nullptr;     // made in Init: head, shaft and fletching, pointing +x
+    ID3D11ShaderResourceView* m_KnifeTexture = nullptr;     // made in Init: blade and handle, pointing +x
     ID3D11SamplerState* m_PointSampler = nullptr;
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
@@ -94,7 +96,8 @@ public:
     // block, hits 1 + pierce monsters; burst > 0 makes a soft explosion where it stops.
     // C7: life > 0 overrides the flight time; pierce < 0 = pierces every monster (Javelin).
     void FireBolt(float x, float z, float angle, float damage, float mine,
-                  float speed, int pierce, float burst, uint32_t rgb, float life = 0.0f, bool arrow = false);
+                  float speed, int pierce, float burst, uint32_t rgb, float life = 0.0f, bool arrow = false,
+                  bool knife = false);
     // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
     // small flash and shake, few debris.
     // C7: mine > 0 also mines the blocks in the radius (Earthsplitter).

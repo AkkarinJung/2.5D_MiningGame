@@ -147,6 +147,7 @@ public:
         bool  stormFx = true;           // Thunderclap lightning, Flame Arc, fire bolts, falling meteor
         bool  poisonFx = true;          // Toxic Cloud, venom bolts and splashes, bubbles on poisoned monsters
         bool  bowFx = true;             // bows: release, arrow air trail, arrow hits, arrows stuck in the floor and walls
+        bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
         float skillSize = 1.0f;         // size of the skill effects
         RibbonSettings ribbon;
         HitSettings hit;
@@ -209,6 +210,10 @@ public:
     static void ArrowTrail(float x, float z, float vx, float vz);          // a thin streak of air behind it
     static void ArrowHit(float x, float z, float angle, uint32_t rgb);     // an arrow strikes a monster
     static void ArrowThud(float x, float z, float angle, bool wall);       // it sticks: dust or chips, a twang
+    // Daggers: Fan of Knives thrown, a thrown knife's glint, Shadow Dash afterimages (every update of the dash)
+    static void KnifeFan(float x, float z);
+    static void KnifeTrail(float x, float z, float vx, float vz);
+    static void ShadowTrail(float x, float z, float angle);
     static void FlameArc(float x, float z, float facing, float reach, float arc);
     static void FireTrail(float x, float z, float vx, float vz);           // a fire bolt in flight (every update)
     static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands
@@ -227,7 +232,8 @@ public:
 
     // ---- sword (VFXSword.cpp)
     // A melee swing landed: centred on (x, z), facing angle, out to reach, arc radians wide
-    static void Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem);
+    // quick: a dagger (fast, light): sharp X cut marks and a shadow wisp instead of the heavy sword flair
+    static void Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick = false);
     // A stab landed: an arrow-like streak of light shoots forward along angle, out past reach
     static void Thrust(float x, float z, float angle, float reach, bool finisher, Elem elem);
     static bool ReplacesSlash();        // Player: skip Juice::Slash

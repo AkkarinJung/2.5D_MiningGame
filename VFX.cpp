@@ -2397,6 +2397,71 @@ void VFX::ArrowThud(float x, float z, float angle, bool wall)
         }
 }
 
+// Fan of Knives: a ring of steel flashing out from the Rogue, a puff of shadow, glints
+void VFX::KnifeFan(float x, float z)
+{
+    if (!g_Settings.daggerFx)
+        return;
+    if (TexOn(TexHitRing))
+    {
+        Sprite& r = NewSprite(TexHitRing, true, x, 0.45f, z, 0.3f, 3.2f * g_Settings.skillSize, 0.22f, 0xe8e0d0, 0.7f);
+        r.flat = true;
+    }
+    if (TexOn(TexSmoke1))
+        for (int k = 0; k < 8; k++)
+        {
+            const float a = k * XM_2PI / 8 + Rand(-0.2f, 0.2f);
+            Sprite& d = NewSprite(TexSmoke1 + k % 4, false, x, 0.4f, z, 0.2f, 0.6f, 0.45f, 0x382a4a, 0.55f);
+            d.vx = cosf(a) * 2.2f;
+            d.vz = sinf(a) * 2.2f;
+            d.drag = 3.5f;
+            d.spin = Rand(-2.0f, 2.0f);
+        }
+    Glints(x, 0.5f, z, 0xffffff, 6, 2.5f, 0.3f, 0.35f);
+}
+
+// A thrown knife: a thin bright streak behind it and a glint now and then
+void VFX::KnifeTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.daggerFx || !TexOn(TexStreak))
+        return;
+    const float dt = 1.0f / 60.0f;
+    Sprite& st = NewSprite(TexStreak, true, x, 0.45f, z, 0.04f, 0.02f, 0.12f, 0xf0ecff, 0.7f);
+    st.beam = true;
+    st.bx = x - vx * dt * 1.8f; st.by = 0.45f; st.bz = z - vz * dt * 1.8f;
+    st.fadeIn = 0.0f;
+    if (Rand(0.0f, 1.0f) < 0.25f)
+        Glints(x, 0.45f, z, 0xffffff, 1, 0.3f, 0.0f, 0.2f);
+}
+
+// Shadow Dash, every update: a dark afterimage left behind, speed lines streaking past
+void VFX::ShadowTrail(float x, float z, float angle)
+{
+    if (!g_Settings.daggerFx)
+        return;
+    const float dx = cosf(angle), dz = sinf(angle);
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& g = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x, 0.45f, z, 0.55f, 0.75f, 0.35f, 0x2a2038, 0.6f);
+        g.spin = Rand(-1.0f, 1.0f);
+        g.fadeIn = 0.0f;
+        Sprite& f = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), false, x, 0.12f, z, 0.25f, 0.5f, 0.4f, 0x3a3048, 0.45f);
+        f.vx = -dx * 0.6f + Rand(-0.3f, 0.3f);
+        f.vz = -dz * 0.6f + Rand(-0.3f, 0.3f);
+        f.lit = true;
+    }
+    if (TexOn(TexStreak))
+        for (int k = 0; k < 2; k++)
+        {
+            const float side = Rand(-0.35f, 0.35f), up = Rand(0.15f, 0.8f);
+            Sprite& st = NewSprite(TexStreak, true, x - dz * side, up, z + dx * side, 0.035f, 0.02f, 0.12f, 0xd8c8ff, 0.7f);
+            st.beam = true;
+            const float len = Rand(0.5f, 0.9f);
+            st.bx = st.x - dx * len; st.by = up; st.bz = st.z - dz * len;
+            st.fadeIn = 0.0f;
+        }
+}
+
 void VFX::Clear()
 {
     g_SpriteCount = 0;
@@ -2465,6 +2530,8 @@ void VFX::DrawDebugUI()
         ImGui::Checkbox("Poison", &s.poisonFx);
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Bow", &s.bowFx);
+        ImGui::Checkbox("Dagger", &s.daggerFx);
+        ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");
         ImGui::SetItemTooltip("Bow release flash and speed lines, the air streak behind arrows, arrow hits,\narrows sticking in the floor and walls for a moment.");
         ImGui::SetItemTooltip("Toxic Cloud pool, vapour and bubbles, venom bolt drips and splashes, bubbles on poisoned monsters.");
         ImGui::SliderFloat("Skill effect size", &s.skillSize, 0.5f, 2.0f, "%.2f");

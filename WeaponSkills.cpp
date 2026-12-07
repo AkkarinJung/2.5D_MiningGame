@@ -222,7 +222,8 @@ void WeaponSkills::Use(Player& player)
             const float dmg = player.RollSkillDamage(0.8f);
             for (int k = 0; k < 10; k++)
                 projectiles->FireBolt(x, z, k * XM_2PI / 10.0f, dmg, player.GetMinePower() * 0.5f,
-                    12.0f, 0, 0.0f, 0xe8e0d0, 0.35f);
+                    12.0f, 0, 0.0f, 0xe8e0d0, 0.35f, false, true);     // drawn as spinning knives
+            VFX::KnifeFan(x, z);
         }
         break;
 

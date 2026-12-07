@@ -463,6 +463,66 @@ namespace
             q.r = 0.82f; q.g = 0.8f; q.b = 0.74f;
         }
     }
+    // Dagger flair: quick and sharp. Two cut lines crossing in an X out at the reach, a wisp of shadow
+    // along the blade's path, a few glints. A finisher cuts a big X with a flash and a ring of shadow.
+    void DaggerFlair(float x, float z, float angle, float reach, float arc, float dir, bool big, int look)
+    {
+        if (!g_Settings.daggerFx)
+            return;
+        const XMFLOAT3 sc = SparkColor(look);
+        const float size = S().crescentSize * (big ? 1.2f : 1.0f);
+        const float r = reach * 0.75f * size;
+        const XMFLOAT3 c(x + cosf(angle) * r, 0.55f, z + sinf(angle) * r);
+        auto cut = [&](float a, float len, float width)
+            {
+                // a cut line through c along a: a streak sliding slowly along itself
+                Part& q = NewPart(KSpark, VFX::TexStreak, XMFLOAT3(c.x + cosf(a) * len * 0.5f, c.y, c.z + sinf(a) * len * 0.5f),
+                                  big ? 0.24f : 0.16f, width, 0.0f);
+                q.v = XMFLOAT3(cosf(a) * 0.8f, 0.0f, sinf(a) * 0.8f);
+                q.len = len;
+                q.r = sc.x; q.g = sc.y; q.b = sc.z;
+            };
+        const float tangent = angle + dir * XM_PIDIV2;
+        if (big)
+        {
+            cut(tangent + 0.75f, 1.1f * size, 0.05f);
+            cut(tangent - 0.75f, 1.1f * size, 0.05f);
+            Part& flash = NewPart(KFlash, VFX::TexLight, c, 0.16f, 0.2f * size, 0.9f * size);
+            flash.r = sc.x; flash.g = sc.y; flash.b = sc.z;
+        }
+        else
+        {
+            cut(tangent + 0.6f, 0.55f * size, 0.03f);
+            cut(tangent - 0.6f, 0.45f * size, 0.025f);
+        }
+        // shadow wisp along the arc
+        const float a0 = angle - dir * arc * 0.5f;
+        for (int i = 0; i < (big ? 6 : 2); i++)
+        {
+            const float k = big ? i / 6.0f : (i + 0.5f) / 2.0f;
+            const float a = big ? k * 6.283f : a0 + dir * arc * k;
+            const float rr = big ? r * 0.4f : r * 0.9f;
+            Part& q = NewPart(KSmoke, VFX::TexSmoke1 + i % 4, XMFLOAT3(x + cosf(a) * rr, 0.4f, z + sinf(a) * rr),
+                              Rand(0.3f, 0.45f), 0.1f * size, 0.35f * size);
+            if (big)
+            {
+                q.p = XMFLOAT3(c.x, 0.4f, c.z);             // a ring of shadow bursting from the X
+                q.v = XMFLOAT3(cosf(a) * 1.8f, 0.1f, sinf(a) * 1.8f);
+            }
+            else
+                q.v = XMFLOAT3(-sinf(a) * dir * 1.2f, 0.15f, cosf(a) * dir * 1.2f);
+            q.rot = Rand(0.0f, 6.283f);
+            q.spin = Rand(-2.0f, 2.0f);
+            q.r = 0.22f; q.g = 0.16f; q.b = 0.3f;           // a dusky violet shadow
+        }
+        for (int i = 0; i < (big ? 4 : 2); i++)
+        {
+            Part& q = NewPart(KShard, VFX::TexGlint, XMFLOAT3(c.x + Rand(-0.2f, 0.2f), c.y + Rand(-0.1f, 0.1f), c.z + Rand(-0.2f, 0.2f)),
+                              Rand(0.2f, 0.3f), Rand(0.1f, 0.16f) * size, 0.0f);
+            q.spin = Rand(-5.0f, 5.0f);
+            q.r = sc.x; q.g = sc.y; q.b = sc.z;
+        }
+    }
 }
 
 // ---- driven by VFX (VFXInternal.h) ------------------------------------------------------------
@@ -656,12 +716,14 @@ bool VFX::ReplacesSlash()
     return SwordOn() && S().replaceOldSlash && ((S().trail && g_Settings.ribbon.enabled) || S().crescent) && RibbonShaderReady();
 }
 
-void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem)
+void VFX::Swing(float x, float z, float angle, float reach, float arc, float dir, bool finisher, Elem elem, bool quick)
 {
     if (!SwordOn() || !S().crescent || !RibbonShaderReady())
         return;
     AddCrescent(x, z, angle, reach, arc, dir, finisher, LookOf(elem), 0.0f);
-    if (S().flair)
+    if (quick)
+        DaggerFlair(x, z, angle, reach, arc, dir, finisher, LookOf(elem));
+    else if (S().flair)
         SwingFlair(x, z, angle, reach, arc, dir, finisher, LookOf(elem));
 }
 

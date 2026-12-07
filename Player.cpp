@@ -420,6 +420,8 @@ void Player::Update()
             else
                 monsters->HitAlongDash(m_Position.x, m_Position.z, m_DashDamage, m_DashId);
         }
+        if (m_Class == PlayerClass::Rogue && m_DashFreeze <= 0.0f)
+            VFX::ShadowTrail(m_Position.x, m_Position.z, m_DashAngle);     // Shadow Dash afterimages
         m_Velocity.x = m_Velocity.z = 0.0f;
     }
     else if (map)
@@ -1024,7 +1026,8 @@ void Player::OnActionHit()
         if (m_Thrust)                   // a stab: an arrow-like streak forward, no sweeping band
             VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem);
         else
-            VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem);
+            VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem,
+                       w.fam == WFam::Knife || m_Weapon == WeaponId::RogueDaggers);    // daggers: quick X cuts
         if (!m_Thrust && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }

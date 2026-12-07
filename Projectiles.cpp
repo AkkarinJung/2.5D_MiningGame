@@ -139,6 +139,49 @@ void Projectiles::Init()
         }
     }
 
+    // Knife texture (toon), pointing +x: a bright steel blade with a darker edge line, a small
+    // guard and a dark leather handle, outlined like the arrow
+    {
+        const int kw = 64, kh = 32;
+        std::vector<uint32_t> px(kw * kh, 0u);
+        auto part = [](float u, float v) -> int     // u 0..1 along, v -1..1 across; -1 = outside
+            {
+                const float av = fabsf(v);
+                if (u > 0.42f && av < 0.34f * std::min(1.0f, (1.0f - u) / 0.25f) + 0.02f)
+                    return v < -0.08f ? 1 : 0;                              // blade (lower half the darker edge)
+                if (u > 0.36f && u <= 0.44f && av < 0.5f) return 2;          // guard
+                if (u > 0.06f && u <= 0.38f && av < 0.17f) return 3;         // handle
+                if (u > 0.02f && u <= 0.08f && av < 0.24f) return 2;         // pommel
+                return -1;
+            };
+        const uint32_t kCol[4] = { 0xfff4eee8u, 0xffc8bcb0u, 0xff48a8d8u, 0xff22324au };    // ABGR: blade, edge, brass, leather
+        for (int y = 0; y < kh; y++)
+            for (int x = 0; x < kw; x++)
+            {
+                const float u = (x + 0.5f) / kw, v = ((y + 0.5f) / kh) * 2.0f - 1.0f;
+                const int p = part(u, v);
+                if (p < 0)
+                    continue;
+                bool edge = false;
+                for (int dy = -1; dy <= 1 && !edge; dy++)
+                    for (int dx = -1; dx <= 1 && !edge; dx++)
+                        edge = part((x + dx + 0.5f) / kw, ((y + dy + 0.5f) / kh) * 2.0f - 1.0f) < 0;
+                px[y * kw + x] = edge ? 0xff1a1410u : kCol[p];
+            }
+        D3D11_TEXTURE2D_DESC kd = td;
+        kd.Width = kw;
+        kd.Height = kh;
+        D3D11_SUBRESOURCE_DATA ki{};
+        ki.pSysMem = px.data();
+        ki.SysMemPitch = kw * 4;
+        ID3D11Texture2D* kt = nullptr;
+        if (SUCCEEDED(Renderer::GetDevice()->CreateTexture2D(&kd, &ki, &kt)) && kt)
+        {
+            Renderer::GetDevice()->CreateShaderResourceView(kt, nullptr, &m_KnifeTexture);
+            kt->Release();
+        }
+    }
+
     // Flat unit quad on the floor, centred on the origin, facing up
     const XMFLOAT3 up(0, 1, 0);
     const XMFLOAT4 white(1, 1, 1, 1);
@@ -160,6 +203,7 @@ void Projectiles::Uninit()
 {
     SafeRelease(m_BoltVB);
     SafeRelease(m_ArrowTexture);
+    SafeRelease(m_KnifeTexture);
     SafeRelease(m_BombVB);
     SafeRelease(m_RingVB);
     SafeRelease(m_Atlas);
@@ -173,7 +217,7 @@ void Projectiles::Uninit()
 }
 
 void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
-                           float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow)
+                           float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow, bool knife)
 {
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     speed = std::max(speed, 1.0f);
@@ -197,6 +241,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.frost = rgb == kElem[(int)Elem::Frost].color;
     b.shock = rgb == kElem[(int)Elem::Shock].color;
     b.arrow = arrow;
+    b.knife = knife;
     m_Bolts.push_back(b);
 }
 
@@ -439,6 +484,8 @@ void Projectiles::Update()
                 VFX::ShockTrail(b.x, b.z, b.vx, b.vz);
             if (b.arrow)
                 VFX::ArrowTrail(b.x, b.z, b.vx, b.vz);
+            if (b.knife)
+                VFX::KnifeTrail(b.x, b.z, b.vx, b.vz);
             i++;
         }
     }
@@ -554,7 +601,7 @@ void Projectiles::Draw()
     ctx->IASetVertexBuffers(0, 1, &m_BoltVB, &stride, &offset);
     for (const Bolt& b : m_Bolts)
     {
-        if (hidden(b.x, b.z, 0.5f) || (b.arrow && m_ArrowTexture))
+        if (hidden(b.x, b.z, 0.5f) || (b.arrow && m_ArrowTexture) || (b.knife && m_KnifeTexture))
             continue;
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
@@ -628,6 +675,23 @@ void Projectiles::Draw()
         }
         material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
         Renderer::SetMaterial(material);
+        ctx->PSSetShaderResources(0, 1, &m_Atlas);
+    }
+
+    // Thrown knives: the knife texture flat at chest height, spinning end over end in the floor's plane
+    if (m_KnifeTexture)
+    {
+        ctx->PSSetShaderResources(0, 1, &m_KnifeTexture);
+        ctx->IASetVertexBuffers(0, 1, &m_RingVB, &stride, &offset);
+        for (const Bolt& b : m_Bolts)
+        {
+            if (!b.knife || hidden(b.x, b.z, 0.5f))
+                continue;
+            b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
+            Renderer::SetWorldMatrix(XMMatrixScaling(0.42f, 1.0f, 0.21f) * XMMatrixRotationY(m_Time * 28.0f + b.life * 7.0f) *
+                XMMatrixTranslation(bx, 0.45f, bz));
+            ctx->Draw(4, 0);
+        }
         ctx->PSSetShaderResources(0, 1, &m_Atlas);
     }
 

@@ -90,7 +90,7 @@ namespace
         return ok;
     }
 }
-static_assert((int)WeaponMesh::Count == 8, "Player::m_WeaponModel has one slot per WeaponMesh");
+static_assert((int)WeaponMesh::Count == 9, "Player::m_WeaponModel has one slot per WeaponMesh");
 
 void Player::LoadAssets()
 {

@@ -1,0 +1,48 @@
+newmtl spear_wood
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.520 0.340 0.180
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl spear_grip
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.220 0.140 0.090
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl spear_bronze
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.800 0.560 0.260
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl spear_steel
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.620 0.660 0.720
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl spear_edge
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.860 0.890 0.930
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl spear_cloth
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.800 0.180 0.160
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+

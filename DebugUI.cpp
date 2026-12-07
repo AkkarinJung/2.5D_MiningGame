@@ -786,6 +786,32 @@ void DebugUI::EndFrame()
                 if (cs.silhouetteStyle == 1)
                     ImGui::SliderFloat("Flat opacity", &cs.silhouetteAlpha, 0.0f, 1.0f, "%.2f");
 
+                // Moving hair: springs on the hair below the head (AnimationModel::SetHair)
+                ImGui::SeparatorText("Hair");
+                {
+                    HairPhysics& hp = AnimationModel::HairSettings();
+                    AnimationModel* body = player ? player->GetAnimationModel() : nullptr;
+                    if (body && body->HasHair())
+                        ImGui::Text("%d hair vertices swing", body->GetHairVertexCount());
+                    else
+                        ImGui::TextDisabled("This character has no moving hair.");
+                    ImGui::Checkbox("Hair moves", &hp.enabled);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Hair stays out of body", &hp.collide);
+                    ImGui::SliderFloat("Swing amount", &hp.amount, 0.0f, 1.0f, "%.2f");
+                    ImGui::SliderFloat("Stiffness", &hp.stiffness, 10.0f, 300.0f, "%.0f");
+                    ImGui::SliderFloat("Bounce damping", &hp.damping, 0.0f, 30.0f, "%.1f");
+                    ImGui::SliderFloat("Trail (air drag)", &hp.drag, 0.0f, 5.0f, "%.2f");
+                    ImGui::SliderFloat("Gravity", &hp.gravity, 0.0f, 15.0f, "%.1f");
+                    ImGui::SliderFloat("Max swing", &hp.maxAngle, 5.0f, 90.0f, "%.0f deg");
+                    ImGui::SliderFloat("Idle wind", &hp.wind, 0.0f, 3.0f, "%.2f");
+                    if (ImGui::Button("Reset hair") && body)
+                        body->ResetHair();
+                    ImGui::SameLine();
+                    if (ImGui::Button("Hair defaults"))
+                        hp = HairPhysics();
+                }
+
                 if (player)
                 {
                     // Live tuning of the held weapon; copy the numbers into CharacterData.h when happy

@@ -148,6 +148,8 @@ void Player::Init()
     const CharacterDef& ch = CharacterTable()[(int)m_Class];
     g_Clips = ch.clips;
     g_RunClipSpeed = std::max(0.1f, ch.runClipSpeed);
+    if (ch.hair)
+        m_AnimationModel->SetHair(HairSetup());     // long hair swings (defaults fit the Miner's model)
     m_AnimationModel->Load(ch.model);
     m_AnimationModel->SetTargetHeight(ch.height);   // player height in world units, any model
 
@@ -602,6 +604,7 @@ void Player::Draw()
     // AnimationModel counts time in 1/60 s frames
     m_AnimationModel->SetLowerLayer(m_LegWeight > 0.0f ? g_Clips[m_LegClip].name : nullptr,
         (m_LegTime + step * m_LegSpeed) * 60.0f, Smooth(m_LegWeight));
+    m_AnimationModel->SetHairWorld(GetMatrx());     // so the hair feels the player run and turn
     m_AnimationModel->Update(g_Clips[m_AnimClip].name, (m_AnimTime + step * m_AnimSpeed) * 60.0f,
         g_Clips[m_NextClip].name, (m_NextAnimTime + step * m_NextAnimSpeed) * 60.0f, blend);
     GameObject::Draw();

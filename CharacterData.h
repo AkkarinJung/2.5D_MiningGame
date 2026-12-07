@@ -134,6 +134,8 @@ struct CharacterDef
     float rightGrip[3];         // grip point in the hand bone's space (world units)
     float leftGrip[3];
     uint32_t color;             // P5: class colour (rim light, silhouette behind walls), 0xRRGGBB
+    bool hair = false;          // the hair hanging below the head swings (AnimationModel::SetHair;
+                                // F1 > Character > Hair). The Miner's long lock; the Warrior wears a helmet.
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -146,13 +148,13 @@ inline CharacterDef* CharacterTable()
           { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xff7a52 },
         // Miner
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a, true },
         // Mage (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true },
         // Rogue (Miner's rig for now)
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070 },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true },
     };
     return table;
 }

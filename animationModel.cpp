@@ -3,6 +3,7 @@
 	#include "animationModel.h"
 	#include "ModelCache.h"
 	#include <algorithm>
+	#include <chrono>
 	#include <cfloat>
 	#include <cmath>
 	#include <cstring>
@@ -303,6 +304,12 @@
 			}
 		}
 
+		// Moving hair: re-weight the hanging hair to two hair bones (before the pointers are cached
+		// and the GPU buffers made, so both skinning paths see them)
+		m_HairReady = false;
+		if (m_HairWanted)
+			SetupHair();
+
 		// Cache each vertex's bone pointers once (unordered_map keeps element addresses stable)
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
 			for (DEFORM_VERTEX& dv : m_DeformVertex[m])
@@ -588,6 +595,10 @@
 				node.bone->Matrix = m_NodeWorld[n] * node.bone->OffsetMatrix;
 			}
 
+			// Moving hair: swing the hair bones from the head's new pose
+			if (m_HairReady)
+				UpdateHair();
+
 			// GPU path: upload one matrix per bone; the vertex shader does the rest. The CPU still
 			// skins the model once, the first time, to measure it for the auto-scale.
 			const bool gpu = UsesGpu();
@@ -735,6 +746,14 @@
 				m_SkinBones.push_back(&m_Bone[name]);
 			}
 		}
+		if (m_HairReady)       // the hair bones are not in the file: add them to the palette by hand
+			for (BONE* hairBone : m_HairBone)
+				for (auto& pair : m_Bone)
+					if (&pair.second == hairBone && !paletteIndex.count(pair.first))
+					{
+						paletteIndex[pair.first] = (int)m_SkinBones.size();
+						m_SkinBones.push_back(hairBone);
+					}
 		if (m_SkinBones.empty() || (int)m_SkinBones.size() > kMaxSkinBones)
 		{
 			OutputDebugStringA("AnimationModel: no bones or more than 128: CPU skinning\n");
@@ -1024,4 +1043,520 @@
 			count += (unsigned int)(detail.progressive.Built()
 				? detail.progressive.MinTriangles() : detail.originalIndices.size() / 3);
 		return count;
+	}
+
+	// ---- Moving hair (see HairSetup in animationModel.h) ----
+	//
+	// SetupHair, once in Load:
+	//  1. "Up" is from the feet to the head (the vertices weighted to the foot and head bones), so
+	//     it works whatever axes the file was exported with.
+	//  2. Candidates are vertices weighted to the head that sit below rootHeight. They are joined
+	//     into connected parts (triangle edges, and vertices at the same position, since UV seams
+	//     split the mesh into many pieces). A part that hangs at least minDrop below the root is
+	//     hair; the chin and short side locks hang less and stay on the head.
+	//  3. Down the hair, the head's weight moves over to the two hair bones: the top stays on the
+	//     head, the middle follows the first hair bone and the tip the second.
+	//  4. The three joints (root, middle, tip) are the middles of the hair at those heights.
+	//
+	// UpdateHair, every Update: the middle and tip are particles on springs pulled toward where
+	// the modelled hair would be. The root is pinned to the head. Then each hair bone is the
+	// head's matrix turned about its joint by the swing the particles made.
+
+	namespace
+	{
+		struct UnionFind
+		{
+			std::vector<int> parent;
+			explicit UnionFind(size_t n) : parent(n) { for (size_t i = 0; i < n; i++) parent[i] = (int)i; }
+			int Find(int a)
+			{
+				while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; }
+				return a;
+			}
+			void Unite(int a, int b) { a = Find(a); b = Find(b); if (a != b) parent[a] = b; }
+		};
+
+		struct CellKey
+		{
+			long long x, y, z;
+			bool operator==(const CellKey& o) const { return x == o.x && y == o.y && z == o.z; }
+		};
+		struct CellHash
+		{
+			size_t operator()(const CellKey& k) const
+			{
+				return (size_t)(k.x * 73856093LL) ^ (size_t)(k.y * 19349663LL) ^ (size_t)(k.z * 83492791LL);
+			}
+		};
+
+		float Smooth01(float a, float b, float x)
+		{
+			const float t = std::max(0.0f, std::min(1.0f, (x - a) / (b - a)));
+			return t * t * (3.0f - 2.0f * t);
+		}
+
+		void CollectNodeNames(const aiNode* node, std::unordered_set<std::string>& out)
+		{
+			out.insert(node->mName.C_Str());
+			for (unsigned int n = 0; n < node->mNumChildren; n++)
+				CollectNodeNames(node->mChildren[n], out);
+		}
+
+		// The rotation that turns direction a into direction b (Assimp types)
+		aiQuaternion RotationBetween(aiVector3D a, aiVector3D b)
+		{
+			const float la = a.Length(), lb = b.Length();
+			if (la < 1e-8f || lb < 1e-8f)
+				return aiQuaternion();
+			a /= la;
+			b /= lb;
+			const aiVector3D axis = a ^ b;
+			const float s = axis.Length();
+			if (s < 1e-6f)
+				return aiQuaternion();      // already lined up (opposite never happens: the swing is limited)
+			return aiQuaternion(axis / s, atan2f(s, a * b));
+		}
+
+		// Matrix that turns about point p: T(p) * R * T(-p) (column vectors, as Assimp)
+		aiMatrix4x4 RotateAbout(const aiVector3D& p, const aiQuaternion& q)
+		{
+			return aiMatrix4x4(aiVector3D(1.0f, 1.0f, 1.0f), q, p - q.Rotate(p));
+		}
+
+		// Turn v by the rotation that takes direction 'from' to direction 'to' (DirectXMath)
+		XMVECTOR RotateLike(XMVECTOR v, XMVECTOR from, XMVECTOR to)
+		{
+			from = XMVector3Normalize(from);
+			to = XMVector3Normalize(to);
+			const XMVECTOR axis = XMVector3Cross(from, to);
+			const float s = XMVectorGetX(XMVector3Length(axis));
+			if (s < 1e-6f)
+				return v;
+			const float angle = atan2f(s, XMVectorGetX(XMVector3Dot(from, to)));
+			return XMVector3Rotate(v, XMQuaternionRotationAxis(XMVectorScale(axis, 1.0f / s), angle));
+		}
+
+		// dir (unit), at most maxAngle radians away from ref (unit)
+		XMVECTOR LimitAngle(XMVECTOR dir, XMVECTOR ref, float maxAngle)
+		{
+			const float c = std::max(-1.0f, std::min(1.0f, XMVectorGetX(XMVector3Dot(dir, ref))));
+			if (acosf(c) <= maxAngle)
+				return dir;
+			const XMVECTOR axis = XMVector3Cross(ref, dir);
+			const float s = XMVectorGetX(XMVector3Length(axis));
+			if (s < 1e-6f)
+				return ref;
+			return XMVector3Rotate(ref, XMQuaternionRotationAxis(XMVectorScale(axis, 1.0f / s), maxAngle));
+		}
+
+		const char* const kHairBoneName[2] = { "hair:root", "hair:tip" };
+	}
+
+	void AnimationModel::SetupHair()
+	{
+		const aiNode* headNode = m_AiScene->mRootNode->FindNode(m_HairSetup.headBone);
+		if (!headNode)
+		{
+			OutputDebugStringA("AnimationModel: hair: no head bone, the hair stays still\n");
+			return;
+		}
+		std::unordered_set<std::string> headNames;
+		CollectNodeNames(headNode, headNames);
+
+		// Every vertex of every mesh in one list
+		const unsigned int meshCount = m_AiScene->mNumMeshes;
+		std::vector<int> first(meshCount + 1, 0);
+		for (unsigned int m = 0; m < meshCount; m++)
+			first[m + 1] = first[m] + (int)m_AiScene->mMeshes[m]->mNumVertices;
+		const int total = first[meshCount];
+		if (total == 0)
+			return;
+
+		// 1. Head weight per vertex, and "up" (feet to head)
+		std::vector<float> headWeight(total, 0.0f);
+		aiVector3D headSum(0.0f, 0.0f, 0.0f), footSum(0.0f, 0.0f, 0.0f);
+		float headTotal = 0.0f, footTotal = 0.0f;
+		for (unsigned int m = 0; m < meshCount; m++)
+			for (unsigned int v = 0; v < m_AiScene->mMeshes[m]->mNumVertices; v++)
+			{
+				const DEFORM_VERTEX& dv = m_DeformVertex[m][v];
+				const aiVector3D& p = m_AiScene->mMeshes[m]->mVertices[v];
+				float hw = 0.0f, fw = 0.0f;
+				for (int b = 0; b < dv.BoneNum; b++)
+				{
+					if (headNames.count(dv.BoneName[b]))
+						hw += dv.BoneWeight[b];
+					else if (dv.BoneName[b].find("Foot") != std::string::npos || dv.BoneName[b].find("Toe") != std::string::npos)
+						fw += dv.BoneWeight[b];
+				}
+				headWeight[first[m] + v] = hw;
+				headSum += p * hw;  headTotal += hw;
+				footSum += p * fw;  footTotal += fw;
+			}
+		if (headTotal <= 0.0f)
+			return;
+		aiVector3D up(0.0f, 1.0f, 0.0f);
+		if (footTotal > 0.0f)
+		{
+			const aiVector3D d = headSum / headTotal - footSum / footTotal;
+			if (d.Length() > 1e-6f)
+				up = d / d.Length();
+		}
+
+		std::vector<float> height(total);
+		float lo = FLT_MAX, hi = -FLT_MAX;
+		for (unsigned int m = 0; m < meshCount; m++)
+			for (unsigned int v = 0; v < m_AiScene->mMeshes[m]->mNumVertices; v++)
+			{
+				const float h = m_AiScene->mMeshes[m]->mVertices[v] * up;
+				height[first[m] + v] = h;
+				lo = std::min(lo, h);
+				hi = std::max(hi, h);
+			}
+		const float modelHeight = hi - lo;
+		if (modelHeight <= 0.0f)
+			return;
+		const float root = lo + m_HairSetup.rootHeight * modelHeight;
+
+		// 2. Candidates, joined into connected parts
+		std::vector<char> candidate(total, 0);
+		for (int i = 0; i < total; i++)
+			candidate[i] = headWeight[i] > 0.5f && height[i] < root;
+
+		UnionFind parts(total);
+		const float cell = modelHeight * 0.0005f;     // vertices this close are the same point
+		std::unordered_map<CellKey, int, CellHash> welded;
+		for (unsigned int m = 0; m < meshCount; m++)
+		{
+			const aiMesh* mesh = m_AiScene->mMeshes[m];
+			for (unsigned int v = 0; v < mesh->mNumVertices; v++)
+			{
+				const int i = first[m] + v;
+				if (!candidate[i])
+					continue;
+				const aiVector3D& p = mesh->mVertices[v];
+				const CellKey key{ (long long)floorf(p.x / cell), (long long)floorf(p.y / cell), (long long)floorf(p.z / cell) };
+				auto found = welded.find(key);
+				if (found == welded.end())
+					welded[key] = i;
+				else
+					parts.Unite(i, found->second);
+			}
+			const std::vector<uint32_t>& index = m_MeshDetail[m].originalIndices;
+			for (size_t t = 0; t + 2 < index.size(); t += 3)
+				for (int e = 0; e < 3; e++)
+				{
+					const int a = first[m] + (int)index[t + e];
+					const int b = first[m] + (int)index[t + (e + 1) % 3];
+					if (candidate[a] && candidate[b])
+						parts.Unite(a, b);
+				}
+		}
+		std::unordered_map<int, float> lowest;     // part -> its lowest point
+		for (int i = 0; i < total; i++)
+			if (candidate[i])
+			{
+				const int r = parts.Find(i);
+				auto found = lowest.find(r);
+				if (found == lowest.end() || height[i] < found->second)
+					lowest[r] = height[i];
+			}
+		std::vector<char> hair(total, 0);
+		int hairCount = 0;
+		float tip = root;
+		for (int i = 0; i < total; i++)
+			if (candidate[i] && lowest[parts.Find(i)] < root - m_HairSetup.minDrop * modelHeight)
+			{
+				hair[i] = 1;
+				hairCount++;
+				tip = std::min(tip, height[i]);
+			}
+		const float span = root - tip;
+		if (hairCount == 0 || span <= 0.0f)
+		{
+			OutputDebugStringA("AnimationModel: hair: no hanging hair found, the hair stays still\n");
+			return;
+		}
+
+		// 4. Joints: the middle of the hair near the root, halfway down and at the tip
+		std::vector<float> along(total, 0.0f);     // 0 at the root .. 1 at the tip
+		for (int i = 0; i < total; i++)
+			if (hair[i])
+				along[i] = std::min(1.0f, (root - height[i]) / span);
+		auto bandMiddle = [&](float from, float to, aiVector3D& out)
+		{
+			aiVector3D sum(0.0f, 0.0f, 0.0f);
+			int n = 0;
+			for (unsigned int m = 0; m < meshCount; m++)
+				for (unsigned int v = 0; v < m_AiScene->mMeshes[m]->mNumVertices; v++)
+				{
+					const int i = first[m] + v;
+					if (hair[i] && along[i] >= from && along[i] <= to)
+					{
+						sum += m_AiScene->mMeshes[m]->mVertices[v];
+						n++;
+					}
+				}
+			if (n > 0)
+				out = sum / (float)n;
+			return n > 0;
+		};
+		if (!(bandMiddle(0.0f, 0.12f, m_HairJoint[0]) || bandMiddle(0.0f, 0.3f, m_HairJoint[0])) ||
+			!(bandMiddle(0.4f, 0.6f, m_HairJoint[1]) || bandMiddle(0.25f, 0.75f, m_HairJoint[1])) ||
+			!(bandMiddle(0.85f, 1.0f, m_HairJoint[2]) || bandMiddle(0.6f, 1.0f, m_HairJoint[2])))
+			return;
+		const float segment = (m_HairJoint[1] - m_HairJoint[0]).Length();
+		if (segment <= 0.0f || (m_HairJoint[2] - m_HairJoint[1]).Length() <= 0.0f)
+			return;
+
+		// The hair bones (not in the file: posed by UpdateHair, not by the node tree)
+		for (int b = 0; b < 2; b++)
+		{
+			m_Bone[kHairBoneName[b]] = BONE();
+			m_HairBone[b] = &m_Bone[kHairBoneName[b]];
+		}
+		m_HairHead = &m_Bone[m_HairSetup.headBone];
+
+		// 3. Hand the head's weight down the hair over to the hair bones
+		for (unsigned int m = 0; m < meshCount; m++)
+			for (unsigned int v = 0; v < m_AiScene->mMeshes[m]->mNumVertices; v++)
+			{
+				const int i = first[m] + v;
+				if (!hair[i])
+					continue;
+				DEFORM_VERTEX& dv = m_DeformVertex[m][v];
+				std::vector<std::pair<std::string, float>> weights;
+				float head = 0.0f;
+				for (int b = 0; b < dv.BoneNum; b++)
+				{
+					if (headNames.count(dv.BoneName[b]))
+						head += dv.BoneWeight[b];
+					else
+						weights.push_back({ dv.BoneName[b], dv.BoneWeight[b] });
+				}
+				const float off = Smooth01(0.0f, 0.35f, along[i]);     // how much leaves the head
+				const float toTip = Smooth01(0.3f, 0.9f, along[i]);    // of that, how much is on the tip bone
+				weights.push_back({ m_HairSetup.headBone, head * (1.0f - off) });
+				weights.push_back({ kHairBoneName[0], head * off * (1.0f - toTip) });
+				weights.push_back({ kHairBoneName[1], head * off * toTip });
+				weights.erase(std::remove_if(weights.begin(), weights.end(),
+					[](const std::pair<std::string, float>& w) { return w.second <= 1e-4f; }), weights.end());
+				std::sort(weights.begin(), weights.end(),
+					[](const std::pair<std::string, float>& a, const std::pair<std::string, float>& b) { return a.second > b.second; });
+				if (weights.size() > 4)
+					weights.resize(4);
+				float sum = 0.0f;
+				for (const auto& w : weights)
+					sum += w.second;
+				dv.BoneNum = (int)weights.size();
+				for (int b = 0; b < 4; b++)
+				{
+					const bool used = b < dv.BoneNum && sum > 0.0f;
+					dv.BoneName[b] = used ? weights[b].first : "";
+					dv.BoneWeight[b] = used ? weights[b].second / sum : 0.0f;
+				}
+			}
+
+		// The body sphere: around the body bone, just inside the modelled hair
+		m_HairBody = nullptr;
+		m_HairBodyRatio = 0.0f;
+		bool bodyIsSkinned = false;
+		for (unsigned int m = 0; m < meshCount && !bodyIsSkinned; m++)
+			for (unsigned int b = 0; b < m_AiScene->mMeshes[m]->mNumBones; b++)
+				if (strcmp(m_AiScene->mMeshes[m]->mBones[b]->mName.C_Str(), m_HairSetup.bodyBone) == 0)
+				{
+					bodyIsSkinned = true;
+					break;
+				}
+		if (bodyIsSkinned)
+		{
+			BONE& body = m_Bone[m_HairSetup.bodyBone];
+			aiMatrix4x4 bind = body.OffsetMatrix;
+			bind.Inverse();                            // the bone's place in the bind pose
+			const aiVector3D centre(bind.a4, bind.b4, bind.c4);
+			const float radius = 0.9f * std::min((m_HairJoint[1] - centre).Length(), (m_HairJoint[2] - centre).Length());
+			m_HairBody = &body;
+			m_HairBodyRatio = radius / segment;
+		}
+
+		m_HairReady = true;
+		m_HairVertices = hairCount;
+		m_HairSimValid = false;
+		char line[128];
+		snprintf(line, sizeof(line), "AnimationModel: hair: %d vertices move\n", hairCount);
+		OutputDebugStringA(line);
+	}
+
+	void AnimationModel::HairAtRest()
+	{
+		m_HairBone[0]->Matrix = m_HairHead->Matrix;
+		m_HairBone[1]->Matrix = m_HairHead->Matrix;
+		m_HairSimValid = false;
+	}
+
+	void AnimationModel::UpdateHair()
+	{
+		const HairPhysics& hp = HairSettings();
+		if (!hp.enabled || hp.amount <= 0.0f || (m_TargetHeight > 0.0f && !m_FitDone))
+		{
+			HairAtRest();       // also the first pose, which is measured for the auto-scale
+			return;
+		}
+
+		// Real time since the last Update (drawn frames, not game updates: Update runs from Draw)
+		const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		float dt = m_HairSimValid ? (float)(now - m_HairLastTime) : 0.0f;
+		m_HairLastTime = now;
+		if (dt > 0.25f)
+		{
+			m_HairSimValid = false;     // a long stall (loading, a breakpoint): start again at rest
+			dt = 0.0f;
+		}
+		dt = std::min(dt, 1.0f / 20.0f);
+
+		// Where the modelled hair is this frame: model space (before the auto-scale) and world
+		const aiMatrix4x4& head = m_HairHead->Matrix;
+		const XMMATRIX world = m_HairHasWorld ? XMLoadFloat4x4(&m_HairWorld) : XMMatrixIdentity();
+		auto toWorld = [&](const aiVector3D& p)
+		{
+			return XMVector3TransformCoord(XMVectorSet(p.x * m_FitScale, p.y * m_FitScale + m_FitOffsetY, p.z * m_FitScale, 1.0f), world);
+		};
+		aiVector3D restModel[3];
+		XMVECTOR rest[3];
+		for (int i = 0; i < 3; i++)
+		{
+			restModel[i] = head * m_HairJoint[i];
+			rest[i] = toWorld(restModel[i]);
+		}
+		const float length[2] =
+		{
+			XMVectorGetX(XMVector3Length(XMVectorSubtract(rest[1], rest[0]))),
+			XMVectorGetX(XMVector3Length(XMVectorSubtract(rest[2], rest[1]))),
+		};
+		if (length[0] < 1e-5f || length[1] < 1e-5f)
+		{
+			HairAtRest();
+			return;
+		}
+
+		// A teleport (new floor, respawn): start again at rest instead of whipping across the map
+		if (m_HairSimValid &&
+			XMVectorGetX(XMVector3Length(XMVectorSubtract(rest[0], XMLoadFloat3(&m_HairPrevTarget[0])))) > 1.0f)
+			m_HairSimValid = false;
+		if (!m_HairSimValid)
+		{
+			for (int i = 0; i < 3; i++)
+			{
+				XMStoreFloat3(&m_HairPos[i], rest[i]);
+				XMStoreFloat3(&m_HairPrevTarget[i], rest[i]);
+				m_HairVel[i] = XMFLOAT3(0.0f, 0.0f, 0.0f);
+			}
+			m_HairSimValid = true;
+			dt = 0.0f;
+		}
+
+		// How fast the modelled hair itself moves (the damping works against swinging relative to it)
+		XMVECTOR restVel[3];
+		for (int i = 0; i < 3; i++)
+		{
+			restVel[i] = dt > 0.0f ? XMVectorScale(XMVectorSubtract(rest[i], XMLoadFloat3(&m_HairPrevTarget[i])), 1.0f / dt)
+								   : XMVectorZero();
+			XMStoreFloat3(&m_HairPrevTarget[i], rest[i]);
+		}
+
+		if (dt > 0.0f)
+		{
+			XMVECTOR x[3], v[3];
+			for (int i = 0; i < 3; i++)
+			{
+				x[i] = XMLoadFloat3(&m_HairPos[i]);
+				v[i] = XMLoadFloat3(&m_HairVel[i]);
+			}
+
+			const bool collide = hp.collide && m_HairBody;
+			XMVECTOR bodyCentre = XMVectorZero();
+			float bodyRadius = 0.0f;
+			if (collide)
+			{
+				const aiMatrix4x4& w = m_HairBody->World;
+				bodyCentre = toWorld(aiVector3D(w.a4, w.b4, w.c4));
+				bodyRadius = m_HairBodyRatio * length[0];
+			}
+
+			m_HairClock += dt;
+			const float gust = hp.wind * (0.6f * sinf(m_HairClock * 1.3f) + 0.4f * sinf(m_HairClock * 3.1f + 1.0f));
+			const XMVECTOR wind = XMVectorSet(0.8f * gust, 0.0f, 0.6f * gust, 0.0f);
+			const XMVECTOR gravity = XMVectorSet(0.0f, -hp.gravity, 0.0f, 0.0f);
+			const float maxAngle = XMConvertToRadians(hp.maxAngle);
+
+			// Small fixed steps keep the springs steady at any frame rate
+			const int steps = std::max(1, std::min(8, (int)ceilf(dt * 120.0f)));
+			const float h = dt / (float)steps;
+			const XMVECTOR rootFrom = x[0];
+			for (int s = 0; s < steps; s++)
+			{
+				x[0] = XMVectorLerp(rootFrom, rest[0], (float)(s + 1) / (float)steps);    // pinned to the head
+				for (int i = 1; i < 3; i++)
+				{
+					// Where this joint would be if it kept its modelled shape from its (swinging) parent
+					const XMVECTOR restSegment = XMVectorSubtract(rest[i], rest[i - 1]);
+					const XMVECTOR target = i == 1
+						? XMVectorAdd(x[0], restSegment)
+						: XMVectorAdd(x[1], RotateLike(restSegment, XMVectorSubtract(rest[1], rest[0]), XMVectorSubtract(x[1], x[0])));
+
+					const float k = hp.stiffness * (i == 1 ? 1.0f : 0.7f);     // the tip is a little looser
+					XMVECTOR acc = XMVectorScale(XMVectorSubtract(target, x[i]), k);
+					acc = XMVectorSubtract(acc, XMVectorScale(XMVectorSubtract(v[i], restVel[i]), hp.damping));
+					acc = XMVectorSubtract(acc, XMVectorScale(v[i], hp.drag));
+					acc = XMVectorAdd(acc, gravity);
+					acc = XMVectorAdd(acc, XMVectorScale(wind, i == 1 ? 0.6f : 1.0f));
+
+					const XMVECTOR start = x[i];
+					v[i] = XMVectorAdd(v[i], XMVectorScale(acc, h));
+					x[i] = XMVectorAdd(x[i], XMVectorScale(v[i], h));
+
+					// Keep the segment its length, within maxAngle of its modelled direction, and
+					// outside the body
+					XMVECTOR dir = XMVectorSubtract(x[i], x[i - 1]);
+					dir = XMVectorGetX(XMVector3LengthSq(dir)) > 1e-12f ? XMVector3Normalize(dir) : XMVector3Normalize(restSegment);
+					dir = LimitAngle(dir, XMVector3Normalize(XMVectorSubtract(target, x[i - 1])), maxAngle);
+					x[i] = XMVectorAdd(x[i - 1], XMVectorScale(dir, length[i - 1]));
+					if (collide)
+					{
+						const XMVECTOR away = XMVectorSubtract(x[i], bodyCentre);
+						const float d = XMVectorGetX(XMVector3Length(away));
+						if (d < bodyRadius && d > 1e-6f)
+						{
+							x[i] = XMVectorAdd(bodyCentre, XMVectorScale(away, bodyRadius / d));
+							dir = XMVector3Normalize(XMVectorSubtract(x[i], x[i - 1]));
+							x[i] = XMVectorAdd(x[i - 1], XMVectorScale(dir, length[i - 1]));
+						}
+					}
+					v[i] = XMVectorScale(XMVectorSubtract(x[i], start), 1.0f / h);
+				}
+			}
+			for (int i = 0; i < 3; i++)
+			{
+				XMStoreFloat3(&m_HairPos[i], x[i]);
+				XMStoreFloat3(&m_HairVel[i], v[i]);
+			}
+		}
+
+		// The swing, back in model space: each hair bone = the head turned about its joint
+		const XMMATRIX toModel = XMMatrixInverse(nullptr, world);
+		auto modelDir = [&](int i)
+		{
+			XMFLOAT3 d;
+			XMStoreFloat3(&d, XMVector3Normalize(XMVector3TransformNormal(
+				XMVectorSubtract(XMLoadFloat3(&m_HairPos[i]), XMLoadFloat3(&m_HairPos[i - 1])), toModel)));
+			return aiVector3D(d.x, d.y, d.z);    // the auto-scale is uniform: directions are the same
+		};
+		const float amount = std::min(1.0f, hp.amount);
+		aiQuaternion swing1, swing2;
+		aiQuaternion::Interpolate(swing1, aiQuaternion(), RotationBetween(restModel[1] - restModel[0], modelDir(1)), amount);
+		const aiMatrix4x4 bone1 = RotateAbout(restModel[0], swing1) * head;
+		const aiVector3D middle = restModel[0] + swing1.Rotate(restModel[1] - restModel[0]);
+		aiQuaternion::Interpolate(swing2, aiQuaternion(), RotationBetween(swing1.Rotate(restModel[2] - restModel[1]), modelDir(2)), amount);
+		m_HairBone[0]->Matrix = bone1;
+		m_HairBone[1]->Matrix = RotateAbout(middle, swing2) * bone1;
 	}

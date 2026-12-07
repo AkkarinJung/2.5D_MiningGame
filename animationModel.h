@@ -47,9 +47,57 @@ struct BONE
 	aiMatrix4x4 World;			// P4: the bone's pose in model space (before the fit scale), for sockets
 };
 
+// Hair that moves (secondary motion). Tripo / Mixamo models have no hair bones: the hair is part
+// of the one body mesh and weighted 100% to the head, so it moves like a helmet. SetHair (before
+// Load) finds the hair that hangs below the head, gives it two extra "hair bones" (root to middle,
+// middle to tip), and a small spring simulation swings them each Update: the hair lags behind
+// when the character runs or turns, settles with a bounce, hangs under gravity and stays out of
+// the body.
+struct HairSetup
+{
+	const char* headBone = "mixamorig:Head";   // the hair is weighted to this bone (and its children)
+	const char* bodyBone = "mixamorig:Spine2"; // the hair is kept outside a sphere around this bone
+	float rootHeight = 0.62f;   // hair starts moving below this height (0 = feet, 1 = top of the model)
+	float minDrop = 0.08f;      // a part counts as hair if it hangs at least this far below the root
+};
+
+// The spring settings, shared by every model with hair (F1 > Character > Hair)
+struct HairPhysics
+{
+	bool  enabled = true;
+	float amount = 1.0f;        // 0 = stiff (as before), 1 = full swing
+	float stiffness = 80.0f;    // pull back to the modelled shape (higher = faster, tighter swing)
+	float damping = 6.0f;       // how quickly a swing dies out (higher = less bounce)
+	float drag = 0.8f;          // air drag: how far the hair trails behind while moving
+	float gravity = 3.0f;       // pull down (world units / s^2), so the hair hangs when the head tilts
+	float maxAngle = 55.0f;     // degrees each segment may swing away from its modelled direction
+	float wind = 0.5f;          // a gentle idle sway (0 = none)
+	bool  collide = true;       // keep the hair outside the body
+};
+
 class AnimationModel : public Component
 {
 private:
+	// ---- Hair (see HairSetup above)
+	bool        m_HairWanted = false;
+	HairSetup   m_HairSetup;
+	bool        m_HairReady = false;          // hair found and weighted to the hair bones
+	int         m_HairVertices = 0;
+	BONE*       m_HairHead = nullptr;
+	BONE*       m_HairBody = nullptr;
+	BONE*       m_HairBone[2] = { nullptr, nullptr };
+	aiVector3D  m_HairJoint[3];               // root, middle, tip in the bind pose (mesh space)
+	float       m_HairBodyRatio = 0.0f;       // body sphere radius / first segment length
+	XMFLOAT4X4  m_HairWorld;                  // the owner's world matrix this frame (SetHairWorld)
+	bool        m_HairHasWorld = false;
+	XMFLOAT3    m_HairPos[3]{}, m_HairVel[3]{}, m_HairPrevTarget[3]{};
+	bool        m_HairSimValid = false;
+	double      m_HairLastTime = 0.0;
+	float       m_HairClock = 0.0f;           // seconds, for the wind
+	void SetupHair();                         // in Load, before the GPU buffers are made
+	void UpdateHair();                        // in Update, after the bones are posed
+	void HairAtRest();
+
 	const aiScene* m_AiScene = nullptr;
 	std::unordered_map<std::string, const aiScene*> m_Animation;
 	std::unordered_set<std::string> m_NoLoop;   // clips that play once and hold their last pose
@@ -153,6 +201,23 @@ private:
 
 public:
 	using Component::Component;
+
+	// Moving hair: call before Load. Nothing changes if the model has no hanging hair.
+	void SetHair(const HairSetup& Setup) { m_HairWanted = true; m_HairSetup = Setup; }
+	// The owner's world matrix for this frame (before Update), so the hair feels the character
+	// move and turn in the world, not only the animation. Without it only the animation moves it.
+	void SetHairWorld(const XMMATRIX& World) { XMStoreFloat4x4(&m_HairWorld, World); m_HairHasWorld = true; }
+	void ResetHair() { m_HairSimValid = false; }     // e.g. after a teleport
+	bool HasHair() const { return m_HairReady; }
+	int  GetHairVertexCount() const { return m_HairVertices; }
+	// The simulated joints (root, middle, tip) in world space, for the F1 debug view
+	bool GetHairJoints(XMFLOAT3 Out[3]) const
+	{
+		if (!m_HairReady || !m_HairSimValid) return false;
+		for (int i = 0; i < 3; i++) Out[i] = m_HairPos[i];
+		return true;
+	}
+	static HairPhysics& HairSettings() { static HairPhysics s; return s; }
 
 	void Load( const char *FileName );
 	void LoadAnimation( const char *FileName, const char *Name );

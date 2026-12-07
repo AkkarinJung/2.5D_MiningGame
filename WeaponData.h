@@ -12,7 +12,7 @@ enum class WFam : uint8_t { Class, Blade, Pole, Shot, Knife, Heavy, Magic, Count
 
 enum class WeaponId : uint8_t
 {
-    WarriorSword, MinerMattock, MageStaff, RogueDaggers,       // class starters
+    WarriorSword, MinerPickaxe, MageStaff, RogueDaggers,       // class starters
     EmberSword, CrystalBlade, QuarryAxe, ThunderHammer, BarbedSpear,
     RockbreakerMaul, FireStaff, FrostWand, SparkBow, VenomBow, FrostfangDaggers,
     Count
@@ -45,7 +45,7 @@ static const WeaponDef kWeapon[kWeaponCount] =
 {
     // name                 lock fam          elem         bolt   cd     range arc  atk mine  speed pierce burst shock wave   crit   cost
     { "Warrior's Sword",    0, WFam::Class, Elem::None,  false, 0.45f, 1.40f, 1.9f, 0, 1.0f,  0.0f, 0, 0.0f, 0.0f, false, 0.0f,  { {}, 0 } },
-    { "Miner's Mattock",    1, WFam::Class, Elem::None,  false, 0.40f, 1.15f, 1.3f, 0, 1.3f,  0.0f, 0, 0.0f, 0.0f, false, 0.0f,  { {}, 0 } },
+    { "Miner's Pickaxe",    1, WFam::Class, Elem::None,  false, 0.40f, 1.15f, 1.3f, 0, 1.3f,  0.0f, 0, 0.0f, 0.0f, false, 0.0f,  { {}, 0 } },
     { "Mage's Staff",       2, WFam::Class, Elem::None,  true,  0.50f, 0.0f,  0.0f, 0, 1.0f, 11.0f, 0, 0.0f, 0.0f, false, 0.0f,  { {}, 0 } },
     { "Rogue's Daggers",    3, WFam::Class, Elem::None,  false, 0.20f, 1.05f, 1.4f, 0, 0.9f,  0.0f, 0, 0.0f, 0.0f, false, 0.0f,  { {}, 0 } },
     { "Ember Sword",       -1, WFam::Blade, Elem::Fire,  false, 0.42f, 1.40f, 1.8f, 2, 1.0f,  0.0f, 0, 0.0f, 0.0f, false, 0.0f,

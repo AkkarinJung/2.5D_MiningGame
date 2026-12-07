@@ -242,7 +242,7 @@ Shock	雷
 Venom	毒
 Earth	土
 Warrior's Sword	戦士の剣
-Miner's Mattock	鉱夫のマトック
+Miner's Pickaxe	鉱夫のつるはし
 Mage's Staff	魔法使いの杖
 Rogue's Daggers	盗賊の短剣
 Ember Sword	残り火の剣

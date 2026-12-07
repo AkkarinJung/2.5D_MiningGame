@@ -124,7 +124,7 @@ private:
     float m_Speed = 4.0f;
 
     // Weapon (C5): the held weapon decides attack speed, reach, arc, bolts and mining multiplier
-    WeaponId m_Weapon = WeaponId::MinerMattock;
+    WeaponId m_Weapon = WeaponId::MinerPickaxe;
     bool  m_OwnedWeapons[kWeaponCount] = {};
     float m_AttackRate = 0.4f;      // seconds between swings (the weapon's cooldown)
     float m_AttackRange = 1.15f;

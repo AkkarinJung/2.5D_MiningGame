@@ -162,7 +162,7 @@ inline WeaponMesh WeaponMeshFor(WeaponId id, bool* dual = nullptr)
         switch (id)
         {
         case WeaponId::WarriorSword: return WeaponMesh::Sword;
-        case WeaponId::MinerMattock: return WeaponMesh::Pickaxe;
+        case WeaponId::MinerPickaxe: return WeaponMesh::Pickaxe;
         case WeaponId::MageStaff:    return WeaponMesh::Staff;
         default:                     return WeaponMesh::Dagger;
         }

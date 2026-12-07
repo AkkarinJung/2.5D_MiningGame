@@ -93,7 +93,7 @@ The numbers below are the current defaults. Most can be changed live in the F1 p
 | Class | Starter weapon | Skill (K / Shift / right click) | Perk |
 | --- | --- | --- | --- |
 | Warrior | Warrior's Sword (wide arc) | Whirlwind, 4 s | Longer invincibility after a hit |
-| Miner | Miner's Mattock (mining × 1.3) | Dynamite, 5 s | +1 ore from every block |
+| Miner | Miner's Pickaxe (mining × 1.3) | Dynamite, 5 s | +1 ore from every block |
 | Mage | Mage's Staff (bolts) | Frost Nova, 6 s | Ranged attacks |
 | Rogue | Rogue's Daggers (fast) | Shadow Dash, 2.5 s | +15% crit chance |
 

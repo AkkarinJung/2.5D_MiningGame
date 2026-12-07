@@ -199,7 +199,7 @@ void WeaponSkills::Use(Player& player)
         player.StartDash(player.AimAt(4.0f), 0.10f, 24.0f, player.RollSkillDamage(1.5f), 0.0f, 0.15f);
         break;
 
-    case WeaponId::MinerMattock:        // Ground Slam: explosion at the player, r 1.7, 120%, mining x3
+    case WeaponId::MinerPickaxe:        // Ground Slam: explosion at the player, r 1.7, 120%, mining x3
         if (projectiles)
             projectiles->QueueExplosion(x, z, 0.01f, 1.7f, player.RollSkillDamage(1.2f), player.GetMinePower() * 3.0f);
         VFX::RockSpikes(x, z, 1.7f, 12, true);

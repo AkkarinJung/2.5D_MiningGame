@@ -1707,12 +1707,12 @@ void VFX::HammerSmash(float x, float z, bool big, Elem elem)
     Juice::Shake(big ? 0.2f : 0.09f);
 }
 
-// The mattock's pick point bites the floor: a hot white glint where it strikes, stone sparks spraying
+// The pickaxe's point bites the floor: a hot white glint where it strikes, stone sparks spraying
 // up and bouncing, a few chips, a short star of cracks and a puff of dust. Lighter than the axe or
 // hammer (it swings fast). A finisher bites harder: a crack runs on ahead, more sparks, a small shake.
 void VFX::PickStrike(float x, float z, float angle, bool big)
 {
-    if (!g_Settings.mattockFx)
+    if (!g_Settings.pickaxeFx)
         return;
     const float S = g_Settings.skillSize * (big ? 1.25f : 1.0f);
     if (TexOn(TexGlint))
@@ -2766,8 +2766,8 @@ void VFX::DrawDebugUI()
         ImGui::SetItemTooltip("Quarry Axe: a thicker crescent and heavy speed lines; the blow chops into the floor in front\n(cracks, chips, dust, element flash, a little shake). Finishers split the floor.");
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Hammer", &s.hammerFx);
-        ImGui::Checkbox("Mattock", &s.mattockFx);
-        ImGui::SetItemTooltip("Miner's Mattock: the pick point bites the floor in front: a hot glint, stone sparks,\nchips, a short star of cracks, dust. Finishers: a crack running ahead and a small shake.");
+        ImGui::Checkbox("Pickaxe", &s.pickaxeFx);
+        ImGui::SetItemTooltip("Miner's Pickaxe: the pick point bites the floor in front: a hot glint, stone sparks,\nchips, a short star of cracks, dust. Finishers: a crack running ahead and a small shake.");
         ImGui::SetItemTooltip("Thunder Hammer, Rockbreaker Maul: a thicker crescent; the blow smashes the floor in front\n(shockwave ring, crater, cracks all round, rocks, dust, a solid shake). Finishers: a second ring, rock spikes.");
         ImGui::SetItemTooltip("Mage's Staff bolt: arcane orb with circling sparks and stars.\nEvery staff cast throws sparkles forward off the cast circle.");
         ImGui::SetItemTooltip("Dagger slashes: X cut marks, a shadow wisp, glints (finishers: a big X).\nFan of Knives: spinning knives, a burst of shadow. Shadow Dash: afterimages and speed lines.");

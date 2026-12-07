@@ -233,7 +233,7 @@ struct WeaponDef {
 | Weapon | Class / family | Element | Type | Cooldown (s) | Reach, arc | Atk | Mining × | Extra | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Warrior's Sword | Warrior only | – | melee | 0.45 | 1.4, 1.9 | +0 | 1.0 | – | starter |
-| Miner's Mattock | Miner only | – | melee | 0.40 | 1.15, 1.3 | +0 | 1.3 | – | starter |
+| Miner's Pickaxe | Miner only | – | melee | 0.40 | 1.15, 1.3 | +0 | 1.3 | – | starter |
 | Mage's Staff | Mage only | – | bolt | 0.50 | speed 11 | +0 | 1.0 | – | starter |
 | Rogue's Daggers | Rogue only | – | melee | 0.20 | 1.05, 1.4 | +0 | 0.9 | – | starter |
 | Ember Sword | blade | Fire | melee | 0.42 | 1.4, 1.8 | +2 | 1.0 | – | 5 copper, 2 stone, 1 gel |
@@ -257,7 +257,7 @@ Z, middle click, or the HUD button (with its own cooldown fill). One shared time
 | Weapon | Skill | Cooldown (s) | Effect |
 | --- | --- | --- | --- |
 | Warrior's Sword | Lunge | 5 | Dash 0.10 s at 24 tiles/s, hits each monster passed for 150% damage |
-| Miner's Mattock | Ground Slam | 6 | Explosion at the player: r 1.7, 120% damage, mining × 3 |
+| Miner's Pickaxe | Ground Slam | 6 | Explosion at the player: r 1.7, 120% damage, mining × 3 |
 | Mage's Staff | Blink | 5 | Teleport up to 3.2 tiles toward the aim (first free spot in line of sight), 0.3 s invincible |
 | Rogue's Daggers | Fan of Knives | 5 | 10 bolts in a circle, speed 12, life 0.35 s, 80% damage |
 | Ember Sword | Flame Arc | 5 | Melee arc 4.2 rad, reach 1.9 × Broad Blade, 180% damage |
@@ -278,7 +278,7 @@ Rogue's class skill Shadow Dash and the dash skills share one dash routine; a `d
 
 - There is no swap key: crafting a weapon equips it at once, and **Equip** in the craft menu swaps between owned weapons.
 - Equipping starts the new weapon's full attack cooldown, so swapping never gives a faster hit.
-- Mining power is multiplied by the weapon's mining value (the Miner's Mattock × 1.3 mines faster than before; the Rogue's Daggers × 0.9 slower). Crit = class crit + weapon crit.
+- Mining power is multiplied by the weapon's mining value (the Miner's Pickaxe × 1.3 mines faster than before; the Rogue's Daggers × 0.9 slower). Crit = class crit + weapon crit.
 - Split Bolt stays Mage-only and Sword Wave Warrior-only in the card pool.
 - Skills with no percentage in the table deal 100%: Crystal Storm waves, Earthsplitter blasts, Quake hits, Volley bolts. Blizzard Step only freezes (no damage).
 - Lunge and Blizzard Step give invincibility for about the length of the dash (0.15 / 0.2 s), so dashing through monsters does not cost contact damage.

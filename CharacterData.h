@@ -114,7 +114,7 @@ static const ClipFile kRogueClips[ClipCount] =
 };
 
 // ---- Held weapon meshes ----
-enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Bow, Hammer, Count };
+enum class WeaponMesh : uint8_t { None, Pickaxe, Sword, Dagger, Staff, Bow, Hammer, Axe, Count };
 
 struct WeaponMeshDef
 {
@@ -142,6 +142,8 @@ inline WeaponMeshDef* WeaponMeshTable()
         { "asset\\model\\Bow\\bow.obj",                     {  0.0f,   0.50f, 0.13f  }, 0.75f, { -0.4f,  179.3f, -10.9f }, {  1.1f, -0.1f, -12.4f } },
         // made in code (asset/model/Hammer): 1 tall like the sword, handle at the bottom, head along x
         { "asset\\model\\Hammer\\hammer.obj",               {  0.0f,   0.14f, 0.0f   }, 0.62f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
+        // made in code (asset/model/Axe): 1 tall like the sword, handle at the bottom, blade toward +x
+        { "asset\\model\\Axe\\axe.obj",                     {  0.0f,   0.14f, 0.0f   }, 0.62f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
     };
     return table;
 }
@@ -163,7 +165,7 @@ inline WeaponMesh WeaponMeshFor(WeaponId id, bool* dual = nullptr)
         default:                     return WeaponMesh::Dagger;
         }
     case WFam::Blade: return WeaponMesh::Sword;
-    case WFam::Heavy: return id == WeaponId::ThunderHammer ? WeaponMesh::Hammer : WeaponMesh::Pickaxe;   // the axe: the pickaxe for now
+    case WFam::Heavy: return id == WeaponId::ThunderHammer ? WeaponMesh::Hammer : WeaponMesh::Axe;     // Quarry Axe: the axe
     case WFam::Pole:  return WeaponMesh::Staff;      // spear and maul
     case WFam::Magic: return WeaponMesh::Staff;
     case WFam::Knife: return WeaponMesh::Dagger;

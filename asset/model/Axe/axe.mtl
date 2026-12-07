@@ -1,0 +1,48 @@
+newmtl axe_wood
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.520 0.330 0.170
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl axe_grip
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.220 0.140 0.090
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl axe_copper
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.800 0.480 0.240
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl axe_dark
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.360 0.380 0.420
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl axe_steel
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.580 0.620 0.680
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+
+newmtl axe_edge
+Ns 10.0
+Ka 1.0 1.0 1.0
+Kd 0.880 0.910 0.950
+Ks 0.3 0.3 0.3
+d 1.0
+illum 2
+

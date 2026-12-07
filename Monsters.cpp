@@ -436,6 +436,8 @@ void Monsters::Update()
             VFX::BurnFlames(m.x, m.z, kMonster[(int)m.type].height);     // flames licking up its body
         if (m.poison > 0.0f && m.fade > 0.3f)
             VFX::PoisonBubbles(m.x, m.z, kMonster[(int)m.type].height);  // green bubbles rising off it
+        if ((m.chill > 0 || m.slow > 0.0f) && m.frozen <= 0.0f && m.fade > 0.3f)
+            VFX::ChillFrost(m.x, m.z, kMonster[(int)m.type].height);     // cold mist curling off it
     }
     RemoveDead();                   // poison can kill
 
@@ -874,6 +876,7 @@ void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
                 m.chill = 0;
                 m.frozen = es.freezeTime;
                 Juice::Number(m.x, kMonster[(int)m.type].height + 0.4f, m.z, Tr("Frozen!"), Elements::Color(Elem::Frost));
+                VFX::FreezeEncase(m.x, m.z, kMonster[(int)m.type].height, kMonster[(int)m.type].radius, es.freezeTime);
             }
         }
         break;
@@ -970,6 +973,7 @@ void Monsters::OnDeathEffects(const Monster& m)
         Juice::Number(mx, kMonster[(int)m.type].height + 0.4f, mz, Tr("Shatter!"), ice, true);
         Juice::Debris(mx, 0.5f, mz, ice, 16, 1.2f);
         Lighting::Flash(mx, 0.8f, mz, 4.0f, ice, 2.0f);
+        VFX::IceShatter(mx, mz, 1.0f);
         Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
         if (projectiles)
             projectiles->AddRing(mx, mz, es.shatterRadius, ice, 0.35f);
@@ -1045,6 +1049,8 @@ void Monsters::FreezeInRadius(float x, float z, float radius, float seconds)
         const float r = radius + kMonster[(int)m.type].radius;
         if (m.hp > 0.0f && dx * dx + dz * dz <= r * r)
         {
+            if (m.frozen <= 0.0f)
+                VFX::FreezeEncase(m.x, m.z, kMonster[(int)m.type].height, kMonster[(int)m.type].radius, seconds);
             m.frozen = std::max(m.frozen, seconds);
             m.chill = 0;
             m.awake = true;
@@ -1063,6 +1069,8 @@ void Monsters::FreezeOnce(float x, float z, float extra, int hitId, float second
         if (dx * dx + dz * dz < r * r)
         {
             m.lastHitId = hitId;
+            if (m.frozen <= 0.0f)
+                VFX::FreezeEncase(m.x, m.z, kMonster[(int)m.type].height, kMonster[(int)m.type].radius, seconds);
             m.frozen = std::max(m.frozen, seconds);
             m.chill = 0;
             m.awake = true;

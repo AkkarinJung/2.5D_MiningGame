@@ -180,6 +180,12 @@ public:
     static void MeteorMark(float x, float z, float radius, float time);    // circle at the target, fireball falling for time
     static void IceNova(float x, float z, float radius);
     static void IceBurst(float x, float z, float size);                    // a small cluster of ice (dash start, freezes)
+    // Frost: a frost bolt's trail and landing, a monster freezing solid and shattering, a chilled monster
+    static void FrostTrail(float x, float z, float vx, float vz);
+    static void FrostBurst(float x, float z, float size);
+    static void FreezeEncase(float x, float z, float height, float radius, float seconds);
+    static void IceShatter(float x, float z, float size);
+    static void ChillFrost(float x, float z, float height);
     static void RockSpikes(float x, float z, float radius, int count, bool ring, float delay = 0.0f);
     // Earth: the floor splitting along a line, an earth bolt's dust trail and landing, an earth hit
     static void Fissure(float ax, float az, float bx, float bz, float delay = 0.0f);

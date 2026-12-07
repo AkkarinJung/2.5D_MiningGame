@@ -1243,6 +1243,13 @@ void VFX::MeteorMark(float x, float z, float radius, float time)
 
 // Ice Nova: a frost circle, rings of ice spikes shooting out of the floor from the centre outward,
 // frost mist rolling out, shards flying and a cold flash
+namespace
+{
+    // Defined further down with the other frost effects; Ice Nova uses them first
+    void Snow(float x, float y, float z, float spread, int count, float delay);
+    void FrostPatch(float x, float z, float size, float life, float delay);
+}
+
 void VFX::IceNova(float x, float z, float radius)
 {
     if (!g_Settings.iceFx || !TexOn(TexShard))
@@ -1297,6 +1304,9 @@ void VFX::IceNova(float x, float z, float radius)
         c.drag = 1.8f;
         c.spin = Rand(-8.0f, 8.0f);
     }
+    // the floor frosts over behind the wave, and snow drifts down over it
+    FrostPatch(x, z, radius * 2.2f * S, 1.6f, 0.1f);
+    Snow(x, 1.4f, z, radius * 0.7f * S, 10, 0.15f);
 }
 
 // A few ice spikes in a tight cluster, a crystal flash and mist (dash start, a freeze)
@@ -1314,6 +1324,185 @@ void VFX::IceBurst(float x, float z, float size)
     if (TexOn(TexCrystal))
         NewSprite(TexCrystal, true, x, 0.5f, z, 0.3f, 1.1f * S, 0.3f, 0xd8f2ff, 1.0f);
     Glints(x, 0.4f, z, 0xd8f2ff, 5, 1.0f, 0.6f, 0.5f);
+}
+
+namespace
+{
+    const uint32_t kIce      = 0x9ad8ff;        // crystals
+    const uint32_t kIceWhite = 0xd8f2ff;        // sparkles, snow
+    const uint32_t kIceMist  = 0x5aa8e0;        // cold mist
+    const uint32_t kFrostFloor = 0xc0e8ff;      // the frost left on the floor
+
+    // Snowflakes drifting down and settling
+    void Snow(float x, float y, float z, float spread, int count, float delay)
+    {
+        if (!TexOn(VFX::TexGlint))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            Sprite& f = NewSprite(VFX::TexGlint, true, x + Rand(-spread, spread), y + Rand(0.0f, 0.4f),
+                z + Rand(-spread, spread), Rand(0.08f, 0.14f), Rand(0.06f, 0.1f), Rand(0.9f, 1.4f), kIceWhite, 0.9f);
+            f.vx = Rand(-0.25f, 0.25f);
+            f.vz = Rand(-0.25f, 0.25f);
+            f.vy = -Rand(0.4f, 0.8f);
+            f.spin = Rand(-2.0f, 2.0f);
+            f.delay = delay + Rand(0.0f, 0.3f);
+        }
+    }
+
+    // Shards of ice flung out in arcs; they land and glint
+    void Shards(float x, float y, float z, int count, float speed, float delay)
+    {
+        if (!TexOn(VFX::TexCrystal))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), sp = speed * Rand(0.4f, 1.0f);
+            Sprite& c = NewSprite(VFX::TexCrystal, true, x, y, z, Rand(0.16f, 0.28f), Rand(0.1f, 0.16f),
+                Rand(0.7f, 1.0f), k & 1 ? kIce : kIceWhite, 1.0f);
+            c.vx = cosf(a) * sp;
+            c.vz = sinf(a) * sp;
+            c.vy = Rand(2.0f, 4.0f);
+            c.fall = 12.0f;
+            c.spin = Rand(-10.0f, 10.0f);
+            c.delay = delay;
+        }
+    }
+
+    // A patch of frost on the floor that lingers and melts away
+    void FrostPatch(float x, float z, float size, float life, float delay)
+    {
+        if (!TexOn(VFX::TexGlow))
+            return;
+        Sprite& p = NewSprite(VFX::TexGlow, false, x, 0.025f, z, size * 0.4f, size, life, kFrostFloor, 0.55f);
+        p.flat = true;
+        p.pop = 0.2f;
+        p.hold = true;
+        p.delay = delay;
+        Sprite& g = NewSprite(VFX::TexGlow, true, x, 0.03f, z, size * 0.3f, size * 0.8f, life * 0.5f, 0x70c8ff, 0.35f);
+        g.flat = true;
+        g.pop = 0.2f;
+        g.delay = delay;
+    }
+}
+
+// A frost bolt in flight: an icy glowing head with a crystal in it, cold mist peeling off,
+// snowflakes and sparkles left drifting behind
+void VFX::FrostTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.iceFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize;
+    NewSprite(TexGlow, true, x, 0.55f, z, 0.4f * S, 0.3f * S, 0.06f, 0x70c8ff, 1.0f);
+    if (TexOn(TexCrystal))
+    {
+        Sprite& c = NewSprite(TexCrystal, true, x, 0.55f, z, 0.3f * S, 0.25f * S, 0.06f, kIceWhite, 1.0f);
+        c.spin = 6.0f;
+    }
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& m = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), true, x - vx * 0.02f, 0.55f, z - vz * 0.02f,
+            0.15f * S, 0.45f * S, Rand(0.3f, 0.4f), kIceMist, 0.3f);
+        m.vx = -vx * 0.1f;
+        m.vz = -vz * 0.1f;
+        m.vy = -0.2f;
+        m.drag = 3.0f;
+        m.spin = Rand(-2.0f, 2.0f);
+    }
+    if (Rand(0.0f, 1.0f) < 0.4f)
+        Snow(x, 0.45f, z, 0.08f, 1, 0.0f);
+}
+
+// Where frost lands: a ring of frost spreading over the floor, a small cluster of ice, shards, a cold puff
+void VFX::FrostBurst(float x, float z, float size)
+{
+    if (!g_Settings.iceFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize * size;
+    if (TexOn(TexRing))
+    {
+        Sprite& r = NewSprite(TexRing, true, x, 0.04f, z, 0.2f, 1.6f * S, 0.4f, 0x9ad8ff, 0.8f);
+        r.flat = true;
+    }
+    FrostPatch(x, z, 1.3f * S, 1.4f, 0.0f);
+    for (int k = 0; k < 3 && TexOn(TexShard); k++)
+    {
+        const float a = k * XM_2PI / 3 + Rand(-0.5f, 0.5f), d = Rand(0.05f, 0.2f) * S;
+        Spike(true, x + cosf(a) * d, z + sinf(a) * d, Rand(0.3f, 0.5f) * S, Rand(0.14f, 0.2f) * S, a, 0.55f,
+            0.0f, 0.6f, kIce);
+    }
+    Shards(x, 0.4f, z, (int)(4 + 3 * size), 1.6f * S, 0.0f);
+    if (TexOn(TexSmoke1))
+        for (int k = 0; k < 3; k++)
+        {
+            const float a = Rand(0.0f, XM_2PI);
+            Sprite& m = NewSprite(TexSmoke1 + k, true, x, 0.25f, z, 0.3f * S, 0.9f * S, 0.6f, kIceMist, 0.35f);
+            m.vx = cosf(a) * 1.2f;
+            m.vz = sinf(a) * 1.2f;
+            m.drag = 2.5f;
+            m.spin = Rand(-1.0f, 1.0f);
+        }
+    Snow(x, 0.9f, z, 0.4f * S, 4, 0.05f);
+}
+
+// A monster freezes solid: ice crystals close up around it and hold for the freeze, then break
+void VFX::FreezeEncase(float x, float z, float height, float radius, float seconds)
+{
+    if (!g_Settings.iceFx || !TexOn(TexShard))
+        return;
+    const float h = std::max(0.5f, height);
+    const int n = 5;                    // each is 3 meshes: keeps room in the spike pool for several at once
+    for (int k = 0; k < n; k++)
+    {
+        const float a = k * XM_2PI / n + Rand(-0.2f, 0.2f), d = radius * Rand(0.55f, 0.8f);
+        // leaning in toward the monster, tall enough to cover it
+        Spike(true, x + cosf(a) * d, z + sinf(a) * d, h * Rand(0.8f, 1.15f), Rand(0.22f, 0.32f) * h,
+            a + XM_PI, 0.3f + Rand(-0.08f, 0.08f), Rand(0.0f, 0.06f), seconds + 0.2f, kIce);
+    }
+    if (TexOn(TexCrystal))
+        NewSprite(TexCrystal, true, x, h * 0.5f, z, 0.3f, 1.2f * h, 0.3f, kIceWhite, 1.0f);
+    FrostPatch(x, z, radius * 2.6f, seconds + 0.4f, 0.0f);
+    Glints(x, h * 0.6f, z, kIceWhite, 6, 1.0f, 0.5f, 0.5f);
+}
+
+// A frozen monster shatters: shards everywhere, a cold flash, mist rolling out, snow settling
+void VFX::IceShatter(float x, float z, float size)
+{
+    if (!g_Settings.iceFx || !TexOn(TexGlow))
+        return;
+    const float S = g_Settings.skillSize * size;
+    if (TexOn(TexLight))
+        NewSprite(TexLight, true, x, 0.6f, z, 0.4f, 1.8f * S, 0.18f, 0xc8ecff, 1.0f);
+    Shards(x, 0.6f, z, 14, 3.0f * S, 0.0f);
+    Glints(x, 0.6f, z, kIceWhite, 8, 2.5f, 0.8f, 0.6f);
+    if (TexOn(TexSmoke1))
+        for (int k = 0; k < 6; k++)
+        {
+            const float a = k * XM_2PI / 6 + Rand(-0.3f, 0.3f);
+            Sprite& m = NewSprite(TexSmoke1 + k % 4, true, x, 0.3f, z, 0.4f, 1.2f * S, 0.8f, kIceMist, 0.35f);
+            m.vx = cosf(a) * 2.2f * S;
+            m.vz = sinf(a) * 2.2f * S;
+            m.drag = 2.5f;
+            m.spin = Rand(-1.0f, 1.0f);
+        }
+    FrostPatch(x, z, 2.0f * S, 1.6f, 0.0f);
+    Snow(x, 1.2f, z, 0.6f * S, 6, 0.1f);
+}
+
+// A chilled or slowed monster: cold mist curling off it and a snowflake now and then
+void VFX::ChillFrost(float x, float z, float height)
+{
+    if (!g_Settings.iceFx || Rand(0.0f, 1.0f) > 0.1f)
+        return;
+    const float h = std::max(0.5f, height);
+    if (TexOn(TexSmoke1))
+    {
+        Sprite& m = NewSprite(TexSmoke1 + (int)Rand(0.0f, 3.99f), true, x + Rand(-0.2f, 0.2f), h * Rand(0.3f, 0.7f),
+            z + Rand(-0.15f, 0.15f), 0.15f, 0.5f * h, 0.6f, kIceMist, 0.25f);
+        m.vy = -0.3f;
+        m.spin = Rand(-1.0f, 1.0f);
+    }
+    Snow(x, h * 0.9f, z, 0.2f, 1, 0.0f);
 }
 
 // Rock spikes bursting out of the floor (in a ring, or scattered over the radius), with a crack
@@ -2028,7 +2217,7 @@ void VFX::DrawDebugUI()
         ImGui::SetItemTooltip("Mage bolt casts (a circle standing in front of the staff, facing the shot), Blink, the Meteor's mark.");
         ImGui::SameLine(170.0f);
         ImGui::Checkbox("Ice", &s.iceFx);
-        ImGui::SetItemTooltip("Frost Nova (Mage), Ice Nova and Blizzard Step: 3D ice crystals, frost mist, flying shards.");
+        ImGui::SetItemTooltip("Frost Nova (Mage), Ice Nova and Blizzard Step: 3D ice crystals, frost mist, flying shards, snow.\nFrost bolts: icy trail and burst. Monsters: frost mist when chilled, ice closing round them when frozen, shatter.");
         ImGui::Checkbox("Rock", &s.rockFx);
         ImGui::SetItemTooltip("Ground Slam, Earthsplitter, Quake: 3D rock spikes, cracks, flying chunks, dust.\nEarth bolts: dust trail and a rock burst. Earth hits: dust and chips.");
         ImGui::SameLine(170.0f);
@@ -2076,6 +2265,15 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Rock burst"))
                 RockBurst(pos.x + 1.5f, pos.z, 1.0f);
+            ImGui::SameLine();
+            if (ImGui::Button("Frost burst"))
+                FrostBurst(pos.x + 1.5f, pos.z, 1.0f);
+            ImGui::SameLine();
+            if (ImGui::Button("Freeze"))
+                FreezeEncase(pos.x + 1.5f, pos.z, 0.8f, 0.45f, 1.6f);
+            ImGui::SameLine();
+            if (ImGui::Button("Shatter"))
+                IceShatter(pos.x + 1.5f, pos.z, 1.0f);
         }
         ImGui::TreePop();
     }

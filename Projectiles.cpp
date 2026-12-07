@@ -13,6 +13,8 @@
 #include "Projectiles.h"
 #include "SpriteAtlas.h"
 #include "GameState.h"
+#include "VFX.h"
+#include "ElementData.h"
 #include "Lighting.h"
 #include "Juice.h"
 #include "Culling.h"
@@ -137,6 +139,7 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.r = ((rgb >> 16) & 0xFF) / 255.0f;
     b.g = ((rgb >> 8) & 0xFF) / 255.0f;
     b.b = (rgb & 0xFF) / 255.0f;
+    b.fire = rgb == kElem[(int)Elem::Fire].color;
     m_Bolts.push_back(b);
 }
 
@@ -321,9 +324,15 @@ void Projectiles::Update()
             SwapRemove(m_Bolts, i);
             if (hit)
                 EndBolt(ended);
+            if (ended.fire)
+                VFX::FireBurst(ended.x, ended.z, hit ? 0.8f : 0.4f);
         }
         else
+        {
+            if (b.fire)
+                VFX::FireTrail(b.x, b.z, b.vx, b.vz);
             i++;
+        }
     }
 
     // Sword waves: like bolts, but they pierce monsters (each hit once)

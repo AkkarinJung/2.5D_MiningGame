@@ -432,6 +432,8 @@ void Monsters::Update()
         // P5b: burning monsters shed embers
         if (m.burn > 0.0f && m.fade > 0.3f && std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.15f)
             Juice::Embers(m.x, kMonster[(int)m.type].height * 0.5f, m.z, 0xff7a2a, 1, 0.5f);
+        if (m.burn > 0.0f && m.fade > 0.3f)
+            VFX::BurnFlames(m.x, m.z, kMonster[(int)m.type].height);     // flames licking up its body
     }
     RemoveDead();                   // poison can kill
 

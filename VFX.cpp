@@ -830,6 +830,12 @@ void VFX::FinisherRing(float x, float z, float reach, uint32_t rgb)
 
 namespace
 {
+    // Defined further down with the fire effects; MeteorMark uses it first
+    void Embers(float x, float y, float z, int count, float spread, float delay);
+}
+
+namespace
+{
     float g_LastCast = -10.0f;          // CastCircle: only one floor circle every 0.3 s (fast casters)
 
     // ---- 3D spikes: ice crystals and rock spikes that burst out of the floor (lit meshes made in
@@ -1162,6 +1168,40 @@ void VFX::MeteorMark(float x, float z, float radius, float time)
         f.fadeIn = 0.0f;
         f.delay = k * 0.03f;
     }
+    // a trail of flame and smoke left along the fall, each piece appearing as the fireball passes
+    const int steps = 12;
+    for (int k = 0; k < steps; k++)
+    {
+        const float t = (float)k / steps;
+        const float px = x - 1.2f + 1.2f * t, py = h - (h - 0.4f) * t, pz = z + 0.6f - 0.6f * t;
+        Sprite& f = NewSprite(k & 1 ? TexFire1 : TexFire2, true, px, py, pz, 0.7f, 0.15f, 0.3f, 0xffa040, 0.85f);
+        f.delay = t * time;
+        f.spin = Rand(-5.0f, 5.0f);
+        f.cools = true;
+        f.fadeIn = 0.0f;
+        if (k % 3 == 0 && TexOn(TexSmoke2))
+        {
+            Sprite& sm = NewSprite(TexSmoke1 + k % 4, false, px, py, pz, 0.4f, 1.1f, 0.9f, 0x3a3634, 0.5f);
+            sm.delay = t * time;
+            sm.vy = 0.3f;
+            sm.spin = Rand(-1.0f, 1.0f);
+            sm.lit = true;
+        }
+    }
+    // when it lands: a ring of flames left burning round the crater, embers
+    if (TexOn(TexLick1))
+        for (int k = 0; k < 10; k++)
+        {
+            const float a = k * XM_2PI / 10 + Rand(-0.2f, 0.2f), d = radius * Rand(0.5f, 0.85f);
+            Sprite& l = NewSprite(k & 1 ? TexLick2 : TexLick1, true, x + cosf(a) * d, 0.0f, z + sinf(a) * d,
+                0.2f, Rand(0.6f, 0.9f) * g_Settings.skillSize, Rand(0.6f, 0.9f), 0xffa040, 1.0f);
+            l.angle = XM_PIDIV2 + Rand(-0.2f, 0.2f);
+            l.stretch = 1.4f;
+            l.base = true;
+            l.cools = true;
+            l.delay = time + Rand(0.0f, 0.1f);
+        }
+    Embers(x, 0.3f, z, 10, radius * 0.5f, time);
 }
 
 // Ice Nova: a frost circle, rings of ice spikes shooting out of the floor from the centre outward,
@@ -1405,27 +1445,144 @@ void VFX::ChainZap(float ax, float az, float bx, float bz)
         NewSprite(TexGlow, true, bx, 0.6f, bz, 0.2f, 0.8f, 0.18f, 0xfff07a, 0.9f);
 }
 
-// Flame Arc: flames lick up all along the swept arc, from the start of the sweep to its end
+namespace
+{
+    // Tiny hot embers drifting up and out, flickering away
+    void Embers(float x, float y, float z, int count, float spread, float delay)
+    {
+        if (!TexOn(VFX::TexGlow))
+            return;
+        for (int k = 0; k < count; k++)
+        {
+            Sprite& e = NewSprite(VFX::TexGlow, true, x + Rand(-spread, spread), y, z + Rand(-spread, spread),
+                Rand(0.08f, 0.14f), 0.02f, Rand(0.5f, 0.9f), Rand(0.0f, 1.0f) < 0.5f ? 0xffb040 : 0xff7020, 1.0f);
+            e.vx = Rand(-0.6f, 0.6f);
+            e.vz = Rand(-0.6f, 0.6f);
+            e.vy = Rand(1.0f, 2.2f);
+            e.drag = 1.5f;
+            e.delay = delay + Rand(0.0f, 0.1f);
+        }
+    }
+}
+
+// Flame Arc: a wall of fire sweeps round the arc. Flames lick up along it from the start of the
+// sweep to its end, fireballs roll outward, the floor glows where it passed, embers rise.
 void VFX::FlameArc(float x, float z, float facing, float reach, float arc)
 {
     if (!g_Settings.stormFx || !TexOn(TexLick1))
         return;
     const float S = g_Settings.skillSize;
-    const int n = 14;
+    const int n = 18;
     for (int k = 0; k < n; k++)
     {
         const float t = (float)k / (n - 1);
         const float a = facing - arc * 0.5f + arc * t;
-        const float d = reach * Rand(0.6f, 1.0f);
-        Sprite& f = NewSprite(k & 1 ? TexLick2 : TexLick1, true, x + cosf(a) * d, 0.0f, z + sinf(a) * d,
-            0.3f, Rand(0.7f, 1.0f) * S, Rand(0.35f, 0.5f), 0xffa040, 1.0f);
-        f.angle = XM_PIDIV2;
-        f.stretch = 1.4f;
-        f.base = true;
-        f.delay = t * 0.12f;
-        f.cools = true;
-        f.vy = 0.6f;
+        const float delay = t * 0.14f;
+        for (int layer = 0; layer < 2; layer++)
+        {
+            const float d = reach * (layer ? Rand(0.45f, 0.7f) : Rand(0.75f, 1.0f));
+            Sprite& f = NewSprite(k & 1 ? TexLick2 : TexLick1, true, x + cosf(a) * d, 0.0f, z + sinf(a) * d,
+                0.3f, (layer ? 0.7f : 1.05f) * Rand(0.85f, 1.15f) * S, Rand(0.4f, 0.55f), 0xffa040, 1.0f);
+            f.angle = XM_PIDIV2 + Rand(-0.15f, 0.15f);
+            f.stretch = 1.5f;
+            f.base = true;
+            f.delay = delay + layer * 0.03f;
+            f.cools = true;
+            f.vy = 0.7f;
+        }
+        if (k % 2 == 0 && TexOn(TexFire1))
+        {
+            // a fireball rolling outward from the sweep
+            Sprite& b = NewSprite(k & 2 ? TexFire2 : TexFire1, true, x + cosf(a) * reach * 0.6f, 0.4f,
+                z + sinf(a) * reach * 0.6f, 0.4f, 0.9f * S, 0.35f, 0xffb050, 0.9f);
+            b.vx = cosf(a) * 3.0f;
+            b.vz = sinf(a) * 3.0f;
+            b.vy = 0.6f;
+            b.drag = 3.0f;
+            b.spin = Rand(-4.0f, 4.0f);
+            b.delay = delay;
+            b.cools = true;
+        }
+        if (k % 3 == 0 && TexOn(TexGlow))
+        {
+            // the floor stays hot for a moment where the fire passed
+            Sprite& g = NewSprite(TexGlow, true, x + cosf(a) * reach * 0.75f, 0.04f, z + sinf(a) * reach * 0.75f,
+                0.6f, 1.2f * S, 0.7f, 0xff5010, 0.55f);
+            g.flat = true;
+            g.delay = delay;
+        }
+        if (k % 3 == 1)
+            Embers(x + cosf(a) * reach * 0.8f, 0.3f, z + sinf(a) * reach * 0.8f, 2, 0.15f, delay);
     }
+}
+
+// A fire bolt in flight: a burning head and flames peeling off behind it, now and then an ember
+void VFX::FireTrail(float x, float z, float vx, float vz)
+{
+    if (!g_Settings.stormFx || !TexOn(TexFire1))
+        return;
+    const float S = g_Settings.skillSize;
+    Sprite& head = NewSprite(Rand(0.0f, 1.0f) < 0.5f ? TexFire1 : TexFire2, true, x, 0.55f, z,
+        0.45f * S, 0.35f * S, 0.06f, 0xffc060, 1.0f);
+    head.spin = Rand(-6.0f, 6.0f);
+    Sprite& t = NewSprite(Rand(0.0f, 1.0f) < 0.5f ? TexFire1 : TexFire2, true, x - vx * 0.02f, 0.55f, z - vz * 0.02f,
+        0.3f * S, 0.05f, Rand(0.16f, 0.24f), 0xffa040, 0.85f);
+    t.vx = -vx * 0.15f + Rand(-0.3f, 0.3f);
+    t.vz = -vz * 0.15f + Rand(-0.3f, 0.3f);
+    t.vy = 0.5f;
+    t.drag = 2.0f;
+    t.spin = Rand(-5.0f, 5.0f);
+    t.cools = true;
+    if (Rand(0.0f, 1.0f) < 0.3f)
+        Embers(x, 0.55f, z, 1, 0.05f, 0.0f);
+}
+
+// Where fire lands: a puff of flame, flames licking up around it, embers and a scorch
+void VFX::FireBurst(float x, float z, float size)
+{
+    if (!g_Settings.stormFx || !TexOn(TexFire1))
+        return;
+    const float S = g_Settings.skillSize * size;
+    for (int k = 0; k < 2; k++)
+    {
+        Sprite& f = NewSprite(k ? TexFire2 : TexFire1, true, x, 0.5f, z, 0.3f * S, 1.0f * S, 0.3f, 0xffb050, 1.0f);
+        f.vy = 0.8f;
+        f.spin = Rand(-3.0f, 3.0f);
+        f.cools = true;
+    }
+    for (int k = 0; k < 4 && TexOn(TexLick1); k++)
+    {
+        const float a = Rand(0.0f, XM_2PI), d = Rand(0.1f, 0.35f) * S;
+        Sprite& l = NewSprite(k & 1 ? TexLick2 : TexLick1, true, x + cosf(a) * d, 0.0f, z + sinf(a) * d,
+            0.2f, Rand(0.5f, 0.75f) * S, Rand(0.35f, 0.5f), 0xffa040, 1.0f);
+        l.angle = XM_PIDIV2 + Rand(-0.2f, 0.2f);
+        l.stretch = 1.4f;
+        l.base = true;
+        l.cools = true;
+        l.delay = Rand(0.0f, 0.06f);
+    }
+    if (TexOn(TexRing))
+    {
+        Sprite& r = NewSprite(TexRing, false, x, 0.03f, z, 0.3f, 1.1f * S, 0.8f, 0x2a1a10, 0.6f);
+        r.flat = true;
+    }
+    Embers(x, 0.4f, z, 5, 0.2f, 0.0f);
+}
+
+// A burning monster: a small flame licking up its body now and then, and embers
+void VFX::BurnFlames(float x, float z, float height)
+{
+    if (!g_Settings.stormFx || !TexOn(TexLick1) || Rand(0.0f, 1.0f) > 0.35f)
+        return;
+    Sprite& l = NewSprite(Rand(0.0f, 1.0f) < 0.5f ? TexLick1 : TexLick2, true, x + Rand(-0.2f, 0.2f), height * Rand(0.1f, 0.5f),
+        z + Rand(-0.15f, 0.15f), 0.15f, Rand(0.35f, 0.55f) * std::max(0.6f, height), Rand(0.25f, 0.4f), 0xffa040, 0.9f);
+    l.angle = XM_PIDIV2 + Rand(-0.25f, 0.25f);
+    l.stretch = 1.3f;
+    l.base = true;
+    l.cools = true;
+    l.vy = 0.5f;
+    if (Rand(0.0f, 1.0f) < 0.3f)
+        Embers(x, height * 0.6f, z, 1, 0.15f, 0.0f);
 }
 
 // Toxic Cloud tick: green vapour rolling over the cloud, bubbles popping
@@ -1543,6 +1700,9 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Flame arc"))
                 FlameArc(pos.x, pos.z, 0.0f, 1.9f, 4.2f);
+            ImGui::SameLine();
+            if (ImGui::Button("Fire burst"))
+                FireBurst(pos.x + 1.5f, pos.z, 1.0f);
             ImGui::SameLine();
             if (ImGui::Button("Toxic"))
                 ToxicPuff(pos.x + 2.0f, pos.z, 1.7f);

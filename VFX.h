@@ -183,6 +183,9 @@ public:
     static void ZapStrike(float x, float z, float size);                   // one lightning strike (Thunder Hammer hits)
     static void ChainZap(float ax, float az, float bx, float bz);           // a shock chain jumping between two monsters
     static void FlameArc(float x, float z, float facing, float reach, float arc);
+    static void FireTrail(float x, float z, float vx, float vz);           // a fire bolt in flight (every update)
+    static void FireBurst(float x, float z, float size);                   // flames, embers and a scorch where fire lands
+    static void BurnFlames(float x, float z, float height);                // a burning monster (call every update)
     static void ToxicPuff(float x, float z, float radius);
     static void Clear();                // new floor: drop every sprite, particle and ribbon
 

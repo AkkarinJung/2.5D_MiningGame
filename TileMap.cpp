@@ -605,8 +605,8 @@ void TileMap::BuildWallMesh()
     std::vector<VERTEX_3D> vertices;
     vertices.reserve(m_VisibleWalls.size() * m_CubeVertices.size());
 
-    // Kit wall faces (TownDecor) are 1.0 high: the cubes behind them stay just under, all level, so
-    // only the faces show from the side and the cubes make the wall tops
+    // Kit wall faces (TownDecor) stretch to TownDecor::KitWallHeight: the cubes behind them (shadow
+    // casters only) stay just under
     const TownDecor::Settings& kit = TownDecor::GetSettings();
     const bool kitWalls = !IsTown() && kit.enabled && kit.kitWalls && m_Decor.KitWallsLoaded();
     for (int index : m_VisibleWalls)
@@ -614,7 +614,7 @@ void TileMap::BuildWallMesh()
         const int x = index % W, z = index / W;
         const float height = IsTown()
             ? 0.70f + ((x * 7 + z * 13) % 5) * 0.05f                    // hedges 0.7-0.9
-            : kitWalls ? 0.99f
+            : kitWalls ? TownDecor::KitWallHeight(x, z) - 0.01f        // just under the kit faces
             : 1.05f + ((x * 7 + z * 13) % 5) * 0.04f;                   // slight height variation
 
         for (VERTEX_3D v : m_CubeVertices)
@@ -640,8 +640,8 @@ void TileMap::BuildWallMesh()
     if (kitWalls)
     {
         std::vector<VERTEX_3D> top;
-        top.reserve(m_VisibleWalls.size() * 12);
-        const float y = 0.995f;
+        top.reserve(m_VisibleWalls.size() * 30);
+        float y = 1.0f;
         // One quad, a b c d around its edge, turned to face n (the winding test AddTri uses)
         auto quad = [&](XMFLOAT3 a, XMFLOAT3 b, XMFLOAT3 c, XMFLOAT3 d, XMFLOAT3 n)
         {
@@ -664,6 +664,9 @@ void TileMap::BuildWallMesh()
         {
             const int tx = index % W, tz = index / W;
             const float x0 = (float)tx, z0 = (float)tz, x1 = x0 + 1.0f, z1 = z0 + 1.0f;
+            // Each wall as tall as before (1.05 up, varying tile to tile): the steps between
+            // neighbours show their sides, and the light and shadow break up along the wall tops
+            y = TownDecor::KitWallHeight(tx, tz) - 0.005f;
             quad({ x0, y, z0 }, { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 }, { 0.0f, 1.0f, 0.0f });
             for (int d = 0; d < 4; d++)
             {

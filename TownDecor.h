@@ -29,7 +29,8 @@
 // tile, so it is drawn at 0.25). Every tile that is not wall gets a stone floor tile (now and then
 // the rocky one), and every wall side that faces open ground gets a stone wall face, flush with
 // the wall's side and a hair outside it. The baked wall cubes stay underneath as the wall tops and
-// the shadow casters (TileMap bakes them 0.99 high then, just under the 1.0 kit faces).
+// the shadow casters. Each wall tile's height is KitWallHeight (1.05 plus 0-4 small steps, like
+// the old cubes): the faces stretch to it, and TileMap's caps and cubes follow it.
 //
 // Dungeon props (also BuildCave, off by default for now): along the walls: barrels, crates, kegs, trunks and candles on the
 // floor, and torches, banners, sword-and-shield plaques and candle shelves hung on the wall faces.
@@ -64,11 +65,13 @@ public:
         float wind = 0.05f;             // idle wind lean (0 = still)
         // Dungeon floors: patches of grass on the open floor (applies on the next floor or re-place)
         bool  caveGrass = true;
-        float caveDensity = 0.7f;       // how much of the floor the patches cover (0.7: about 6 patches)
+        float caveDensity = 0.3f;       // how much of the floor the patches cover (0.3: about 1 tile in 20 gets a plant, spread out; 0 = none)
         // Dungeon floors: the kit's stone floor tiles and wall faces (applies on the next floor or re-place)
         bool  kitFloor = true;          // a stone floor tile on every tile that is not wall
         bool  kitWalls = true;          // a stone wall face on every wall side that faces open ground
-        float kitRockyFloor = 0.03f;    // share of floor tiles that are the rocky one (0 = none)
+        float kitRockyFloor = 0.01f;    // share of floor tiles that are the rocky one (0 = none)
+        float kitWallHeight = 1.05f;    // dungeon wall height (the old cubes: 1.05 to 1.21)...
+        float kitWallStep = 0.04f;      // ...plus 0-4 steps of this from tile to tile, so the tops and shadows vary
         // Dungeon floors: the small kit props along the walls (off for now: not wanted yet)
         bool  dungeonProps = false;
         float dungeonDensity = 1.0f;    // how many clusters and wall pieces (1: about 25 clusters a floor)
@@ -104,6 +107,9 @@ public:
     const std::vector<WallLight>& WallLights() const { return m_WallLights; }
     // The kit's wall faces are on and loaded, so TileMap may hide its cube sides behind them
     bool KitWallsLoaded() const;
+    // Height of the dungeon wall on tile (x, z): the kit faces stretch to it and TileMap's caps and
+    // shadow cubes follow it, so all three always line up
+    static float KitWallHeight(int x, int z);
     // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
     void Update(float playerX, float playerZ, float dt);
     void Clear() { m_Props.clear(); m_WallLights.clear(); }
@@ -125,6 +131,7 @@ private:
         uint8_t kind;
         float x, z, yaw, scale;
         float y = 0.0f;                 // height of the model's origin (wall-hung dungeon pieces)
+        float sy = 1.0f;                // extra stretch upward (kit wall faces match the wall's height)
     };
     std::vector<WallLight> m_WallLights;
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)

@@ -85,10 +85,11 @@ namespace
     const int kMaxInstances = 1024;     // instance buffer size; a bigger batch is drawn in parts
     const char* kCutoutPS = "shader\\cutoutPS.cso";
 
-    // Not placed any more (no flowers wanted), so not loaded either
+    // Not placed any more (no flowers wanted, and clover has little flowers), so not loaded either
     bool Unused(int k)
     {
         return (k >= kFlowers.first && k < kFlowers.first + kFlowers.count) ||
+               (k >= kClovers.first && k < kClovers.first + kClovers.count) ||
                (k >= kPetals.first && k < kPetals.first + kPetals.count);
     }
 
@@ -358,8 +359,8 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
             if (u < 0.40f)      add(bush(), ux, uz, rnd(0.6f, 0.85f), false, anyYaw());
             else if (u < 0.60f) add(kFern, ux, uz, rnd(1.0f, 1.4f), true, anyYaw());
             else if (u < 0.80f) add(pick(kGrass), ux, uz, rnd(0.35f, 0.5f), false, anyYaw());
-            else if (u < 0.90f) add(pick(kMushrooms), ux, uz, rnd(0.2f, 0.3f), false, anyYaw());
-            else                add(pick(kRocks), ux, uz, rnd(0.7f, 1.1f), true, anyYaw());
+            else if (u < 0.97f) add(pick(kMushrooms), ux, uz, rnd(0.2f, 0.3f), false, anyYaw());
+            else                add(pick(kRocks), ux, uz, rnd(0.7f, 1.1f), true, anyYaw());     // a rare rock
         }
 
     // ---- 2. Bushes hugging the outside of the hedge ring (softens the straight hedge line)
@@ -397,7 +398,7 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         add(pick(kPathSmall), x, z, rnd(0.55f, 0.75f), true, anyYaw());
     }
 
-    // ---- 5. Rocks with mushrooms beside the gate, and a rock in each side of the field (solid)
+    // ---- 5. Rocks with mushrooms beside the gate (solid)
     const float rockSpots[][2] = { { pathX - 3.3f, (float)L.gateZ - 0.4f }, { pathX + 3.4f, (float)L.gateZ - 0.6f } };
     for (const auto& r : rockSpots)
     {
@@ -407,20 +408,6 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         for (int m = 0; m < 3; m++)
             add(pick(kMushrooms), r[0] + rnd(-0.8f, 0.8f), r[1] - rnd(0.5f, 0.8f), rnd(0.18f, 0.28f), false, anyYaw());
     }
-    for (int side = 0; side < 2; side++)
-        for (int tries = 0; tries < 40; tries++)
-        {
-            const float x = side == 0 ? rnd(fx0 + 2.0f, pathX - 4.0f) : rnd(pathX + 4.0f, fx1 - 2.0f);
-            const float z = rnd(fz0 + 3.0f, fz1 - 4.0f);
-            if (keepClear(x, z, 0.8f) || !fieldFree(x, z, 1.4f))
-                continue;
-            const float cx = floorf(x) + 0.5f, cz = floorf(z) + 0.5f;     // centred on its tile
-            add(pick(kRocks), cx, cz, rnd(0.9f, 1.05f), true, anyYaw());
-            markSolid(cx, cz);
-            fieldSpots.push_back(XMFLOAT3(cx, cz, 1.0f));
-            add(pick(kGreenGrass), cx + 0.6f, cz - 0.45f, rnd(0.35f, 0.45f), false, anyYaw());
-            break;
-        }
 
     // ---- 6. Bushes in the field corners (solid), flowers in front of them
     const int corners[4][2] = { { L.x0, L.z0 }, { L.x1, L.z0 }, { L.x0, L.z1 }, { L.x1, L.z1 } };
@@ -441,31 +428,30 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
         }
         const float fx = c[0] + 0.5f + dx * 1.6f, fz = c[1] + 0.5f + dz * 1.4f;
         add(pick(kGreenGrass), fx, fz, rnd(0.4f, 0.5f), false, anyYaw());
-        add(pick(kClovers), fx + dx * 0.6f, fz - dz * 0.4f, rnd(0.3f, 0.4f), false, anyYaw());
+        add(pick(kGreenGrass), fx + dx * 0.6f, fz - dz * 0.4f, rnd(0.3f, 0.4f), false, anyYaw());
         fieldSpots.push_back(XMFLOAT3(fx, fz, 0.6f));
     }
 
-    // ---- 7. Clumps of tall grass and clover (no flowers: they were taken out)
-    const int beds = (int)(8 * density + 0.5f);
+    // ---- 7. A few clumps of tall grass (no flowers or clover: clover has little flowers)
+    const int beds = (int)(4 * density + 0.5f);
     for (int b = 0, tries = 0; b < beds && tries < 200; tries++)
     {
         const float cx = rnd(fx0 + 1.5f, fx1 - 1.5f), cz = rnd(fz0 + 1.5f, fz1 - 1.5f);
         if (keepClear(cx, cz, 1.0f) || !fieldFree(cx, cz, 1.6f))
             continue;
         b++;
-        const int n = 3 + (int)(rng() % 4);
+        const int n = 2 + (int)(rng() % 3);
         for (int i = 0; i < n; i++)
         {
             const float a = rnd(0.0f, XM_2PI), r = rnd(0.0f, 0.9f);
             const float x = cx + cosf(a) * r, z = cz + sinf(a) * r;
-            if (chance(0.65f)) add(pick(kGreenGrass), x, z, rnd(0.4f, 0.55f), false, anyYaw());
-            else               add(pick(kClovers), x, z, rnd(0.3f, 0.4f), false, anyYaw());
+            add(pick(kGreenGrass), x, z, rnd(0.4f, 0.55f), false, anyYaw());
         }
         fieldSpots.push_back(XMFLOAT3(cx, cz, 1.2f));
     }
 
-    // ---- 8. Grass tufts, single flowers, low plants and pebbles scattered over the field
-    const int tufts = (int)(90 * density);
+    // ---- 8. Grass tufts, low plants and pebbles scattered thinly over the field
+    const int tufts = (int)(35 * density);
     for (int i = 0, tries = 0; i < tufts && tries < tufts * 6; tries++)
     {
         const float x = rnd(fx0 + 0.2f, fx1 - 0.2f), z = rnd(fz0 + 0.2f, fz1 - 0.2f);
@@ -473,10 +459,9 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
             continue;
         i++;
         const float u = rnd(0.0f, 1.0f);
-        if (u < 0.60f)      add(pick(chance(0.85f) ? kGreenGrass : kGrass), x, z, rnd(0.3f, 0.45f), false, anyYaw());   // wispy grass is golden
-        else if (u < 0.72f) add(pick(kClovers), x, z, rnd(0.28f, 0.38f), false, anyYaw());
-        else if (u < 0.82f) add(kPlantFlat, x, z, rnd(0.45f, 0.6f), true, anyYaw());
-        else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true, anyYaw());
+        if (u < 0.75f)      add(pick(chance(0.85f) ? kGreenGrass : kGrass), x, z, rnd(0.3f, 0.45f), false, anyYaw());   // wispy grass is golden
+        else if (u < 0.92f) add(kPlantFlat, x, z, rnd(0.45f, 0.6f), true, anyYaw());
+        else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true, anyYaw());     // a few pebbles
         fieldSpots.push_back(XMFLOAT3(x, z, 0.3f));
     }
 
@@ -530,7 +515,9 @@ void TownDecor::BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const s
     auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
     auto chance = [&](float p) { return rnd(0.0f, 1.0f) < p; };
     auto pick = [&](const Group& g) { return g.first + (int)(rng() % (uint32_t)g.count); };
-    const float density = std::max(0.2f, std::min(2.0f, g_Settings.caveDensity));
+    const float density = std::max(0.0f, std::min(2.0f, g_Settings.caveDensity));
+    if (density <= 0.0f)
+        return;
     auto add = [&](int kind, float x, float z, float size, bool byWidth)
     {
         if (kind < 0 || kind >= kKindCount || !m_Models[kind])
@@ -547,48 +534,31 @@ void TownDecor::BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const s
         return;
     auto isOpen = [&](int x, int z) { return x >= 0 && z >= 0 && x < w && z < h && open[z * w + x]; };
 
-    // Patch centres and radii (tiles)
-    struct Patch { float x, z, r; };
-    std::vector<Patch> patches;
-    const int count = (int)(9 * density + 0.5f);
-    for (int i = 0; i < count; i++)
-    {
-        const int t = tiles[rng() % tiles.size()];
-        patches.push_back({ t % w + 0.5f, t / w + 0.5f, rnd(2.0f, 4.5f) });
-    }
-
+    // Single plants spread evenly over the open floor (no patches): about 1 tile in 20 at cover 0.3
+    const float perTile = 0.15f * density;
     for (int t : tiles)
     {
+        if (!chance(perTile))
+            continue;                           // bare floor
         const int tx = t % w, tz = t / w;
-        const float cx = tx + 0.5f, cz = tz + 0.5f;
-        float cover = 0.0f;                     // 1 in a patch's middle, 0 outside every patch
-        for (const Patch& p : patches)
-        {
-            const float d = sqrtf((cx - p.x) * (cx - p.x) + (cz - p.z) * (cz - p.z));
-            cover = std::max(cover, 1.0f - d / p.r);
-        }
-        cover = std::min(1.0f, cover * 1.6f);
+        const float x = tx + 0.5f + rnd(-0.42f, 0.42f), z = tz + 0.5f + rnd(-0.42f, 0.42f);
         const bool byWall = !isOpen(tx - 1, tz) || !isOpen(tx + 1, tz) || !isOpen(tx, tz - 1) || !isOpen(tx, tz + 1);
-        if (!chance(cover * 0.9f + 0.04f * density))
-            continue;                           // bare rock floor
-        const int n = cover > 0.5f ? 2 + (int)(rng() % 2) : 1;
-        for (int i = 0; i < n; i++)
+        const float u = rnd(0.0f, 1.0f);
+        if (byWall && u < 0.20f)
         {
-            const float x = cx + rnd(-0.42f, 0.42f), z = cz + rnd(-0.42f, 0.42f);
-            const float u = rnd(0.0f, 1.0f);
-            if (byWall && u < 0.18f)
-            {
-                if (chance(0.5f)) add(kFern, x, z, rnd(0.8f, 1.1f), true);
-                else              add(kPlant, x, z, rnd(0.35f, 0.5f), false);
-            }
-            else if (u < 0.70f) add(pick(chance(0.9f) ? kGreenGrass : kGrass), x, z, rnd(0.28f, 0.42f), false);
-            else if (u < 0.82f) add(pick(kClovers), x, z, rnd(0.25f, 0.35f), false);
-            else if (u < 0.88f) add(pick(kMushrooms), x, z, rnd(0.18f, 0.28f), false);
-            else if (u < 0.94f) add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true);
-            else if (u < 0.97f) add(kPlantFlat, x, z, rnd(0.4f, 0.55f), true);
-            else                add(pick(kGreenGrass), x, z, rnd(0.35f, 0.45f), false);
+            if (chance(0.5f)) add(kFern, x, z, rnd(0.8f, 1.1f), true);
+            else              add(kPlant, x, z, rnd(0.35f, 0.5f), false);
         }
+        else if (u < 0.80f) add(pick(chance(0.9f) ? kGreenGrass : kGrass), x, z, rnd(0.28f, 0.42f), false);
+        else if (u < 0.90f) add(pick(kMushrooms), x, z, rnd(0.18f, 0.28f), false);
+        else if (u < 0.97f) add(kPlantFlat, x, z, rnd(0.4f, 0.55f), true);
+        else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true);     // a rare pebble
     }
+}
+
+float TownDecor::KitWallHeight(int x, int z)
+{
+    return g_Settings.kitWallHeight + ((x * 7 + z * 13) % 5) * g_Settings.kitWallStep;
 }
 
 bool TownDecor::KitWallsLoaded() const
@@ -604,13 +574,16 @@ bool TownDecor::KitWallsLoaded() const
 void TownDecor::BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& wall)
 {
     std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x165667B1u) ^ 0x711Eu);
-    auto add = [&](int kind, float x, float z, float yaw)
+    auto add = [&](int kind, float x, float z, float yaw, float sy = 1.0f)
     {
         if (kind < 0 || kind >= kKindCount || !m_Models[kind])
             return;
-        m_Props.push_back({ (uint8_t)kind, x, z, yaw, kKitScale });
+        Prop p{ (uint8_t)kind, x, z, yaw, kKitScale };
+        p.sy = sy;
+        m_Props.push_back(p);
     };
     const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+    const float faceHeight = kKinds[kWallFace].height * kKitScale;     // 1.0 as modelled
     const float depth = 0.5f * kKitScale;          // half the face's depth (1 kit unit)
     for (int t = 0; t < w * h; t++)
     {
@@ -633,7 +606,7 @@ void TownDecor::BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, cons
                 continue;                           // that side is buried in more wall
             const float out = 0.5f - depth + 0.004f;    // from the tile centre to the face's centre
             add(rng() % 5 == 0 ? kWallCracked : kWallFace, x + 0.5f + dx[d] * out, z + 0.5f + dz[d] * out,
-                atan2f((float)dx[d], (float)dz[d]));
+                atan2f((float)dx[d], (float)dz[d]), KitWallHeight(x, z) / faceHeight);    // as tall as the wall
         }
     }
 }
@@ -807,7 +780,7 @@ void TownDecor::Update(float playerX, float playerZ, float dt)
 void TownDecor::PropWorld(int index, float out[16]) const
 {
     const Prop& p = m_Props[index];
-    XMMATRIX world = XMMatrixScaling(p.scale, p.scale, p.scale) * XMMatrixRotationY(p.yaw);
+    XMMATRIX world = XMMatrixScaling(p.scale, p.scale * p.sy, p.scale) * XMMatrixRotationY(p.yaw);
     if (g_Settings.sway && SwayKind(p.kind))
     {
         float kx = 0.0f, kz = 0.0f;
@@ -842,7 +815,7 @@ bool TownDecor::Visible(const Prop& p) const
 {
     const KindDef& d = kKinds[p.kind];
     const float r = 0.5f * sqrtf(d.width * d.width + d.height * d.height) * p.scale;
-    return Culling::SphereVisible(p.x, p.y + d.height * 0.5f * p.scale, p.z, r);
+    return Culling::SphereVisible(p.x, p.y + d.height * 0.5f * p.scale * p.sy, p.z, r * std::max(1.0f, p.sy));
 }
 
 // The small field props are too low to matter in the shadow map

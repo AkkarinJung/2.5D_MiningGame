@@ -375,13 +375,13 @@ void DebugUI::EndFrame()
                     TownDecor::Settings& ds = TownDecor::GetSettings();
                     ImGui::SeparatorText("Cave grass and dungeon props");
                     bool rebuild = ImGui::Checkbox("Grass on the floor##cave", &ds.caveGrass);
-                    ImGui::SetItemTooltip("Patches of grass, clover, ferns, mushrooms and pebbles on open floor tiles (Nature models).");
+                    ImGui::SetItemTooltip("Grass, ferns and mushrooms spread thinly over open floor tiles (Nature models).");
                     if (ds.caveGrass && !ds.enabled)
                     {
                         ImGui::SameLine();
                         ImGui::TextDisabled("(needs Nature models on in the town)");
                     }
-                    ImGui::SliderFloat("Cover##cave", &ds.caveDensity, 0.3f, 2.0f, "%.2f");
+                    ImGui::SliderFloat("Cover##cave", &ds.caveDensity, 0.0f, 2.0f, "%.2f");
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;
                     ImGui::Checkbox("Grass sway##cave", &ds.sway);
@@ -399,6 +399,13 @@ void DebugUI::EndFrame()
                         rebuild = true;
                     ImGui::SetItemTooltip("asset/model/Dungeon: a floor tile on every tile that is not wall, and a wall face on\nevery wall side that faces open ground. Off: the old flat floor and textured cubes.");
                     ImGui::SliderFloat("Rocky floor tiles", &ds.kitRockyFloor, 0.0f, 0.3f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;
+                    ImGui::SliderFloat("Wall height", &ds.kitWallHeight, 0.6f, 2.0f, "%.2f");
+                    if (ImGui::IsItemDeactivatedAfterEdit())
+                        rebuild = true;
+                    ImGui::SliderFloat("Height steps", &ds.kitWallStep, 0.0f, 0.15f, "%.3f");
+                    ImGui::SetItemTooltip("Each wall tile is 0-4 of these taller than the next, so the tops step up and down.");
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;
                     ImGui::SeparatorText("Dungeon props");

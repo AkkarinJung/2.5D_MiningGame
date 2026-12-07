@@ -260,12 +260,14 @@ void Title::DrawOverlay()
 					}
 					// mostly gold; now and then a glowing rune stone or a gem
 					const unsigned h = Hash(letter * 8 + row, col);
-					float r = 1.0f, g = 0.72f + 0.1f * ((h & 0xff) / 255.0f), b = 0.22f;
-					switch ((h >> 8) % 23)
+					// deep gold, with now and then a vivid gem block
+					float r = 1.0f, g = 0.66f + 0.14f * ((h & 0xff) / 255.0f), b = 0.1f;
+					switch ((h >> 8) % 17)
 					{
-					case 0: r = 0.35f; g = 0.9f; b = 1.0f; break;      // rune stone
-					case 1: r = 0.95f; g = 0.2f; b = 0.3f; break;      // ruby
-					case 2: r = 0.3f; g = 0.9f; b = 0.45f; break;      // emerald
+					case 0: r = 0.12f; g = 0.82f; b = 1.0f; break;     // rune stone
+					case 1: r = 1.0f; g = 0.1f; b = 0.25f; break;      // ruby
+					case 2: r = 0.12f; g = 1.0f; b = 0.4f; break;      // emerald
+					case 3: r = 0.72f; g = 0.25f; b = 1.0f; break;     // amethyst
 					default: break;
 					}
 					// the shine band brightens the blocks it passes

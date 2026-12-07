@@ -12,7 +12,7 @@
 //           spring (water surface: 2D wave equation)
 //   10 s    the hero turns to the camera; 13 s swings the weapon in a flourish (sparkle trail)
 //   always  two banners billow in the draft from the window (cloth springs), a lantern swings on
-//           its chain (rope springs), a crystal floating over the spring morphs between four
+//           its chain (rope springs), by day the clouds outside the window morph between four
 //           shapes (morph targets), gems, coins, crystal and water reflect the hall (environment
 //           mapping), the moon casts shadows through the window (shadow mapping) and the brazier
 //           casts moving point-light shadows (cube shadow map), torch flames, embers, dust in the
@@ -27,6 +27,7 @@
 #include "TitleSim.h"
 #include "Lighting.h"
 #include "ShadowMap.h"
+#include "PostFX.h"
 #include <vector>
 
 class ModelRenderer;
@@ -135,7 +136,7 @@ private:
     void DrawSky();                     // seen only through the window (unlit, never in a shadow pass)
     XMMATRIX CloudMatrix(int k) const;  // cloud k, drifting past outside the window
     void DrawClouds(bool shadowPass);   // by day: seen through the window, and in the sun's shadow map
-    void UploadMorph();
+    void UploadClouds();
     void UploadCloth(int banner);
     void UploadWater();
     void UploadCharacterBuffer(const float flat[4]);
@@ -190,12 +191,12 @@ private:
     Mesh m_Spider;          // the spider (local: the thread's end at the origin, hanging down -y)
     Mesh m_SpiderEyes;      // its eyes (glowing)
     Mesh m_Beam[2];         // the light shaft from the window, night and day (additive)
-    Mesh m_Morph;           // dynamic: the morphing crystal
+    Mesh m_Crystal;         // the glass crystal over the spring
     Mesh m_WaterMesh;       // dynamic + index buffer
     Mesh m_ClothMesh[2];    // dynamic + index buffer (front and back faces)
     Mesh m_Particles;       // dynamic quads
     Mesh m_Sky;             // dynamic: the sky panel behind the back wall (its clouds drift)
-    Mesh m_CloudMesh;       // a puffy cloud (balls bunched together)
+    Mesh m_CloudMesh[4];    // dynamic: each cloud's current shape, blended from the morph targets
     std::vector<XMFLOAT2> m_BrightStars;    // the night sky's brightest stars (u, v): they twinkle
 
     // ---- simulations
@@ -206,13 +207,14 @@ private:
     WaterSurface m_Pool;
     Curves::ArcBezier m_Path;                       // the hero's walk
     std::vector<F3> m_CamEye, m_CamLook;            // camera keyframes (closed Catmull-Rom loops)
-    std::vector<F3> m_MorphTargets[4];              // the crystal's four shapes, same topology
+    std::vector<F3> m_MorphTargets[4];              // the clouds' four shapes, same topology (one grid of directions)
     std::vector<Particle> m_Parts;
     std::vector<BallEvent> m_Events;
 
     // the game's light settings, put back when the title closes
     Lighting::Settings m_SavedLighting;
     ShadowMap::Settings m_SavedShadow;
+    PostFX::Settings m_SavedPost;           // the title's own colour grade (more vivid), put back in Uninit
 
     // ---- state
     float m_Time = 0.0f;            // within the loop
@@ -251,8 +253,6 @@ private:
     int   m_HoverA = 0, m_HoverB = 0;
     XMFLOAT2 m_HoverScreen{};               // that point on screen
     bool  m_MouseNoGrab = false, m_MouseOff = false;
-    float m_MorphWeight = 0.0f;     // 0..1 between m_MorphA and m_MorphB
-    int   m_MorphA = 0, m_MorphB = 1;
     float m_Flash = 0.0f;           // the strike's flash of light, fading
     bool  m_Day = false;            // this loop: sunlight (true) or moonlight through the window
     unsigned m_Shuffle = 1u;        // random picks per loop (seeded from the clock: differs every run)

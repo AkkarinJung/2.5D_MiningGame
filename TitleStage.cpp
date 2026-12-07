@@ -8,7 +8,7 @@
 //   Springs / cloth .......... two banners (Cloth), the lantern chain (ElasticBand), the spider's silk (SpringMotion), UpdateCloth;
 //                              the chest lid opens on a damped angular spring (UpdateChest)
 //   Water surface ............ wave-equation height field (WaterSurface), UpdateWater / UploadWater
-//   Morphing ................. the crystal blends between four morph targets (UploadMorph)
+//   Morphing ................. each cloud outside the window blends between four morph targets (UploadClouds)
 //   Environment mapping ...... the hall baked into a panorama (CreateTextures), read by envMapPS
 //                              (reflect + Fresnel as in class; the crystal also refracts)
 //   Shadow mapping ........... moon- or sunlight through the window (the 2D shadow map) and the brazier's
@@ -71,15 +71,19 @@ namespace
     const float kWindowBase = 2.0f;                     // its bottom edge
     const float kWindowX = 0.5f, kWindowY0 = 2.7875f, kWindowY1 = 4.0625f;  // its opening (bounding box)
     const float kCeilingY = 6.0f;                       // the top of the walls
+    const float kTitleSaturation = 1.38f, kTitleContrast = 1.1f; // the title's colour grade (the game uses 1.05, 1.03)
     const float kBeamFadeIn = 0.22f;                    // the light shaft is clear at the window, full this far down it
     // the sky outside: a big panel behind the back wall, only seen through the window
     const float kSkyZ = 5.5f, kSkyHalfW = 4.0f, kSkyBottom = 0.5f, kSkyTop = 8.5f;
     const float kSunU = 0.52f, kSunV = 0.52f;               // where the sun (day) and the moon (night) sit on the sky panel
-    // clouds: puffy 3D clouds floating past outside the window (by day). They are lit, seen through
-    // the window, and drawn into the sun's shadow map, so their shadows sweep across the sunlit floor.
+    // clouds: puffy 3D clouds floating past outside the window (white by day, dark at night, in front
+    // of the moon). They are lit, seen through the window, and drawn into the light's shadow map, so
+    // their shadows sweep across the lit patch on the floor.
     struct CloudPath { float x0, y, z, scale, speed; };
-    const CloudPath kClouds[] = { { -1.0f, 4.45f, 4.95f, 0.75f, 0.30f }, { 2.6f, 4.75f, 5.15f, 0.6f, 0.30f },
-                                  { 5.8f, 4.3f, 4.85f, 0.85f, 0.30f }, { 8.9f, 4.9f, 5.2f, 0.55f, 0.30f } };
+    // (slow, so each cloud is in the window long enough to be seen changing shape a few times)
+    const CloudPath kClouds[] = { { 0.6f, 4.45f, 4.95f, 0.75f, 0.2f }, { 3.6f, 4.75f, 5.15f, 0.6f, 0.2f },
+                                  { 6.6f, 4.3f, 4.85f, 0.85f, 0.2f }, { 9.6f, 4.9f, 5.2f, 0.55f, 0.2f } };
+    static_assert(sizeof(kClouds) / sizeof(kClouds[0]) == 4, "TitleStage::m_CloudMesh holds one shape per cloud");
     const float kCloudWrap = 12.0f;                         // a cloud leaving at x -6 comes back at x +6
     // The opening's outline (wall_archedwindow_open, kit units x, y from the piece's base): straight
     // sides, then the arch. Half of it, from the bottom corner up to the middle of the top.
@@ -96,7 +100,7 @@ namespace
     const float kSlashStart = 7.0f;
     const float kTurnStart = 10.0f, kTurnTime = 0.9f;
     const float kFlourishStart = 12.8f;
-    const float kMorphPeriod = 3.5f;                    // hold + blend, per crystal shape
+    const float kCloudMorphPeriod = 3.0f;               // hold (1.2 s) + blend (1.8 s), per cloud shape
 
     // The hero's clips: from each character's clip table (CharacterData.h), so the four heroes
     // (Warrior, Miner, Mage, Rogue in PlayerClass order) all play the same beats
@@ -120,9 +124,10 @@ namespace
         { 1.00f, 0.80f, 0.30f, 2.6f },     // gold coin (drawn as a coin)
     };
     const int kCoinKind = 7;
-    const F3 kMorphColor[4] = { F3(0.30f, 0.90f, 1.00f), F3(0.70f, 0.40f, 1.00f), F3(1.00f, 0.32f, 0.70f), F3(0.36f, 1.00f, 0.62f) };
+    const F3 kCrystalColor(0.30f, 0.90f, 1.00f);       // the crystal's glow (and its light, the wisps and the water's tint)
 
-    const int kMorphRings = 14, kMorphSegs = 20;        // the crystal's grid (rings x segments)
+    const int kCrystalRings = 14, kCrystalSegs = 20;    // the crystal's grid (rings x segments)
+    const int kCloudRings = 18, kCloudSegs = 32;        // each cloud's grid of directions (the morph targets' shared topology)
     const int kWaterN = 36;                             // water grid points per side
     const float kSwellHeight = 0.004f;                  // the sine-wave swell on the spring (each wave)
     const float kRippleShade = 3.0f;                    // height exaggeration for the water's normals
@@ -579,6 +584,7 @@ void TitleStage::ApplyLook()
 {
     m_SavedLighting = Lighting::GetSettings();
     m_SavedShadow = ShadowMap::GetSettings();
+    m_SavedPost = PostFX::GetSettings();
     Lighting::ApplyFloorPreset(0);          // the directional light casts shadows (ShadowMap), no fog of war
 
     Lighting::Settings& l = Lighting::GetSettings();
@@ -600,6 +606,16 @@ void TitleStage::ApplyLook()
     s.bias = 0.0006f;
     s.lampFaceSize = 1024;
     s.lampBias = 0.015f;
+
+    // A vivid grade for the title (the post pass's saturation and contrast round mid grey): richer
+    // gold fire and sunlight, deeper blue moonlight, the crystal's colours stronger, and a little
+    // more bloom on the flames, gold and window. The game's own grade comes back in Uninit.
+    PostFX::Settings& post = PostFX::GetSettings();
+    post.saturation = kTitleSaturation;
+    post.contrast = kTitleContrast;
+    post.bloomThreshold = 0.6f;
+    post.bloomIntensity = 1.15f;
+    post.vignette = 0.32f;
     ApplyTimeOfDay(false);
 }
 
@@ -608,9 +624,9 @@ void TitleStage::ApplyLook()
 void TitleStage::ApplyTimeOfDay(bool day)
 {
     Lighting::Settings& l = Lighting::GetSettings();
-    const float ambientNight[3] = { 0.075f, 0.07f, 0.10f }, fogNight[3] = { 0.012f, 0.012f, 0.025f };
-    const float ambientDay[3] = { 0.20f, 0.17f, 0.14f }, fogDay[3] = { 0.07f, 0.055f, 0.04f };
-    const float moonColor[3] = { 0.55f, 0.68f, 1.0f }, sunColor[3] = { 1.0f, 0.86f, 0.62f };
+    const float ambientNight[3] = { 0.06f, 0.065f, 0.125f }, fogNight[3] = { 0.01f, 0.012f, 0.035f };
+    const float ambientDay[3] = { 0.21f, 0.16f, 0.12f }, fogDay[3] = { 0.08f, 0.05f, 0.03f };
+    const float moonColor[3] = { 0.45f, 0.62f, 1.0f }, sunColor[3] = { 1.0f, 0.8f, 0.48f };
     ShadowMap::Settings& s = ShadowMap::GetSettings();
     for (int i = 0; i < 3; i++)
     {
@@ -1253,22 +1269,6 @@ void TitleStage::BuildMovingMeshes()
         m_SpiderEyes.count = (UINT)eyes.v.size();
         m_SpiderEyes.vb = MakeVB(eyes.v, m_SpiderEyes.count, false);
     }
-    {
-        // a puffy cloud (local: about 2 wide, centred on the origin): smooth balls bunched together,
-        // bigger in the middle, flatter underneath and a touch greyer there
-        Builder b;
-        const struct { float x, y, z, r; } puff[] = { { 0.0f, 0.1f, 0.0f, 0.55f }, { -0.55f, -0.02f, 0.05f, 0.42f }, { 0.6f, 0.0f, -0.05f, 0.45f },
-                                                      { -0.25f, 0.32f, -0.1f, 0.4f }, { 0.3f, 0.3f, 0.1f, 0.38f }, { -0.95f, -0.12f, 0.0f, 0.3f },
-                                                      { 1.0f, -0.1f, 0.05f, 0.3f }, { 0.05f, -0.12f, 0.25f, 0.4f }, { 0.0f, -0.08f, -0.28f, 0.4f } };
-        for (int k = 0; k < (int)(sizeof(puff) / sizeof(puff[0])); k++)
-        {
-            const float grey = puff[k].y < 0.0f ? 0.88f : 1.0f;
-            AddBall(b, XMMatrixScaling(puff[k].r, puff[k].r * 0.85f, puff[k].r) * XMMatrixTranslation(puff[k].x, puff[k].y, puff[k].z),
-                    Col(grey, grey, grey * 1.03f), 0.06f, 20 + k, 0.03f);
-        }
-        m_CloudMesh.count = (UINT)b.v.size();
-        m_CloudMesh.vb = MakeVB(b.v, m_CloudMesh.count, false);
-    }
     for (int day = 0; day < 2; day++)
     {
         // ---- the light shaft (moon, sun): a shaft from the window's opening along the light to the floor. Each
@@ -1316,39 +1316,94 @@ void TitleStage::BuildMovingMeshes()
         m_Beam[day].vb = MakeVB(v, m_Beam[day].count, false);
     }
 
-    // ---- morph targets: the same grid of directions, pushed out to four different shapes.
-    // Vertex k of every target belongs to the same direction, so blending targets vertex by
-    // vertex morphs one shape smoothly into the next.
+    // ---- the crystal: a tall hexagonal bipyramid, |y| / H + hexagon distance / R = 1, pushed out
+    // along a grid of directions; flat faces (one normal each)
     {
         const float apothem = cosf(XM_PI / 6.0f);
-        for (int t = 0; t < 4; t++)
-            m_MorphTargets[t].clear();
-        for (int i = 0; i <= kMorphRings; i++)
-            for (int j = 0; j <= kMorphSegs; j++)
+        std::vector<F3> p;
+        for (int i = 0; i <= kCrystalRings; i++)
+            for (int j = 0; j <= kCrystalSegs; j++)
             {
-                const float theta = XM_PI * i / kMorphRings, phi = XM_2PI * j / kMorphSegs;
+                const float theta = XM_PI * i / kCrystalRings, phi = XM_2PI * j / kCrystalSegs;
                 const F3 d(sinf(theta) * cosf(phi), cosf(theta), sinf(theta) * sinf(phi));
-                // 0: a tall hexagonal crystal (bipyramid): |y| / H + hexagon distance / R = 1
                 float hex = 0.0f;
                 for (int k = 0; k < 6; k++)
                 {
                     const float a = XM_PI / 6.0f + XM_PI / 3.0f * k;
                     hex = std::max(hex, (d.x * cosf(a) + d.z * sinf(a)) / apothem);
                 }
-                const float bipyramid = 1.0f / (fabsf(d.y) / 1.55f + hex / 0.7f);
-                // 1: a cube (a rune block)
-                const float cube = 0.82f / std::max(fabsf(d.x), std::max(fabsf(d.y), fabsf(d.z)));
-                // 2: a six-pointed star
-                const float star = 0.5f + 0.85f * powf(std::max(fabsf(d.x), std::max(fabsf(d.y), fabsf(d.z))), 14.0f);
-                // 3: a round orb
-                const float orb = 0.92f;
-                m_MorphTargets[0].push_back(d * bipyramid);
-                m_MorphTargets[1].push_back(d * cube);
-                m_MorphTargets[2].push_back(d * star);
-                m_MorphTargets[3].push_back(d * orb);
+                p.push_back(d * (1.0f / (fabsf(d.y) / 1.55f + hex / 0.7f)));
             }
-        m_Morph.capacity = kMorphRings * kMorphSegs * 6;
-        m_Morph.vb = MakeVB(std::vector<VERTEX_3D>(), m_Morph.capacity, true);
+        Builder b;
+        const int row = kCrystalSegs + 1;
+        for (int i = 0; i < kCrystalRings; i++)
+            for (int j = 0; j < kCrystalSegs; j++)
+            {
+                const F3& p00 = p[i * row + j];
+                const F3& p01 = p[i * row + j + 1];
+                const F3& p10 = p[(i + 1) * row + j];
+                const F3& p11 = p[(i + 1) * row + j + 1];
+                b.TriOut(p00, p10, p11, Col(1, 1, 1), F3());
+                b.TriOut(p00, p11, p01, Col(1, 1, 1), F3());
+            }
+        m_Crystal.count = (UINT)b.v.size();
+        m_Crystal.vb = MakeVB(b.v, m_Crystal.count, false);
+    }
+
+    // ---- the clouds' morph targets: one grid of directions from the cloud's centre, pushed out to
+    // four different puffy shapes. Vertex k of every target lies along the same direction, so
+    // blending two targets vertex by vertex (UploadClouds) morphs one shape smoothly into the next.
+    // Each shape is a bunch of balls (centre, radius, local: about 2 wide); along a direction d the
+    // surface is where the ray from the centre leaves the balls: for each ball it hits,
+    // t = d.c + sqrt((d.c)^2 - |c|^2 + r^2), and the hits are blended with a soft maximum so the
+    // puffs join smoothly. The big middle ball (at the centre) is in every shape, so every ray hits.
+    {
+        struct Puff { float x, y, z, r; };
+        const std::vector<Puff> shapes[4] = {
+            // 0: a round heap
+            { { 0.0f, 0.1f, 0.0f, 0.55f }, { -0.55f, -0.02f, 0.05f, 0.42f }, { 0.6f, 0.0f, -0.05f, 0.45f }, { -0.25f, 0.32f, -0.1f, 0.4f },
+              { 0.3f, 0.3f, 0.1f, 0.38f }, { -0.95f, -0.12f, 0.0f, 0.3f }, { 1.0f, -0.1f, 0.05f, 0.3f }, { 0.05f, -0.12f, 0.25f, 0.4f },
+              { 0.0f, -0.08f, -0.28f, 0.4f } },
+            // 1: a long thin streak (3.4 wide)
+            { { 0.0f, 0.0f, 0.0f, 0.42f }, { -0.6f, 0.0f, 0.0f, 0.36f }, { 0.6f, 0.0f, 0.02f, 0.36f }, { -1.15f, -0.06f, 0.0f, 0.3f },
+              { 1.15f, -0.05f, 0.04f, 0.3f }, { -1.6f, -0.1f, 0.0f, 0.22f }, { 1.62f, -0.1f, 0.0f, 0.22f }, { -0.3f, 0.16f, 0.0f, 0.3f },
+              { 0.35f, 0.15f, -0.03f, 0.28f } },
+            // 2: a tall tower (1.5 high, 1.1 wide)
+            { { 0.0f, 0.05f, 0.0f, 0.5f }, { 0.0f, 0.5f, 0.0f, 0.45f }, { 0.08f, 0.92f, 0.0f, 0.38f }, { -0.05f, 1.25f, 0.03f, 0.28f },
+              { -0.42f, -0.02f, 0.05f, 0.34f }, { 0.45f, 0.0f, 0.0f, 0.32f }, { 0.28f, 0.7f, 0.08f, 0.26f } },
+            // 3: two big humps with a deep dip between
+            { { 0.0f, -0.05f, 0.0f, 0.34f }, { -0.62f, 0.18f, 0.0f, 0.5f }, { 0.64f, 0.12f, 0.0f, 0.48f }, { -1.05f, -0.05f, 0.0f, 0.28f },
+              { 1.08f, -0.06f, 0.0f, 0.26f }, { 0.7f, 0.55f, 0.0f, 0.3f }, { -0.62f, 0.62f, 0.05f, 0.32f } },
+        };
+        for (int t = 0; t < 4; t++)
+        {
+            m_MorphTargets[t].clear();
+            for (int i = 0; i <= kCloudRings; i++)
+                for (int j = 0; j <= kCloudSegs; j++)
+                {
+                    const float theta = XM_PI * i / kCloudRings, phi = XM_2PI * j / kCloudSegs;
+                    const F3 d(sinf(theta) * cosf(phi), cosf(theta), sinf(theta) * sinf(phi));
+                    float sum = 0.0f;
+                    for (const Puff& b : shapes[t])
+                    {
+                        const F3 c(b.x, b.y, b.z);
+                        const float dc = Dot(d, c), disc = dc * dc - Dot(c, c) + b.r * b.r;
+                        if (disc <= 0.0f)
+                            continue;
+                        const float hit = dc + sqrtf(disc);
+                        if (hit > 0.0f)
+                            sum += powf(hit, 16.0f);
+                    }
+                    F3 q = d * powf(std::max(sum, 1e-12f), 1.0f / 16.0f);        // soft maximum of the hits
+                    q.y = std::max(q.y * 0.85f, -0.22f);                       // a little squashed, flat underneath
+                    m_MorphTargets[t].push_back(q);
+                }
+        }
+        for (Mesh& m : m_CloudMesh)
+        {
+            m.capacity = kCloudRings * kCloudSegs * 6;
+            m.vb = MakeVB(std::vector<VERTEX_3D>(), m.capacity, true);
+        }
     }
 
     // ---- water grid: indices fixed, heights and normals uploaded every frame. One triangle strip
@@ -1492,7 +1547,8 @@ void TitleStage::Uninit()
 {
     auto release = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
     Mesh* meshes[] = { &m_Static, &m_Brazier, &m_Box, &m_Gem, &m_Coin, &m_Lantern, &m_LanternGlass, &m_Spider, &m_SpiderEyes, &m_Beam[0], &m_Beam[1],
-                       &m_Morph, &m_WaterMesh, &m_ClothMesh[0], &m_ClothMesh[1], &m_Particles, &m_Sky, &m_CloudMesh };
+                       &m_Crystal, &m_WaterMesh, &m_ClothMesh[0], &m_ClothMesh[1], &m_Particles, &m_Sky,
+                       &m_CloudMesh[0], &m_CloudMesh[1], &m_CloudMesh[2], &m_CloudMesh[3] };
     for (Mesh* m : meshes)
     {
         release(m->vb);
@@ -1542,6 +1598,7 @@ void TitleStage::Uninit()
 
     Lighting::GetSettings() = m_SavedLighting;
     ShadowMap::GetSettings() = m_SavedShadow;
+    PostFX::GetSettings() = m_SavedPost;
     ApplyOptions();         // keep what was changed in Options on the title (brightness, quality, shadows)
 }
 
@@ -1567,13 +1624,6 @@ void TitleStage::Update()
     UpdateCloth(kDt);
     UpdateWater(kDt);
     UpdateParticles(kDt);
-
-    // the crystal's shape: hold one target, then blend to the next (smoothstep), round and round
-    const float phase = m_Clock / kMorphPeriod;
-    const int index = (int)floorf(phase);
-    m_MorphA = index % 4;
-    m_MorphB = (index + 1) % 4;
-    m_MorphWeight = Curves::SmoothStep(((phase - index) - 0.55f) / 0.45f);
 
     m_Flash *= expf(-6.0f * kDt);
     AddLights();
@@ -2101,7 +2151,7 @@ void TitleStage::UpdateParticles(float dt)
     if (m_SparkleTimer <= 0.0f)
     {
         m_SparkleTimer = 0.06f;
-        const F3 c = Lerp(kMorphColor[m_MorphA], kMorphColor[m_MorphB], m_MorphWeight);
+        const F3 c = kCrystalColor;
         const float yaw = Rand(0.0f, XM_2PI), y = Rand(-0.5f, 0.5f);
         spawn(F3(kCrystal.x + cosf(yaw) * 0.45f, kCrystal.y + y, kCrystal.z + sinf(yaw) * 0.45f),
               F3(cosf(yaw) * 0.12f, Rand(0.2f, 0.4f), sinf(yaw) * 0.12f), Rand(0.9f, 1.5f), 0.07f, 0.0f, c.x, c.y, c.z, 1.0f, 0.0f, 0.0f, true);
@@ -2125,7 +2175,7 @@ void TitleStage::AddLights()
 
     // the brazier: the shadow-casting lamp (light 0, cube shadow map)
     const float flicker = 0.9f + 0.06f * sinf(m_Clock * 11.0f) + 0.04f * sinf(m_Clock * 23.0f + 1.0f);
-    Lighting::SetLamp(kBrazier.x, kFlameY + 0.1f, kBrazier.z, 5.5f, 0xff9a48, 2.1f * flicker);
+    Lighting::SetLamp(kBrazier.x, kFlameY + 0.1f, kBrazier.z, 5.5f, 0xff8a30, 2.2f * flicker);
 
     // wall torches, each flickering on its own
     for (size_t k = 0; k < m_Torches.size(); k++)
@@ -2137,7 +2187,7 @@ void TitleStage::AddLights()
     // the corridor's glow behind the doorway
     Lighting::AddLight(-6.3f, 1.0f, -1.0f, 3.0f, 1.0f, 0.55f, 0.25f, 1.4f * flicker);
     // the crystal, in its current colour, and the spring lit from below by it
-    const F3 c = Lerp(kMorphColor[m_MorphA], kMorphColor[m_MorphB], m_MorphWeight);
+    const F3 c = kCrystalColor;
     Lighting::AddLight(kCrystal.x, kCrystal.y, kCrystal.z, 3.2f, c.x, c.y, c.z, 1.4f);
     Lighting::AddLight(kPool.x, 0.2f, kPool.z, 1.8f, 0.4f, 0.95f, 1.0f, 0.8f);
     // the open chest's gold, and the strike's flash
@@ -2237,32 +2287,88 @@ void TitleStage::DrawMesh(const Mesh& mesh, const XMMATRIX& world)
         ctx->Draw(mesh.count, 0);
 }
 
-// The morphing crystal: blend the two current targets vertex by vertex, then rebuild flat
-// triangles (one normal per face, recomputed from the blended positions)
-void TitleStage::UploadMorph()
+// The morphing clouds: each cloud holds one target, then blends to the next (smoothstep), round
+// and round, on its own timing. The two targets are blended vertex by vertex,
+// p = A + (B - A) * weight, then the normals are worked out again from the blended grid (each
+// vertex: the sum of its faces' normals) so the shading follows the new shape. The same mesh
+// goes into the sun's shadow map, so each cloud's shadow changes shape with it.
+void TitleStage::UploadClouds()
 {
-    const std::vector<F3>& A = m_MorphTargets[m_MorphA];
-    const std::vector<F3>& B = m_MorphTargets[m_MorphB];
-    std::vector<F3> p(A.size());
-    for (size_t k = 0; k < A.size(); k++)
-        p[k] = Lerp(A[k], B[k], m_MorphWeight);
-
-    Builder b;
-    b.v.reserve(m_Morph.capacity);
-    const int row = kMorphSegs + 1;
-    for (int i = 0; i < kMorphRings; i++)
-        for (int j = 0; j < kMorphSegs; j++)
+    const int row = kCloudSegs + 1;
+    const size_t count = m_MorphTargets[0].size();
+    std::vector<F3> p(count), n(count);
+    for (int k = 0; k < 4; k++)
+    {
+        Mesh& mesh = m_CloudMesh[k];
+        const float phase = m_Clock / kCloudMorphPeriod + k * 1.37f;
+        const int index = (int)floorf(phase);
+        const std::vector<F3>& A = m_MorphTargets[(index + k) % 4];
+        const std::vector<F3>& B = m_MorphTargets[(index + k + 1) % 4];
+        const float weight = Curves::SmoothStep(((phase - index) - 0.4f) / 0.6f);
+        for (size_t v = 0; v < count; v++)
         {
-            const F3& p00 = p[i * row + j];
-            const F3& p01 = p[i * row + j + 1];
-            const F3& p10 = p[(i + 1) * row + j];
-            const F3& p11 = p[(i + 1) * row + j + 1];
-            b.TriOut(p00, p10, p11, Col(1, 1, 1), F3());
-            b.TriOut(p00, p11, p01, Col(1, 1, 1), F3());
+            p[v] = Lerp(A[v], B[v], weight);
+            n[v] = F3();
         }
-    m_Morph.count = (UINT)std::min<size_t>(b.v.size(), m_Morph.capacity);
-    b.v.resize(m_Morph.count);
-    Upload(m_Morph.vb, b.v);
+        // the quads' corners, each triangle wound to face out from the cloud's centre
+        auto corner = [row](int i, int j) { return i * row + j; };
+        auto faceNormal = [&p](int a, int b, int c)
+        {
+            F3 f = Cross(p[b] - p[a], p[c] - p[a]);
+            return Dot(f, p[a] + p[b] + p[c]) < 0.0f ? -f : f;
+        };
+        for (int i = 0; i < kCloudRings; i++)
+            for (int j = 0; j < kCloudSegs; j++)
+            {
+                const int a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
+                const F3 f1 = faceNormal(a, b, c), f2 = faceNormal(a, c, d);
+                n[a] = n[a] + f1 + f2; n[b] = n[b] + f1; n[c] = n[c] + f1 + f2; n[d] = n[d] + f2;
+            }
+        // the seam (first and last column are the same directions) and the two poles share normals
+        for (int i = 0; i <= kCloudRings; i++)
+        {
+            const F3 both = n[corner(i, 0)] + n[corner(i, kCloudSegs)];
+            n[corner(i, 0)] = n[corner(i, kCloudSegs)] = both;
+        }
+        for (int i = 0; i <= kCloudRings; i += kCloudRings)
+        {
+            F3 pole;
+            for (int j = 0; j <= kCloudSegs; j++)
+                pole = pole + n[corner(i, j)];
+            for (int j = 0; j <= kCloudSegs; j++)
+                n[corner(i, j)] = pole;
+        }
+
+        std::vector<VERTEX_3D> verts;
+        verts.reserve(mesh.capacity);
+        auto vert = [&](int v)
+        {
+            VERTEX_3D q;
+            q.Position = X3(p[v]);
+            q.Normal = X3(Normalize(n[v], p[v]));
+            const float grey = 0.86f + 0.14f * Curves::SmoothStep((p[v].y + 0.2f) / 0.35f);      // greyer underneath
+            q.Diffuse = Col(grey, grey, grey * 1.03f);
+            q.TexCoord = XMFLOAT2(0.5f, 0.5f);
+            verts.push_back(q);
+        };
+        auto tri = [&](int a, int b, int c)
+        {
+            // D3D's front faces are clockwise: swap two corners if this one would face in
+            if (Dot(Cross(p[b] - p[a], p[c] - p[a]), p[a] + p[b] + p[c]) < 0.0f)
+                std::swap(b, c);
+            vert(a); vert(b); vert(c);
+        };
+        for (int i = 0; i < kCloudRings; i++)
+            for (int j = 0; j < kCloudSegs; j++)
+            {
+                const int a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
+                tri(a, b, c);
+                tri(a, c, d);
+            }
+        mesh.count = (UINT)std::min<size_t>(verts.size(), mesh.capacity);
+        verts.resize(mesh.count);
+        Upload(mesh.vb, verts);
+    }
 }
 
 // A banner: positions from the cloth simulation, smooth normals averaged from the faces. The
@@ -2379,8 +2485,7 @@ void TitleStage::DrawOccluders()
     // x from the corridor's end (-7.5) to past the right wall (5.5), z from the front to the back wall
     DrawMesh(m_Box, XMMatrixScaling(13.0f, 0.3f, kHallBack - kHallFront + 0.5f) *
              XMMatrixTranslation(-1.0f, kCeilingY + 0.15f, (kHallBack + kHallFront) * 0.5f - 0.25f));
-    if (m_Day)
-        DrawClouds(true);       // the clouds outside cast their shadows through the window
+    DrawClouds(true);           // the clouds outside cast their shadows through the window
 }
 
 // The kit pieces (walls, floor, pillars, props), the torches and the chest
@@ -2611,7 +2716,7 @@ void TitleStage::DrawHero(bool shadowPass)
     ctx->VSSetShader(m_LitVS, nullptr, 0);
 }
 
-// Shiny things that mirror the hall: gems, coins, the morphing crystal
+// Shiny things that mirror the hall: gems, coins, the glass crystal
 void TitleStage::DrawEnvMapped(bool shadowPass)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -2650,13 +2755,13 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
     // the crystal floats, bobs and turns over the spring
     if (!shadowPass)
     {
-        const F3 c = Lerp(kMorphColor[m_MorphA], kMorphColor[m_MorphB], m_MorphWeight);
+        const F3 c = kCrystalColor;
         MATERIAL m = Material(Col(c.x, c.y, c.z), c * 0.5f, XMFLOAT4(0.15f, 3.0f, 0.0f, 0.0f));
         m.Shininess = 0.67f;        // glass: the hall seen through it, bent by refract() (1 / 1.5)
         Renderer::SetMaterial(m);
     }
     const float bob = 0.1f * sinf(m_Clock * 1.6f);
-    DrawMesh(m_Morph, XMMatrixScaling(0.32f, 0.32f, 0.32f) * XMMatrixRotationRollPitchYaw(0.15f * sinf(m_Clock * 0.9f), m_Clock * 0.8f, 0.0f) *
+    DrawMesh(m_Crystal, XMMatrixScaling(0.32f, 0.32f, 0.32f) * XMMatrixRotationRollPitchYaw(0.15f * sinf(m_Clock * 0.9f), m_Clock * 0.8f, 0.0f) *
              XMMatrixTranslation(kCrystal.x, kCrystal.y + bob, kCrystal.z));
 }
 
@@ -2669,7 +2774,7 @@ void TitleStage::DrawWater()
     ctx->VSSetShader(m_LitVS, nullptr, 0);
     ctx->PSSetShader(m_EnvPS, nullptr, 0);
     ctx->PSSetShaderResources(4, 1, &m_EnvPanorama[m_Day ? 1 : 0]);
-    const F3 c = Lerp(kMorphColor[m_MorphA], kMorphColor[m_MorphB], m_MorphWeight);
+    const F3 c = kCrystalColor;
     Renderer::SetMaterial(Material(Col(1, 1, 1), c * 0.12f, kWaterShine));     // a faint magic glow
     Renderer::SetDepthEnable(false);        // test depth, do not write it
     DrawMesh(m_WaterMesh, XMMatrixIdentity());
@@ -2686,19 +2791,22 @@ XMMATRIX TitleStage::CloudMatrix(int k) const
     return XMMatrixScaling(c.scale, c.scale, c.scale) * XMMatrixTranslation(x, c.y + bob, c.z);
 }
 
-// The clouds outside the window (day). Main pass: lit white with a soft glow of their own (sunlit
-// from above and behind, seen from below). Shadow pass: just their shape, so the sun's shadow map
-// gets them and their shadows slide across the sunlit patch on the floor as they float past.
+// The clouds outside the window (day and night). Main pass: lit, with a soft glow of their own
+// (lit from above and behind, seen from below). Shadow pass: just their shape, so the sun's or
+// moon's shadow map gets them and their shadows slide across the lit patch on the floor.
 void TitleStage::DrawClouds(bool shadowPass)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_LitLayout);
     ctx->VSSetShader(m_LitVS, nullptr, 0);
     ctx->PSSetShader(shadowPass ? nullptr : m_LitPS, nullptr, 0);
+    // by day white with a soft glow of their own; at night dark blue-grey storm clouds, faintly
+    // moonlit, that pass in front of the moon
     if (!shadowPass)
-        Renderer::SetMaterial(Material(Col(1, 1, 1), F3(0.62f, 0.64f, 0.68f)));
+        Renderer::SetMaterial(m_Day ? Material(Col(1, 1, 1), F3(0.62f, 0.64f, 0.68f))
+                                    : Material(Col(0.3f, 0.34f, 0.46f), F3(0.1f, 0.12f, 0.2f)));
     for (int k = 0; k < (int)(sizeof(kClouds) / sizeof(kClouds[0])); k++)
-        DrawMesh(m_CloudMesh, CloudMatrix(k));
+        DrawMesh(m_CloudMesh[k], CloudMatrix(k));
 }
 
 // The sky through the window: a big unlit panel behind the back wall, the walls hide all of it
@@ -2730,8 +2838,7 @@ void TitleStage::DrawSky()
     ctx->PSSetShaderResources(0, 1, &m_SkyTex[m_Day ? 1 : 0]);
     Renderer::SetMaterial(Material(Col(1, 1, 1), F3(), XMFLOAT4(0, 0, 0, 0), true));
     DrawMesh(m_Sky, XMMatrixIdentity());
-    if (m_Day)
-        DrawClouds(false);
+    DrawClouds(false);
     ctx->IASetInputLayout(m_LitLayout);
     ctx->VSSetShader(m_LitVS, nullptr, 0);
 }
@@ -2812,7 +2919,7 @@ void TitleStage::DrawParticles()
             quad(p, 0.018f + 0.02f * glint, 0.75f, 0.85f, 1.0f, (0.25f + 0.6f * glint) * edge);
     }
     // magic wisps circling the crystal, each on its own tilted Lissajous orbit
-    const F3 mc = Lerp(kMorphColor[m_MorphA], kMorphColor[m_MorphB], m_MorphWeight);
+    const F3 mc = kCrystalColor;
     for (int k = 0; k < kWisps; k++)
     {
         const float s0 = Hash01(k, 5, 41), s1 = Hash01(k, 6, 41);
@@ -2880,7 +2987,7 @@ void TitleStage::DrawShadow()
     const bool lampPass = ShadowMap::IsLampPass();
     if (!lampPass)              // the moon's pass comes first: the shapes for this frame
     {
-        UploadMorph();
+        UploadClouds();
         UploadCloth(0);
         UploadCloth(1);
     }
@@ -2900,7 +3007,7 @@ void TitleStage::DrawShadow()
 void TitleStage::Draw()
 {
     SetCamera();
-    UploadMorph();
+    UploadClouds();         // (again: the shadow pass may be off)
     UploadCloth(0);
     UploadCloth(1);
     UploadWater();

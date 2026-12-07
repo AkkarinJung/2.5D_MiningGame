@@ -244,8 +244,8 @@ struct WeaponDef {
 | Rockbreaker Maul | pole | Earth | melee | 0.70 | 2.0, 0.9 | +5 | 1.8 | – | 3 gold, 6 stone, 1 core |
 | Fire Staff | magic | Fire | bolt | 0.60 | speed 10 | +4 | 1.0 | bursts r 1.1, 70% damage | 3 gold, 1 crystal, 3 gel |
 | Frost Wand | magic | Frost | bolt | 0.38 | speed 13 | +2 | 0.6 | – | 3 silver, 1 crystal, 2 gel |
-| Spark Crossbow | shot | Shock | bolt | 0.55 | speed 15 | +2 | 0.6 | pierces 1 | 3 copper, 2 silver, 2 fang |
-| Venom Blowgun | shot | Venom | bolt | 0.42 | speed 16 | +1 | 0.4 | pierces 2 | 2 copper, 3 fang, 2 gel |
+| Spark Bow | shot | Shock | bolt | 0.55 | speed 15 | +2 | 0.6 | pierces 1 | 3 copper, 2 silver, 2 fang |
+| Venom Bow | shot | Venom | bolt | 0.42 | speed 16 | +1 | 0.4 | pierces 2 | 2 copper, 3 fang, 2 gel |
 | Frostfang Daggers | knife | Frost | melee | 0.18 | 1.05, 1.4 | +1 | 0.7 | +15% crit | 4 silver, 3 fang |
 
 Bolt range: lifetime = 12 / speed seconds (about 12 tiles). Shockwaves and bursts are soft explosions: flash 2, shake 0.1, fewer debris than a bomb.
@@ -268,8 +268,8 @@ Z, middle click, or the HUD button (with its own cooldown fill). One shared time
 | Rockbreaker Maul | Quake | 8 | Breaks every ore within 2.8 tiles that the pick allows (staggered 0.07 s per tile of distance); monsters within 2.8 hit and stunned 1.4 s |
 | Fire Staff | Meteor | 7 | Warning ring 4 tiles ahead, 0.45 s later explosion r 2, 250% damage, mining × 2 |
 | Frost Wand | Ice Nova | 8 | Freezes all monsters within 3.2 for 2.2 s, 80% damage |
-| Spark Crossbow | Volley | 5 | 5 bolts, 0.2 rad apart |
-| Venom Blowgun | Toxic Cloud | 7 | Cloud r 1.7, 3 tiles ahead, 6 ticks every 0.5 s: poisons and deals 35% damage |
+| Spark Bow | Volley | 5 | 5 bolts, 0.2 rad apart |
+| Venom Bow | Toxic Cloud | 7 | Cloud r 1.7, 3 tiles ahead, 6 ticks every 0.5 s: poisons and deals 35% damage |
 | Frostfang Daggers | Blizzard Step | 5 | Dash 0.15 s, freezes every monster passed for 1.6 s |
 
 Rogue's class skill Shadow Dash and the dash skills share one dash routine; a `dashFreezes` flag picks the Blizzard Step behaviour.

@@ -274,7 +274,7 @@ public:
     bool LastAttackWasCrit() const { return m_LastCrit; }
 
     // Mine the block on (x, z) with this power; handles "too hard", logging and XP.
-    void MineTile(int x, int z, float power);
+    void MineTile(int x, int z, float power, bool pickSwing = false);   // pickSwing: a pickaxe swing (ore sparks)
     float GetSkillTimer() const { return m_SkillTimer; }
     float GetSkillCooldown() const { return kClass[(int)m_Class].skillCooldown * m_CooldownScale; }
 

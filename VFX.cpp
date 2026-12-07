@@ -1753,6 +1753,156 @@ void VFX::PickStrike(float x, float z, float angle, bool big)
         Juice::Shake(0.06f);
 }
 
+// The pickaxe's own swing: an overhead chop. A bright arc traces the pick head's path in the
+// vertical plane along angle, from up behind the shoulder over and down onto the point at reach.
+// It dissolves from the top down, so the eye follows it into the strike. Replaces the sword flair.
+void VFX::PickChop(float x, float z, float angle, float reach, bool big)
+{
+    if (!g_Settings.pickaxeFx || !TexOn(TexStreak))
+        return;
+    const float S = g_Settings.skillSize * (big ? 1.2f : 1.0f);
+    const float fx = cosf(angle), fz = sinf(angle);
+    const float cf = reach * 0.2f, cy = 0.25f, R = reach * 0.8f;     // the arc's centre and radius
+    const float th0 = XMConvertToRadians(118.0f), th1 = XMConvertToRadians(-6.0f);
+    const int segs = 9;
+    auto at = [&](float t, float& px, float& py, float& pz)
+    {
+        const float th = th0 + (th1 - th0) * t, f = cf + cosf(th) * R;
+        px = x + fx * f;
+        pz = z + fz * f;
+        py = cy + sinf(th) * R;
+    };
+    for (int k = 0; k < segs; k++)
+    {
+        const float t0 = (float)k / segs, t1 = (float)(k + 1) / segs;
+        float ax, ay, az, bx, by, bz;
+        at(t0, ax, ay, az);
+        at(t1, bx, by, bz);
+        // thin and dim at the top, thick and white-hot where it lands; the top goes first
+        const float w = (0.05f + 0.13f * t1) * S, life = 0.06f + 0.16f * t1;
+        Sprite& b = NewSprite(TexStreak, true, ax, ay, az, w, w, life, t1 > 0.7f ? 0xfff4d8 : 0xffd9a0, 0.5f + 0.5f * t1);
+        b.beam = true;
+        b.bx = bx; b.by = by; b.bz = bz;
+        b.fadeIn = 0.0f;
+        if (big)
+        {
+            // a warm glow band under the white line
+            Sprite& g = NewSprite(TexStreak, true, ax, ay, az, w * 2.4f, w * 2.4f, life * 0.8f, 0xff9a40, 0.35f);
+            g.beam = true;
+            g.bx = bx; g.by = by; g.bz = bz;
+            g.fadeIn = 0.0f;
+        }
+    }
+    // speed lines falling with the blow, just behind the arc's lower half
+    for (int k = 0; k < (big ? 3 : 2); k++)
+    {
+        float px, py, pz;
+        at(Rand(0.55f, 0.85f), px, py, pz);
+        const float side = Rand(-0.12f, 0.12f);
+        px += -fz * side;
+        pz += fx * side;
+        Sprite& l = NewSprite(TexStreak, true, px, py + 0.35f, pz, 0.035f * S, 0.035f * S, 0.12f, 0xfff0d0, 0.7f);
+        l.beam = true;
+        l.bx = px; l.by = py; l.bz = pz;
+        l.fadeIn = 0.0f;
+    }
+}
+
+// The pick bites a block: sparks and chips in the ore's colour fly out of the face toward the
+// swinger (angle points from the block back toward them). broken: a bigger spray and a flash in
+// the ore's colour. locked (the pick is too weak): a dull grey clank, a few sparks, no chips.
+void VFX::OreSparks(float x, float z, float angle, uint32_t rgb, bool broken, bool locked)
+{
+    if (!g_Settings.pickaxeFx)
+        return;
+    const float S = g_Settings.skillSize;
+    const float y = 0.55f;
+    if (TexOn(TexGlint))
+    {
+        Sprite& g = NewSprite(TexGlint, true, x, y, z, 0.2f, (locked ? 0.35f : 0.55f) * S, 0.12f,
+            locked ? 0xc8c8c8 : 0xffffff, 1.0f);
+        g.spin = 7.0f;
+    }
+    if (TexOn(TexGlow))
+    {
+        NewSprite(TexGlow, true, x, y, z, 0.2f, (broken ? 0.9f : 0.45f) * S, broken ? 0.3f : 0.18f,
+            locked ? 0x9a9a9a : rgb, locked ? 0.4f : 0.7f);
+        const int n = locked ? 4 : broken ? 12 : 7;
+        for (int k = 0; k < n; k++)
+        {
+            const float a = angle + Rand(-1.1f, 1.1f), sp = Rand(1.2f, 3.0f) * S;
+            const uint32_t c = locked ? (k & 1 ? 0xd0d0d0 : 0x8a8a8a) : (k % 3 == 0 ? 0xffffff : rgb);
+            Sprite& s = NewSprite(TexGlow, true, x, y + Rand(-0.15f, 0.2f), z, Rand(0.06f, 0.11f), 0.03f,
+                Rand(0.3f, 0.55f), c, 1.0f);
+            s.vx = cosf(a) * sp;
+            s.vz = sinf(a) * sp;
+            s.vy = Rand(0.8f, 2.6f);
+            s.fall = 11.0f;
+        }
+    }
+    if (!locked && TexOn(TexDirtSmall))
+        for (int k = 0; k < (broken ? 7 : 3); k++)
+        {
+            // chips of the ore itself, tumbling out and landing
+            const float a = angle + Rand(-1.0f, 1.0f), sp = Rand(0.8f, 2.0f);
+            Sprite& c = NewSprite(TexDirtSmall, false, x, y, z, Rand(0.1f, 0.18f), Rand(0.1f, 0.16f),
+                Rand(0.7f, 1.0f), k & 1 ? rgb : 0x6e5e4e, 1.0f);
+            c.vx = cosf(a) * sp;
+            c.vz = sinf(a) * sp;
+            c.vy = Rand(1.5f, 3.2f);
+            c.fall = 14.0f;
+            c.spin = Rand(-9.0f, 9.0f);
+            c.lit = true;
+            c.hold = true;
+        }
+    if (broken && TexOn(TexStar1))
+    {
+        Sprite& st = NewSprite(TexStar1, true, x, y, z, 0.3f, 1.0f * S, 0.2f, rgb, 0.9f);
+        st.pop = 0.3f;
+    }
+}
+
+// The pick lands on a monster: a sharp "clink" - a white star that pops and snaps away, a glint
+// and stone-hard sparks spraying off it. big (a finisher): a larger star and a second ring of sparks.
+void VFX::PickClink(float x, float y, float z, float angle, bool big)
+{
+    if (!g_Settings.pickaxeFx)
+        return;
+    const float S = g_Settings.skillSize * (big ? 1.3f : 1.0f);
+    if (TexOn(TexStar1))
+    {
+        Sprite& st = NewSprite(TexStar1 + (int)Rand(0.0f, 1.99f), true, x, y, z, 0.2f, 0.75f * S, 0.14f, 0xffffff, 1.0f);
+        st.pop = 0.25f;
+        st.spin = Rand(-3.0f, 3.0f);
+    }
+    if (TexOn(TexGlint))
+    {
+        Sprite& g = NewSprite(TexGlint, true, x, y + 0.05f, z, 0.3f, 0.9f * S, 0.1f, 0xfff8e8, 1.0f);
+        g.angle = 0.0f;
+    }
+    if (TexOn(TexStreak))
+        for (int k = 0; k < (big ? 10 : 6); k++)
+        {
+            // sharp rays snapping out of the point, mostly back and up (static lines, gone in a blink)
+            const float a = angle + XM_PI + Rand(-1.6f, 1.6f), len = Rand(0.25f, 0.45f) * S, up = Rand(-0.1f, 0.35f);
+            Sprite& s = NewSprite(TexStreak, true, x, y, z, 0.05f * S, 0.05f * S, Rand(0.08f, 0.13f),
+                k & 1 ? 0xffe6b0 : 0xffffff, 1.0f);
+            s.beam = true;
+            s.bx = x + cosf(a) * len; s.by = y + up; s.bz = z + sinf(a) * len;
+            s.fadeIn = 0.0f;
+        }
+    if (TexOn(TexGlow))
+        for (int k = 0; k < (big ? 6 : 3); k++)
+        {
+            const float a = Rand(0.0f, XM_2PI), sp = Rand(0.8f, 1.8f);
+            Sprite& s = NewSprite(TexGlow, true, x, y, z, 0.08f, 0.03f, Rand(0.3f, 0.45f), 0xffb050, 1.0f);
+            s.vx = cosf(a) * sp;
+            s.vz = sinf(a) * sp;
+            s.vy = Rand(1.5f, 2.8f);
+            s.fall = 12.0f;
+        }
+}
+
 // Earthsplitter: the floor splits open along the line, cracks branching off it, dust puffing up as
 // the split runs, chunks thrown out of it
 void VFX::Fissure(float ax, float az, float bx, float bz, float delay)
@@ -2842,6 +2992,17 @@ void VFX::DrawDebugUI()
             ImGui::SameLine();
             if (ImGui::Button("Spear stab"))
                 SpearRings(pos.x, pos.z, 0.0f, 2.4f, true, Elem::Venom);
+            if (ImGui::Button("Pick chop"))
+            {
+                PickChop(pos.x, pos.z, 0.0f, 1.3f, true);
+                PickStrike(pos.x + 1.04f, pos.z, 0.0f, true);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Ore sparks"))
+                OreSparks(pos.x + 1.0f, pos.z, XM_PI, 0x5ad0ff, true, false);
+            ImGui::SameLine();
+            if (ImGui::Button("Pick clink"))
+                PickClink(pos.x + 0.9f, 0.55f, pos.z, 0.0f, true);
 
         }
         ImGui::TreePop();

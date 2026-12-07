@@ -1024,7 +1024,11 @@ void Player::OnActionHit()
         const uint32_t rgb = w.elem == Elem::None ? 0xfff3d6 : kElem[(int)w.elem].color;
         // VFX (sword): the crescent flash on the swing plane; it can replace the old slash band
         const bool spear = m_Weapon == WeaponId::BarbedSpear && VFX::GetSettings().spearFx;
-        if (m_Thrust || spear)          // a stab: an arrow-like streak forward, no sweeping band (a spear always stabs)
+        // the pickaxe chops overhead: its own arc down onto the point instead of a sideways crescent
+        const bool pickChop = m_Weapon == WeaponId::MinerPickaxe && !m_Thrust && VFX::GetSettings().pickaxeFx;
+        if (pickChop)
+            VFX::PickChop(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher);
+        else if (m_Thrust || spear)     // a stab: an arrow-like streak forward, no sweeping band (a spear always stabs)
             VFX::Thrust(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), finisher, w.elem, spear);
         else
             VFX::Swing(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), m_SlashDir, finisher, w.elem,
@@ -1037,7 +1041,7 @@ void Player::OnActionHit()
             const float r = HitReach() * 0.8f;
             VFX::PickStrike(m_Position.x + cosf(m_AttackAngle) * r, m_Position.z + sinf(m_AttackAngle) * r, m_AttackAngle, finisher);
         }
-        if (!m_Thrust && !spear && !VFX::ReplacesSlash())
+        if (!m_Thrust && !spear && !pickChop && !VFX::ReplacesSlash())
             Juice::Slash(m_Position.x, m_Position.z, m_AttackAngle, HitReach(), HitArc(), rgb, m_SlashDir, finisher);
     }
     // Weight only when something was hit: a whiff gets the whoosh and the arc, nothing else.
@@ -1052,6 +1056,13 @@ void Player::OnActionHit()
         Juice::HitStop(stop);
         Juice::Kick(cosf(m_AttackAngle), sinf(m_AttackAngle), finisher ? kKickFinisher : kKickNormal);
         Juice::Shake(finisher ? 0.08f : 0.03f);
+        if (m_Weapon == WeaponId::MinerPickaxe && m_Action == Action::Attack)
+        {
+            // a clink where the point meets the monster
+            const float r = HitReach() * 0.65f;
+            VFX::PickClink(m_Position.x + cosf(m_AttackAngle) * r, 0.55f, m_Position.z + sinf(m_AttackAngle) * r,
+                           m_AttackAngle, finisher);
+        }
     }
     static std::mt19937 rng(std::random_device{}());
     if (m_Twin > 0.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < m_Twin)
@@ -1261,7 +1272,7 @@ int Player::DoAttack(float angle, float damageScale)
     int blocks[16];
     const int count = map->BlocksInArc(m_Position.x, m_Position.z, facing, HitReach(), HitArc(), blocks, 16);
     for (int k = 0; k < count; k++)
-        MineTile(blocks[k] % TileMap::W, blocks[k] / TileMap::W, GetMinePower());
+        MineTile(blocks[k] % TileMap::W, blocks[k] / TileMap::W, GetMinePower(), m_Weapon == WeaponId::MinerPickaxe);
     return hits;
 }
 
@@ -1340,7 +1351,7 @@ void Player::UseSkill()
 
 // Mine one tile (does nothing if it is not a block). Used by swings, bolts, bombs and skills.
 // C2: a pickaxe below the ore's tier does nothing; a broken block drops its metal and stone.
-void Player::MineTile(int x, int z, float power)
+void Player::MineTile(int x, int z, float power, bool pickSwing)
 {
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!map)
@@ -1350,6 +1361,13 @@ void Player::MineTile(int x, int z, float power)
         return;
 
     const uint32_t oreRgb = OreRgb(result.grade);
+    if (pickSwing)
+    {
+        // a pickaxe swing: sparks and chips of the ore fly out of the face toward the swinger
+        const float cx = x + 0.5f, cz = z + 0.5f;
+        const float back = atan2f(m_Position.z - cz, m_Position.x - cx);
+        VFX::OreSparks(cx + cosf(back) * 0.5f, cz + sinf(back) * 0.5f, back, oreRgb, result.broken, result.locked);
+    }
     if (result.locked)
     {
         Juice::NeedPick(x, z, kPickTier[result.grade].name);     // e.g. silver ore needs the Copper Pick

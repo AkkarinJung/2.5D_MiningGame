@@ -225,22 +225,31 @@ void TownDecor::PreloadModels()
     ModelRenderer::PreloadAsync(files, false);  // same key as Load(path, false) in LoadModels
 }
 
-// A random grass or clover tuft within radius of (x, z) (fireflies sit over grass)
+// A random plant within radius of (x, z) (fireflies sit over grass, ferns, low plants and bushes)
 bool TownDecor::RandomGrassNear(float x, float z, float radius, float& outX, float& outZ, uint32_t roll) const
 {
     if (!Ready() || m_KindStart.size() != (size_t)kKindCount + 1)
         return false;
-    // grass and clover copies are contiguous runs in the sorted list; try a few random ones
-    const int ranges[2][2] = { { m_KindStart[kGrass.first], m_KindStart[kGrass.first + kGrass.count] },
-                               { m_KindStart[kClovers.first], m_KindStart[kClovers.first + kClovers.count] } };
-    const int total = (ranges[0][1] - ranges[0][0]) + (ranges[1][1] - ranges[1][0]);
+    // each kind's copies are a contiguous run in the sorted list; try a few random ones. Bushes,
+    // ferns and low plants count too, so the thinner grass still leaves fireflies plenty of spots
+    const int ranges[3][2] = { { m_KindStart[kBushes.first], m_KindStart[kBushes.first + kBushes.count] },
+                               { m_KindStart[kGrass.first], m_KindStart[kGrass.first + kGrass.count] },
+                               { m_KindStart[kFern], m_KindStart[kPlantFlat + 1] } };
+    int total = 0;
+    for (const auto& r : ranges)
+        total += r[1] - r[0];
     if (total <= 0)
         return false;
     for (int tries = 0; tries < 24; tries++)
     {
         roll = roll * 1664525u + 1013904223u;
         int n = (int)(roll % (uint32_t)total);
-        const int index = n < ranges[0][1] - ranges[0][0] ? ranges[0][0] + n : ranges[1][0] + n - (ranges[0][1] - ranges[0][0]);
+        int index = 0;
+        for (const auto& r : ranges)
+        {
+            if (n < r[1] - r[0]) { index = r[0] + n; break; }
+            n -= r[1] - r[0];
+        }
         const Prop& p = m_Props[index];
         const float dx = p.x - x, dz = p.z - z;
         if (dx * dx + dz * dz <= radius * radius)
@@ -409,7 +418,7 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
             add(pick(kMushrooms), r[0] + rnd(-0.8f, 0.8f), r[1] - rnd(0.5f, 0.8f), rnd(0.18f, 0.28f), false, anyYaw());
     }
 
-    // ---- 6. Bushes in the field corners (solid), flowers in front of them
+    // ---- 6. Bushes in the field corners (solid), a little grass in front of them
     const int corners[4][2] = { { L.x0, L.z0 }, { L.x1, L.z0 }, { L.x0, L.z1 }, { L.x1, L.z1 } };
     for (const auto& c : corners)
     {
@@ -583,7 +592,6 @@ void TownDecor::BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, cons
         m_Props.push_back(p);
     };
     const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
-    const float faceHeight = kKinds[kWallFace].height * kKitScale;     // 1.0 as modelled
     const float depth = 0.5f * kKitScale;          // half the face's depth (1 kit unit)
     for (int t = 0; t < w * h; t++)
     {
@@ -605,8 +613,10 @@ void TownDecor::BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, cons
             if (nx < 0 || nz < 0 || nx >= w || nz >= h || wall[nz * w + nx])
                 continue;                           // that side is buried in more wall
             const float out = 0.5f - depth + 0.004f;    // from the tile centre to the face's centre
+            // Always as modelled (1.0 high, never stretched, so every brick row is the same size):
+            // TileMap's slate band covers the wall above it, up to KitWallHeight
             add(rng() % 5 == 0 ? kWallCracked : kWallFace, x + 0.5f + dx[d] * out, z + 0.5f + dz[d] * out,
-                atan2f((float)dx[d], (float)dz[d]), KitWallHeight(x, z) / faceHeight);    // as tall as the wall
+                atan2f((float)dx[d], (float)dz[d]));
         }
     }
 }

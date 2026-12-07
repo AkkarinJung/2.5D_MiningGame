@@ -30,7 +30,7 @@
 // the rocky one), and every wall side that faces open ground gets a stone wall face, flush with
 // the wall's side and a hair outside it. The baked wall cubes stay underneath as the wall tops and
 // the shadow casters. Each wall tile's height is KitWallHeight (1.05 plus 0-4 small steps, like
-// the old cubes): the faces stretch to it, and TileMap's caps and cubes follow it.
+// the old cubes): the faces stay 1.0 high and TileMap puts a slate band above them up to it.
 //
 // Dungeon props (also BuildCave, off by default for now): along the walls: barrels, crates, kegs, trunks and candles on the
 // floor, and torches, banners, sword-and-shield plaques and candle shelves hung on the wall faces.
@@ -90,7 +90,7 @@ public:
     };
 
     static void PreloadModels();        // title screen: load the models on a background thread
-    // A random grass or clover tuft within radius (false if none was found in a few tries)
+    // A random grass tuft, fern, low plant or bush within radius (false if none was found in a few tries)
     bool RandomGrassNear(float x, float z, float radius, float& outX, float& outZ, uint32_t roll) const;
 
     void Init(GameObject* owner);       // shaders and states; models wait for the first Build
@@ -107,8 +107,8 @@ public:
     const std::vector<WallLight>& WallLights() const { return m_WallLights; }
     // The kit's wall faces are on and loaded, so TileMap may hide its cube sides behind them
     bool KitWallsLoaded() const;
-    // Height of the dungeon wall on tile (x, z): the kit faces stretch to it and TileMap's caps and
-    // shadow cubes follow it, so all three always line up
+    // Height of the dungeon wall on tile (x, z), kit or not: TileMap's cubes, caps and the band above
+    // the kit faces all use it, so they always line up
     static float KitWallHeight(int x, int z);
     // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
     void Update(float playerX, float playerZ, float dt);
@@ -131,7 +131,7 @@ private:
         uint8_t kind;
         float x, z, yaw, scale;
         float y = 0.0f;                 // height of the model's origin (wall-hung dungeon pieces)
-        float sy = 1.0f;                // extra stretch upward (kit wall faces match the wall's height)
+        float sy = 1.0f;                // extra stretch upward (none use it now; kept for pieces that need it)
     };
     std::vector<WallLight> m_WallLights;
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)

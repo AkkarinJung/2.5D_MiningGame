@@ -605,8 +605,8 @@ void TileMap::BuildWallMesh()
     std::vector<VERTEX_3D> vertices;
     vertices.reserve(m_VisibleWalls.size() * m_CubeVertices.size());
 
-    // Kit wall faces (TownDecor) stretch to TownDecor::KitWallHeight: the cubes behind them (shadow
-    // casters only) stay just under
+    // Dungeon walls are TownDecor::KitWallHeight tall (the F1 wall height sliders), kit or not. With the
+    // kit faces on, the cubes are shadow casters only and stay just under the caps
     const TownDecor::Settings& kit = TownDecor::GetSettings();
     const bool kitWalls = !IsTown() && kit.enabled && kit.kitWalls && m_Decor.KitWallsLoaded();
     for (int index : m_VisibleWalls)
@@ -614,8 +614,8 @@ void TileMap::BuildWallMesh()
         const int x = index % W, z = index / W;
         const float height = IsTown()
             ? 0.70f + ((x * 7 + z * 13) % 5) * 0.05f                    // hedges 0.7-0.9
-            : kitWalls ? TownDecor::KitWallHeight(x, z) - 0.01f        // just under the kit faces
-            : 1.05f + ((x * 7 + z * 13) % 5) * 0.04f;                   // slight height variation
+            : kitWalls ? TownDecor::KitWallHeight(x, z) - 0.01f        // just under the caps
+            : TownDecor::KitWallHeight(x, z);                           // 1.05-1.21: slight height variation
 
         for (VERTEX_3D v : m_CubeVertices)
         {
@@ -632,9 +632,10 @@ void TileMap::BuildWallMesh()
         m_WallVB = CreateVB(vertices.data(), m_WallVertexCount);
 
     // Kit walls: each wall tile becomes a block with no sides toward open ground (the kit's wall faces
-    // stand there): a flat cap a hair under the faces' tops (1.0, so where they overlap the faces
-    // win), and a side toward every next tile that is wall or the map's edge, so there is never a
-    // gap under the cap or a hole in a room's corner.
+    // stand there, 1.0 high, never stretched): a flat cap at the tile's wall height, a slate band
+    // above each kit face up to the cap, flush with the face's front, and a side toward every next
+    // tile that is wall or the map's edge, so there is never a gap under the cap or a hole in a
+    // room's corner.
     SafeRelease(m_WallTopVB);
     m_WallTopVertexCount = 0;
     if (kitWalls)
@@ -642,6 +643,7 @@ void TileMap::BuildWallMesh()
         std::vector<VERTEX_3D> top;
         top.reserve(m_VisibleWalls.size() * 30);
         float y = 1.0f;
+        const float kBandBottom = 0.985f;  // the kit face's top is 1.0: the band starts just inside its trim
         // One quad, a b c d around its edge, turned to face n (the winding test AddTri uses)
         auto quad = [&](XMFLOAT3 a, XMFLOAT3 b, XMFLOAT3 c, XMFLOAT3 d, XMFLOAT3 n)
         {
@@ -673,7 +675,23 @@ void TileMap::BuildWallMesh()
                 const int nx = tx + kDX[d], nz = tz + kDZ[d];
                 const bool inside = nx >= 0 && nz >= 0 && nx < W && nz < H;
                 if (inside && Get(nx, nz) != Tile::Wall)
-                    continue;           // open ground: a kit face is there
+                {
+                    // open ground: a kit face is there, 1.0 high; the band covers the wall above it
+                    // (from a hair inside the face's top trim, so no seam shows between them)
+                    const float out = 0.004f;       // the face's front sits this far past the tile edge
+                    const float bx = kDX[d] > 0 ? x1 + out : kDX[d] < 0 ? x0 - out : 0.0f;
+                    const float bz = kDZ[d] > 0 ? z1 + out : kDZ[d] < 0 ? z0 - out : 0.0f;
+                    const float b0 = kBandBottom;
+                    if (y > b0)
+                    {
+                        const XMFLOAT3 n((float)kDX[d], 0.0f, (float)kDZ[d]);
+                        if (kDX[d] != 0)
+                            quad({ bx, b0, z0 }, { bx, y, z0 }, { bx, y, z1 }, { bx, b0, z1 }, n);
+                        else
+                            quad({ x0, b0, bz }, { x0, y, bz }, { x1, y, bz }, { x1, b0, bz }, n);
+                    }
+                    continue;
+                }
                 // Sides toward other walls stay too: the kit face is recessed in its middle (only
                 // the base and the top trim are full depth), so at an inside corner of a room the
                 // two faces leave a notch into the corner tile, and this side fills it

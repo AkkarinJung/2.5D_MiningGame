@@ -13,6 +13,8 @@
 #include "Pickups.h"
 #include "Culling.h"
 #include "SpriteAtlas.h"
+#include <algorithm>
+#include <utility>
 #include "GameState.h"
 #include "Juice.h"
 #include "DebugUI.h"
@@ -124,19 +126,53 @@ float Pickups::PotionHover(const Item& item) const
     return g_Settings.potionHover + sinf(m_Time * 3.0f + item.x * 3.0f) * g_Settings.potionBob;
 }
 
-// Shine (every update, after the fog fade): a small warm light on each bottle in sight, pulsing,
-// and now and then a star glint at its shoulder
+// Shine (every update, after the fog fade): a small warm light on the bottles nearest the player,
+// pulsing, and now and then a star glint at each bottle's shoulder. Only kMaxPotionLights bottles
+// get a light: the renderer uses the 16 nearest lights, and a pile of potions must not push the
+// torches and lamps out.
 void Pickups::ShinePotions()
 {
     if (!g_Settings.potionShine)
         return;
+    const int kMaxPotionLights = 3;
+    float px = 0.0f, pz = 0.0f;
+    if (Player* player = Manager::GetGameObj<Player>())
+    {
+        const Vector3 p = player->GetPosition();
+        px = p.x;
+        pz = p.z;
+    }
+    // the nearest few bottles in sight (index, distance squared), kept sorted
+    std::pair<int, float> lit[kMaxPotionLights];
+    int litCount = 0;
+    for (int i = 0; i < (int)m_Items.size(); i++)
+    {
+        const Item& item = m_Items[i];
+        if (!item.active || !UsePotionModel(item.id) || item.fade < 0.5f)
+            continue;
+        const float d2 = (item.x - px) * (item.x - px) + (item.z - pz) * (item.z - pz);
+        int at = litCount;
+        while (at > 0 && lit[at - 1].second > d2)
+            at--;
+        if (at >= kMaxPotionLights)
+            continue;
+        for (int k = std::min(litCount, kMaxPotionLights - 1); k > at; k--)
+            lit[k] = lit[k - 1];
+        lit[at] = { i, d2 };
+        litCount = std::min(litCount + 1, kMaxPotionLights);
+    }
+    for (int k = 0; k < litCount; k++)
+    {
+        const Item& item = m_Items[lit[k].first];
+        const float pulse = 0.75f + 0.25f * sinf(m_Time * 4.0f + item.x * 5.0f);
+        const float y = item.y + PotionHover(item) + g_Settings.potionSize * 0.6f;
+        Lighting::AddLight(item.x, y + 0.15f, item.z, 1.6f, 0xffd890, 0.9f * pulse * item.fade);
+    }
     for (const Item& item : m_Items)
     {
         if (!item.active || !UsePotionModel(item.id) || item.fade < 0.5f)
             continue;
-        const float pulse = 0.75f + 0.25f * sinf(m_Time * 4.0f + item.x * 5.0f);
         const float y = item.y + PotionHover(item) + g_Settings.potionSize * 0.6f;
-        Lighting::AddLight(item.x, y + 0.15f, item.z, 1.6f, 0xffd890, 0.9f * pulse * item.fade);
         // a glint about every 1.6 s per bottle, each bottle at its own moment
         const float phase = fmodf(m_Time + item.x * 0.37f + item.z * 0.61f, 1.6f);
         if (phase < 1.0f / 60.0f && !GamePaused())    // paused, m_Time stands still: no glint every frame

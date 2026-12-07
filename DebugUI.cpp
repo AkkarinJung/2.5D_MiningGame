@@ -405,7 +405,7 @@ void DebugUI::EndFrame()
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;
                     ImGui::SliderFloat("Height steps", &ds.kitWallStep, 0.0f, 0.15f, "%.3f");
-                    ImGui::SetItemTooltip("Each wall tile is 0-4 of these taller than the next, so the tops step up and down.");
+                    ImGui::SetItemTooltip("Each wall tile is 0-4 of these taller than the next, so the tops step up and down.\nBoth wall sliders work with the stone wall faces on or off.");
                     if (ImGui::IsItemDeactivatedAfterEdit())
                         rebuild = true;
                     ImGui::SeparatorText("Dungeon props");
@@ -582,6 +582,7 @@ void DebugUI::EndFrame()
                     ImGui::SliderFloat("Bottle bob", &ps.potionBob, 0.0f, 0.2f, "%.2f");
                     ImGui::SliderFloat("Bottle spin", &ps.potionSpin, 0.0f, 6.0f, "%.1f rad/s");
                     ImGui::Checkbox("Bottle shine (light + glint)", &ps.potionShine);
+                    ImGui::SetItemTooltip("Only the 3 bottles nearest you get a light, so a pile of potions never turns the torches off.");
                 }
                 ImGui::SliderFloat("Dropped: walk past magnet by", &ps.dropAwayMargin, 0.0f, 3.0f, "%.2f tiles");
                 ImGui::SliderFloat("Retry delay (bag full)", &ps.retryDelay, 0.2f, 3.0f, "%.1f s");

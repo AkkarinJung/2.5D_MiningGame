@@ -126,7 +126,7 @@ public:
 
     void Spawn(MonsterType type, float x, float z);
 
-    // Melee swing: damages every monster in the arc. Returns how many died.
+    // Melee swing: damages every monster in the arc. Returns how many were hit (killed or not).
     int HitInArc(float ox, float oz, float facing, float range, float arc, float damage);
     // Explosion / nova: every monster touching the circle; optional Frost Nova slow in seconds.
     // C7: elem picks the element (Elem::Count = the held weapon's), e.g. Toxic Cloud is always Venom.

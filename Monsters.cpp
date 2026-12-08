@@ -488,7 +488,7 @@ void Monsters::Update()
     }
     RemoveDead();
 
-    // New monsters trickle in out of sight
+    // New monsters trickle in out of sight: more than 10 steps away and not on a tile the player can see
     m_SpawnTimer -= dt;
     if (m_SpawnTimer <= 0.0f && !map->IsTown())
     {
@@ -498,7 +498,8 @@ void Monsters::Update()
             int candidates = 0, chosen = -1;
             for (int i = 0; i < TileMap::W * TileMap::H; i++)
             {
-                if (map->Get(i % TileMap::W, i / TileMap::W) != Tile::Floor || m_Flow[i] <= 10)
+                const int tx = i % TileMap::W, tz = i / TileMap::W;
+                if (map->Get(tx, tz) != Tile::Floor || m_Flow[i] <= 10 || map->IsVisible(tx, tz))
                     continue;
                 // reservoir sampling: pick uniformly without building a list
                 candidates++;
@@ -994,9 +995,11 @@ void Monsters::OnDeathEffects(const Monster& m)
     }
 }
 
+// Returns how many monsters the swing hit (killed or not): the player's swing uses it for its
+// hit-stop, camera kick and shake, which every hit should get, not only kills.
 int Monsters::HitInArc(float ox, float oz, float facing, float range, float arc, float damage)
 {
-    int kills = 0;
+    int hits = 0;
     for (Monster& m : m_List)
     {
         const MonsterDef& def = kMonster[(int)m.type];
@@ -1006,11 +1009,13 @@ int Monsters::HitInArc(float ox, float oz, float facing, float range, float arc,
             continue;
         if (dist >= 0.45f && AngleDiff(atan2f(dz, dx), facing) > arc * 0.5f + 0.25f)
             continue;   // outside the swing (anything closer than 0.45 always gets hit)
-        if (Damage(m, damage, ox, oz, 3.0f))
-            kills++;
+        if (m.hp <= 0.0f)
+            continue;   // already dead this update (still in the list until RemoveDead)
+        Damage(m, damage, ox, oz, 3.0f);
+        hits++;
     }
     RemoveDead();
-    return kills;
+    return hits;
 }
 
 int Monsters::HitInRadius(float x, float z, float radius, float damage, float knock, float slow, bool attack,

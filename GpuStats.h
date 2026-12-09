@@ -7,7 +7,8 @@
 //
 // Manager::Draw calls BeginFrame before anything is drawn and EndFrame just before the F1 panel
 // itself is drawn, so the numbers are the whole game frame (shadow passes, scene, post FX) and
-// not the debug window. Results come back a few frames later (a ring of query sets), so reading
+// not the debug window. The queries only run while the F1 "GPU stats" panel is open (some drivers
+// slow down a little while counting). Results come back a few frames later (a ring of query sets), so reading
 // them never makes the CPU wait for the GPU. Shown in F1 -> "GPU stats".
 
 class GpuStats

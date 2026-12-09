@@ -150,7 +150,7 @@ void Title::UpdateMenu()
 		{
 			m_Leaving = true;
 			if (m_Chosen == kStart)
-				Loading::Go(new ClassSelect());			// every scene change shows the loading screen
+				Loading::Go(new ClassSelect(), ClassSelect::LoadAssets);			// every scene change shows the loading screen
 			else
 				PostMessage(GetWindow(), WM_CLOSE, 0, 0);	// closes the window, which ends the game
 		}

@@ -129,6 +129,9 @@
     <ClCompile Include="ClassSelect.cpp">
       <Filter>Scenes</Filter>
     </ClCompile>
+    <ClCompile Include="ClassShowcase.cpp">
+      <Filter>Scenes</Filter>
+    </ClCompile>
     <ClCompile Include="Game.cpp">
       <Filter>Scenes</Filter>
     </ClCompile>
@@ -336,6 +339,9 @@
       <Filter>Libraries\imgui</Filter>
     </ClInclude>
     <ClInclude Include="ClassSelect.h">
+      <Filter>Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="ClassShowcase.h">
       <Filter>Scenes</Filter>
     </ClInclude>
     <ClInclude Include="Game.h">

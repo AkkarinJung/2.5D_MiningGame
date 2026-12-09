@@ -239,14 +239,14 @@ void ModelRenderer::Draw()
 
 }
 
-void ModelRenderer::DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT count)
+void ModelRenderer::DrawInstanced(ID3D11Buffer* instances, UINT stride, UINT count, UINT first)
 {
 	if (!m_Model || !instances || count == 0)
 		return;
 	ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
 	ID3D11Buffer* buffers[2] = { m_Model->VertexBuffer, instances };
 	UINT strides[2] = { sizeof(VERTEX_3D), stride };
-	UINT offsets[2] = { 0, 0 };
+	UINT offsets[2] = { 0, first * stride };      // the instance buffer read from entry 'first'
 	ctx->IASetVertexBuffers(0, 2, buffers, strides, offsets);
 	ctx->IASetIndexBuffer(m_Model->IndexBuffer, DXGI_FORMAT_R32_UINT, 0);
 	ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

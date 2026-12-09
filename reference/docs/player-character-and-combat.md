@@ -142,7 +142,7 @@ Floor decals (scorch marks and goo splats) were built and then removed after tes
 | --- | --- | --- | --- |
 | Instancing | All visible debris cubes go out in one draw call (also in every shadow pass), and all motes and lamp specks in two (see-through dust, then the glowing ones), instead of one call each. Up to several hundred calls become 1–3 | instancedVS, Juice (BeginBatch / AddInstance / FlushBatch) | Juice > Performance > Instancing, draw-call counter |
 
-Not built from the P6 list (left for later): colour grading LUTs, SSAO, dual-quaternion skinning, the 3D character showcase on class select.
+Not built from the P6 list (left for later): colour grading LUTs, SSAO, dual-quaternion skinning. (The 3D character showcase on class select is now built: ClassShowcase.)
 
 ## VFX (its own class)
 

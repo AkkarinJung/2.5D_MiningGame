@@ -1,6 +1,8 @@
 // ClassSelect.cpp
-// Four class cards side by side: description, stat bars, skill and trait.
-// Click a card or press 1-4; the choice is stored in SelectedClass() and the game starts.
+// Four class cards side by side: description, stat bars, skill and trait, with each class's hero
+// standing in 3D above its card (ClassShowcase). Point at a card or a hero and the hero turns to
+// you and shows off; click a card's button or the hero, or press 1-4: the choice is stored in
+// SelectedClass(), the hero swings, and the game starts.
 
 #include "main.h"
 #include "manager.h"
@@ -15,13 +17,20 @@
 #include "GameObject.h"
 #include "GameState.h"
 #include "OptionsMenu.h"
+#include "ClassShowcase.h"
 #include <algorithm>
 
 #include "imgui/imgui.h"
 
+void ClassSelect::LoadAssets()
+{
+    ClassShowcase::LoadAssets();
+}
+
 void ClassSelect::Init()
 {
     m_Chosen = false;
+    m_Showcase = Manager::AddGameObj<ClassShowcase>();     // the four heroes over the cards
     Manager::AddGameObj<Fade>()->Init(false, nullptr);
     Manager::AddGameObj<OptionsMenu>();     // C9: Options (Esc) also works here
 }
@@ -36,6 +45,8 @@ void ClassSelect::Choose(int index)
         return;
     m_Chosen = true;
     SelectedClass() = (PlayerClass)index;
+    if (m_Showcase)
+        m_Showcase->SetChosen(index);       // the hero swings as the loading screen comes in
     Loading::Go(new Game(), Game::LoadAssets);
 }
 
@@ -51,9 +62,11 @@ void ClassSelect::Update()
     // Largest value of each stat, so the bars compare the classes
     const float maxHp = 30.0f, maxAttack = 4.0f, maxMining = 5.0f, maxSpeed = 5.6f;
 
+    // The cards sit in the lower part of the screen; the heroes stand above them (ClassShowcase)
     const ImVec2 size(std::min(1080.0f * UiScale(), SCREEN_WIDTH - 20.0f),
-                      std::min(470.0f * UiScale(), SCREEN_HEIGHT - 20.0f));   // C9 UI scale
-    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
+                      std::min(470.0f * UiScale(), SCREEN_HEIGHT * 0.62f));   // C9 UI scale
+    const ImVec2 pos((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 12.0f);
+    ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(size);
     char windowTitle[96];
     snprintf(windowTitle, sizeof(windowTitle), "%s###classselect", Tr("Choose your class"));
@@ -67,6 +80,25 @@ void ClassSelect::Update()
     if (ImGui::Button(LanguageButtonLabel(), ImVec2(100.0f * UiScale(), 0.0f)))
         ToggleLanguage();
     ImGui::Spacing();
+
+    // Which hero to show off: the card under the mouse, or the hero under it above the window
+    int hover = -1;
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const float colW = size.x / kClassCount;
+    if (mouse.x >= pos.x && mouse.x < pos.x + size.x && mouse.y >= 0.0f && mouse.y < pos.y + size.y)
+        hover = std::min(kClassCount - 1, (int)((mouse.x - pos.x) / colW));
+    if (m_Showcase)
+    {
+        m_Showcase->SetLayout(pos.x, size.x, pos.y);
+        m_Showcase->SetHover(hover);
+        // a click on a hero (above the window, not on any ImGui window) chooses it
+        if (ImGui::IsMouseClicked(0) && !ImGui::GetIO().WantCaptureMouse)
+        {
+            const int hero = m_Showcase->HeroAt(mouse.x, mouse.y);
+            if (hero >= 0)
+                Choose(hero);
+        }
+    }
 
     if (ImGui::BeginTable("classes", kClassCount, ImGuiTableFlags_BordersInnerV))
     {

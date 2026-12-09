@@ -24,6 +24,7 @@
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="Cards.cpp" />
     <ClCompile Include="ClassSelect.cpp" />
+    <ClCompile Include="ClassShowcase.cpp" />
     <ClCompile Include="Culling.cpp" />
     <ClCompile Include="Crafting.cpp" />
     <ClCompile Include="DebugUI.cpp" />
@@ -88,6 +89,7 @@
     <ClInclude Include="CardData.h" />
     <ClInclude Include="ClassData.h" />
     <ClInclude Include="ClassSelect.h" />
+    <ClInclude Include="ClassShowcase.h" />
     <ClInclude Include="Culling.h" />
     <ClInclude Include="component.h" />
     <ClInclude Include="CraftData.h" />

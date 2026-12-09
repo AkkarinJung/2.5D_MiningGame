@@ -17,6 +17,9 @@
 //   Alpha blending ........... water, smoke, drops (alpha); the moonbeam, glows, flames (additive)
 //   Skinned animation ........ a random hero each loop (the four player models) crossfading between
 //                              its idle, walk and attack clips
+//   GPU instancing ........... every copy of a hall kit model in one draw call per material, and the
+//                              flying diamonds and chunks in one per shape (instancedVS: DrawKitInstanced,
+//                              DrawBallsInstanced); the clouds' fixed triangles in an index buffer
 
 #include "main.h"
 #include "renderer.h"
@@ -132,6 +135,7 @@ namespace
     const float kWindForce = 0.07f;                     // banner: wind speed -> force on one cloth particle (N)
     const int kChainNodes = 7;                          // anchor + 5 links + lantern
     const int kMaxParticles = 900;
+    const int kMaxBallInstances = 128;                  // flying diamonds and chunks drawn instanced (more: one by one)
     const int kMotes = 40;                              // dust in the moonbeam
     const int kWisps = 14;                              // magic wisps round the crystal
 
@@ -405,6 +409,20 @@ namespace
         return buffer;
     }
 
+    // F1 Profiler sub-row: times a part of TitleStage while in scope (column 1 shadow, 2 draw)
+    struct ProfPart
+    {
+        const char* name;
+        int column;
+        double start;
+        ProfPart(const char* n, int c) : name(n), column(c), start(Manager::ProfilerOn() ? Manager::ProfilerNow() : -1.0) {}
+        ~ProfPart()
+        {
+            if (start >= 0.0)
+                Manager::ProfilerAdd(name, column, Manager::ProfilerNow() - start);
+        }
+    };
+
     // Write vertices into a dynamic buffer (whole buffer discarded and refilled)
     void Upload(ID3D11Buffer* vb, const std::vector<VERTEX_3D>& verts)
     {
@@ -555,6 +573,7 @@ void TitleStage::Init()
     CreateTextures();
     LoadKit();
     BuildHall();
+    CreateInstancing();
     BuildMovingMeshes();
     LoadHero();
     SetupSimulations();
@@ -597,7 +616,7 @@ void TitleStage::ApplyLook()
     ShadowMap::Settings& s = ShadowMap::GetSettings();
     for (int i = 0; i < 3; i++)
         s.sunDir[i] = i == 0 ? kSunDir.x : i == 1 ? kSunDir.y : kSunDir.z;
-    s.allShadows = true;                    // the title always shows its shadows
+    s.allShadows = Options().shadows;       // Options "Shadows" (off: no shadow passes, a big saving)
     s.lampShadows = true;                   // the brazier's cube shadows
     s.pcf = true;                           // 3x3 at this resolution: crisp, without jagged edges
     s.moonMapSize = 4096;
@@ -1328,10 +1347,34 @@ void TitleStage::BuildMovingMeshes()
                     m_MorphTargets[t].push_back(q);
                 }
         }
+        // The grid's triangles never change, only its points move: one index buffer, made once, and
+        // each frame just the (kCloudRings + 1) x (kCloudSegs + 1) points are uploaded (not 6 per
+        // square). Each triangle is wound to face out from the cloud's centre (D3D's front faces are
+        // clockwise); the winding is the same for every target and every blend of two (checked for
+        // all four shapes), so it is worked out once here from the first.
+        const int row = kCloudSegs + 1;
+        const std::vector<F3>& p = m_MorphTargets[0];
+        std::vector<UINT> idx;
+        idx.reserve(kCloudRings * kCloudSegs * 6);
+        auto tri = [&](int a, int b, int c)
+        {
+            if (Dot(Cross(p[b] - p[a], p[c] - p[a]), p[a] + p[b] + p[c]) < 0.0f)
+                std::swap(b, c);
+            idx.push_back(a); idx.push_back(b); idx.push_back(c);
+        };
+        for (int i = 0; i < kCloudRings; i++)
+            for (int j = 0; j < kCloudSegs; j++)
+            {
+                const int a = i * row + j, b = (i + 1) * row + j, c = (i + 1) * row + j + 1, d = i * row + j + 1;
+                tri(a, b, c);
+                tri(a, c, d);
+            }
         for (Mesh& m : m_CloudMesh)
         {
-            m.capacity = kCloudRings * kCloudSegs * 6;
+            m.capacity = (kCloudRings + 1) * row;
             m.vb = MakeVB(std::vector<VERTEX_3D>(), m.capacity, true);
+            m.ib = MakeIB(idx);
+            m.count = (UINT)idx.size();
         }
     }
 
@@ -1506,6 +1549,10 @@ void TitleStage::Uninit()
     release(m_UnlitVS);
     release(m_UnlitLayout);
     release(m_UnlitPS);
+    release(m_InstVS);
+    release(m_InstLayout);
+    release(m_KitInstVB);
+    release(m_BallInstVB);
 
     for (ModelRenderer*& m : m_Kit)
     {
@@ -2251,11 +2298,24 @@ void TitleStage::DrawMesh(const Mesh& mesh, const XMMATRIX& world)
 // p = A + (B - A) * weight, then the normals are worked out again from the blended grid (each
 // vertex: the sum of its faces' normals) so the shading follows the new shape. The same mesh
 // goes into the sun's shadow map, so each cloud's shadow changes shape with it.
+// The clouds and the banners for this frame, once: the first shadow pass builds them (they cast
+// shadows), Draw only if the shadow passes are off
+void TitleStage::UploadShapes()
+{
+    UploadClouds();
+    UploadCloth(0);
+    UploadCloth(1);
+    m_ShapesUploaded = true;
+}
+
 void TitleStage::UploadClouds()
 {
     const int row = kCloudSegs + 1;
     const size_t count = m_MorphTargets[0].size();
-    std::vector<F3> p(count), n(count);
+    std::vector<F3>& p = m_ScratchP;
+    std::vector<F3>& n = m_ScratchN;
+    p.resize(count);
+    n.resize(count);
     for (int k = 0; k < 4; k++)
     {
         Mesh& mesh = m_CloudMesh[k];
@@ -2298,34 +2358,18 @@ void TitleStage::UploadClouds()
                 n[corner(i, j)] = pole;
         }
 
-        std::vector<VERTEX_3D> verts;
-        verts.reserve(mesh.capacity);
-        auto vert = [&](int v)
+        // one vertex per grid point (the index buffer made in Init joins them into triangles)
+        std::vector<VERTEX_3D>& verts = m_ScratchVerts;
+        verts.resize(std::min<size_t>(count, mesh.capacity));
+        for (size_t v = 0; v < verts.size(); v++)
         {
-            VERTEX_3D q;
+            VERTEX_3D& q = verts[v];
             q.Position = X3(p[v]);
             q.Normal = X3(Normalize(n[v], p[v]));
             const float grey = 0.86f + 0.14f * Curves::SmoothStep((p[v].y + 0.2f) / 0.35f);      // greyer underneath
             q.Diffuse = Col(grey, grey, grey * 1.03f);
             q.TexCoord = XMFLOAT2(0.5f, 0.5f);
-            verts.push_back(q);
-        };
-        auto tri = [&](int a, int b, int c)
-        {
-            // D3D's front faces are clockwise: swap two corners if this one would face in
-            if (Dot(Cross(p[b] - p[a], p[c] - p[a]), p[a] + p[b] + p[c]) < 0.0f)
-                std::swap(b, c);
-            vert(a); vert(b); vert(c);
-        };
-        for (int i = 0; i < kCloudRings; i++)
-            for (int j = 0; j < kCloudSegs; j++)
-            {
-                const int a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
-                tri(a, b, c);
-                tri(a, c, d);
-            }
-        mesh.count = (UINT)std::min<size_t>(verts.size(), mesh.capacity);
-        verts.resize(mesh.count);
+        }
         Upload(mesh.vb, verts);
     }
 }
@@ -2336,7 +2380,8 @@ void TitleStage::UploadCloth(int banner)
 {
     const Cloth& cloth = m_Banner[banner];
     const int count = kBannerW * kBannerH;
-    std::vector<F3> normal(count);
+    std::vector<F3>& normal = m_ScratchN;
+    normal.assign(count, F3());
     for (int j = 0; j + 1 < kBannerH; j++)
         for (int i = 0; i + 1 < kBannerW; i++)
         {
@@ -2348,7 +2393,8 @@ void TitleStage::UploadCloth(int banner)
             const F3 n1 = Cross(pb - pa, pc - pa), n2 = Cross(pd - pb, pc - pb);    // same winding as the index buffer
             normal[a] += n1; normal[b] += n1 + n2; normal[c] += n1 + n2; normal[d] += n2;
         }
-    std::vector<VERTEX_3D> v(count * 2);
+    std::vector<VERTEX_3D>& v = m_ScratchVerts;
+    v.resize(count * 2);
     for (int j = 0; j < kBannerH; j++)
         for (int i = 0; i < kBannerW; i++)
         {
@@ -2374,7 +2420,8 @@ void TitleStage::UploadWater()
     // Heights: the class Wave sample's sine waves (y = sin(x k + t speed), one along x and one
     // along z) as a gentle swell, plus the ripples from the wave-equation simulation (splashes).
     const int n = kWaterN;
-    std::vector<VERTEX_3D> v(n * n);
+    std::vector<VERTEX_3D>& v = m_ScratchVerts;
+    v.resize(n * n);
     for (int j = 0; j < n; j++)
         for (int i = 0; i < n; i++)
         {
@@ -2447,6 +2494,179 @@ void TitleStage::DrawOccluders()
     DrawClouds(true);           // the clouds outside cast their shadows through the window
 }
 
+// ---- Instancing ----
+// instancedVS with the town's two-buffer layout (slot 0: the mesh's VERTEX_3D, slot 1: one Instance
+// per copy: its world matrix row by row, and a colour, white here). Same output as pointLitVS, so
+// pointLitPS, envMapPS and the shadow passes (no pixel shader) all work with it unchanged.
+void TitleStage::CreateInstancing()
+{
+    std::vector<char> code;
+    if (!ReadFile("shader\\instancedVS.cso", code))
+        return;
+    ID3D11Device* device = Renderer::GetDevice();
+    if (FAILED(device->CreateVertexShader(code.data(), code.size(), nullptr, &m_InstVS)))
+        return;
+    const D3D11_INPUT_ELEMENT_DESC layout[] =
+    {
+        { "POSITION",  0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,      D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",    0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 4 * 3,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "COLOR",     0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 4 * 6,  D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD",  0, DXGI_FORMAT_R32G32_FLOAT,       0, 4 * 10, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "INSTWORLD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,      D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 16,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 32,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTWORLD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 48,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTCOLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 64,     D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+    };
+    device->CreateInputLayout(layout, ARRAYSIZE(layout), code.data(), code.size(), &m_InstLayout);
+
+    auto makeBuffer = [device](UINT count)
+    {
+        D3D11_BUFFER_DESC bd{};
+        bd.Usage = D3D11_USAGE_DYNAMIC;
+        bd.ByteWidth = sizeof(Instance) * std::max<UINT>(count, 1);
+        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        ID3D11Buffer* buffer = nullptr;
+        device->CreateBuffer(&bd, nullptr, &buffer);
+        return buffer;
+    };
+    m_KitInstVB = makeBuffer((UINT)m_Pieces.size());
+    m_BallInstVB = makeBuffer(kMaxBallInstances);
+    m_InstBatch.reserve(std::max<size_t>(m_Pieces.size(), kMaxBallInstances));
+
+    // the pieces sorted by model, so each model's copies sit together in the instance buffer
+    m_KitOrder.clear();
+    for (int i = 0; i < (int)m_Pieces.size(); i++)
+        if (m_Pieces[i].model != kWallWindow)
+            m_KitOrder.push_back(i);
+    std::stable_sort(m_KitOrder.begin(), m_KitOrder.end(),
+                     [this](int a, int b) { return m_Pieces[a].model < m_Pieces[b].model; });
+}
+
+// Copies [first, first + count) of the instance buffer, drawn with one mesh
+void TitleStage::DrawMeshInstanced(const Mesh& mesh, ID3D11Buffer* instances, UINT first, UINT count)
+{
+    if (!mesh.vb || mesh.count == 0 || count == 0)
+        return;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ID3D11Buffer* buffers[2] = { mesh.vb, instances };
+    UINT strides[2] = { sizeof(VERTEX_3D), sizeof(Instance) };
+    UINT offsets[2] = { 0, first * (UINT)sizeof(Instance) };
+    ctx->IASetVertexBuffers(0, 2, buffers, strides, offsets);
+    ctx->IASetPrimitiveTopology(mesh.strip ? D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    if (mesh.ib)
+    {
+        ctx->IASetIndexBuffer(mesh.ib, DXGI_FORMAT_R32_UINT, 0);
+        ctx->DrawIndexedInstanced(mesh.count, count, 0, 0, 0);
+    }
+    else
+        ctx->DrawInstanced(mesh.count, count, 0, 0);
+}
+
+namespace
+{
+    // Write a batch into a dynamic instance buffer (whole buffer discarded and refilled)
+    bool UploadInstances(ID3D11Buffer* vb, const void* data, size_t bytes)
+    {
+        D3D11_MAPPED_SUBRESOURCE ms;
+        if (!vb || bytes == 0 || FAILED(Renderer::GetDeviceContext()->Map(vb, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms)))
+            return false;
+        memcpy(ms.pData, data, bytes);
+        Renderer::GetDeviceContext()->Unmap(vb, 0);
+        return true;
+    }
+}
+
+// All kit pieces but the window: the visible ones (culled as DrawKit culls), one instanced draw per
+// model and material. The pixel shader stays as the caller set it.
+bool TitleStage::DrawKitInstanced(bool cull)
+{
+    if (!m_InstVS || !m_InstLayout || !m_KitInstVB)
+        return false;
+    UINT first[kKitCount] = {}, count[kKitCount] = {};
+    m_InstBatch.clear();
+    for (int index : m_KitOrder)
+    {
+        const KitPiece& p = m_Pieces[index];
+        if (!m_Kit[p.model] || (cull && !InView(p.centre, p.radius)))
+            continue;
+        if (count[p.model] == 0)
+            first[p.model] = (UINT)m_InstBatch.size();
+        count[p.model]++;
+        Instance inst;
+        memcpy(inst.world, &p.world, sizeof(inst.world));
+        inst.color[0] = inst.color[1] = inst.color[2] = inst.color[3] = 1.0f;
+        m_InstBatch.push_back(inst);
+    }
+    if (m_InstBatch.empty())
+        return true;                // nothing in view this pass
+    if (!UploadInstances(m_KitInstVB, m_InstBatch.data(), sizeof(Instance) * m_InstBatch.size()))
+        return false;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->IASetInputLayout(m_InstLayout);
+    ctx->VSSetShader(m_InstVS, nullptr, 0);
+    for (int k = 0; k < kKitCount; k++)
+        if (count[k] > 0)
+            m_Kit[k]->DrawInstanced(m_KitInstVB, sizeof(Instance), count[k], first[k]);
+    ctx->IASetInputLayout(m_LitLayout);
+    ctx->VSSetShader(m_LitVS, nullptr, 0);
+    return true;
+}
+
+// The flying diamonds and rock chunks: one instanced draw per shape (the diamond, the three chunks),
+// each with its kind's material
+bool TitleStage::DrawBallsInstanced(bool shadowPass)
+{
+    const std::vector<Ball>& balls = m_Balls.balls;
+    if (!m_InstVS || !m_InstLayout || !m_BallInstVB || balls.size() > (size_t)kMaxBallInstances)
+        return false;
+    if (balls.empty())
+        return true;
+    // shape 0: diamonds; 1 + s: chunk shape s (as the one-by-one path picks it: ball index % shapes)
+    const int kShapes = 1 + kChunkShapes;
+    UINT first[kShapes] = {}, count[kShapes] = {};
+    m_InstBatch.clear();
+    for (int shape = 0; shape < kShapes; shape++)
+    {
+        first[shape] = (UINT)m_InstBatch.size();
+        for (size_t i = 0; i < balls.size(); i++)
+        {
+            const Ball& b = balls[i];
+            const bool chunk = b.kind == kChunkKind;
+            if ((chunk ? 1 + (int)(i % kChunkShapes) : 0) != shape)
+                continue;
+            const XMVECTOR q = XMVectorSet(b.q[0], b.q[1], b.q[2], b.q[3]);
+            const XMMATRIX world = XMMatrixScaling(b.radius, b.radius, b.radius) * XMMatrixRotationQuaternion(q) *
+                                   XMMatrixTranslation(b.pos.x, b.pos.y, b.pos.z);
+            Instance inst;
+            XMStoreFloat4x4((XMFLOAT4X4*)inst.world, world);
+            inst.color[0] = inst.color[1] = inst.color[2] = inst.color[3] = 1.0f;
+            m_InstBatch.push_back(inst);
+            count[shape]++;
+        }
+    }
+    if (!UploadInstances(m_BallInstVB, m_InstBatch.data(), sizeof(Instance) * m_InstBatch.size()))
+        return false;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->IASetInputLayout(m_InstLayout);
+    ctx->VSSetShader(m_InstVS, nullptr, 0);
+    for (int shape = 0; shape < kShapes; shape++)
+    {
+        if (count[shape] == 0)
+            continue;
+        const bool chunk = shape > 0;
+        if (!shadowPass)
+        {
+            const GemKind& g = kGem[chunk ? kChunkKind : kDiamondKind];
+            Renderer::SetMaterial(Material(Col(g.r, g.g, g.b), chunk ? F3() : F3(g.r, g.g, g.b) * 0.15f,
+                                           chunk ? kStoneShine : kDiamondShine));
+        }
+        DrawMeshInstanced(chunk ? m_Chunk[shape - 1] : m_Gem, m_BallInstVB, first[shape], count[shape]);
+    }
+    return true;
+}
+
 // The kit pieces (walls, floor, pillars, props) and the torches
 void TitleStage::DrawKit(bool shadowPass, bool lampPass)
 {
@@ -2457,9 +2677,14 @@ void TitleStage::DrawKit(bool shadowPass, bool lampPass)
     // culled: pieces outside the camera's view (main pass) or outside this cube face of the brazier
     // (each lamp face sees a quarter of the hall at most). The window light's pass draws them all.
     const bool cull = !shadowPass || lampPass;
+    // every piece but the window in a few instanced draws (one per model and material); the
+    // window below on its own (both sides of its faces)
+    const bool instanced = DrawKitInstanced(cull);
     for (const KitPiece& p : m_Pieces)
         if (ModelRenderer* m = m_Kit[p.model])
         {
+            if (instanced && p.model != kWallWindow)
+                continue;
             if (cull && !InView(p.centre, p.radius))
                 continue;
             Renderer::SetWorldMatrix(Load(p.world));
@@ -2683,8 +2908,11 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
         ctx->PSSetShaderResources(4, 1, &m_EnvPanorama[m_Day ? 1 : 0]);
     }
 
+    const bool ballsInstanced = DrawBallsInstanced(shadowPass);    // else one by one:
     for (const Ball& b : m_Balls.balls)
     {
+        if (ballsInstanced)
+            break;
         const GemKind& g = kGem[b.kind];
         const bool chunk = b.kind == kChunkKind;
         if (!shadowPass)
@@ -2695,6 +2923,8 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
                                XMMatrixTranslation(b.pos.x, b.pos.y, b.pos.z);
         DrawMesh(chunk ? m_Chunk[(&b - m_Balls.balls.data()) % kChunkShapes] : m_Gem, world);
     }
+    ctx->IASetInputLayout(m_LitLayout);        // the instanced draws switched these
+    ctx->VSSetShader(m_LitVS, nullptr, 0);
 
     // the ore's diamonds: the points on the rock (until it breaks), the small rocks', the cluster
     if (!shadowPass)
@@ -2805,7 +3035,8 @@ void TitleStage::DrawSky()
 void TitleStage::DrawParticles()
 {
     const F3 right(m_CamRight.x, m_CamRight.y, m_CamRight.z), up(m_CamUp.x, m_CamUp.y, m_CamUp.z);
-    std::vector<VERTEX_3D> verts;
+    std::vector<VERTEX_3D>& verts = m_ScratchVerts;      // kept between frames: no allocation
+    verts.clear();
     verts.reserve(m_Particles.capacity);
     auto quad = [&](const F3& p, float size, float r, float g, float b, float a)
     {
@@ -2943,19 +3174,24 @@ void TitleStage::DrawShadow()
     const bool lampPass = ShadowMap::IsLampPass();
     if (!lampPass)              // the moon's pass comes first: the shapes for this frame
     {
-        UploadClouds();
-        UploadCloth(0);
-        UploadCloth(1);
+        ProfPart part("TitleStage / clouds+banners build", 1);
+        UploadShapes();
     }
     // the cube faces come in order 0..5 after the window light's pass (Manager::Draw)
     m_LampFace = lampPass ? m_LampFace + 1 : -1;
-    DrawKit(true, lampPass);
-    DrawOpaque(true, lampPass);
+    { ProfPart part("TitleStage / hall kit", 1); DrawKit(true, lampPass); }
+    { ProfPart part("TitleStage / code meshes", 1); DrawOpaque(true, lampPass); }
     if (!lampPass)
+    {
+        ProfPart part("TitleStage / sky+clouds", 1);
         DrawOccluders();
+    }
     if (!lampPass || InView(XMFLOAT3(m_HeroPos.x, 0.5f, m_HeroPos.z), 0.9f))
+    {
+        ProfPart part("TitleStage / hero", 1);
         DrawHero(true);
-    DrawEnvMapped(true);
+    }
+    { ProfPart part("TitleStage / gems+crystal", 1); DrawEnvMapped(true); }
     if (lampPass && m_LampFace >= 5)
         m_LampFace = -1;            // done: the main pass culls by the camera again
 }
@@ -2963,18 +3199,20 @@ void TitleStage::DrawShadow()
 void TitleStage::Draw()
 {
     SetCamera();
-    UploadClouds();         // (again: the shadow pass may be off)
-    UploadCloth(0);
-    UploadCloth(1);
-    UploadWater();
-
-    DrawKit(false, false);
-    DrawSky();
-    DrawOpaque(false, false);
-    DrawHero(false);
-    DrawEnvMapped(false);
-    DrawWater();
-    DrawParticles();
+    {
+        ProfPart part("TitleStage / clouds+banners build", 2);
+        if (!m_ShapesUploaded)
+            UploadShapes();     // the shadow pass is off (Options): not built yet this frame
+        m_ShapesUploaded = false;   // next frame builds them again
+    }
+    { ProfPart part("TitleStage / water", 2); UploadWater(); }
+    { ProfPart part("TitleStage / hall kit", 2); DrawKit(false, false); }
+    { ProfPart part("TitleStage / sky+clouds", 2); DrawSky(); }
+    { ProfPart part("TitleStage / code meshes", 2); DrawOpaque(false, false); }
+    { ProfPart part("TitleStage / hero", 2); DrawHero(false); }
+    { ProfPart part("TitleStage / gems+crystal", 2); DrawEnvMapped(false); }
+    { ProfPart part("TitleStage / water", 2); DrawWater(); }      // see-through: after the solid things
+    { ProfPart part("TitleStage / particles", 2); DrawParticles(); }
 
     // leave the pipeline as the rest of the game expects it
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();

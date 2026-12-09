@@ -100,6 +100,16 @@ namespace
 	}
 }
 
+bool Manager::ProfilerOn() { return g_ProfOn; }
+double Manager::ProfilerNow() { return ProfNow(); }
+void Manager::ProfilerAdd(const char* name, int column, double ms)
+{
+	if (!g_ProfOn)
+		return;
+	ProfAcc& acc = g_ProfAcc[name];
+	(column == 0 ? acc.update : column == 1 ? acc.shadow : acc.draw) += ms;
+}
+
 void Manager::DrawProfilerUI()
 {
 	ImGui::Checkbox("Measure", &g_ProfOn);
@@ -130,6 +140,7 @@ void Manager::DrawProfilerUI()
 		ImGui::EndTable();
 	}
 	ImGui::TextDisabled("CPU ms per drawn frame. A big Present = the GPU is the bottleneck.");
+	ImGui::TextDisabled("\"Object / part\" rows are parts of that object's own row (not extra).");
 }
 
 

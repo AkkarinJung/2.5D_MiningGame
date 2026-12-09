@@ -31,6 +31,12 @@ namespace
     bool g_InFrame = false;
     bool g_Ok = false;
 
+    // The queries only run while the F1 "GPU stats" panel is drawn: counting costs the GPU a
+    // little on some drivers, so normal play pays nothing for it
+    unsigned g_Frame = 0;                   // BeginFrame calls
+    unsigned g_ShownFrame = 0;              // the frame the panel was last drawn
+    bool g_EverShown = false;
+
     GpuStats::Frame g_Last;
 
     // History for the graphs (GPU ms, triangles)
@@ -55,8 +61,8 @@ namespace
     void ReadBack()
     {
         ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
-        // The oldest pending set first: the one after the set just written
-        for (int i = 1; i <= kRing; i++)
+        // The oldest pending set first: g_Write is the next set to reuse, so the oldest written
+        for (int i = 0; i < kRing; i++)
         {
             QuerySet& qs = g_Ring[(g_Write + i) % kRing];
             if (!qs.pending)
@@ -182,7 +188,10 @@ void GpuStats::BeginFrame()
 {
     if (!g_Ok || g_InFrame)
         return;
-    ReadBack();
+    g_Frame++;
+    ReadBack();                 // still collects what is in flight after the panel closes
+    if (!g_EverShown || g_Frame - g_ShownFrame > 2)
+        return;                 // the panel is not open: no queries this frame
     QuerySet& qs = g_Ring[g_Write];
     if (qs.pending)             // the GPU is more than kRing frames behind: skip this frame
         return;
@@ -219,6 +228,10 @@ void GpuStats::DrawUI()
         ImGui::TextDisabled("GPU queries could not be created.");
         return;
     }
+    g_ShownFrame = g_Frame;     // keep the queries running while this panel is drawn
+    g_EverShown = true;
+    if (!g_Last.valid)
+        ImGui::TextDisabled("Counting starts now (the counters only run while this panel is open).");
     const Frame& f = g_Last;
     const int w = SCREEN_WIDTH, h = SCREEN_HEIGHT;
     const double pixels = (double)w * h;

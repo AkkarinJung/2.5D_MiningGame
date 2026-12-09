@@ -21,6 +21,12 @@ public:
 	static float GetRenderAlpha() { return m_RenderAlpha; }
 	// F1 "Profiler": CPU time per object (update, shadow passes, draw) and per frame section
 	static void DrawProfilerUI();
+	// Sub-rows for that table: an object can time its own parts (shown as their own rows, e.g.
+	// "TitleStage / clouds"; they are inside the object's own row, not extra). column 0 update,
+	// 1 shadow, 2 draw. ProfilerNow is in ms; nothing is recorded while Measure is off.
+	static bool ProfilerOn();
+	static double ProfilerNow();
+	static void ProfilerAdd(const char* name, int column, double ms);
 
 	template<typename T>
 	static void ChangeScene(float time)

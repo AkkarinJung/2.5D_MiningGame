@@ -232,4 +232,4 @@ Ideas that fit the systems already built:
 - **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows.
 - **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
 - **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
-- **Not built yet:** card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO, the 3D character showcase on class select.
+- **Not built yet:** card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO. (Built since: the 3D character showcase on class select, ClassShowcase.)

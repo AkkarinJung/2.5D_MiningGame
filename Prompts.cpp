@@ -194,7 +194,7 @@ void Prompts::RestartRun(bool sameClass)
     if (sameClass)
         Loading::Go(new Game(), Game::LoadAssets);      // SelectedClass() is unchanged
     else
-        Loading::Go(new ClassSelect());
+        Loading::Go(new ClassSelect(), ClassSelect::LoadAssets);
 }
 
 // ---------------------------------------------------------------- windows

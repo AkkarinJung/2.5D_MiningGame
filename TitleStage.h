@@ -171,6 +171,21 @@ private:
     std::vector<KitPiece> m_Pieces;
     std::vector<KitPiece> m_Torches;                // drawn like the pieces, but not in the lamp's pass
 
+    // Instancing (instancedVS, as the town's props): every copy of a kit model in one draw call per
+    // material, and the flying diamonds and rock chunks in one call per shape. Each pass writes the
+    // visible copies' world matrices into a dynamic instance buffer. Without the shader: one by one.
+    struct Instance { float world[16]; float color[4]; };
+    ID3D11VertexShader* m_InstVS = nullptr;
+    ID3D11InputLayout* m_InstLayout = nullptr;
+    ID3D11Buffer* m_KitInstVB = nullptr;            // room for every kit piece
+    ID3D11Buffer* m_BallInstVB = nullptr;           // room for kMaxBallInstances
+    std::vector<int> m_KitOrder;                    // m_Pieces indices sorted by model (not the window)
+    std::vector<Instance> m_InstBatch;
+    void CreateInstancing();                        // after BuildHall
+    bool DrawKitInstanced(bool cull);               // false: not available, draw one by one
+    bool DrawBallsInstanced(bool shadowPass);
+    void DrawMeshInstanced(const Mesh& mesh, ID3D11Buffer* instances, UINT first, UINT count);
+
     // ---- the heroes: all four loaded, one plays each loop
     static constexpr int kHeroCount = 4;
     AnimationModel* m_Heroes[kHeroCount] = {};
@@ -201,7 +216,8 @@ private:
     Mesh m_ClothMesh[2];    // dynamic + index buffer (front and back faces)
     Mesh m_Particles;       // dynamic quads
     Mesh m_Sky;             // dynamic: the sky panel behind the back wall (its clouds drift)
-    Mesh m_CloudMesh[4];    // dynamic: each cloud's current shape, blended from the morph targets
+    Mesh m_CloudMesh[4];    // dynamic: each cloud's current shape, blended from the morph targets (indexed: the grid's
+                            // triangles never change, only its points)
     std::vector<XMFLOAT2> m_BrightStars;    // the night sky's brightest stars (u, v): they twinkle
 
     // ---- simulations
@@ -234,6 +250,12 @@ private:
     float m_ClipBlend = 1.0f, m_ClipBlendRate = 1.0f;
     int   m_Stage = 0;              // which beat of the hero's timeline has started
     int   m_LampFace = -1;          // the brazier cube face being drawn (-1: not in a lamp pass)
+    bool  m_ShapesUploaded = false; // the clouds and banners are in their buffers for this frame (once
+                                    // per frame: by the first shadow pass, or by Draw)
+    // Per-frame work arrays, kept between frames so they are not allocated again every frame
+    std::vector<F3> m_ScratchP, m_ScratchN;
+    std::vector<VERTEX_3D> m_ScratchVerts;
+    void UploadShapes();            // clouds and both banners, once per frame
     float m_NextTrail = 0.0f;
     // the diamond ore
     float m_CoreScale = 0.0f, m_CoreVel = 0.0f;     // the cluster's scale: a damped spring once broken

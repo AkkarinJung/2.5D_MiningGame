@@ -138,6 +138,15 @@ private:
 	unsigned int          m_MergedIndexCount = 0;
 	std::vector<UINT>     m_MeshFirstIndex, m_MeshIndexCount;
 	std::vector<INT>      m_MeshBaseVertex;
+	// Texture atlas (GPU merged path): the parts' textures packed into one texture when the model
+	// loads, their UVs moved into their place in it and their colours put in the vertex colours,
+	// so every such part draws in one call (merged indices [0, m_AtlasIndexCount)) instead of one
+	// call and one texture bind each. Parts that cannot join (no texture, see-through, UVs outside
+	// 0..1, another texture format) still draw on their own.
+	ID3D11ShaderResourceView* m_AtlasSrv = nullptr;
+	UINT                  m_AtlasIndexCount = 0;
+	std::vector<char>     m_InAtlas;          // per mesh
+	bool BuildAtlas(std::vector<XMFLOAT4>& rect);   // per mesh: u0, v0, u scale, v scale (z = 0: not in it)
 	void UploadBones();
 	void SkinOnCpu();                         // the old per-vertex skinning into m_DeformVertex
 	void FitToHeight();

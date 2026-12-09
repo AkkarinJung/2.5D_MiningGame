@@ -98,6 +98,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Bounds-based model normalization (scale to a target height, feet at y = 0) | AnimationModel::SetTargetHeight |
 | Normal orientation repair (normals vs triangle winding, flip if inverted) | animationModel (load) |
 | Bone lookup caching and bone-palette indexing (resolved once at load) | animationModel |
+| Texture atlas built at load on the GPU: a model's part textures packed on shelves with 2-texel edge borders (CopySubresourceRegion, no decoding), UVs remapped and part colours baked into vertex colours, so all of a model's textured parts draw in one call (the Warrior: 50 calls -> 1) | AnimationModel::BuildAtlas, CreateGpuSkinning, Draw |
 | One-shot clips with start / end trims, playback speed and animation events (impact frame) | animationModel, Player, CharacterData.h |
 | Smoothstep cross-fades with per-clip blend times | Player::SetAnimation, CharacterData.h |
 | Animation layering: lower-body override by bone subtree mask (legs run under upper-body attacks) | AnimationModel::SetLowerLayer |

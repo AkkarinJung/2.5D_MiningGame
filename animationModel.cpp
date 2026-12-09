@@ -89,8 +89,23 @@
 		ID3D11ShaderResourceView* boundSrv = nullptr;
 		bool srvSet = false;
 
+		// the parts in the texture atlas: one call (their colours are in the vertex colours)
+		const bool atlas = merged && m_AtlasSrv && m_AtlasIndexCount > 0 && !m_Untextured;
+		if (atlas)
+		{
+			material.TextureEnable = true;
+			material.Diffuse = material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+			Renderer::SetMaterial(material);
+			ctx->PSSetShaderResources(0, 1, &m_AtlasSrv);
+			boundSrv = m_AtlasSrv;
+			srvSet = true;
+			ctx->DrawIndexed(m_AtlasIndexCount, 0, 0);
+		}
+
 		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
 		{
+			if (atlas && m_InAtlas[m])
+				continue;           // drawn above
 			if (!m_Untextured)
 			{
 				const MeshDraw& d = m_MeshDraw[m];
@@ -392,6 +407,8 @@
 		}
 		if (m_BoneBuffer) { m_BoneBuffer->Release(); m_BoneBuffer = nullptr; }
 		if (m_MergedVB)   { m_MergedVB->Release();   m_MergedVB = nullptr; }
+		if (m_AtlasSrv)   { m_AtlasSrv->Release();   m_AtlasSrv = nullptr; }
+		m_AtlasIndexCount = 0;
 		if (m_MergedIB)   { m_MergedIB->Release();   m_MergedIB = nullptr; }
 		m_MeshDraw.clear();
 		if (m_SkinVS)     { m_SkinVS->Release();     m_SkinVS = nullptr; }
@@ -734,6 +751,196 @@
 	// GPU skinning setup, after Load: the bone palette, static vertex buffers with bone indices
 	// and weights, the bone constant buffer, and skinnedLitVS with its input layout. Anything
 	// missing (too many bones, shader file not found) leaves the model on the CPU path.
+	// ---- Texture atlas (see m_AtlasSrv) ----
+	// Which parts can join: a texture that loaded, solid (opacity 1), and every UV inside 0..1 (no
+	// tiling: a part's whole texture becomes one rectangle of the atlas). Their textures (each once,
+	// even if several parts share one) are packed on shelves, tallest first, with a 2-texel border
+	// round each copied from its edge, so filtering at a rectangle's edge never picks up a neighbour.
+	// The atlas is filled on the GPU (CopySubresourceRegion from the loaded textures): nothing is
+	// decoded again. Only textures of the format most of them use (and one mip level) join.
+	bool AnimationModel::BuildAtlas(std::vector<XMFLOAT4>& rect)
+	{
+		const unsigned int meshCount = m_AiScene->mNumMeshes;
+		rect.assign(meshCount, XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f));
+		m_InAtlas.assign(meshCount, 0);
+		if (meshCount < 2)
+			return false;
+		if (m_MeshDraw.size() != meshCount)
+			BuildDrawCache();
+
+		struct Tile { ID3D11Texture2D* tex = nullptr; UINT w = 0, h = 0, x = 0, y = 0; DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN; };
+		std::vector<Tile> tiles;
+		std::vector<int> tileOf(meshCount, -1);
+		std::unordered_map<ID3D11ShaderResourceView*, int> tileOfSrv;
+		for (unsigned int m = 0; m < meshCount; m++)
+		{
+			const aiMesh* mesh = m_AiScene->mMeshes[m];
+			const MeshDraw& d = m_MeshDraw[m];
+			if (!d.hasTexture || !d.srv || d.diffuse.w < 0.999f || !mesh->HasTextureCoords(0))
+				continue;
+			bool inside = true;
+			for (unsigned int v = 0; v < mesh->mNumVertices && inside; v++)
+			{
+				const aiVector3D& uv = mesh->mTextureCoords[0][v];
+				inside = uv.x >= -0.001f && uv.x <= 1.001f && uv.y >= -0.001f && uv.y <= 1.001f;
+			}
+			if (!inside)
+				continue;
+			auto found = tileOfSrv.find(d.srv);
+			if (found != tileOfSrv.end())
+			{
+				tileOf[m] = found->second;
+				continue;
+			}
+			ID3D11Resource* resource = nullptr;
+			d.srv->GetResource(&resource);
+			ID3D11Texture2D* tex = nullptr;
+			if (resource)
+			{
+				resource->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&tex);
+				resource->Release();
+			}
+			if (!tex)
+				continue;
+			D3D11_TEXTURE2D_DESC desc;
+			tex->GetDesc(&desc);
+			D3D11_SHADER_RESOURCE_VIEW_DESC view;
+			d.srv->GetDesc(&view);
+			if (desc.MipLevels != 1 || desc.ArraySize != 1 || desc.SampleDesc.Count != 1 ||
+				view.Format != desc.Format || desc.Width > 2048 || desc.Height > 2048)
+			{
+				tex->Release();
+				continue;
+			}
+			Tile tile;
+			tile.tex = tex;                 // released at the end
+			tile.w = desc.Width;
+			tile.h = desc.Height;
+			tile.format = desc.Format;
+			tileOfSrv[d.srv] = (int)tiles.size();
+			tileOf[m] = (int)tiles.size();
+			tiles.push_back(tile);
+		}
+
+		// the format most of them use; the others stay out
+		std::unordered_map<int, int> formatCount;
+		for (const Tile& tile : tiles)
+			formatCount[(int)tile.format]++;
+		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+		int best = 0;
+		for (const auto& f : formatCount)
+			if (f.second > best) { best = f.second; format = (DXGI_FORMAT)f.first; }
+		int joining = 0;
+		for (unsigned int m = 0; m < meshCount; m++)
+			if (tileOf[m] >= 0 && tiles[tileOf[m]].format == format)
+				joining++;
+
+		bool ok = joining >= 2;
+		const UINT border = 2;
+		UINT atlasW = 0, atlasH = 0;
+		if (ok)
+		{
+			// shelves: tallest first, left to right, a new shelf when the row is full; the width
+			// is the smallest power of two that keeps the atlas no taller than it is wide
+			std::vector<int> sorted;
+			for (int i = 0; i < (int)tiles.size(); i++)
+				if (tiles[i].format == format)
+					sorted.push_back(i);
+			std::stable_sort(sorted.begin(), sorted.end(), [&tiles](int a, int b) { return tiles[a].h > tiles[b].h; });
+			ok = false;
+			for (UINT width = 256; width <= 8192 && !ok; width *= 2)
+			{
+				UINT x = 0, y = 0, shelf = 0;
+				bool fits = true;
+				for (int i : sorted)
+				{
+					const UINT w = tiles[i].w + border * 2, h = tiles[i].h + border * 2;
+					if (w > width) { fits = false; break; }
+					if (x + w > width) { y += shelf; x = 0; shelf = 0; }
+					tiles[i].x = x;
+					tiles[i].y = y;
+					x += w;
+					shelf = std::max(shelf, h);
+				}
+				const UINT height = y + shelf;
+				if (fits && height <= width)
+				{
+					atlasW = width;
+					atlasH = std::max<UINT>(height, 1);
+					ok = true;
+				}
+			}
+		}
+
+		ID3D11Texture2D* atlas = nullptr;
+		if (ok)
+		{
+			D3D11_TEXTURE2D_DESC desc{};
+			desc.Width = atlasW;
+			desc.Height = atlasH;
+			desc.MipLevels = 1;
+			desc.ArraySize = 1;
+			desc.Format = format;
+			desc.SampleDesc.Count = 1;
+			desc.Usage = D3D11_USAGE_DEFAULT;
+			desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+			ok = SUCCEEDED(Renderer::GetDevice()->CreateTexture2D(&desc, nullptr, &atlas)) &&
+			     SUCCEEDED(Renderer::GetDevice()->CreateShaderResourceView(atlas, nullptr, &m_AtlasSrv));
+		}
+		if (ok)
+		{
+			ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+			for (const Tile& tile : tiles)
+			{
+				if (tile.format != format)
+					continue;
+				const UINT x0 = tile.x + border, y0 = tile.y + border, w = tile.w, h = tile.h;
+				ctx->CopySubresourceRegion(atlas, 0, x0, y0, 0, tile.tex, 0, nullptr);
+				// the border: the edge rows and columns copied outwards, and the corner texels
+				auto copy = [&](UINT sx, UINT sy, UINT sw, UINT sh, UINT dx, UINT dy)
+				{
+					const D3D11_BOX box = { sx, sy, 0, sx + sw, sy + sh, 1 };
+					ctx->CopySubresourceRegion(atlas, 0, dx, dy, 0, tile.tex, 0, &box);
+				};
+				for (UINT g = 0; g < border; g++)
+				{
+					copy(0, 0, 1, h, tile.x + g, y0);                   // left
+					copy(w - 1, 0, 1, h, x0 + w + g, y0);               // right
+					copy(0, 0, w, 1, x0, tile.y + g);                   // top
+					copy(0, h - 1, w, 1, x0, y0 + h + g);               // bottom
+					for (UINT k = 0; k < border; k++)
+					{
+						copy(0, 0, 1, 1, tile.x + g, tile.y + k);
+						copy(w - 1, 0, 1, 1, x0 + w + g, tile.y + k);
+						copy(0, h - 1, 1, 1, tile.x + g, y0 + h + k);
+						copy(w - 1, h - 1, 1, 1, x0 + w + g, y0 + h + k);
+					}
+				}
+			}
+			for (unsigned int m = 0; m < meshCount; m++)
+			{
+				if (tileOf[m] < 0 || tiles[tileOf[m]].format != format)
+					continue;
+				const Tile& tile = tiles[tileOf[m]];
+				rect[m] = XMFLOAT4((float)(tile.x + border) / atlasW, (float)(tile.y + border) / atlasH,
+				                   (float)tile.w / atlasW, (float)tile.h / atlasH);
+				m_InAtlas[m] = 1;
+			}
+		}
+		if (atlas)
+			atlas->Release();               // the view keeps it
+		for (Tile& tile : tiles)
+			tile.tex->Release();
+		if (!ok && m_AtlasSrv)
+		{
+			m_AtlasSrv->Release();
+			m_AtlasSrv = nullptr;
+		}
+		if (!ok)
+			m_InAtlas.assign(meshCount, 0);
+		return ok;
+	}
+
 	void AnimationModel::CreateGpuSkinning()
 	{
 		ID3D11Device* device = Renderer::GetDevice();
@@ -772,7 +979,17 @@
 		m_MeshFirstIndex.assign(m_AiScene->mNumMeshes, 0);
 		m_MeshIndexCount.assign(m_AiScene->mNumMeshes, 0);
 		m_MeshBaseVertex.assign(m_AiScene->mNumMeshes, 0);
-		for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+
+		// the texture atlas, and the merged order: the parts in it first (one index range)
+		std::vector<XMFLOAT4> atlasRect;
+		const bool atlas = BuildAtlas(atlasRect);
+		std::vector<unsigned int> order;
+		for (int pass = 0; pass < 2; pass++)
+			for (unsigned int m = 0; m < m_AiScene->mNumMeshes; m++)
+				if ((atlas && m_InAtlas[m]) == (pass == 0))
+					order.push_back(m);
+		m_AtlasIndexCount = 0;
+		for (unsigned int m : order)
 		{
 			const aiMesh* mesh = m_AiScene->mMeshes[m];
 			std::vector<VERTEX_SKIN> vertex(mesh->mNumVertices);
@@ -809,6 +1026,20 @@
 			m_MeshBaseVertex[m] = (INT)mergedVertex.size();
 			m_MeshFirstIndex[m] = (UINT)mergedIndex.size();
 			m_MeshIndexCount[m] = (UINT)index.size();
+			if (atlas && m_InAtlas[m])
+			{
+				// the merged copy only: UVs into the part's place in the atlas, its colour baked in
+				// (the per-mesh buffers above keep the originals for the other paths)
+				const XMFLOAT4& r = atlasRect[m];
+				const XMFLOAT4 colour = m_MeshDraw[m].diffuse;
+				for (VERTEX_SKIN& v : vertex)
+				{
+					v.TexCoord = XMFLOAT2(r.x + std::min(1.0f, std::max(0.0f, v.TexCoord.x)) * r.z,
+					                      r.y + std::min(1.0f, std::max(0.0f, v.TexCoord.y)) * r.w);
+					v.Diffuse = colour;
+				}
+				m_AtlasIndexCount += (UINT)index.size();
+			}
 			mergedVertex.insert(mergedVertex.end(), vertex.begin(), vertex.end());
 			mergedIndex.insert(mergedIndex.end(), index.begin(), index.end());
 		}

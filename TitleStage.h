@@ -128,10 +128,10 @@ private:
     void DrawMesh(const Mesh& mesh, const XMMATRIX& world);
     void DrawKit(bool shadowPass, bool lampPass);
     bool InView(const XMFLOAT3& centre, float radius) const;   // in the camera's view, or in this lamp face's
-    void DrawOccluders();                   // the hall's unseen ceiling (window light's pass only)
-    void DrawOpaque(bool shadowPass, bool lampPass);
+    void DrawOccluders(int parts);          // the hall's unseen ceiling (window light's pass only) and the clouds
+    void DrawOpaque(bool shadowPass, bool lampPass, int parts = 3);     // parts: 1 static, 2 moving, 3 both
     void DrawHero(bool shadowPass);
-    void DrawEnvMapped(bool shadowPass);
+    void DrawEnvMapped(bool shadowPass, int parts = 3);
     void DrawWater();
     void DrawParticles();
     void DrawSky();                     // seen only through the window (unlit, never in a shadow pass)

@@ -12,7 +12,8 @@
 //   Environment mapping ...... the hall baked into a panorama (CreateTextures), read by envMapPS
 //                              (reflect + Fresnel as in class; the crystal also refracts)
 //   Shadow mapping ........... moon- or sunlight through the window (the 2D shadow map) and the brazier's
-//                              point light (6-face cube shadow map): DrawShadow feeds both
+//                              point light (6-face cube shadow map): DrawShadow feeds both; the parts that never move are
+//                              drawn into both maps once and copied in each frame (static shadow cache)
 //   Particles ................ flames, smoke, embers, sparkles, splashes, the sword trail
 //   Alpha blending ........... water, smoke, drops (alpha); the moonbeam, glows, flames (additive)
 //   Skinned animation ........ a random hero each loop (the four player models) crossfading between
@@ -135,7 +136,9 @@ namespace
     const float kWindForce = 0.07f;                     // banner: wind speed -> force on one cloth particle (N)
     const int kChainNodes = 7;                          // anchor + 5 links + lantern
     const int kMaxParticles = 900;
-    const int kMaxBallInstances = 128;                  // flying diamonds and chunks drawn instanced (more: one by one)
+    const int kMaxBallInstances = 128;
+    // which parts a draw call takes (the static shadow cache bakes the static ones once)
+    const int kStaticParts = 1, kDynamicParts = 2, kAllParts = 3;                  // flying diamonds and chunks drawn instanced (more: one by one)
     const int kMotes = 40;                              // dust in the moonbeam
     const int kWisps = 14;                              // magic wisps round the crystal
 
@@ -617,6 +620,7 @@ void TitleStage::ApplyLook()
     for (int i = 0; i < 3; i++)
         s.sunDir[i] = i == 0 ? kSunDir.x : i == 1 ? kSunDir.y : kSunDir.z;
     s.allShadows = Options().shadows;       // Options "Shadows" (off: no shadow passes, a big saving)
+    ShadowMap::SetStaticCaster(this);       // the hall and the lights never move: bake their shadows once
     s.lampShadows = true;                   // the brazier's cube shadows
     s.pcf = true;                           // 3x3 at this resolution: crisp, without jagged edges
     s.moonMapSize = 4096;
@@ -1574,6 +1578,7 @@ void TitleStage::Uninit()
     m_Hero = nullptr;
     m_Sword = nullptr;
 
+    ShadowMap::SetStaticCaster(nullptr);    // before this object goes (frees the saved copies)
     Lighting::GetSettings() = m_SavedLighting;
     ShadowMap::GetSettings() = m_SavedShadow;
     PostFX::GetSettings() = m_SavedPost;
@@ -2486,12 +2491,14 @@ bool TitleStage::InView(const XMFLOAT3& centre, float radius) const
 
 // A lid over the hall, drawn only into the window light's shadow map: the camera never sees it,
 // but it stops the light coming in over the walls, so it reaches the floor only through the window
-void TitleStage::DrawOccluders()
+void TitleStage::DrawOccluders(int parts)
 {
     // x from the corridor's end (-7.5) to past the right wall (5.5), z from the front to the back wall
-    DrawMesh(m_Box, XMMatrixScaling(13.0f, 0.3f, kHallBack - kHallFront + 0.5f) *
-             XMMatrixTranslation(-1.0f, kCeilingY + 0.15f, (kHallBack + kHallFront) * 0.5f - 0.25f));
-    DrawClouds(true);           // the clouds outside cast their shadows through the window
+    if (parts & kStaticParts)
+        DrawMesh(m_Box, XMMatrixScaling(13.0f, 0.3f, kHallBack - kHallFront + 0.5f) *
+                 XMMatrixTranslation(-1.0f, kCeilingY + 0.15f, (kHallBack + kHallFront) * 0.5f - 0.25f));
+    if (parts & kDynamicParts)
+        DrawClouds(true);       // the clouds outside cast their shadows through the window
 }
 
 // ---- Instancing ----
@@ -2713,7 +2720,7 @@ void TitleStage::DrawKit(bool shadowPass, bool lampPass)
 }
 
 // Code-made opaque things: the spring's stonework, the brazier, the chain and lantern, the banners
-void TitleStage::DrawOpaque(bool shadowPass, bool lampPass)
+void TitleStage::DrawOpaque(bool shadowPass, bool lampPass, int parts)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_LitLayout);
@@ -2721,32 +2728,39 @@ void TitleStage::DrawOpaque(bool shadowPass, bool lampPass)
     ctx->PSSetShader(shadowPass ? nullptr : m_LitPS, nullptr, 0);
     if (!shadowPass)
         Renderer::SetMaterial(Material(Col(1, 1, 1)));
-    DrawMesh(m_Static, XMMatrixIdentity());
-    // the diamond ore's rock: the stump and small rocks always, the big shell until it breaks
-    DrawMesh(m_OreRocks, XMMatrixIdentity());
-    if (!m_Broken)
-        DrawMesh(m_OreShell, XMMatrixIdentity());
-
-    // the ceiling's beams: dark timbers from wall to wall under the planks
-    if (!shadowPass)
-        Renderer::SetMaterial(Material(Col(0.32f, 0.2f, 0.12f)));
-    for (int k = 0; k < 3; k++)
-        DrawMesh(m_Box, XMMatrixScaling(2.0f * (kHallX - kWallHalf), 0.24f, 0.26f) *
-                        XMMatrixTranslation(0.0f, kCeilingY - 0.12f, -2.0f + 2.0f * k));
-    if (!shadowPass)
-        Renderer::SetMaterial(Material(Col(1, 1, 1)));
-
-    // the brazier is where the lamp is: it would shadow its own light, so not in the lamp's pass
-    if (!lampPass)
+    if (parts & kStaticParts)
     {
-        DrawMesh(m_Brazier, XMMatrixIdentity());
-        if (!shadowPass)
-        {
-            const float flicker = 0.85f + 0.15f * sinf(m_Clock * 13.0f);
-            Renderer::SetMaterial(Material(Col(0.3f, 0.1f, 0.05f), F3(2.2f, 0.8f, 0.25f) * flicker));
-        }
-        DrawMesh(m_Box, XMMatrixScaling(0.4f, 0.06f, 0.4f) * XMMatrixRotationY(0.6f) * XMMatrixTranslation(kBrazier.x, 0.8f, kBrazier.z));
+        DrawMesh(m_Static, XMMatrixIdentity());
+        // the diamond ore's rock: the stump and small rocks always, the big shell until it breaks
+        DrawMesh(m_OreRocks, XMMatrixIdentity());
     }
+    if ((parts & kDynamicParts) && !m_Broken)
+        DrawMesh(m_OreShell, XMMatrixIdentity());
+    if (parts & kStaticParts)
+    {
+        // the ceiling's beams: dark timbers from wall to wall under the planks
+        if (!shadowPass)
+            Renderer::SetMaterial(Material(Col(0.32f, 0.2f, 0.12f)));
+        for (int k = 0; k < 3; k++)
+            DrawMesh(m_Box, XMMatrixScaling(2.0f * (kHallX - kWallHalf), 0.24f, 0.26f) *
+                            XMMatrixTranslation(0.0f, kCeilingY - 0.12f, -2.0f + 2.0f * k));
+        if (!shadowPass)
+            Renderer::SetMaterial(Material(Col(1, 1, 1)));
+
+        // the brazier is where the lamp is: it would shadow its own light, so not in the lamp's pass
+        if (!lampPass)
+        {
+            DrawMesh(m_Brazier, XMMatrixIdentity());
+            if (!shadowPass)
+            {
+                const float flicker = 0.85f + 0.15f * sinf(m_Clock * 13.0f);
+                Renderer::SetMaterial(Material(Col(0.3f, 0.1f, 0.05f), F3(2.2f, 0.8f, 0.25f) * flicker));
+            }
+            DrawMesh(m_Box, XMMatrixScaling(0.4f, 0.06f, 0.4f) * XMMatrixRotationY(0.6f) * XMMatrixTranslation(kBrazier.x, 0.8f, kBrazier.z));
+        }
+    }   // static parts
+    if (!(parts & kDynamicParts))
+        return;
 
     // the chain: alternate links turn 90 degrees about the chain
     if (!shadowPass)
@@ -2895,7 +2909,7 @@ void TitleStage::DrawHero(bool shadowPass)
 }
 
 // Shiny things that mirror the hall: the diamonds (flying and on the ore), the glass crystal (rock chunks too, barely)
-void TitleStage::DrawEnvMapped(bool shadowPass)
+void TitleStage::DrawEnvMapped(bool shadowPass, int parts)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_LitLayout);
@@ -2908,7 +2922,8 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
         ctx->PSSetShaderResources(4, 1, &m_EnvPanorama[m_Day ? 1 : 0]);
     }
 
-    const bool ballsInstanced = DrawBallsInstanced(shadowPass);    // else one by one:
+    const bool dynamics = (parts & kDynamicParts) != 0;
+    const bool ballsInstanced = !dynamics || DrawBallsInstanced(shadowPass);    // else one by one:
     for (const Ball& b : m_Balls.balls)
     {
         if (ballsInstanced)
@@ -2932,11 +2947,14 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
         const GemKind& d = kGem[kDiamondKind];
         Renderer::SetMaterial(Material(Col(d.r, d.g, d.b), F3(d.r, d.g, d.b) * 0.22f, kDiamondShine));
     }
-    if (!m_Broken)
+    if (dynamics && !m_Broken)
         DrawMesh(m_OreShellGems, XMMatrixIdentity());
-    DrawMesh(m_OreSmallGems, XMMatrixIdentity());
-    if (m_Broken && m_CoreScale > 0.0f)
+    if (parts & kStaticParts)
+        DrawMesh(m_OreSmallGems, XMMatrixIdentity());
+    if (dynamics && m_Broken && m_CoreScale > 0.0f)
         DrawMesh(m_OreCore, OreCoreMatrix());
+    if (!dynamics)
+        return;
 
     // the crystal floats, bobs and turns over the spring
     if (!shadowPass)
@@ -3169,31 +3187,42 @@ void TitleStage::DrawParticles()
 
 // Shadow passes: the moon's 2D map, then (ShadowMap::IsLampPass) each face of the brazier's cube
 // map. The light's camera is already set; draw depth only.
+// Static shadow cache (ApplyLook makes this the static caster): the hall never moves and nor do
+// the lights, so each map's static parts (the kit, the stonework, beams, brazier, the ore's
+// stump and small rocks and their diamonds, the lid) are drawn once (ShadowMap::kStaticOnly) and
+// copied in every later frame; each frame only the moving things are drawn (kDynamicOnly):
+// the hero, the flying diamonds and chunks, the ore's shell, cluster and crystal, the chain and
+// lantern, the spider, the banners and the clouds.
 void TitleStage::DrawShadow()
 {
     const bool lampPass = ShadowMap::IsLampPass();
-    if (!lampPass)              // the moon's pass comes first: the shapes for this frame
+    const ShadowMap::CachePhase phase = ShadowMap::Phase();
+    const int parts = phase == ShadowMap::kStaticOnly ? kStaticParts
+                    : phase == ShadowMap::kDynamicOnly ? kDynamicParts : kAllParts;
+    if (!lampPass && (parts & kDynamicParts))   // the moon's pass comes first: the shapes for this frame
     {
         ProfPart part("TitleStage / clouds+banners build", 1);
         UploadShapes();
     }
-    // the cube faces come in order 0..5 after the window light's pass (Manager::Draw)
-    m_LampFace = lampPass ? m_LampFace + 1 : -1;
-    { ProfPart part("TitleStage / hall kit", 1); DrawKit(true, lampPass); }
-    { ProfPart part("TitleStage / code meshes", 1); DrawOpaque(true, lampPass); }
+    m_LampFace = lampPass ? ShadowMap::LampFace() : -1;     // for InView's culling
+    if (parts & kStaticParts)
+    {
+        ProfPart part("TitleStage / hall kit", 1);
+        DrawKit(true, lampPass);
+    }
+    { ProfPart part("TitleStage / code meshes", 1); DrawOpaque(true, lampPass, parts); }
     if (!lampPass)
     {
         ProfPart part("TitleStage / sky+clouds", 1);
-        DrawOccluders();
+        DrawOccluders(parts);
     }
-    if (!lampPass || InView(XMFLOAT3(m_HeroPos.x, 0.5f, m_HeroPos.z), 0.9f))
+    if ((parts & kDynamicParts) && (!lampPass || InView(XMFLOAT3(m_HeroPos.x, 0.5f, m_HeroPos.z), 0.9f)))
     {
         ProfPart part("TitleStage / hero", 1);
         DrawHero(true);
     }
-    { ProfPart part("TitleStage / gems+crystal", 1); DrawEnvMapped(true); }
-    if (lampPass && m_LampFace >= 5)
-        m_LampFace = -1;            // done: the main pass culls by the camera again
+    { ProfPart part("TitleStage / gems+crystal", 1); DrawEnvMapped(true, parts); }
+    m_LampFace = -1;            // the main pass culls by the camera
 }
 
 void TitleStage::Draw()

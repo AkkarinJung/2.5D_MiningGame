@@ -269,16 +269,33 @@ void Manager::Draw(float Alpha)
 
 	ProfSec(SecShadows, [] {
 	ShadowMap::BeginPass(Lighting::FocusX(), Lighting::FocusZ());
-	if (ShadowMap::MoonShadowsActive())         // skipped when moon shadows are off (saves a pass)
+	// Static shadow cache (the title): start each map from the saved depth of the parts that
+	// never move (drawing and saving it first if there is none yet), then every object draws
+	// only what moves. Without a static caster: everything, every pass, as before.
+	auto drawCasters = [](int face)
+	{
+		if (GameObject* caster = ShadowMap::StaticCaster())
+		{
+			if (!ShadowMap::RestoreStatic(face))
+			{
+				ShadowMap::SetPhase(ShadowMap::kStaticOnly);
+				Prof(caster, &ProfAcc::shadow, [caster] { caster->DrawShadow(); });
+				ShadowMap::SaveStatic(face);
+			}
+			ShadowMap::SetPhase(ShadowMap::kDynamicOnly);
+		}
 		for (GameObject* obj : m_GameObjects)
 			Prof(obj, &ProfAcc::shadow, [obj] { obj->DrawShadow(); });
+		ShadowMap::SetPhase(ShadowMap::kAll);
+	};
+	if (ShadowMap::MoonShadowsActive())         // skipped when moon shadows are off (saves a pass)
+		drawCasters(-1);
 	// Lamp shadows: the same casters again, once for each of the 6 cube faces around the lamp
 	if (ShadowMap::LampShadowsActive())
 		for (int face = 0; face < 6; face++)
 		{
 			ShadowMap::BeginLampFace(face);
-			for (GameObject* obj : m_GameObjects)
-				Prof(obj, &ProfAcc::shadow, [obj] { obj->DrawShadow(); });
+			drawCasters(face);
 		}
 	ShadowMap::EndPass();
 	});

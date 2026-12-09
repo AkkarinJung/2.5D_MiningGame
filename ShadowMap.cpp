@@ -8,6 +8,7 @@
 #include "ShadowMap.h"
 #include "Lighting.h"
 #include <cmath>
+#include <cstring>
 
 namespace
 {
@@ -53,12 +54,48 @@ namespace
 
     void Release(IUnknown* p);
 
+    // ---- Static shadow cache: copies of the maps holding only the static parts' depth
+    GameObject* g_StaticCaster = nullptr;
+    ShadowMap::CachePhase g_Phase = ShadowMap::kAll;
+    int   g_LampFace = -1;
+    ID3D11Texture2D* g_MoonCache = nullptr;
+    ID3D11Texture2D* g_LampCache = nullptr;
+    bool  g_MoonCacheValid = false;
+    bool  g_LampCacheValid[6] = {};
+    float g_MoonKey[8] = {};                // what the saved moon map was drawn with
+    float g_LampKey[6] = {};                // ... and the saved lamp faces
+    float g_FrameMoonKey[8] = {};           // this frame's values (BeginPass)
+    float g_FrameLampKey[6] = {};
+
+    // An empty texture like 'source' (same size, format, slices), for the copies
+    ID3D11Texture2D* MakeCopyOf(ID3D11Texture2D* source)
+    {
+        if (!source)
+            return nullptr;
+        D3D11_TEXTURE2D_DESC td;
+        source->GetDesc(&td);
+        ID3D11Texture2D* copy = nullptr;
+        Renderer::GetDevice()->CreateTexture2D(&td, nullptr, &copy);
+        return copy;
+    }
+
+    void ReleaseCache()
+    {
+        if (g_MoonCache) { g_MoonCache->Release(); g_MoonCache = nullptr; }
+        if (g_LampCache) { g_LampCache->Release(); g_LampCache = nullptr; }
+        g_MoonCacheValid = false;
+        for (bool& v : g_LampCacheValid)
+            v = false;
+    }
+
     // The moon / sun map (C9: its size follows the render quality option)
     void CreateMoonMap(int size)
     {
         if (g_DSV)     { g_DSV->Release();     g_DSV = nullptr; }
         if (g_SRV)     { g_SRV->Release();     g_SRV = nullptr; }
         if (g_Texture) { g_Texture->Release(); g_Texture = nullptr; }
+        if (g_MoonCache) { g_MoonCache->Release(); g_MoonCache = nullptr; }     // the size changes
+        g_MoonCacheValid = false;
 
         ID3D11Device* device = Renderer::GetDevice();
         D3D11_TEXTURE2D_DESC td{};
@@ -91,6 +128,9 @@ namespace
             if (dsv) { dsv->Release(); dsv = nullptr; }
         if (g_LampSRV)     { g_LampSRV->Release();     g_LampSRV = nullptr; }
         if (g_LampTexture) { g_LampTexture->Release(); g_LampTexture = nullptr; }
+        if (g_LampCache) { g_LampCache->Release(); g_LampCache = nullptr; }
+        for (bool& v : g_LampCacheValid)
+            v = false;
 
         ID3D11Device* device = Renderer::GetDevice();
         D3D11_TEXTURE2D_DESC td{};
@@ -189,6 +229,8 @@ namespace ShadowMap
         }
         Release(g_LampSRV);     g_LampSRV = nullptr;
         Release(g_LampTexture); g_LampTexture = nullptr;
+        ReleaseCache();
+        g_StaticCaster = nullptr;
     }
 
     void BeginPass(float focusX, float focusZ)
@@ -246,6 +288,13 @@ namespace ShadowMap
         const float sx = XMVectorGetX(origin) * half, sy = XMVectorGetY(origin) * half;
         proj = proj * XMMatrixTranslation((roundf(sx) - sx) / half, (roundf(sy) - sy) / half, 0.0f);
 
+        // what this frame's maps are drawn with: a saved static copy is only good for the same
+        const float moonKey[8] = { (float)g_MoonSize, lightDir[0], lightDir[1], lightDir[2], focusX, focusZ,
+                                   g_Settings.boxHalfSize, g_Settings.slopeBias };
+        const float lampKey[6] = { (float)g_LampSize, g_Lamp[0], g_Lamp[1], g_Lamp[2], g_Lamp[3], g_Settings.slopeBias };
+        memcpy(g_FrameMoonKey, moonKey, sizeof(moonKey));
+        memcpy(g_FrameLampKey, lampKey, sizeof(lampKey));
+
         Renderer::SetViewMatrix(view);              // the camera sets these back in the main pass
         Renderer::SetProjectionMatrix(proj);
 
@@ -286,6 +335,7 @@ namespace ShadowMap
 
         ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
         g_InLampPass = true;
+        g_LampFace = face;
 
         ctx->OMSetRenderTargets(0, nullptr, g_LampDSV[face]);
         ctx->ClearDepthStencilView(g_LampDSV[face], D3D11_CLEAR_DEPTH, 1.0f, 0);
@@ -321,6 +371,78 @@ namespace ShadowMap
         ctx->PSSetShaderResources(2, 1, &g_LampSRV);    // t2: lamp cube map
         ctx->PSSetSamplers(1, 1, &g_Sampler);           // s1
         g_InLampPass = false;
+        g_LampFace = -1;
+        g_Phase = kAll;
+    }
+
+    int LampFace() { return g_LampFace; }
+
+    // ---- Static shadow cache
+    void SetStaticCaster(GameObject* caster)
+    {
+        if (caster == g_StaticCaster)
+            return;
+        g_StaticCaster = caster;
+        ReleaseCache();                 // a new scene bakes its own; off frees the memory
+    }
+    GameObject* StaticCaster() { return g_StaticCaster; }
+    CachePhase Phase() { return g_Phase; }
+    void SetPhase(CachePhase phase) { g_Phase = phase; }
+
+    void InvalidateStatic()
+    {
+        g_MoonCacheValid = false;
+        for (bool& v : g_LampCacheValid)
+            v = false;
+    }
+
+    bool RestoreStatic(int face)
+    {
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        if (face < 0)
+        {
+            if (!g_MoonCache || !g_MoonCacheValid || memcmp(g_MoonKey, g_FrameMoonKey, sizeof(g_MoonKey)) != 0)
+                return false;
+            ctx->CopyResource(g_Texture, g_MoonCache);
+            return true;
+        }
+        if (face > 5 || !g_LampCache || !g_LampCacheValid[face] || memcmp(g_LampKey, g_FrameLampKey, sizeof(g_LampKey)) != 0)
+            return false;
+        const UINT sub = D3D11CalcSubresource(0, face, 1);
+        ctx->CopySubresourceRegion(g_LampTexture, sub, 0, 0, 0, g_LampCache, sub, nullptr);
+        return true;
+    }
+
+    void SaveStatic(int face)
+    {
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        if (face < 0)
+        {
+            if (!g_MoonCache)
+                g_MoonCache = MakeCopyOf(g_Texture);
+            if (!g_MoonCache)
+                return;
+            ctx->CopyResource(g_MoonCache, g_Texture);
+            memcpy(g_MoonKey, g_FrameMoonKey, sizeof(g_MoonKey));
+            g_MoonCacheValid = true;
+            return;
+        }
+        if (face > 5)
+            return;
+        if (!g_LampCache)
+            g_LampCache = MakeCopyOf(g_LampTexture);
+        if (!g_LampCache)
+            return;
+        // a new lamp position or size: the other faces' copies are stale too
+        if (memcmp(g_LampKey, g_FrameLampKey, sizeof(g_LampKey)) != 0)
+        {
+            for (bool& v : g_LampCacheValid)
+                v = false;
+            memcpy(g_LampKey, g_FrameLampKey, sizeof(g_LampKey));
+        }
+        const UINT sub = D3D11CalcSubresource(0, face, 1);
+        ctx->CopySubresourceRegion(g_LampCache, sub, 0, 0, 0, g_LampTexture, sub, nullptr);
+        g_LampCacheValid[face] = true;
     }
 
     Settings& GetSettings() { return g_Settings; }

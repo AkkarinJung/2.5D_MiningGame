@@ -8,6 +8,14 @@
 // Lamp shadows: the player's lamp also casts shadows in every direction, using a small
 // cube map (6 faces, 90-degree cameras at the lamp) rendered in the same shadow pass
 // (texture t2). Needs main.h included first.
+//
+// Static shadow cache (the title): a scene whose lights and walls never move can hand ShadowMap
+// one object (SetStaticCaster) that draws its never-moving parts on their own. The first frame
+// (or when a light, map size or bias changes) each map is drawn with only those parts and saved
+// (a GPU copy); every later frame starts from that copy and only the moving things are drawn
+// on top. Objects ask Phase() what to draw: kStaticOnly while baking, kDynamicOnly after.
+
+class GameObject;
 
 namespace ShadowMap
 {
@@ -54,4 +62,16 @@ namespace ShadowMap
 
     Settings& GetSettings();
     ID3D11ShaderResourceView* GetSRV();     // for the debug-panel preview
+    int  LampFace();                        // the cube face being drawn (0..5), -1 outside a lamp pass
+
+    // Static shadow cache (see the top of this file)
+    enum CachePhase { kAll, kStaticOnly, kDynamicOnly };
+    void SetStaticCaster(GameObject* caster);   // nullptr: off (frees the copies)
+    GameObject* StaticCaster();
+    CachePhase Phase();                     // what DrawShadow should draw now
+    void SetPhase(CachePhase phase);        // Manager
+    bool RestoreStatic(int face);           // -1 moon map, 0..5 lamp face: copy the saved static
+                                            // depth in; false = nothing valid saved (bake it)
+    void SaveStatic(int face);              // keep what was just drawn as that map's static depth
+    void InvalidateStatic();                // the static parts changed: bake again next frame
 }

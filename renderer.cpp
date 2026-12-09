@@ -43,6 +43,7 @@ struct WireTwin { D3D11_RASTERIZER_DESC desc; ID3D11RasterizerState* wire; };
 static WireTwin g_WireTwins[16];
 static int g_WireTwinCount = 0;
 static ID3D11SamplerState*    g_DefaultSampler = nullptr;
+static ID3D11SamplerState*    g_Slot2Sampler = nullptr;   // s2 placeholder until TileMap binds its fog sampler
 
 ID3D11DepthStencilState* Renderer::m_DepthStateEnable{};
 ID3D11DepthStencilState* Renderer::m_DepthStateDisable{};
@@ -228,6 +229,19 @@ void Renderer::Init()
 	m_DeviceContext->PSSetSamplers( 0, 1, &samplerState );
 	g_DefaultSampler = samplerState;
 
+	// s2 is the fog-of-war sampler in pointLitPS. Only TileMap binds it, so scenes without a map
+	// (title, class select) drew with s2 empty and the debug layer warned on every draw call.
+	// Bind a matching sampler (linear, clamp) here so the slot is never empty; TileMap::BindFog
+	// replaces it with its own in the dungeon.
+	{
+		D3D11_SAMPLER_DESC sd{};
+		sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+		sd.MaxLOD = D3D11_FLOAT32_MAX;
+		m_Device->CreateSamplerState( &sd, &g_Slot2Sampler );
+		m_DeviceContext->PSSetSamplers( 2, 1, &g_Slot2Sampler );
+	}
+
 
 
 	// 定数バッファ生成
@@ -314,6 +328,7 @@ void Renderer::Uninit()
 		if (g_WireTwins[i].wire) g_WireTwins[i].wire->Release();
 	g_WireTwinCount = 0;
 	if (g_DefaultSampler) { g_DefaultSampler->Release(); g_DefaultSampler = nullptr; }
+	if (g_Slot2Sampler) { g_Slot2Sampler->Release(); g_Slot2Sampler = nullptr; }
 
 	m_DeviceContext->ClearState();
 	m_DeviceContext->Flush();

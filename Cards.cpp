@@ -18,6 +18,25 @@
 
 #include "imgui/imgui.h"
 
+namespace
+{
+    // Deal-out animation: the cards come out one after another, slide up into place and fade in.
+    // A card can only be taken once it has landed, so a key or click held from the fight does not
+    // pick one before the player has read them. Real time (ImGui's delta): the game is paused.
+    const float kDealGap   = 0.12f;     // seconds between one card and the next
+    const float kDealSlide = 0.25f;     // seconds for one card to slide in
+    const float kDealRise  = 40.0f;     // pixels a card rises (x UI scale)
+    const float kFlashTime = 0.45f;     // rare / epic cards flash in their colour as they land
+
+    float EaseOutCubic(float t) { t = 1.0f - t; return 1.0f - t * t * t; }
+}
+
+float Cards::CardProgress(int slot) const
+{
+    const float t = (m_DealTime - kDealGap * slot) / kDealSlide;
+    return std::min(1.0f, std::max(0.0f, t));
+}
+
 void Cards::Init()
 {
     m_Layer = 4;
@@ -106,6 +125,7 @@ void Cards::DealHand(const PendingPick& pick)
             if (pool[p] == card) { pool[p] = pool[--poolSize]; break; }
     }
     m_HandOpen = true;
+    m_DealTime = 0.0f;
 }
 
 void Cards::Grant(CardId id)
@@ -120,8 +140,8 @@ void Cards::Grant(CardId id)
 
 void Cards::Choose(int slot)
 {
-    if (!m_HandOpen || slot < 0 || slot >= m_HandSize)
-        return;
+    if (!m_HandOpen || slot < 0 || slot >= m_HandSize || CardProgress(slot) < 1.0f)
+        return;                             // still being dealt
     const CardDef& c = kCard[m_Hand[slot]];
     Grant(c.id);
     DebugUI::Log("Took %s.", Tr(c.name));
@@ -138,6 +158,7 @@ void Cards::Update()
 
     if (!m_HandOpen)
         DealHand(m_Pending.front());
+    m_DealTime += ImGui::GetIO().DeltaTime;
 
     for (int i = 0; i < m_HandSize; i++)
         if (Input::GetKeyTrigger((BYTE)('1' + i)))
@@ -180,6 +201,16 @@ void Cards::Update()
             ImGui::TableNextColumn();
             ImGui::PushID(i);
 
+            // deal-out: rise into place and fade in; nothing is drawn before the card's turn
+            const float progress = CardProgress(i);
+            const float ease = EaseOutCubic(progress);
+            const bool landed = progress >= 1.0f;
+            const ImVec2 cellMin = ImGui::GetCursorScreenPos();
+            const float cellWidth = ImGui::GetContentRegionAvail().x;
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (1.0f - ease) * kDealRise * UiScale());
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * ease);
+            ImGui::BeginDisabled(!landed);
+
             if (c.onlyFor >= 0)
                 ImGui::TextColored(ImVec4(rc[0], rc[1], rc[2], 1.0f), Tr("%s - %s only   [%d]"),
                     Tr(kRarityName[(int)c.rarity]), Tr(kClass[c.onlyFor].name), i + 1);
@@ -198,6 +229,19 @@ void Cards::Update()
             if (ImGui::Button(Tr("Take"), ImVec2(-1.0f, 40.0f)))
                 Choose(i);
             ImGui::PopStyleColor();
+            ImGui::EndDisabled();
+            ImGui::PopStyleVar();
+
+            // rare / epic: a border in the rarity colour that fades out just after the card lands
+            const float sinceLanded = m_DealTime - kDealGap * i - kDealSlide;
+            if (c.rarity != Rarity::Common && sinceLanded >= 0.0f && sinceLanded < kFlashTime)
+            {
+                const float a = 1.0f - sinceLanded / kFlashTime;
+                const ImVec2 cellMax(cellMin.x + cellWidth, ImGui::GetCursorScreenPos().y);
+                ImGui::GetWindowDrawList()->AddRect(ImVec2(cellMin.x - 4.0f, cellMin.y - 4.0f),
+                    ImVec2(cellMax.x + 4.0f, cellMax.y), ImGui::GetColorU32(ImVec4(rc[0], rc[1], rc[2], a)),
+                    6.0f, 0, 3.0f * UiScale());
+            }
 
             ImGui::PopID();
         }

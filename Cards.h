@@ -28,6 +28,9 @@ private:
     int  m_Hand[4] = {};
     int  m_HandSize = 0;
     float m_Odds[3] = {};
+    float m_DealTime = 0.0f;            // seconds since the hand was dealt (the deal-out animation)
+
+    float CardProgress(int slot) const; // 0 = not out yet .. 1 = landed (can be taken)
 
     void DealHand(const PendingPick& pick);
     void Choose(int slot);

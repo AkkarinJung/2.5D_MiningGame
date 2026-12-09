@@ -180,6 +180,9 @@
     <ClCompile Include="DebugUI.cpp">
       <Filter>System\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="GpuStats.cpp">
+      <Filter>System\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="animationModel.cpp">
       <Filter>System\Rendering</Filter>
     </ClCompile>
@@ -399,6 +402,9 @@
       <Filter>System\Core</Filter>
     </ClInclude>
     <ClInclude Include="DebugUI.h">
+      <Filter>System\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="GpuStats.h">
       <Filter>System\Debug</Filter>
     </ClInclude>
     <ClInclude Include="animationModel.h">

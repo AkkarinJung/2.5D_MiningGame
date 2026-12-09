@@ -1,26 +1,27 @@
 #pragma once
 // TitleStage: the title screen's 3D scene - a torch-lit dungeon hall. The hero (one of the four
-// player characters, animated) walks in through a doorway, strikes open a treasure chest and
+// player characters, animated) walks in through a doorway, breaks open a diamond ore rock and
 // raises its weapon, while light falls through a high window. Each loop picks a hero at random
 // (never the same twice in a row) and day or night: moonlight or sunlight through the window.
 // It plays a TitleStage::kLoopTime second scene and then starts again from the top:
 //
 //   0 s     fade in; the camera starts its loop along a Catmull-Rom spline (parametric curve)
 //   0.4 s   the hero walks in from the doorway along a Bezier path (arc-length timed)
-//   7.6 s   the sword strikes the chest: the lid springs open (damped spring) and coins and gems
-//           burst out, bounce and collide (momentum conservation) and splash into the magic
+//   7.6 s   the weapon strikes the ore: the rock shatters into chunks, the diamond cluster inside
+//           springs up (damped spring) and rock chunks and diamonds burst out, bounce and collide
+//           (momentum conservation) and splash into the magic
 //           spring (water surface: 2D wave equation)
 //   10 s    the hero turns to the camera; 13 s swings the weapon in a flourish (sparkle trail)
 //   always  two banners billow in the draft from the window (cloth springs), a lantern swings on
 //           its chain (rope springs), by day the clouds outside the window morph between four
-//           shapes (morph targets), gems, coins, crystal and water reflect the hall (environment
+//           shapes (morph targets), diamonds, crystal and water reflect the hall (environment
 //           mapping), the moon casts shadows through the window (shadow mapping) and the brazier
 //           casts moving point-light shadows (cube shadow map), torch flames, embers, dust in the
 //           moonbeam and magic wisps are particles, the beam and the glows are alpha / additive
 //   end     fade to black, reset, loop
 //
 // The hall is built from the free dungeon kit in asset/model/Dungeon (OBJ), the heroes are the
-// game's own characters (asset/model/Warrior, Miner, Mage, Rogue) with their held weapons. Everything else (gems, spring, crystal, banners, sky
+// game's own characters (asset/model/Warrior, Miner, Mage, Rogue) with their held weapons. Everything else (the diamond ore, diamonds, spring, crystal, banners, sky
 // and environment cube map, textures) is generated in code. Needs main.h included first.
 
 #include "GameObject.h"
@@ -108,7 +109,7 @@ private:
 
     // ---- update
     void UpdateHero(float dt);
-    void UpdateChest(float dt);
+    void UpdateOre(float dt);
     void UpdateBalls(float dt);
     void UpdateCloth(float dt);
     void UpdateMouse();
@@ -142,8 +143,7 @@ private:
     void UploadCharacterBuffer(const float flat[4]);
     XMMATRIX HeroMatrix() const;
     bool SwordMatrix(XMMATRIX& out) const;  // the held sword, mesh -> world (as Player::WeaponMatrix)
-    XMMATRIX ChestMatrix() const;
-    XMMATRIX LidMatrix() const;
+    XMMATRIX OreCoreMatrix() const;         // the diamond cluster: its spring's scale and a slow turn
 
     // ---- Direct3D
     ID3D11VertexShader* m_LitVS = nullptr;
@@ -185,7 +185,12 @@ private:
     Mesh m_Brazier;         // iron brazier and its coals (pre-transformed, not in the lamp pass)
     Mesh m_Box;             // unit cube: chain links, bracket
     Mesh m_Gem;             // unit faceted ball
-    Mesh m_Coin;            // unit coin (a flat cylinder)
+    Mesh m_OreRocks;        // the diamond ore's stump and the small ore rocks (pre-transformed)
+    Mesh m_OreShell;        // the big ore rock over the stump, until it breaks (pre-transformed)
+    Mesh m_OreShellGems;    // diamond points on it (pre-transformed, env-mapped)
+    Mesh m_OreSmallGems;    // the small rocks' diamonds (pre-transformed, env-mapped)
+    Mesh m_OreCore;         // the diamond cluster inside (local: base at the origin)
+    Mesh m_Chunk[3];        // unit rough stones: the pieces the rock breaks into
     Mesh m_Lantern;         // lantern frame (dark iron)
     Mesh m_LanternGlass;    // lantern glass (glowing)
     Mesh m_Spider;          // the spider (local: the thread's end at the origin, hanging down -y)
@@ -230,9 +235,9 @@ private:
     int   m_Stage = 0;              // which beat of the hero's timeline has started
     int   m_LampFace = -1;          // the brazier cube face being drawn (-1: not in a lamp pass)
     float m_NextTrail = 0.0f;
-    // chest
-    float m_LidAngle = 0.0f, m_LidVel = 0.0f;       // radians, a damped spring once it is open
-    bool  m_Opened = false;
+    // the diamond ore
+    float m_CoreScale = 0.0f, m_CoreVel = 0.0f;     // the cluster's scale: a damped spring once broken
+    bool  m_Broken = false;
     // world
     float m_NextDrip = 1.0f;        // ambient drops into the spring
     float m_SparkleTimer = 0.0f;

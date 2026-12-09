@@ -31,6 +31,7 @@
 #include "Culling.h"
 #include "input.h"
 #include "FrameRate.h"
+#include "GpuStats.h"
 #include <shellapi.h>
 
 #include "imgui/imgui.h"
@@ -150,6 +151,8 @@ void DebugUI::EndFrame()
 
     if (ImGui::IsKeyPressed(ImGuiKey_F1, false))
         g_Visible = !g_Visible;
+    if (ImGui::IsKeyPressed(ImGuiKey_F2, false))        // triangle view (wireframe) on / off
+        Renderer::SetWireframe(!Renderer::GetWireframe());
 
     if (g_ShowDemo)
         ImGui::ShowDemoWindow(&g_ShowDemo);
@@ -1070,6 +1073,10 @@ void DebugUI::EndFrame()
                 ImGui::Text("FPS %.0f   (game logic %.0f updates/s)", FrameRate::Fps(),
                     FrameRate::kUpdatesPerSecond);
             }
+
+            // ---- GPU stats: vertices, triangles, pixel shader runs, GPU time, memory (GPU queries)
+            if (ImGui::CollapsingHeader("GPU stats", ImGuiTreeNodeFlags_DefaultOpen))
+                GpuStats::DrawUI();
 
             // ---- Profiler: where the frame time goes (CPU per object, GPU wait in Present)
             if (ImGui::CollapsingHeader("Profiler"))

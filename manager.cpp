@@ -7,6 +7,7 @@
 #include "Game.h"
 #include "audio.h"
 #include "DebugUI.h"
+#include "GpuStats.h"
 #include "SaveData.h"
 #include "Text.h"
 #include "Lighting.h"
@@ -139,6 +140,7 @@ void Manager::Init()
 	Lighting::Init();           // point-light constant buffer (b6)
 	ShadowMap::Init();          // moon shadow map (t1, s1, b7)
 	DebugUI::Init();
+	GpuStats::Init();           // GPU counters for F1 -> GPU stats (D3D11 queries)
 	SaveData::Load();          // settings + records from %LOCALAPPDATA%\Deepvein
 	LoadTranslations();        // asset\text\ja.txt
 	Input::Init();
@@ -167,6 +169,7 @@ void Manager::Uninit()
 	VFX::DropPreloaded();       // effect textures preloaded for a run that never started
 	ModelRenderer::UnloadAll();	// the OBJ pool (nature models, weapons): buffers and textures
 
+	GpuStats::Uninit();
 	DebugUI::Uninit();
 	Sfx::Uninit();
 	Audio::UninitMaster();
@@ -249,6 +252,7 @@ void Manager::Draw(float Alpha)
 	for (GameObject* obj : m_GameObjects)
 		obj->BeginInterpolate(Alpha);
 
+	GpuStats::BeginFrame();     // the GPU counts vertices, triangles, pixels and time from here
 	Renderer::Begin();
 	Lighting::Upload();         // nearest 16 lights -> shader
 
@@ -267,6 +271,7 @@ void Manager::Draw(float Alpha)
 		}
 	ShadowMap::EndPass();
 	});
+	Renderer::BeginScenePass();     // F1 triangle view: wireframe from here to post FX
 
 	Camera* camera = GetGameObj<Camera>();
 	if (camera)
@@ -292,12 +297,14 @@ void Manager::Draw(float Alpha)
 			// bloom + tone mapping to the screen.
 			if (Player* player = GetGameObj<Player>())
 				player->DrawSilhouette();
+			Renderer::EndScenePass();   // post FX, 2D and the UI are always solid
 			ProfSec(SecPostFX, [] { PostFX::Apply(); });
 		}
 		for (GameObject* obj : m_GameObjects)
 			if (obj->GetLayer() == layer)
 				Prof(obj, &ProfAcc::draw, [obj] { obj->Draw(); });
 	}
+	GpuStats::EndFrame();       // ... to here (the F1 panel is not counted)
 	ProfSec(SecDebugUI, [] { DebugUI::Draw(); });
 
 	for (GameObject* obj : m_GameObjects)

@@ -98,4 +98,14 @@ public:
 	static void CreatePixelShader(ID3D11PixelShader** PixelShader, const char* FileName);
 
 	static float* GetClearColor() { return m_ClearColor; }
+
+	// Triangle view (F1): the 3D scene as wireframe, to see the triangles. Manager::Draw calls
+	// BeginScenePass after the shadow maps and EndScenePass before post FX, so shadows, post FX,
+	// 2D and the UI stay solid. Code that sets its own rasterizer state in the scene passes it
+	// through Raster(), which gives the wireframe twin while the triangle view is on.
+	static void SetWireframe(bool on);
+	static bool GetWireframe();
+	static ID3D11RasterizerState* Raster(ID3D11RasterizerState* state);
+	static void BeginScenePass();
+	static void EndScenePass();
 };

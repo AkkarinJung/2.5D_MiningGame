@@ -947,7 +947,7 @@ void TownDecor::Draw(ID3D11PixelShader* litPS)
     ID3D11RasterizerState* saved = nullptr;
     ctx->RSGetState(&saved);
     if (m_NoCull)
-        ctx->RSSetState(m_NoCull);
+        ctx->RSSetState(Renderer::Raster(m_NoCull));
     const bool atc = m_CutoutPS == nullptr;     // no cutout shader yet: let coverage cut the leaves
     ctx->PSSetShader(atc ? litPS : m_CutoutPS, NULL, 0);
     if (atc)

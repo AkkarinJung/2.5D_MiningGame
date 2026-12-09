@@ -620,7 +620,7 @@ void Player::Draw()
     {
         ID3D11RasterizerState* saved = nullptr;
         ctx->RSGetState(&saved);
-        ctx->RSSetState(m_CullFront);
+        ctx->RSSetState(Renderer::Raster(m_CullFront));
         ctx->PSSetShader(m_FlatPS, NULL, 0);
         m_AnimationModel->SetSkinShaderOverride(m_OutlineVS);
         m_AnimationModel->SetUntextured(true);  // flat colour: the whole model in one draw call
@@ -744,7 +744,7 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
     {
         ID3D11RasterizerState* saved = nullptr;
         ctx->RSGetState(&saved);
-        ctx->RSSetState(m_CullFront);
+        ctx->RSSetState(Renderer::Raster(m_CullFront));
         ctx->VSSetShader(m_WeaponOutlineVS, NULL, 0);
         ctx->PSSetShader(m_FlatPS, NULL, 0);
         for (int hand = 0; hand < (dual ? 2 : 1); hand++)

@@ -4,9 +4,9 @@
 //   Parametric curves ........ camera on a closed Catmull-Rom spline (SetCamera), the hero's walk on
 //                              a cubic Bezier timed by arc length (UpdateHero), dust in the moonbeam
 //                              and the crystal's wisps on Lissajous curves (DrawParticles)
-//   Momentum conservation .... coins and gems colliding (TitleSim BallWorld::Collide), UpdateBalls
+//   Momentum conservation .... diamonds and rock chunks colliding (TitleSim BallWorld::Collide), UpdateBalls
 //   Springs / cloth .......... two banners (Cloth), the lantern chain (ElasticBand), the spider's silk (SpringMotion), UpdateCloth;
-//                              the chest lid opens on a damped angular spring (UpdateChest)
+//                              the diamond cluster springs up out of the broken ore on a damped spring (UpdateOre)
 //   Water surface ............ wave-equation height field (WaterSurface), UpdateWater / UploadWater
 //   Morphing ................. each cloud outside the window blends between four morph targets (UploadClouds)
 //   Environment mapping ...... the hall baked into a panorama (CreateTextures), read by envMapPS
@@ -47,9 +47,8 @@ namespace
     const float kHallFront = -4.0f;                     // the floor ends here (open to the camera)
     const float kWallHalf = 0.25f;                      // half a wall's thickness
     const int   kWallRows = 3;                          // 6 tall, under a wooden ceiling (and a lid in the shadow pass keeps the window light to the window)
-    const F3    kChest(0.0f, 0.0f, 2.0f);               // faces -z, toward the hero
-    const float kChestScale = 0.6f;
-    const F3    kHeroEnd(0.0f, 0.0f, 0.9f);             // where the hero stops, in front of the chest
+    const F3    kOre(0.0f, 0.0f, 2.0f);                 // the diamond ore rock the hero breaks
+    const F3    kHeroEnd(0.0f, 0.0f, 0.9f);             // where the hero stops, in front of the ore
     const F3    kPool(2.0f, 0.0f, 1.0f);                // the magic spring (sunk into one floor tile)
     const float kPoolR = 0.72f;
     const float kPoolDepth = 0.35f;
@@ -58,7 +57,7 @@ namespace
     const float kFlameY = 1.0f;                         // the brazier's fire (the shadow-casting lamp)
     const F3    kCrystal(2.0f, 1.35f, 1.0f);            // floats over the spring
     const F3    kAnchor(-4.2f, 2.6f, -2.4f);            // the lantern bracket's tip
-    // the spider: its silk hangs from the ceiling beside the chest. It waits up high, lets out
+    // the spider: its silk hangs from the ceiling beside the ore. It waits up high, lets out
     // silk as the hero turns to the camera, bounces on the stretchy thread, and climbs back up
     const F3    kSpiderTop(-1.0f, 6.0f, 1.5f);          // where the silk is fixed
     const float kSpiderUp = 0.35f, kSpiderDown = 4.0f;  // thread length up high / let out
@@ -91,7 +90,7 @@ namespace
     const float kBannerX[2] = { -3.0f, 3.0f };
     const float kBannerTop = 3.72f, kBannerZ = 3.62f;
 
-    // The hero's walk: out of the corridor, through the doorway, round to the chest
+    // The hero's walk: out of the corridor, through the doorway, round to the ore
     const F3    kPath[4] = { F3(-6.4f, 0.0f, -1.0f), F3(-3.2f, 0.0f, -1.1f), F3(0.0f, 0.0f, -1.0f), kHeroEnd };
 
     // ---- timeline (seconds into the loop)
@@ -111,19 +110,16 @@ namespace
     const float kWindUp = 0.3f;                         // seconds of the clip played before its table start
     const float kFollowThrough = 0.4f;                  // and after its table end
 
-    const int kGemKinds = 8;
+    // What flies out of the broken ore: diamonds and chunks of the rock (mass = density x r^3)
+    const int kGemKinds = 2;
     const struct GemKind { float r, g, b, density; } kGem[kGemKinds] =
     {
-        { 1.00f, 0.76f, 0.22f, 2.6f },     // gold nugget: heavy
-        { 0.92f, 0.12f, 0.20f, 1.0f },     // ruby
-        { 0.16f, 0.36f, 0.96f, 1.0f },     // sapphire
-        { 0.14f, 0.80f, 0.40f, 1.0f },     // emerald
-        { 0.66f, 0.30f, 0.92f, 1.0f },     // amethyst
         { 0.86f, 0.96f, 1.00f, 0.9f },     // diamond
-        { 1.00f, 0.55f, 0.16f, 1.0f },     // topaz
-        { 1.00f, 0.80f, 0.30f, 2.6f },     // gold coin (drawn as a coin)
+        { 0.36f, 0.34f, 0.35f, 2.7f },     // a chunk of the broken rock (drawn as a rough stone): heavier
     };
-    const int kCoinKind = 7;
+    const int kDiamondKind = 0;
+    const int kChunkKind = 1;
+    const int kChunkShapes = 3;                         // rock chunk meshes (m_Chunk)
     const F3 kCrystalColor(0.30f, 0.90f, 1.00f);       // the crystal's glow (and its light, the wisps and the water's tint)
 
     const int kCrystalRings = 14, kCrystalSegs = 20;    // the crystal's grid (rings x segments)
@@ -143,14 +139,14 @@ namespace
     enum Kit
     {
         kFloor, kFloorRocks, kWall, kWallCracked, kWallWindow, kWallDoor, kPillar, kTorch,
-        kChestBase, kChestLid, kBarrel, kBarrelStack, kCrates, kKeg, kCoinsLarge, kCoinsMedium,
+        kBarrel, kBarrelStack, kCrates, kKeg,
         kSwordShield, kCandles, kRubble, kTrunk, kBannerKit, kCeiling, kKitCount
     };
     const char* const kKitNames[kKitCount] =
     {
         "floor_tile_large", "floor_tile_large_rocks", "wall", "wall_cracked", "wall_archedwindow_open", "wall_doorway",
-        "pillar_decorated", "torch_mounted", "chest_gold", "chest_gold_lid", "barrel_large", "barrel_small_stack",
-        "crates_stacked", "keg", "coin_stack_large", "coin_stack_medium", "sword_shield_gold", "candle_triple",
+        "pillar_decorated", "torch_mounted", "barrel_large", "barrel_small_stack",
+        "crates_stacked", "keg", "sword_shield_gold", "candle_triple",
         "rubble_half", "trunk_large_A", "banner_thin_red", "floor_wood_large_dark",
     };
     const char* const kKitDir = "asset\\model\\Dungeon\\obj\\";
@@ -178,7 +174,7 @@ namespace
     XMVECTOR V(const F3& v, float w = 1.0f) { return XMVectorSet(v.x, v.y, v.z, w); }
 
     // The floor: flat tile tops, with a round bowl sunk in for the spring. The spring's mesh and the
-    // coins' physics both use this one function.
+    // diamonds' physics both use this one function.
     float GroundHeight(float x, float z)
     {
         const float dx = x - kPool.x, dz = z - kPool.z;
@@ -510,8 +506,11 @@ namespace
     }
 
     // Environment-mapped look (Specular = reflectivity facing, extra at grazing, opacity from reflection)
-    const XMFLOAT4 kGemShine(0.22f, 3.0f, 0.0f, 1.0f);      // env map: f0, Fresnel power, opacity, mip level
-    const XMFLOAT4 kGoldShine(0.42f, 3.0f, 0.0f, 1.0f);
+    const XMFLOAT4 kDiamondShine(0.38f, 2.5f, 0.0f, 0.0f);  // env map: f0, Fresnel power, opacity, mip level (diamonds: strong, sharp)
+    const XMFLOAT4 kStoneShine(0.03f, 5.0f, 0.0f, 3.0f);    // rock chunks: barely any
+
+    // Small diamond ore rocks lying round the big one (x, z, size)
+    const struct { float x, z, size; } kSmallOre[3] = { { -0.95f, 2.45f, 0.2f }, { 0.95f, 2.5f, 0.24f }, { -1.15f, 1.75f, 0.16f } };
     const XMFLOAT4 kWaterShine(0.1f, 4.0f, 0.55f, 3.0f);     // the class WavePS: f0 0.1, alpha follows f
 
     XMMATRIX Load(const XMFLOAT4X4& m) { return XMLoadFloat4x4(&m); }
@@ -563,7 +562,7 @@ void TitleStage::Init()
     // Camera keyframes, one every kLoopTime / 7 seconds; Catmull-Rom joins them into a smooth
     // closed loop, so the end of one loop flows into the start of the next.
     //   0 s the hall from the front, the doorway on the left | 3.7 s low beside the hero walking in |
-    //   7.4 s from the right past the spring as the sword strikes the chest (7.6 s) | 11 s close in
+    //   7.4 s from the right past the spring as the weapon strikes the ore (7.6 s) | 11 s close in
     //   front as the hero turns to the camera | 15 s front-left for the flourish (13.5 s) |
     //   18.6 s up toward the window, the banners and the moonbeam | 22 s wide again
     m_CamEye  = { F3(-1.4f, 3.3f, -9.4f), F3(-3.9f, 1.5f, -4.6f), F3(3.7f, 1.9f, -2.7f), F3(0.3f, 1.35f, -2.6f),
@@ -666,8 +665,8 @@ void TitleStage::ResetLoop()
     m_Balls.balls.clear();
     m_Events.clear();
     m_Parts.clear();
-    m_LidAngle = m_LidVel = 0.0f;
-    m_Opened = false;
+    m_CoreScale = m_CoreVel = 0.0f;
+    m_Broken = false;
     m_Flash = 0.0f;
     ReleaseGrab();
     m_SpiderThread.Build(kSpiderTop, kSpiderUp, 0.5f);     // back up by the ceiling
@@ -955,7 +954,7 @@ void TitleStage::BuildHall()
         piece(kWall, -7.0f - kWallHalf, 2.0f * row, -1.0f, XM_PIDIV2);
     }
 
-    // walls: the back (a tall arched window over the chest in rows 1-2), left (doorway) and right.
+    // walls: the back (a tall arched window over the ore in rows 1-2), left (doorway) and right.
     // The window is 2 wide (x -1 to 1) and 3 tall (y 2 to 5); the gap from it to the pieces at
     // x +-3 is filled with half-width wall pieces, and a half-height piece sits above it.
     stretched(kWallWindow, 0.0f, kWindowBase, kHallBack, XM_PI, kWindowScaleX, kWindowScaleY);
@@ -987,7 +986,7 @@ void TitleStage::BuildHall()
         }
     }
 
-    // pillars, two high: framing the front, and either side of the chest
+    // pillars, two high: framing the front, and either side of the ore
     const struct { float x, z, yaw; } pillars[] = { { -4.35f, -3.4f, 0.0f }, { 4.35f, -3.4f, 0.0f }, { -1.7f, 3.35f, XM_PI }, { 1.7f, 3.35f, XM_PI } };
     for (const auto& p : pillars)
         for (int row = 0; row < 2; row++)
@@ -1004,9 +1003,6 @@ void TitleStage::BuildHall()
     piece(kSwordShield, 0.0f, 1.55f, kHallBack - kWallHalf, XM_PI);
     piece(kBannerKit, -kHallX + kWallHalf, 2.2f, -3.0f, XM_PIDIV2);
     piece(kBannerKit, kHallX - kWallHalf, 2.2f, 0.0f, -XM_PIDIV2);
-    piece(kCoinsLarge, -0.95f, 0.0f, 2.45f, 0.4f, 0.4f);
-    piece(kCoinsMedium, 0.95f, 0.0f, 2.5f, -0.6f, 0.45f);
-    piece(kCoinsMedium, -1.15f, 0.0f, 1.75f, 1.9f, 0.32f);
     piece(kCandles, 0.8f, 0.0f, 1.65f, 0.5f);
     piece(kCandles, -3.2f, 0.0f, -2.9f, 2.0f);
     piece(kBarrel, -4.15f, 0.0f, 2.7f, 0.3f);
@@ -1018,7 +1014,7 @@ void TitleStage::BuildHall()
     piece(kRubble, 3.6f, 0.0f, -3.7f, 0.2f, 0.22f);
 }
 
-// Meshes made in code: the spring's stonework, the brazier, gems, coins, the lantern, the
+// Meshes made in code: the spring's stonework, the brazier, the flying diamonds, the diamond ore, the lantern, the
 // moonbeam, and the dynamic buffers
 void TitleStage::BuildMovingMeshes()
 {
@@ -1100,11 +1096,67 @@ void TitleStage::BuildMovingMeshes()
         m_Gem.vb = MakeVB(b.v, m_Gem.count, false);
     }
     {
-        // a coin: radius 1, thickness 0.24, centred on the origin
-        Builder b;
-        AddCylinder(b, XMMatrixTranslation(0.0f, -0.5f, 0.0f) * XMMatrixScaling(2.0f, 0.24f, 2.0f), Col(1, 1, 1), 14, 0.06f);
-        m_Coin.count = (UINT)b.v.size();
-        m_Coin.vb = MakeVB(b.v, m_Coin.count, false);
+        // ---- the diamond ore (world space at kOre). Rock is drawn lit, the diamonds env-mapped.
+        //   m_OreRocks:     the stump the ore sits on (stays after the break) and the small ore rocks
+        //   m_OreShell:     the big lumpy rock over the stump (gone once broken)
+        //   m_OreShellGems: diamond points sticking out of the shell
+        //   m_OreSmallGems: the small rocks' diamonds
+        //   m_OreCore:      the diamond cluster inside (local: base at the origin; it springs up)
+        const XMFLOAT4 rock = Col(0.36f, 0.34f, 0.35f), white = Col(1, 1, 1);
+        Builder rocks, shell, shellGems, smallGems, core;
+        AddBall(rocks, XMMatrixScaling(0.62f, 0.2f, 0.56f) * XMMatrixTranslation(kOre.x, 0.06f, kOre.z), rock, 0.22f, 71, 0.12f);
+        const F3 shellC(kOre.x, 0.42f, kOre.z);
+        const F3 shellR(0.56f, 0.46f, 0.5f);
+        AddBall(shell, XMMatrixScaling(shellR.x, shellR.y, shellR.z) * XMMatrixTranslation(shellC.x, shellC.y, shellC.z), rock, 0.2f, 72, 0.14f);
+        // diamond points: out of the shell's surface, mostly on the top and the front (-z, the camera side)
+        for (int k = 0; k < 9; k++)
+        {
+            const float yaw = XM_PI + (Hash01(k, 1, 73) - 0.5f) * 4.4f;     // round the front
+            const float tilt = 0.35f + 0.85f * Hash01(k, 2, 73);            // from straight up
+            const F3 d(sinf(tilt) * sinf(yaw), cosf(tilt), sinf(tilt) * cosf(yaw));
+            const F3 base = shellC + F3(d.x * shellR.x, d.y * shellR.y, d.z * shellR.z) * 0.88f;
+            const float len = 0.16f + 0.14f * Hash01(k, 3, 73), w = len * 0.42f;
+            AddCrystal(shellGems, AlongY(base, d, w, len, w, Hash01(k, 4, 73) * XM_PI), white);
+        }
+        // the small rocks round it, each with two or three diamonds
+        for (int s = 0; s < 3; s++)
+        {
+            const F3 c(kSmallOre[s].x, 0.0f, kSmallOre[s].z);
+            const float r = kSmallOre[s].size;
+            AddBall(rocks, XMMatrixScaling(r * 1.2f, r * 0.75f, r) * XMMatrixRotationY(s * 1.7f) * XMMatrixTranslation(c.x, r * 0.35f, c.z),
+                    rock, 0.25f, 80 + s, 0.14f);
+            for (int k = 0; k < 2 + s % 2; k++)
+            {
+                const float yaw = Hash01(s, k, 74) * XM_2PI, tilt = 0.2f + 0.7f * Hash01(k, s, 75);
+                const F3 d(sinf(tilt) * sinf(yaw), cosf(tilt), sinf(tilt) * cosf(yaw));
+                const float len = r * (0.7f + 0.5f * Hash01(s, k, 76)), w = len * 0.42f;
+                AddCrystal(smallGems, AlongY(c + F3(d.x * r * 0.5f, r * 0.55f, d.z * r * 0.5f), d, w, len, w, 0.0f), white);
+            }
+        }
+        // the cluster: a tall centre diamond and five leaning out round it
+        AddCrystal(core, XMMatrixScaling(0.24f, 0.74f, 0.24f), white);
+        for (int k = 0; k < 5; k++)
+        {
+            const float yaw = XM_2PI * k / 5.0f + 0.4f, tilt = 0.45f + 0.15f * Hash01(k, 1, 77);
+            const F3 d(sinf(tilt) * sinf(yaw), cosf(tilt), sinf(tilt) * cosf(yaw));
+            const float len = 0.34f + 0.16f * Hash01(k, 2, 77), w = len * 0.4f;
+            AddCrystal(core, AlongY(F3(d.x * 0.06f, 0.0f, d.z * 0.06f), d, w, len, w, 0.0f), white);
+        }
+        Mesh* out[5] = { &m_OreRocks, &m_OreShell, &m_OreShellGems, &m_OreSmallGems, &m_OreCore };
+        Builder* in[5] = { &rocks, &shell, &shellGems, &smallGems, &core };
+        for (int k = 0; k < 5; k++)
+        {
+            out[k]->count = (UINT)in[k]->v.size();
+            out[k]->vb = MakeVB(in[k]->v, out[k]->count, false);
+        }
+        // the chunks the shell breaks into: rough unit stones of a few shapes
+        for (int k = 0; k < kChunkShapes; k++)
+        {
+            Builder chunk;
+            AddBall(chunk, XMMatrixScaling(1.0f, 0.72f + 0.12f * k, 0.88f), white, 0.32f, 90 + k, 0.12f);
+            m_Chunk[k].count = (UINT)chunk.v.size();
+            m_Chunk[k].vb = MakeVB(chunk.v, m_Chunk[k].count, false);
+        }
     }
     {
         // the lantern (local: the hook at the origin, hanging down -y)
@@ -1389,7 +1441,7 @@ void TitleStage::SetupSimulations()
 
     m_Chain.Build(kAnchor, kChainNodes, 0.12f, 0.05f, 0.6f);
 
-    // the coins' world: the hall's floor and walls, the spring's bowl, and what stands in the way
+    // the diamonds' and chunks' world: the hall's floor and walls, the spring's bowl, and what stands in the way
     m_Balls.groundHeight = GroundHeight;
     m_Balls.inWater = OverPool;
     m_Balls.waterLevel = kWaterY;
@@ -1405,11 +1457,13 @@ void TitleStage::SetupSimulations()
         const float size = 0.09f + 0.05f * Hash01(k, 3, 8);
         m_Balls.rocks.push_back({ F3(kPool.x + cosf(a) * (kPoolR + 0.04f), kFloorY, kPool.z + sinf(a) * (kPoolR + 0.04f)), size });
     }
+    for (const auto& s : kSmallOre)         // the small diamond ore rocks round the big one
+        m_Balls.rocks.push_back({ F3(s.x, s.size * 0.35f, s.z), s.size * 0.9f });
     m_Balls.pillars =
     {
-        { kChest.x, kChest.z, 0.45f, 0.62f },           // the chest
+        { kOre.x, kOre.z, 0.45f, 0.62f },               // the ore (its stump and the diamond cluster)
         { kBrazier.x, kBrazier.z, 0.32f, 0.85f },
-        { kHeroEnd.x, kHeroEnd.z, 0.2f, 1.0f },         // the hero (standing there once the coins fly)
+        { kHeroEnd.x, kHeroEnd.z, 0.2f, 1.0f },         // the hero (standing there once the diamonds fly)
         { -1.7f, 3.35f, 0.5f, 4.0f }, { 1.7f, 3.35f, 0.5f, 4.0f }, { -4.35f, -3.4f, 0.5f, 4.0f }, { 4.35f, -3.4f, 0.5f, 4.0f },
         { -4.15f, 2.7f, 0.45f, 1.0f }, { -3.2f, 3.35f, 0.5f, 0.9f }, { 4.0f, 3.1f, 0.55f, 1.07f },
         { 4.25f, -0.6f, 0.5f, 1.0f }, { 3.95f, 1.5f, 0.4f, 0.5f },
@@ -1423,7 +1477,7 @@ void TitleStage::SetupSimulations()
 void TitleStage::Uninit()
 {
     auto release = [](auto*& p) { if (p) { p->Release(); p = nullptr; } };
-    Mesh* meshes[] = { &m_Static, &m_Brazier, &m_Box, &m_Gem, &m_Coin, &m_Lantern, &m_LanternGlass, &m_Spider, &m_SpiderEyes, &m_Beam[0], &m_Beam[1],
+    Mesh* meshes[] = { &m_Static, &m_Brazier, &m_Box, &m_Gem, &m_OreRocks, &m_OreShell, &m_OreShellGems, &m_OreSmallGems, &m_OreCore, &m_Chunk[0], &m_Chunk[1], &m_Chunk[2], &m_Lantern, &m_LanternGlass, &m_Spider, &m_SpiderEyes, &m_Beam[0], &m_Beam[1],
                        &m_Crystal, &m_WaterMesh, &m_ClothMesh[0], &m_ClothMesh[1], &m_Particles, &m_Sky,
                        &m_CloudMesh[0], &m_CloudMesh[1], &m_CloudMesh[2], &m_CloudMesh[3] };
     for (Mesh* m : meshes)
@@ -1496,7 +1550,7 @@ void TitleStage::Update()
 
     UpdateMouse();              // a dragged point is placed before the physics step
     UpdateHero(kDt);
-    UpdateChest(kDt);
+    UpdateOre(kDt);
     UpdateBalls(kDt);
     UpdateCloth(kDt);
     UpdateWater(kDt);
@@ -1520,7 +1574,7 @@ void TitleStage::PlayClip(int clip, float from, float blendTime)
 }
 
 // The hero's timeline: wait in the corridor, walk in along the Bezier path (the walk clip
-// plays at the speed the feet move), strike the chest, turn to the camera, raise the sword
+// plays at the speed the feet move), strike the ore, turn to the camera, raise the sword
 void TitleStage::UpdateHero(float dt)
 {
     const float walkEnd = kWalkStart + kWalkTime;
@@ -1567,29 +1621,53 @@ void TitleStage::UpdateHero(float dt)
         if (m_ClipB == kWalk)
             m_ClipRateB = std::max(0.35f, (m_PathS - prev) / dt / tm.walkSpeed);   // no foot sliding
     }
-    // turning round to face the camera (yaw 0 = facing the chest, +z; pi = facing -z)
+    // turning round to face the camera (yaw 0 = facing the ore, +z; pi = facing -z)
     if (m_Time >= kTurnStart)
         m_HeroYaw = XM_PI * Curves::SmoothStep((m_Time - kTurnStart) / kTurnTime);
 
-    // the strike lands: the chest bursts open
-    if (!m_Opened && m_ClipB == kSlash && m_ClipTimeB >= tm.slashHit)
+    // the strike lands: the ore shatters. The shell breaks into chunks that fly and tumble, diamonds
+    // burst out, and the diamond cluster inside springs up out of the stump.
+    if (!m_Broken && m_ClipB == kSlash && m_ClipTimeB >= tm.slashHit)
     {
-        m_Opened = true;
-        m_LidVel = 9.0f;                        // the lid is knocked open; its spring does the rest
+        m_Broken = true;
+        m_CoreScale = 0.25f;
+        m_CoreVel = 7.0f;                       // knocked up; its spring overshoots and settles
         m_Flash = 1.0f;
         Sfx::Play(SfxId::HitCrit, 0.55f);
-        Sfx::Play(SfxId::Break, 0.3f, 0.1f, 1.3f);
-        const F3 top = kChest + F3(0.0f, 0.62f, 0.0f);
-        Burst(top, 40, 0.6f, 2.4f, 1.6f, 1.0f, 0.85f, 0.4f, 1.0f, 0.09f, 0.0f, 0.9f, 2.0f, true);
-        Burst(top, 14, 0.2f, 0.8f, 0.4f, 0.55f, 0.48f, 0.42f, 0.5f, 0.18f, 0.5f, 1.2f, -0.2f, false);    // dust
-        // coins and gems leap out: mostly toward the hero's side, a few at the spring
-        for (int k = 0; k < 30; k++)
+        Sfx::Play(SfxId::Mine, 0.6f, 0.05f, 0.8f);
+        Sfx::Play(SfxId::Break, 0.45f, 0.1f, 0.9f);
+        const F3 centre = kOre + F3(0.0f, 0.45f, 0.0f), top = kOre + F3(0.0f, 0.95f, 0.0f);
+        Burst(centre, 36, 0.6f, 2.4f, 1.4f, 0.8f, 0.92f, 1.0f, 1.0f, 0.08f, 0.0f, 0.9f, 2.0f, true);    // diamond glints
+        Burst(centre, 26, 0.3f, 1.2f, 0.5f, 0.5f, 0.47f, 0.45f, 0.6f, 0.22f, 0.6f, 1.4f, -0.2f, false);  // rock dust
+        auto spin = [](Ball& b)
         {
-            const bool coin = k < 19;
-            const int kind = coin ? kCoinKind : 1 + (k % 6);
+            b.q[0] = Rand(-1.0f, 1.0f); b.q[1] = Rand(-1.0f, 1.0f); b.q[2] = Rand(-1.0f, 1.0f); b.q[3] = 1.0f;
+            const float n = sqrtf(b.q[0] * b.q[0] + b.q[1] * b.q[1] + b.q[2] * b.q[2] + 1.0f);
+            for (float& q : b.q)
+                q /= n;
+        };
+        // the shell's chunks: they start just outside the ore's collision cylinder and fly outward
+        const int chunks = 12;
+        for (int k = 0; k < chunks; k++)
+        {
+            const float a = -2.5f + 5.0f * (k + Rand(0.1f, 0.9f)) / chunks;  // spread round the front
+            const F3 dir(sinf(a), 0.0f, -cosf(a));
             Ball b;
-            b.radius = coin ? 0.07f : Rand(0.065f, 0.095f);
-            b.pos = top + F3(Rand(-0.25f, 0.25f), 0.05f + b.radius + Rand(0.0f, 0.2f), Rand(-0.12f, 0.12f));
+            b.radius = Rand(0.09f, 0.15f);
+            b.pos = kOre + dir * 0.52f + F3(0.0f, Rand(0.3f, 0.8f), 0.0f);
+            b.vel = dir * Rand(1.4f, 2.8f) + F3(0.0f, Rand(2.0f, 3.4f), 0.0f);
+            b.kind = kChunkKind;
+            b.mass = kGem[kChunkKind].density * b.radius * b.radius * b.radius * 1000.0f;
+            spin(b);
+            m_Balls.balls.push_back(b);
+        }
+        // diamonds leap out of the top: mostly toward the hero's side, a few at the spring
+        for (int k = 0; k < 20; k++)
+        {
+            const int kind = kDiamondKind;
+            Ball b;
+            b.radius = Rand(0.06f, 0.1f);
+            b.pos = top + F3(Rand(-0.25f, 0.25f), b.radius + Rand(0.0f, 0.2f), Rand(-0.12f, 0.12f));
             F3 dir;
             float speed;
             if (k % 6 == 5)
@@ -1606,10 +1684,7 @@ void TitleStage::UpdateHero(float dt)
             b.vel = dir * speed + F3(0.0f, Rand(3.2f, 4.6f), 0.0f);
             b.mass = kGem[kind].density * b.radius * b.radius * b.radius * 1000.0f;   // m = density x r^3
             b.kind = kind;
-            b.q[0] = Rand(-1.0f, 1.0f); b.q[1] = Rand(-1.0f, 1.0f); b.q[2] = Rand(-1.0f, 1.0f); b.q[3] = 1.0f;
-            const float n = sqrtf(b.q[0] * b.q[0] + b.q[1] * b.q[1] + b.q[2] * b.q[2] + 1.0f);
-            for (float& q : b.q)
-                q /= n;
+            spin(b);
             m_Balls.balls.push_back(b);
         }
     }
@@ -1654,42 +1729,60 @@ void TitleStage::UpdateHero(float dt)
         m_Hero->SetHairWorld(HeroMatrix());     // so the hair feels the hero walk and turn
         m_Hero->Update(kClipName[m_ClipA], m_ClipTimeA * 60.0f, kClipName[m_ClipB], m_ClipTimeB * 60.0f, blend);
     }
-    m_Balls.pillars[2].x = m_HeroPos.x;         // the coins bounce off the hero where it stands
+    m_Balls.pillars[2].x = m_HeroPos.x;         // the diamonds bounce off the hero where it stands
     m_Balls.pillars[2].z = m_HeroPos.z;
 }
 
-// The lid: once knocked open it swings on a damped angular spring toward its open angle,
-// overshoots, bounces off its stop and settles
-void TitleStage::UpdateChest(float dt)
+// The diamond cluster: once the ore breaks it springs up out of the stump on a damped spring
+// (scale toward 1: overshoots, wobbles and settles), then glitters. Before the break the diamond
+// points on the rock catch the light now and then.
+void TitleStage::UpdateOre(float dt)
 {
-    if (!m_Opened)
+    if (!m_Broken)
+    {
+        if (Rand(0.0f, 1.0f) < 0.06f && (int)m_Parts.size() < kMaxParticles)
+        {
+            Particle p;
+            const float a = XM_PI + Rand(-1.8f, 1.8f);
+            p.pos = kOre + F3(sinf(a) * 0.45f, Rand(0.45f, 0.85f), cosf(a) * 0.4f);
+            p.vel = F3();
+            p.maxLife = p.life = Rand(0.25f, 0.45f);
+            p.size0 = 0.09f;
+            p.size1 = 0.0f;
+            p.r = 0.85f; p.g = 0.95f; p.b = 1.0f; p.a = 1.0f;
+            p.additive = true;
+            m_Parts.push_back(p);
+        }
         return;
-    const float open = 1.85f, k = 70.0f, c = 6.0f, stop = 2.15f;
+    }
+    const float k = 90.0f, c = 7.0f;
     const int sub = 4;
     for (int s = 0; s < sub; s++)
     {
         const float h = dt / sub;
-        m_LidVel += (k * (open - m_LidAngle) - c * m_LidVel) * h;
-        m_LidAngle += m_LidVel * h;
-        if (m_LidAngle > stop)
-        {
-            m_LidAngle = stop;
-            m_LidVel = -0.35f * m_LidVel;
-        }
+        m_CoreVel += (k * (1.0f - m_CoreScale) - c * m_CoreVel) * h;
+        m_CoreScale += m_CoreVel * h;
     }
-    // gold glitter rising out of the open chest
+    // white-blue glitter rising off the diamonds
     if (Rand(0.0f, 1.0f) < 0.35f && (int)m_Parts.size() < kMaxParticles)
     {
         Particle p;
-        p.pos = kChest + F3(Rand(-0.3f, 0.3f), 0.55f, Rand(-0.15f, 0.15f));
+        p.pos = kOre + F3(Rand(-0.25f, 0.25f), Rand(0.3f, 0.9f), Rand(-0.2f, 0.2f));
         p.vel = F3(Rand(-0.05f, 0.05f), Rand(0.2f, 0.45f), Rand(-0.05f, 0.05f));
         p.maxLife = p.life = Rand(0.8f, 1.4f);
         p.size0 = 0.05f;
         p.size1 = 0.0f;
-        p.r = 1.0f; p.g = 0.85f; p.b = 0.4f; p.a = 1.0f;
+        p.r = 0.8f; p.g = 0.93f; p.b = 1.0f; p.a = 1.0f;
         p.additive = true;
         m_Parts.push_back(p);
     }
+}
+
+XMMATRIX TitleStage::OreCoreMatrix() const
+{
+    // a slow turn, and the spring's scale (it never goes below 0: the overshoot is upward)
+    const float s = std::max(0.0f, m_CoreScale);
+    return XMMatrixScaling(s, s, s) * XMMatrixRotationY(0.3f + 0.25f * m_Clock) * XMMatrixTranslation(kOre.x, 0.2f, kOre.z);
 }
 
 void TitleStage::UpdateBalls(float dt)
@@ -1700,9 +1793,9 @@ void TitleStage::UpdateBalls(float dt)
     {
         if (e.type == BallEvent::Impact)
         {
-            // coins knocking together: a little starburst of sparkles and a clink
+            // diamonds and stones knocking together: a little starburst of sparkles and a clink
             const int count = std::min(12, 3 + (int)(e.strength * 3.0f));
-            Burst(e.pos, count, 0.4f, 0.6f + e.strength * 0.5f, 0.6f, 1.0f, 0.92f, 0.6f, 1.0f, 0.06f, 0.0f, 0.45f, 2.0f, true);
+            Burst(e.pos, count, 0.4f, 0.6f + e.strength * 0.5f, 0.6f, 0.82f, 0.94f, 1.0f, 1.0f, 0.06f, 0.0f, 0.45f, 2.0f, true);
             Sfx::Play(SfxId::Mine, std::min(0.3f, 0.06f * e.strength), 0.25f, 1.9f);
         }
         else
@@ -2067,11 +2160,11 @@ void TitleStage::AddLights()
     const F3 c = kCrystalColor;
     Lighting::AddLight(kCrystal.x, kCrystal.y, kCrystal.z, 3.2f, c.x, c.y, c.z, 1.4f);
     Lighting::AddLight(kPool.x, 0.2f, kPool.z, 1.8f, 0.4f, 0.95f, 1.0f, 0.8f);
-    // the open chest's gold, and the strike's flash
-    if (m_Opened)
-        Lighting::AddLight(kChest.x, 0.9f, kChest.z - 0.2f, 2.2f, 1.0f, 0.78f, 0.35f, 1.2f * std::min(1.0f, m_LidAngle));
+    // the diamonds' cold glow once the ore is broken, and the strike's flash
+    if (m_Broken)
+        Lighting::AddLight(kOre.x, 0.8f, kOre.z - 0.3f, 2.4f, 0.72f, 0.9f, 1.0f, 1.3f * std::min(1.0f, std::max(0.0f, m_CoreScale)));
     if (m_Flash > 0.02f)
-        Lighting::AddLight(kChest.x, 1.0f, kChest.z - 0.6f, 4.0f, 1.0f, 0.9f, 0.7f, 3.0f * m_Flash);
+        Lighting::AddLight(kOre.x, 1.0f, kOre.z - 0.6f, 4.0f, 0.9f, 0.95f, 1.0f, 3.0f * m_Flash);
     // the lantern
     const F3 lantern = m_Chain.spring.back().position + F3(0.0f, -0.27f, 0.0f);
     Lighting::AddLight(lantern.x, lantern.y, lantern.z, 3.0f, 1.0f, 0.7f, 0.38f, 1.3f * flicker);
@@ -2106,17 +2199,6 @@ bool TitleStage::SwordMatrix(XMMATRIX& out) const
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(wm.right[0]), XMConvertToRadians(wm.right[1]), XMConvertToRadians(wm.right[2])) *
           XMMatrixTranslation(ch.rightGrip[0], ch.rightGrip[1], ch.rightGrip[2]) * socket * HeroMatrix();
     return true;
-}
-
-XMMATRIX TitleStage::ChestMatrix() const
-{
-    return XMMatrixScaling(kChestScale, kChestScale, kChestScale) * XMMatrixRotationY(XM_PI) * XMMatrixTranslation(kChest.x, 0.0f, kChest.z);
-}
-
-XMMATRIX TitleStage::LidMatrix() const
-{
-    // the hinge runs along the back top edge (kit units: y 0.55, z -0.65); the lid's front rises
-    return XMMatrixTranslation(0.0f, -0.55f, 0.65f) * XMMatrixRotationX(-m_LidAngle) * XMMatrixTranslation(0.0f, 0.55f, -0.65f) * ChestMatrix();
 }
 
 // The camera rides a closed Catmull-Rom spline through seven keyframes (and looks at points on a
@@ -2365,7 +2447,7 @@ void TitleStage::DrawOccluders()
     DrawClouds(true);           // the clouds outside cast their shadows through the window
 }
 
-// The kit pieces (walls, floor, pillars, props), the torches and the chest
+// The kit pieces (walls, floor, pillars, props) and the torches
 void TitleStage::DrawKit(bool shadowPass, bool lampPass)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -2387,7 +2469,7 @@ void TitleStage::DrawKit(bool shadowPass, bool lampPass)
                 // and let the sky show through a gap at the edge of the opening
                 ID3D11RasterizerState* saved = nullptr;
                 ctx->RSGetState(&saved);
-                ctx->RSSetState(m_NoCull);
+                ctx->RSSetState(Renderer::Raster(m_NoCull));
                 m->Draw();
                 ctx->RSSetState(saved);
                 if (saved)
@@ -2403,16 +2485,6 @@ void TitleStage::DrawKit(bool shadowPass, bool lampPass)
                 Renderer::SetWorldMatrix(Load(p.world));
                 m->Draw();
             }
-    if (m_Kit[kChestBase])
-    {
-        Renderer::SetWorldMatrix(ChestMatrix());
-        m_Kit[kChestBase]->Draw();
-    }
-    if (m_Kit[kChestLid])
-    {
-        Renderer::SetWorldMatrix(LidMatrix());
-        m_Kit[kChestLid]->Draw();
-    }
 }
 
 // Code-made opaque things: the spring's stonework, the brazier, the chain and lantern, the banners
@@ -2425,6 +2497,10 @@ void TitleStage::DrawOpaque(bool shadowPass, bool lampPass)
     if (!shadowPass)
         Renderer::SetMaterial(Material(Col(1, 1, 1)));
     DrawMesh(m_Static, XMMatrixIdentity());
+    // the diamond ore's rock: the stump and small rocks always, the big shell until it breaks
+    DrawMesh(m_OreRocks, XMMatrixIdentity());
+    if (!m_Broken)
+        DrawMesh(m_OreShell, XMMatrixIdentity());
 
     // the ceiling's beams: dark timbers from wall to wall under the planks
     if (!shadowPass)
@@ -2558,7 +2634,7 @@ void TitleStage::DrawHero(bool shadowPass)
     {
         ID3D11RasterizerState* saved = nullptr;
         ctx->RSGetState(&saved);
-        ctx->RSSetState(m_CullFront);
+        ctx->RSSetState(Renderer::Raster(m_CullFront));
         ctx->PSSetShader(m_FlatPS, nullptr, 0);
         m_Hero->SetSkinShaderOverride(m_OutlineVS);
         m_Hero->SetUntextured(true);
@@ -2580,7 +2656,7 @@ void TitleStage::DrawHero(bool shadowPass)
         {
             ID3D11RasterizerState* saved = nullptr;
             ctx->RSGetState(&saved);
-            ctx->RSSetState(m_CullFront);
+            ctx->RSSetState(Renderer::Raster(m_CullFront));
             ctx->VSSetShader(m_StaticOutlineVS, nullptr, 0);
             ctx->PSSetShader(m_FlatPS, nullptr, 0);
             m_Sword->Draw();
@@ -2593,7 +2669,7 @@ void TitleStage::DrawHero(bool shadowPass)
     ctx->VSSetShader(m_LitVS, nullptr, 0);
 }
 
-// Shiny things that mirror the hall: gems, coins, the glass crystal
+// Shiny things that mirror the hall: the diamonds (flying and on the ore), the glass crystal (rock chunks too, barely)
 void TitleStage::DrawEnvMapped(bool shadowPass)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
@@ -2610,24 +2686,27 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
     for (const Ball& b : m_Balls.balls)
     {
         const GemKind& g = kGem[b.kind];
+        const bool chunk = b.kind == kChunkKind;
         if (!shadowPass)
-            Renderer::SetMaterial(Material(Col(g.r, g.g, g.b), F3(g.r, g.g, g.b) * 0.15f,
-                                           (b.kind == 0 || b.kind == kCoinKind) ? kGoldShine : kGemShine));
-        XMVECTOR q = XMVectorSet(b.q[0], b.q[1], b.q[2], b.q[3]);
-        if (b.kind == kCoinKind)
-        {
-            // a tumbling coin; once it slows down on the floor it settles flat
-            const float speed = Length(b.vel);
-            const float ground = GroundHeight(b.pos.x, b.pos.z);
-            const float settle = (b.pos.y - b.radius < ground + 0.02f) ? 1.0f - std::min(1.0f, speed / 0.8f) : 0.0f;
-            const XMVECTOR flat = XMQuaternionRotationRollPitchYaw(0.0f, b.q[0] * 6.0f, 0.0f);
-            q = XMQuaternionSlerp(q, flat, settle);
-            const float y = b.pos.y + (ground + 0.018f - b.pos.y) * settle;
-            DrawMesh(m_Coin, XMMatrixScaling(b.radius, b.radius, b.radius) * XMMatrixRotationQuaternion(q) * XMMatrixTranslation(b.pos.x, y, b.pos.z));
-        }
-        else
-            DrawMesh(m_Gem, XMMatrixScaling(b.radius, b.radius, b.radius) * XMMatrixRotationQuaternion(q) * XMMatrixTranslation(b.pos.x, b.pos.y, b.pos.z));
+            Renderer::SetMaterial(Material(Col(g.r, g.g, g.b), chunk ? F3() : F3(g.r, g.g, g.b) * 0.15f,
+                                           chunk ? kStoneShine : kDiamondShine));
+        const XMVECTOR q = XMVectorSet(b.q[0], b.q[1], b.q[2], b.q[3]);
+        const XMMATRIX world = XMMatrixScaling(b.radius, b.radius, b.radius) * XMMatrixRotationQuaternion(q) *
+                               XMMatrixTranslation(b.pos.x, b.pos.y, b.pos.z);
+        DrawMesh(chunk ? m_Chunk[(&b - m_Balls.balls.data()) % kChunkShapes] : m_Gem, world);
     }
+
+    // the ore's diamonds: the points on the rock (until it breaks), the small rocks', the cluster
+    if (!shadowPass)
+    {
+        const GemKind& d = kGem[kDiamondKind];
+        Renderer::SetMaterial(Material(Col(d.r, d.g, d.b), F3(d.r, d.g, d.b) * 0.22f, kDiamondShine));
+    }
+    if (!m_Broken)
+        DrawMesh(m_OreShellGems, XMMatrixIdentity());
+    DrawMesh(m_OreSmallGems, XMMatrixIdentity());
+    if (m_Broken && m_CoreScale > 0.0f)
+        DrawMesh(m_OreCore, OreCoreMatrix());
 
     // the crystal floats, bobs and turns over the spring
     if (!shadowPass)
@@ -2642,7 +2721,7 @@ void TitleStage::DrawEnvMapped(bool shadowPass)
              XMMatrixTranslation(kCrystal.x, kCrystal.y + bob, kCrystal.z));
 }
 
-// The spring: alpha blended over its bowl (the coins on the bottom show through), reflecting the
+// The spring: alpha blended over its bowl (the diamonds on the bottom show through), reflecting the
 // hall more at grazing angles; no depth writes, so what is behind it still draws
 void TitleStage::DrawWater()
 {
@@ -2806,7 +2885,7 @@ void TitleStage::DrawParticles()
         quad(p - F3(0.55f * cosf(t), 0.0f, -0.6f * sinf(t * 1.1f)) * 0.06f, 0.025f, mc.x, mc.y, mc.z, 0.4f);   // a short tail
     }
 
-    // soft halos: the brazier, the torches, the lantern, the crystal, the open chest
+    // soft halos: the brazier, the torches, the lantern, the crystal, the broken ore's diamonds
     const float flicker = 0.9f + 0.1f * sinf(m_Clock * 17.0f);
     quad(F3(kBrazier.x, 1.0f, kBrazier.z), 0.9f, 1.0f, 0.55f, 0.25f, 0.32f * flicker);
     for (const KitPiece& t : m_Torches)
@@ -2814,8 +2893,8 @@ void TitleStage::DrawParticles()
     const F3 lantern = m_Chain.spring.back().position + F3(0.0f, -0.27f, 0.0f);
     quad(lantern, 0.5f, 1.0f, 0.7f, 0.35f, 0.32f * flicker);
     quad(F3(kCrystal.x, kCrystal.y + 0.1f * sinf(m_Clock * 1.6f), kCrystal.z), 0.8f, mc.x, mc.y, mc.z, 0.3f);
-    if (m_Opened)
-        quad(kChest + F3(0.0f, 0.7f, -0.1f), 0.7f, 1.0f, 0.8f, 0.4f, 0.3f * std::min(1.0f, m_LidAngle));
+    if (m_Broken)
+        quad(kOre + F3(0.0f, 0.6f, -0.1f), 0.8f, 0.75f, 0.9f, 1.0f, 0.3f * std::min(1.0f, std::max(0.0f, m_CoreScale)));
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_UnlitLayout);
@@ -2829,7 +2908,7 @@ void TitleStage::DrawParticles()
     {
         ID3D11RasterizerState* saved = nullptr;
         ctx->RSGetState(&saved);
-        ctx->RSSetState(m_NoCull);
+        ctx->RSSetState(Renderer::Raster(m_NoCull));
         Renderer::SetAddBlendEnable(true);
         DrawMesh(m_Beam[m_Day ? 1 : 0], XMMatrixIdentity());
         Renderer::SetAddBlendEnable(false);

@@ -33,6 +33,15 @@ ID3D11Buffer*			Renderer::m_CameraBuffer{};
 
 // Kept so Uninit can release them (the template created them as locals and leaked them)
 static ID3D11RasterizerState* g_DefaultRasterizer = nullptr;
+
+// Triangle view (F1 -> GPU stats): the 3D scene drawn as wireframe. Every rasterizer state used
+// in the scene pass gets a wireframe twin with the same culling, made on first use and found
+// again by its description (not its pointer: a released state's address can be reused).
+static bool g_Wireframe = false;        // the F1 checkbox
+static bool g_WireActive = false;       // inside the scene pass with the triangle view on
+struct WireTwin { D3D11_RASTERIZER_DESC desc; ID3D11RasterizerState* wire; };
+static WireTwin g_WireTwins[16];
+static int g_WireTwinCount = 0;
 static ID3D11SamplerState*    g_DefaultSampler = nullptr;
 
 ID3D11DepthStencilState* Renderer::m_DepthStateEnable{};
@@ -301,6 +310,9 @@ void Renderer::Uninit()
 	if (m_DepthStateEnable) m_DepthStateEnable->Release();
 	if (m_DepthStateDisable) m_DepthStateDisable->Release();
 	if (g_DefaultRasterizer) { g_DefaultRasterizer->Release(); g_DefaultRasterizer = nullptr; }
+	for (int i = 0; i < g_WireTwinCount; i++)
+		if (g_WireTwins[i].wire) g_WireTwins[i].wire->Release();
+	g_WireTwinCount = 0;
 	if (g_DefaultSampler) { g_DefaultSampler->Release(); g_DefaultSampler = nullptr; }
 
 	m_DeviceContext->ClearState();
@@ -414,6 +426,41 @@ void Renderer::Begin()
 	m_DeviceContext->OMSetRenderTargets(1, &target, m_DepthStencilView);
 }
 
+
+
+void Renderer::SetWireframe(bool on) { g_Wireframe = on; }
+bool Renderer::GetWireframe() { return g_Wireframe; }
+
+ID3D11RasterizerState* Renderer::Raster(ID3D11RasterizerState* state)
+{
+	if (!g_WireActive || state == nullptr)
+		return state;
+	D3D11_RASTERIZER_DESC desc;
+	state->GetDesc(&desc);
+	desc.FillMode = D3D11_FILL_WIREFRAME;
+	for (int i = 0; i < g_WireTwinCount; i++)
+		if (memcmp(&g_WireTwins[i].desc, &desc, sizeof(desc)) == 0)
+			return g_WireTwins[i].wire;
+	if (g_WireTwinCount == 16)
+		return state;               // full (never expected): draw this piece solid
+	ID3D11RasterizerState* wire = nullptr;
+	if (FAILED(m_Device->CreateRasterizerState(&desc, &wire)))
+		return state;
+	g_WireTwins[g_WireTwinCount++] = { desc, wire };
+	return wire;
+}
+
+void Renderer::BeginScenePass()
+{
+	g_WireActive = g_Wireframe;
+	m_DeviceContext->RSSetState(Raster(g_DefaultRasterizer));
+}
+
+void Renderer::EndScenePass()
+{
+	g_WireActive = false;
+	m_DeviceContext->RSSetState(g_DefaultRasterizer);
+}
 
 
 void Renderer::End()

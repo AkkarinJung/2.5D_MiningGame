@@ -27,6 +27,7 @@
     <ClCompile Include="Culling.cpp" />
     <ClCompile Include="Crafting.cpp" />
     <ClCompile Include="DebugUI.cpp" />
+    <ClCompile Include="GpuStats.cpp" />
     <ClCompile Include="Elements.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="Loading.cpp" />
@@ -92,6 +93,7 @@
     <ClInclude Include="CraftData.h" />
     <ClInclude Include="Crafting.h" />
     <ClInclude Include="DebugUI.h" />
+    <ClInclude Include="GpuStats.h" />
     <ClInclude Include="DirectXTex\DirectXTex.h" />
     <ClInclude Include="ElementData.h" />
     <ClInclude Include="Elements.h" />

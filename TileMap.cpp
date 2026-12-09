@@ -2,7 +2,8 @@
 // Floor generation (border, 14 wall pieces, seal unreachable tiles, stairs on the
 // farthest tile, ore veins), mining, and drawing: the floor is one textured quad,
 // all walls are baked into one mesh per floor (one draw call), ore blocks are rocks with
-// nuggets or crystals of the ore in them (made in code, BuildOreMeshes).
+// nuggets or crystals of the ore in them (made in code, BuildOreMeshes), and cracks that
+// spread over the rock in three stages as it takes damage (CrackWalker).
 // Floor 0 (C8) is the town: an open grass field fenced by hedges, a ring of trees,
 // and the dungeon gate at the far (north) end, which works like the stairs.
 
@@ -157,6 +158,118 @@ namespace
         v.Position = c; out.push_back(v);
     }
 
+    // ---- Crack stages on the ore rocks (made in code, no texture)
+    // A crack is a jagged line walked over the rock's surface: each step turns the heading a little
+    // round the surface normal, moves on, and is pulled back onto the surface by a ray from the
+    // rock's centre. Each segment becomes a thin dark strip lifted just off the face (no z-fighting),
+    // narrowing toward its end; some steps fork a smaller branch.
+    struct CrackWalker
+    {
+        const std::vector<XMFLOAT3>& p;
+        const std::vector<std::array<int, 3>>& faces;
+        std::mt19937& rng;
+        std::vector<VERTEX_3D>& out;
+        XMVECTOR centre;
+
+        float Rand(float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); }
+
+        // The ray from the centre along dir: where it leaves the rock, and that face's outward normal
+        bool Surface(XMVECTOR dir, XMVECTOR& hit, XMVECTOR& normal) const
+        {
+            float best = 1e9f;
+            for (const auto& f : faces)
+            {
+                const XMVECTOR a = XMLoadFloat3(&p[f[0]]), b = XMLoadFloat3(&p[f[1]]), c = XMLoadFloat3(&p[f[2]]);
+                const XMVECTOR e1 = b - a, e2 = c - a, h = XMVector3Cross(dir, e2);
+                const float det = XMVectorGetX(XMVector3Dot(e1, h));
+                if (fabsf(det) < 1e-7f)
+                    continue;
+                const XMVECTOR s = centre - a;
+                const float u = XMVectorGetX(XMVector3Dot(s, h)) / det;
+                if (u < 0.0f || u > 1.0f)
+                    continue;
+                const XMVECTOR q = XMVector3Cross(s, e1);
+                const float v = XMVectorGetX(XMVector3Dot(dir, q)) / det;
+                if (v < 0.0f || u + v > 1.0f)
+                    continue;
+                const float dist = XMVectorGetX(XMVector3Dot(e2, q)) / det;
+                if (dist > 0.0f && dist < best)
+                {
+                    best = dist;
+                    normal = XMVector3Normalize(XMVector3Cross(e1, e2));
+                    if (XMVectorGetX(XMVector3Dot(normal, dir)) < 0.0f)
+                        normal = -normal;
+                }
+            }
+            if (best > 1e8f)
+                return false;
+            hit = centre + dir * best;
+            return true;
+        }
+
+        // A strip from a to b, width w, on the surface with normal n
+        void Strip(XMVECTOR a, XMVECTOR b, XMVECTOR n, float wa, float wb)
+        {
+            const XMVECTOR side = XMVector3Normalize(XMVector3Cross(b - a, n));
+            const XMVECTOR lift = n * 0.012f;
+            XMFLOAT3 c[4], nf;
+            XMStoreFloat3(&c[0], a - side * (wa * 0.5f) + lift);
+            XMStoreFloat3(&c[1], a + side * (wa * 0.5f) + lift);
+            XMStoreFloat3(&c[2], b + side * (wb * 0.5f) + lift);
+            XMStoreFloat3(&c[3], b - side * (wb * 0.5f) + lift);
+            XMStoreFloat3(&nf, n);
+            const XMFLOAT4 white(1.0f, 1.0f, 1.0f, 1.0f);
+            AddTri(out, c[0], c[1], c[2], nf, white);
+            AddTri(out, c[0], c[2], c[3], nf, white);
+        }
+
+        // One crack from the surface point along dir, heading off along the tangent heading
+        void Walk(XMVECTOR dir, XMVECTOR heading, int steps, float width, float branchChance, int depth)
+        {
+            XMVECTOR at, n;
+            if (!Surface(XMVector3Normalize(dir), at, n))
+                return;
+            for (int k = 0; k < steps; k++)
+            {
+                // turn a little round the normal (a jagged line), keep the heading on the surface
+                const float turn = Rand(-0.65f, 0.65f);
+                heading = heading * cosf(turn) + XMVector3Cross(n, heading) * sinf(turn);
+                heading = XMVector3Normalize(heading - n * XMVectorGetX(XMVector3Dot(heading, n)));
+                XMVECTOR next, nn;
+                if (!Surface(XMVector3Normalize(at + heading * Rand(0.055f, 0.085f) - centre), next, nn))
+                    return;
+                if (XMVectorGetY(next) < -0.42f)        // stop before the flat bottom
+                    return;
+                const float w0 = width * (1.0f - 0.65f * k / steps), w1 = width * (1.0f - 0.65f * (k + 1) / steps);
+                Strip(at, next, XMVector3Normalize(n + nn), w0, w1);
+                heading = XMVector3Normalize(next - at);
+                if (depth < 2 && Rand(0.0f, 1.0f) < branchChance)
+                {
+                    const float fork = Rand(0.6f, 1.1f) * (Rand(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f);
+                    const XMVECTOR b = heading * cosf(fork) + XMVector3Cross(nn, heading) * sinf(fork);
+                    Walk(next - centre, b, std::max(2, (steps - k) / 2), w1 * 0.65f, branchChance * 0.5f, depth + 1);
+                }
+                at = next;
+                n = nn;
+            }
+        }
+
+        // A crack from the surface point above start, setting off at angle round the normal
+        void Crack(const XMFLOAT3& start, float angle, int steps, float width, float branchChance)
+        {
+            const XMVECTOR dir = XMLoadFloat3(&start) - centre;
+            XMVECTOR at, n;
+            if (!Surface(XMVector3Normalize(dir), at, n))
+                return;
+            XMVECTOR t0 = XMVector3Cross(n, XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f));
+            if (XMVectorGetX(XMVector3LengthSq(t0)) < 1e-4f)
+                t0 = XMVector3Cross(n, XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f));
+            t0 = XMVector3Normalize(t0);
+            const XMVECTOR heading = t0 * cosf(angle) + XMVector3Cross(n, t0) * sinf(angle);
+            Walk(dir, XMVector3Normalize(heading), steps, width, branchChance, 0);
+        }
+    };
+
     // The town's layout (prototype values, with the rows flipped so the gate is at the far end)
     const int kTownX0 = 5, kTownX1 = 30;    // open tiles x 5..30
     const int kTownZ0 = 5, kTownZ1 = 22;    // open tiles z 5..22 (26 x 18)
@@ -257,6 +370,9 @@ void TileMap::Uninit()
     SafeRelease(m_CubeVB);
     for (ID3D11Buffer*& vb : m_OreRockVB)
         SafeRelease(vb);
+    for (auto& shape : m_CrackVB)
+        for (ID3D11Buffer*& vb : shape)
+            SafeRelease(vb);
     SafeRelease(m_NuggetVB);
     SafeRelease(m_CrystalVB);
     SafeRelease(m_WallVB);
@@ -1518,6 +1634,41 @@ void TileMap::BuildOreMeshes()
         for (const XMFLOAT3& v : p)
             if (v.y > -0.25f)                       // on the sides and top, not by the floor
                 m_OreRockSpots[s].push_back(v);
+
+        // Crack stages for this shape. Each stage keeps the last one's cracks and adds more, so the
+        // cracks only ever grow: 1 a few short ones, 2 longer with forks, 3 the rock split all over.
+        // They start on the top (seen from any side, whatever way the rock is turned): stage 1 is
+        // a star of cracks out of one impact point, stage 2 more and longer ones out of it with
+        // forks, stage 3 adds cracks from other points so the whole rock is split.
+        std::mt19937 crackRng(0xC4ACu + s * 104729u);
+        std::vector<VERTEX_3D> cracks;
+        CrackWalker walker{ p, faces, crackRng, cracks, XMVectorSet(0.0f, -0.05f, 0.0f, 0.0f) };
+        std::vector<XMFLOAT3> top;
+        for (const XMFLOAT3& v : p)
+            if (v.y > 0.15f)
+                top.push_back(v);
+        if (top.empty())
+            top = m_OreRockSpots[s];
+        auto pick = [&]() { return top[std::uniform_int_distribution<size_t>(0, top.size() - 1)(crackRng)]; };
+        const XMFLOAT3 impact = pick();
+        const float spin = walker.Rand(0.0f, XM_2PI);
+        for (int stage = 0; stage < kCrackStages; stage++)
+        {
+            if (!top.empty())
+            {
+                if (stage == 0)
+                    for (int c = 0; c < 3; c++)         // the first hit: a three-way star
+                        walker.Crack(impact, spin + XM_2PI * c / 3.0f + walker.Rand(-0.3f, 0.3f), 5, 0.045f, 0.0f);
+                else if (stage == 1)
+                    for (int c = 0; c < 3; c++)         // longer, forking, between the first ones
+                        walker.Crack(impact, spin + XM_2PI * (c + 0.5f) / 3.0f + walker.Rand(-0.3f, 0.3f), 8, 0.05f, 0.35f);
+                else
+                    for (int c = 0; c < 4; c++)         // split all over, from new points
+                        walker.Crack(pick(), walker.Rand(0.0f, XM_2PI), 9, 0.05f, 0.5f);
+            }
+            m_CrackVertexCount[s][stage] = (UINT)cracks.size();
+            m_CrackVB[s][stage] = cracks.empty() ? nullptr : CreateVB(cracks.data(), m_CrackVertexCount[s][stage]);
+        }
     }
 
     // Nugget: a lumpy little ball of radius about 1
@@ -1594,6 +1745,23 @@ void TileMap::DrawOreBlock(int i, float size, float wobble, MATERIAL& material)
     Renderer::SetWorldMatrix(rock);
     ctx->IASetVertexBuffers(0, 1, &m_OreRockVB[shape], &stride, &offset);
     ctx->Draw(m_OreRockVertexCount, 0);
+
+    // the cracks: from the first hit, then two more stages as the damage passes 40% and 70%. A
+    // locked block (pickaxe too weak) takes no damage, so it never cracks: you can see it will not
+    // break. Dark, with a faint glow of the ore's colour from inside.
+    const float hurt = std::min(1.0f, m_BlockDamage[i] / m_BlockHp[i]);
+    if (hurt > 0.0f && Juice::GetSettings().cracks)
+    {
+        const int stage = (hurt >= 0.7f) ? 2 : (hurt >= 0.4f) ? 1 : 0;
+        if (m_CrackVB[shape][stage])
+        {
+            material.Diffuse = XMFLOAT4(0.05f, 0.045f, 0.045f, 1.0f);
+            material.Emission = XMFLOAT4(ore.r * 0.12f, ore.g * 0.12f, ore.b * 0.12f, 0.0f);
+            Renderer::SetMaterial(material);
+            ctx->IASetVertexBuffers(0, 1, &m_CrackVB[shape][stage], &stride, &offset);
+            ctx->Draw(m_CrackVertexCount[shape][stage], 0);
+        }
+    }
 
     // the ore pieces: bright, a little glow so they read in the dark (gold and crystal more)
     const bool crystal = grade == 3;

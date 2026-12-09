@@ -76,6 +76,11 @@ private:
     ID3D11Buffer* m_OreRockVB[kOreRockShapes] = {};
     UINT m_OreRockVertexCount = 0;
     std::vector<XMFLOAT3> m_OreRockSpots[kOreRockShapes];     // upper surface points where pieces sit
+    // Crack stages (CrackWalker, built in BuildOreMeshes): per rock shape, three meshes of dark strips on
+    // its surface, each stage holding the one before it plus more cracks
+    static const int kCrackStages = 3;
+    ID3D11Buffer* m_CrackVB[kOreRockShapes][kCrackStages] = {};
+    UINT m_CrackVertexCount[kOreRockShapes][kCrackStages] = {};
     ID3D11Buffer* m_NuggetVB = nullptr;
     UINT m_NuggetVertexCount = 0;
     ID3D11Buffer* m_CrystalVB = nullptr;

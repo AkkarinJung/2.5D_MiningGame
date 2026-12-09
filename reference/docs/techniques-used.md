@@ -28,6 +28,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Merged skinned mesh: all parts in one vertex/index buffer, one draw for untextured passes, cached per-part state | AnimationModel::CreateGpuSkinning, Draw |
 | Hidden surface removal at bake time (interior wall faces culled) | TileMap::FindVisibleWalls |
 | Procedural geometry generation (trees, gate, torches) | TileMap (town) |
+| Procedural crack stages: random-walk cracks projected onto the rock's surface by ray–triangle intersection (Möller–Trumbore), 3 cumulative stages by damage | TileMap CrackWalker, DrawOreBlock |
 | Procedural texture generation (ring texture) | Projectiles |
 | Orthographic projection for screen-space quads | Renderer::SetWorldViewProjection2D, Fade |
 | Swap-chain resizing (IDXGISwapChain::ResizeBuffers on WM\_SIZE) | Renderer::Resize, Screen |

@@ -78,7 +78,7 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 | Release build: pointLitVS/PS have no Release shader settings | Known issue | **P0, before C0** | Five-minute fix; copy the Debug HLSL settings. New shaders in this update would hit the same problem. |
 | Leftover template parts (Score, Result, BestFloor) | Known issue | P0 | Remove before adding new modules, so nothing new gets wired to them. Score is still called from `Player::GainMiningXp` and from `Enemy.cpp` (another template file that is still compiled), and `Result.h` is included by `Game.cpp` and `manager.cpp`. Remove those references along with the files. |
 | G key makes a new floor in normal play | Known issue | P0 | Delete the G hotkey binding. F1 already has the "New random floor" button, so the action stays available there; C8 adds "go to floor 0/1" next to it. |
-| Small juice: block crack stages | Next step | After C2 | Show 3 crack stages from block damage; on locked ore show no cracks, so the pickaxe gate reads clearly. |
+| Small juice: block crack stages (done) | Next step | After C2 | Show 3 crack stages from block damage; on locked ore show no cracks, so the pickaxe gate reads clearly. |
 | Small juice: card deal animation | Next step | After C3 | Cards now come from kills; the same animation also suits the "Crafted X!" burst. |
 | Fog-of-war polish: edge fade, monster fade in/out, remembered-tile tint, clean wall edges | Next step | After C8 | Floor 0 is fully revealed, so polish only affects floor 1+. Pickups and torches must follow the same hide rules as monsters. |
 | Minimap from fog-of-war data | Next step | After C8 | Add pickups (dots by material colour), torches and the gate/stairs; hide on floor 0 or show the whole field. |

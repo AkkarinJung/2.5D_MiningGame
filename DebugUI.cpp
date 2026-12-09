@@ -733,6 +733,7 @@ void DebugUI::EndFrame()
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##debrisSize", &js.debrisSize, 0.02f, 0.2f, "Debris size %.2f");
                 row("Block wobble", &js.wobble, &js.wobbleStrength, 3.0f);
+                row("Block cracks", &js.cracks, nullptr, 0.0f);
                 row("Dust ring", &js.dustRing, nullptr, 0.0f);
                 row("Level-up burst", &js.levelUpBurst, nullptr, 0.0f);
                 ImGui::SeparatorText("Impact (P2)");

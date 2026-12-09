@@ -224,7 +224,7 @@ Ideas that fit the systems already built:
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
 6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); next a rigged model per class (each class uses the Miner model until then).
 7. M11: done (combat sounds, bloom). Music per floor still to do.
-8. Small juice: block crack stages, card deal animation.
+8. Small juice: block crack stages (done: 3 stages made in code, F1 > Juice > Block cracks), card deal animation.
 
 **Known issues:**
 
@@ -232,4 +232,4 @@ Ideas that fit the systems already built:
 - **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows.
 - **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
 - **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
-- **Not built yet:** block crack stages, card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO, the 3D character showcase on class select.
+- **Not built yet:** card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO, the 3D character showcase on class select.

@@ -29,6 +29,7 @@ public:
         bool  debris = true;         float debrisAmount = 1.0f;
         float debrisSize = 0.06f;    // edge length of a chunk in tiles
         bool  wobble = true;         float wobbleStrength = 1.0f;
+        bool  cracks = true;         // ore blocks crack in three stages as they take damage (TileMap)
         bool  dustRing = true;
         bool  levelUpBurst = true;
         // P2 impact

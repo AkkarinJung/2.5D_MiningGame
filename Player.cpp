@@ -767,8 +767,9 @@ void Player::DrawWeapons(bool shadow, ID3D11PixelShader* ps)
 // left to right: move the grip point to the origin, scale to the table length, turn by the
 // table rotation, move into the hand bone's grip spot, follow the bone (animated pose), then
 // the player's own world matrix. DrawWeapons and GetBlade both use it, so the sword trail
-// always sits exactly on the drawn blade. False: no weapon mesh, no such hand or bone.
-bool Player::WeaponMatrix(int hand, XMMATRIX& out)
+// sits on the drawn blade (forTrail: except a class with idleRotInAttack, whose trail takes the
+// attack-angle blade). False: no weapon mesh, no such hand or bone.
+bool Player::WeaponMatrix(int hand, XMMATRIX& out, bool forTrail)
 {
     bool dual = false;
     const WeaponMesh mesh = WeaponMeshFor(m_Weapon, &dual);
@@ -790,12 +791,15 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
         const XMVECTOR q = XMQuaternionRotationRollPitchYaw(XMConvertToRadians(wr[0]), XMConvertToRadians(wr[1]), XMConvertToRadians(wr[2]));
         walk = XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, std::min(1.0f, m_WalkPose)));
     }
+    // The idle turn. A class that keeps it in attacks too (idleRotInAttack, the Rogue) still gives the
+    // sword trail the attack-angle blade, so the trail sweeps along the swing, not a flat stub
+    const XMMATRIX idleTurn = (forTrail && ch.idleRotInAttack) ? XMMatrixIdentity() : IdleWeaponTurn(ch, m_IdlePose);
     // Reverse grip: half a turn about the mesh's x axis at the grip, so the blade leaves the bottom of the fist
     const XMMATRIX flip = (ch.reverseGrip && mesh != WeaponMesh::Bow) ? XMMatrixRotationX(XM_PI) : XMMatrixIdentity();   // a bow is never held in reverse
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
-          (hand == 0 ? IdleWeaponTurn(ch, m_IdlePose) : XMMatrixIdentity()) *     // standing still: the idle clip's hold
+          (hand == 0 ? idleTurn : XMMatrixIdentity()) *     // standing still: the idle clip's hold
           walk * XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
     // Walking with a staff like a pole: turn the weapon about its grip so the blade (the mesh's y
     // axis) points straight up in the world, by walkUpright x how much the walk shows
@@ -823,7 +827,7 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
 bool Player::GetBlade(int hand, XMFLOAT3& base, XMFLOAT3& tip, float inner, float outer)
 {
     XMMATRIX m;
-    if (!WeaponMatrix(hand, m))
+    if (!WeaponMatrix(hand, m, true))      // true: the attack-angle blade for the trail
         return false;
     const WeaponMeshDef& wm = WeaponMeshTable()[(int)WeaponMeshFor(m_Weapon, nullptr)];
     XMStoreFloat3(&base, XMVector3TransformCoord(XMVectorSet(wm.grip[0], inner, wm.grip[2], 1.0f), m));

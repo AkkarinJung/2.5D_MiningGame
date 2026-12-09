@@ -68,7 +68,7 @@ private:
     float m_TurnAngle = 0.0f;       // the yaw the model shows; turns toward m_Facing
     bool  m_SnapTurn = true;        // face m_Facing at once next update (attack start, spawn)
     void DrawWeapons(bool shadow, ID3D11PixelShader* ps = nullptr);  // held weapon on the hand bone (ps: override)
-    bool WeaponMatrix(int hand, XMMATRIX& out);   // weapon mesh -> world for one hand (DrawWeapons, GetBlade)
+    bool WeaponMatrix(int hand, XMMATRIX& out, bool forTrail = false);   // weapon mesh -> world for one hand (DrawWeapons, GetBlade)
 
     // P5 character shading: rim light (characterPS), outline, silhouette behind walls
     ID3D11PixelShader*  m_CharacterPS = nullptr;    // pointLitPS + rim light (else m_PixelShader)

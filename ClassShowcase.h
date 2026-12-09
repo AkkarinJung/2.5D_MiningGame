@@ -55,6 +55,7 @@ private:
         float glow = 0.0f;                  // 0..1, rises while hovered
         float x = 0.0f;                     // place on the row (world)
         bool posed = false;                 // has a pose (Pose may skip an idle hero for a frame)
+        float idlePose = 1.0f;              // how much that pose is the idle clip (idleWeaponRot)
     };
     Hero m_Heroes[kHeroes];
     int m_Hover = -1, m_Chosen = -1, m_LastHover = -1;

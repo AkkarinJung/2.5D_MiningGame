@@ -606,6 +606,7 @@ void Player::Draw()
     const float linear = std::min(1.0f, m_Blend + (m_Blend < 1.0f ? m_BlendRate * between : 0.0f));
     const float blend = linear * linear * (3.0f - 2.0f * linear);      // smoothstep: eases in and out
     m_WalkPose = (m_AnimClip == ClipRun ? 1.0f - blend : 0.0f) + (m_NextClip == ClipRun ? blend : 0.0f);
+    m_IdlePose = (m_AnimClip == ClipIdle ? 1.0f - blend : 0.0f) + (m_NextClip == ClipIdle ? blend : 0.0f);
     // AnimationModel counts time in 1/60 s frames
     m_AnimationModel->SetLowerLayer(m_LegWeight > 0.0f ? g_Clips[m_LegClip].name : nullptr,
         (m_LegTime + step * m_LegSpeed) * 60.0f, Smooth(m_LegWeight));
@@ -794,6 +795,7 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out)
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
+          (hand == 0 ? IdleWeaponTurn(ch, m_IdlePose) : XMMatrixIdentity()) *     // standing still: the idle clip's hold
           walk * XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
     // Walking with a staff like a pole: turn the weapon about its grip so the blade (the mesh's y
     // axis) points straight up in the world, by walkUpright x how much the walk shows

@@ -13,6 +13,7 @@
 
 #include "ClassData.h"
 #include "WeaponData.h"
+#include <DirectXMath.h>
 
 // The standard clip set. Every class lists its files in this order.
 enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink, ClipCount };
@@ -134,7 +135,7 @@ inline WeaponMeshDef* WeaponMeshTable()
     {
         { nullptr, {}, 0.0f, {}, {} },
         { "asset\\model\\Miner\\Pickaxe\\pickaxe.obj",       { -0.195f, 0.14f, 0.359f }, 0.42f, { 30.2f, -141.9f, 57.7f }, { 32.3f, 38.6f, 57.4f } },
-        { "asset\\model\\Warrior\\Sword\\Sword\\sword.obj",  {  0.0f,   0.08f, 0.0f   }, 0.55f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
+        { "asset\\model\\Warrior\\Sword\\Sword\\sword.obj",  {  0.0f,   0.13f, 0.0f   }, 0.55f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
         { "asset\\model\\Rogue\\Dagger\\Dagger\\dagger.obj", {  0.0f,   0.10f, 0.0f   }, 0.30f, { -0.4f,  179.2f, 35.8f }, {  1.1f, -0.2f, 34.3f } },
         { "asset\\model\\Mage\\Staff\\Staff\\staff.obj",     { -0.032f, 0.45f, 0.0f   }, 0.80f, { -0.4f,  179.3f, 79.1f }, {  1.1f, -0.1f, 77.6f } },
         // made in code (asset/model/Bow): tips at y 0 and 1, the grip in the middle of the belly. Held
@@ -207,6 +208,14 @@ struct CharacterDef
     bool dualWield = true;      // knives and daggers show one in each hand; false: only the right hand
     bool reverseGrip = false;   // the blade points down out of the bottom of the fist (the Rogue's
                                 // dagger). F1 > Character > Reverse grip
+    float idleWeaponRot[3] = { 0.0f, 0.0f, 0.0f };  // extra turn of the right-hand weapon while the idle
+                                // clip plays (pitch, yaw, roll degrees, in the hand, about the grip).
+                                // The weapon numbers above fit the attack clips' fist; the idle clips
+                                // hold the hand differently, which left the weapon at odd angles when
+                                // standing still. F1 > Character > Idle rot
+    bool idleRotInAttack = false;   // keep the idle turn on all the time, attacks too: the weapon keeps
+                                // its standing angle in the hand and only follows the hand (the Rogue's
+                                // reverse-grip knife). F1 > Character > Idle rot in attacks
 };
 
 // Index with PlayerClass (Warrior, Miner, Mage, Rogue). Mutable for F1 tuning (one table, as above).
@@ -216,20 +225,38 @@ inline CharacterDef* CharacterTable()
     {
         // Warrior (its own chibi knight model; grip starts from the Miner's, tune in F1 > Character)
         { "asset\\model\\Warrior\\Great_Sword_Idle.fbx", 1.0f, kWarriorClips, 0.95f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xff7a52 },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xff7a52, false, 3, true, true, 0.0f, 1.0f, { 0.0f, 0.0f, 0.0f }, 0.0f, true, false,
+          { 1.5f, 1.1f, -48.8f } },    // idle: the sword stands up at the ready
         // Miner
         { "asset\\model\\Miner\\Neutral_Idle.fbx", 1.0f, kMinerClips, 0.85f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a, true },
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0xffc35a, true, 3, true, true, 0.0f, 1.0f, { 0.0f, 0.0f, 0.0f }, 0.0f, true, false,
+          { -7.9f, -1.1f, -69.4f } },  // idle: the pickaxe is held head up, not hanging upside down
         // Mage (witch girl; her walk is a slower stride than the Miner's: 1.57 s a cycle, not 1.32 s.
         // Grip starts from the Miner's, tune in F1 > Character)
         { "asset\\model\\Mage\\Idle.fbx", 1.0f, kMageClips, 0.72f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false, -90.0f, 0.45f, { 0.0f, 0.0f, 0.0f }, 1.0f },   // 2-swing combo, no mine or throw clip; Tripo rig lies down; calmer hair; the pole walk holds the weapon upright
+          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x7aa8ff, true, 2, false, false, -90.0f, 0.45f, { 0.0f, 0.0f, 0.0f }, 1.0f, true, false,
+          { 1.1f, 8.6f, -41.9f } },    // 2-swing combo, no mine or throw clip; Tripo rig lies down; calmer hair; the pole walk holds the weapon upright; idle: the staff runs up through the fist, head up
         // Rogue (her walk is a quicker stride than the Miner's: 1.18 s a cycle, not 1.32 s.
         // Grip starts from the Miner's, tune in F1 > Character)
         { "asset\\model\\Rogue\\T-Pose.fbx", 1.0f, kRogueClips, 0.95f, "mixamorig:RightHand", "mixamorig:LeftHand",
-          { -0.0147f, 0.060f, -0.029f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true, 3, false, true, 0.0f, 1.0f, { 0.0f, 0.0f, 0.0f }, 0.0f, false, true },   // no mining clip; one knife, reverse grip
+          { 0.013f, 0.069f, 0.020f }, { 0.0153f, 0.0547f, -0.0256f }, 0x8ee070, true, 3, false, true, 0.0f, 1.0f, { 0.0f, 0.0f, 0.0f }, 0.0f, false, true, { 1.8f, -85.0f, -40.0f }, true },   // no mining clip; one knife, reverse grip, held at the idle angle in attacks too
     };
     return table;
+}
+
+// The extra turn of the right-hand weapon while the idle clip shows: idle = how much of the
+// pose is the idle clip (0..1, follows the crossfade). Goes right after the weapon's own
+// rotation in the weapon matrix (Player, TitleStage, ClassShowcase). Identity when unused.
+inline DirectX::XMMATRIX IdleWeaponTurn(const CharacterDef& ch, float idle)
+{
+    using namespace DirectX;
+    const float* r = ch.idleWeaponRot;
+    if (ch.idleRotInAttack)
+        idle = 1.0f;                // the standing angle all the time, not only while idle
+    if (idle <= 0.0f || (r[0] == 0.0f && r[1] == 0.0f && r[2] == 0.0f))
+        return XMMatrixIdentity();
+    const XMVECTOR q = XMQuaternionRotationRollPitchYaw(XMConvertToRadians(r[0]), XMConvertToRadians(r[1]), XMConvertToRadians(r[2]));
+    return XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, idle < 1.0f ? idle : 1.0f));
 }
 
 // Template switches (F1 > Character)

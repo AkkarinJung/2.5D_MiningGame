@@ -1780,6 +1780,7 @@ void TitleStage::UpdateHero(float dt)
         const float blend = m_ClipBlend * m_ClipBlend * (3.0f - 2.0f * m_ClipBlend);     // eased
         m_Hero->SetHairWorld(HeroMatrix());     // so the hair feels the hero walk and turn
         m_Hero->Update(kClipName[m_ClipA], m_ClipTimeA * 60.0f, kClipName[m_ClipB], m_ClipTimeB * 60.0f, blend);
+        m_IdlePose = (m_ClipA == kIdle ? 1.0f - blend : 0.0f) + (m_ClipB == kIdle ? blend : 0.0f);
     }
     m_Balls.pillars[2].x = m_HeroPos.x;         // the diamonds bounce off the hero where it stands
     m_Balls.pillars[2].z = m_HeroPos.z;
@@ -2249,6 +2250,7 @@ bool TitleStage::SwordMatrix(XMMATRIX& out) const
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(wm.right[0]), XMConvertToRadians(wm.right[1]), XMConvertToRadians(wm.right[2])) *
+          IdleWeaponTurn(ch, m_IdlePose) *       // standing still: the idle clip's hold
           XMMatrixTranslation(ch.rightGrip[0], ch.rightGrip[1], ch.rightGrip[2]) * socket * HeroMatrix();
     return true;
 }

@@ -897,6 +897,9 @@ void DebugUI::EndFrame()
                         ImGui::DragFloat3("Walk rot", ch.walkWeaponRot, 0.5f, -180.0f, 180.0f, "%.1f");
                         ImGui::SameLine(); ImGui::TextDisabled("(while walking)");
                         ImGui::SliderFloat("Walk upright", &ch.walkUpright, 0.0f, 1.0f, "%.2f");
+                        ImGui::DragFloat3("Idle rot", ch.idleWeaponRot, 0.5f, -180.0f, 180.0f, "%.1f");
+                        ImGui::SameLine(); ImGui::TextDisabled("(standing still)");
+                        ImGui::Checkbox("Idle rot in attacks", &ch.idleRotInAttack);
                         ImGui::Checkbox("Reverse grip", &ch.reverseGrip);
                         if (dual)
                         {
@@ -904,6 +907,39 @@ void DebugUI::EndFrame()
                             ImGui::DragFloat3("Left palm", ch.leftGrip, 0.001f, -0.2f, 0.2f, "%.4f");
                         }
                         ImGui::TextDisabled("rot = pitch, yaw, roll (degrees)");
+
+                        // Copy every value above as text, ready to paste back into CharacterData.h
+                        // (the weapon line as written in WeaponMeshTable, then this class's grip values)
+                        if (ImGui::Button("Copy to clipboard"))
+                        {
+                            std::string file = wm.file ? wm.file : "";
+                            std::string escaped;
+                            for (char c : file)
+                            {
+                                escaped += c;
+                                if (c == '\\')
+                                    escaped += '\\';      // as the path is written in the source
+                            }
+                            char text[1024];
+                            snprintf(text, sizeof(text),
+                                "// %s - %s (F1 > Character)\n"
+                                "{ \"%s\", { %.3ff, %.3ff, %.3ff }, %.2ff, { %.1ff, %.1ff, %.1ff }, { %.1ff, %.1ff, %.1ff } },\n"
+                                "rightGrip { %.4ff, %.4ff, %.4ff }  leftGrip { %.4ff, %.4ff, %.4ff }\n"
+                                "walkWeaponRot { %.1ff, %.1ff, %.1ff }  walkUpright %.2ff  reverseGrip %s\n"
+                                "idleWeaponRot { %.1ff, %.1ff, %.1ff }  idleRotInAttack %s\n",
+                                kClass[(int)player->GetClass()].name, player->GetWeaponDef().name,
+                                escaped.c_str(), wm.grip[0], wm.grip[1], wm.grip[2], wm.length,
+                                wm.right[0], wm.right[1], wm.right[2], wm.left[0], wm.left[1], wm.left[2],
+                                ch.rightGrip[0], ch.rightGrip[1], ch.rightGrip[2],
+                                ch.leftGrip[0], ch.leftGrip[1], ch.leftGrip[2],
+                                ch.walkWeaponRot[0], ch.walkWeaponRot[1], ch.walkWeaponRot[2],
+                                ch.walkUpright, ch.reverseGrip ? "true" : "false",
+                                ch.idleWeaponRot[0], ch.idleWeaponRot[1], ch.idleWeaponRot[2], ch.idleRotInAttack ? "true" : "false");
+                            ImGui::SetClipboardText(text);
+                            DebugUI::Log("Weapon values copied to the clipboard.");
+                        }
+                        ImGui::SameLine();
+                        ImGui::TextDisabled("paste them in chat or into CharacterData.h");
                     }
                 }
             }

@@ -248,6 +248,7 @@ private:
     float m_ClipTimeA = 0.0f, m_ClipTimeB = 0.0f;   // seconds into each clip
     float m_ClipRateA = 1.0f, m_ClipRateB = 1.0f;
     float m_ClipBlend = 1.0f, m_ClipBlendRate = 1.0f;
+    float m_IdlePose = 1.0f;        // how much the hero's pose is the idle clip (idleWeaponRot)
     int   m_Stage = 0;              // which beat of the hero's timeline has started
     int   m_LampFace = -1;          // the brazier cube face being drawn (-1: not in a lamp pass)
     bool  m_ShapesUploaded = false; // the clouds and banners are in their buffers for this frame (once

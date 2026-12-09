@@ -371,6 +371,7 @@ bool ClassShowcase::WeaponMatrix(int i, XMMATRIX& out) const
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(wm.right[0]), XMConvertToRadians(wm.right[1]), XMConvertToRadians(wm.right[2])) *
+          IdleWeaponTurn(ch, h.idlePose) *       // standing still: the idle clip's hold
           XMMatrixTranslation(ch.rightGrip[0], ch.rightGrip[1], ch.rightGrip[2]) * socket * HeroMatrix(i);
     return true;
 }
@@ -532,6 +533,7 @@ void ClassShowcase::Pose()
         h.posed = true;
         const float blend = Smooth(h.blend + between / kBlendTime);
         h.model->Update(kClipName[h.clipA], (h.timeA + between) * 60.0f, kClipName[h.clipB], (h.timeB + between) * 60.0f, blend);
+        h.idlePose = (h.clipA == kIdle ? 1.0f - blend : 0.0f) + (h.clipB == kIdle ? blend : 0.0f);
     }
 }
 

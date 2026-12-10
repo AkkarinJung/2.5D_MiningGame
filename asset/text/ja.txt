@@ -96,6 +96,8 @@ Choose	選ぶ
 Mining Lv%d! Choose a card	採掘Lv%d! カードを選べ
 You levelled up on %s. Better ore means rarer cards. Keep one.	%sでレベルが上がった。良い鉱石ほどレアなカードが出やすい。持っていけるのは1枚だけ。
 %s - %s only   [%d]	%s・%s専用   [%d]
+%s - %s only	%s・%s専用
+Click a card or press its number	カードをクリックするか番号キーを押す
 Owned x%d	所持 ×%d
 Take	これにする
 # --- prompts

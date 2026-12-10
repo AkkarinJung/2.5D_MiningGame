@@ -1,7 +1,8 @@
 // Cards.cpp
 // Odds, dealing (shared + class cards, stack limits, no duplicates in one hand, rarity
 // fallback, class-only epics favoured 40% of the time) and the pick window.
-// The window uses Dear ImGui for now; the pixel-font game UI replaces it in M6.
+// The pick screen draws real cards from the art in asset/texture/CARD_UI with ImGui's draw list:
+// a frame per rarity, an icon, the name, rarity strip and text, the key gem and a glow under the mouse.
 
 #include "main.h"
 #include "renderer.h"
@@ -15,6 +16,7 @@
 #include "DebugUI.h"
 #include "Text.h"
 #include <algorithm>
+#include <cfloat>
 
 #include "imgui/imgui.h"
 
@@ -29,6 +31,95 @@ namespace
     const float kFlashTime = 0.45f;     // rare / epic cards flash in their colour as they land
 
     float EaseOutCubic(float t) { t = 1.0f - t; return 1.0f - t * t * t; }
+
+    // ---- Card art. The frames are 180 x 252; every position below is in those frame pixels
+    const float kCardW = 180.0f, kCardH = 252.0f;
+    const float kCardScale = 1.35f;     // frame pixels -> screen pixels (x UI scale)
+    const float kCardGap = 36.0f;       // screen pixels between cards (x UI scale)
+    const float kHoverLift = 12.0f;     // a card under the mouse rises this much (x UI scale)
+
+    const wchar_t* const kFrameFile[3] = {
+        L"asset\\texture\\CARD_UI\\frames\\frame_creature_common.png",
+        L"asset\\texture\\CARD_UI\\frames\\frame_creature_rare.png",
+        L"asset\\texture\\CARD_UI\\frames\\frame_creature_epic.png" };
+    const wchar_t* const kRarityGemFile[3] = {
+        L"asset\\texture\\CARD_UI\\rarity_gems\\rarity_common.png",
+        L"asset\\texture\\CARD_UI\\rarity_gems\\rarity_rare.png",
+        L"asset\\texture\\CARD_UI\\rarity_gems\\rarity_epic.png" };
+    const wchar_t* const kKeyGemFile[4] = {
+        L"asset\\texture\\CARD_UI\\cost_gems\\cost_1.png", L"asset\\texture\\CARD_UI\\cost_gems\\cost_2.png",
+        L"asset\\texture\\CARD_UI\\cost_gems\\cost_3.png", L"asset\\texture\\CARD_UI\\cost_gems\\cost_4.png" };
+    enum CardIcon { IconAttack, IconHealth, IconSpeed, IconEnergy, IconDrop, IconDefense, IconMagic, IconCoin, IconFlame, IconSkull, kIconCount };
+    const wchar_t* const kIconFile[kIconCount] = {
+        L"asset\\texture\\CARD_UI\\icons\\icon_attack.png", L"asset\\texture\\CARD_UI\\icons\\icon_health.png",
+        L"asset\\texture\\CARD_UI\\icons\\icon_speed.png",  L"asset\\texture\\CARD_UI\\icons\\icon_energy.png",
+        L"asset\\texture\\CARD_UI\\icons\\icon_drop.png",   L"asset\\texture\\CARD_UI\\icons\\icon_defense.png",
+        L"asset\\texture\\CARD_UI\\icons\\icon_magic.png",  L"asset\\texture\\CARD_UI\\icons\\icon_coin.png",
+        L"asset\\texture\\CARD_UI\\icons\\icon_flame.png",  L"asset\\texture\\CARD_UI\\icons\\icon_skull.png" };
+
+    // The picture on each card
+    int IconFor(CardId id)
+    {
+        switch (id)
+        {
+        case CardId::HeavyArm: case CardId::KeenEdge: case CardId::TwinStrike:          return IconAttack;
+        case CardId::ToughHide: case CardId::SecondWind:                                return IconHealth;
+        case CardId::FleetFoot:                                                         return IconSpeed;
+        case CardId::QuickHands: case CardId::Focus:                                    return IconEnergy;
+        case CardId::PotionPouch: case CardId::Leech:                                   return IconDrop;
+        case CardId::IronSkin: case CardId::Thorns:                                     return IconDefense;
+        case CardId::BroadBlade: case CardId::SwordWave: case CardId::SplitBolt:        return IconMagic;
+        case CardId::Prospector: case CardId::Motherlode:                               return IconCoin;
+        case CardId::BigBomb: case CardId::Aftershock: case CardId::ChainBlast:         return IconFlame;
+        case CardId::Executioner: case CardId::VenomBlade:                              return IconSkull;
+        default:                                                                        return IconMagic;
+        }
+    }
+
+    ID3D11ShaderResourceView* LoadTexture(const wchar_t* path)
+    {
+        ID3D11ShaderResourceView* srv = nullptr;
+        TexMetadata metadata;
+        ScratchImage image;
+        if (SUCCEEDED(LoadFromWICFile(path, WIC_FLAGS_NONE, &metadata, image)))
+            CreateShaderResourceView(Renderer::GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &srv);
+        return srv;
+    }
+
+    void Release(ID3D11ShaderResourceView*& srv)
+    {
+        if (srv)
+            srv->Release();
+        srv = nullptr;
+    }
+
+    void DrawImage(ImDrawList* draw, ID3D11ShaderResourceView* srv, ImVec2 a, ImVec2 b, float alpha)
+    {
+        if (srv)
+            draw->AddImage((ImTextureID)(intptr_t)srv, a, b, ImVec2(0, 0), ImVec2(1, 1),
+                IM_COL32(255, 255, 255, (int)(alpha * 255.0f)));
+    }
+
+    ImU32 Col(float r, float g, float b, float a)
+    {
+        return ImGui::GetColorU32(ImVec4(r, g, b, a));
+    }
+
+    // Text centred on x at height y (top), shrunk to fit maxWidth, with a 1-pixel shadow if shadow > 0
+    void CenterText(ImDrawList* draw, float size, float x, float y, float maxWidth, ImU32 col, const char* text, float shadow = 0.0f)
+    {
+        ImFont* font = ImGui::GetFont();
+        ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+        if (ts.x > maxWidth && ts.x > 0.0f)
+        {
+            size *= maxWidth / ts.x;
+            ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+        }
+        const ImVec2 pos(x - ts.x * 0.5f, y);
+        if (shadow > 0.0f)
+            draw->AddText(font, size, ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 0, 0, (int)(shadow * 230.0f)), text);
+        draw->AddText(font, size, pos, col, text);
+    }
 }
 
 float Cards::CardProgress(int slot) const
@@ -43,6 +134,27 @@ void Cards::Init()
     m_Rng.seed(std::random_device{}());
     m_Pending.reserve(8);
     CardPickOpen() = false;
+
+    for (int r = 0; r < 3; r++)
+    {
+        m_Frame[r] = LoadTexture(kFrameFile[r]);
+        m_RarityGem[r] = LoadTexture(kRarityGemFile[r]);
+    }
+    for (int k = 0; k < 4; k++)
+        m_KeyGem[k] = LoadTexture(kKeyGemFile[k]);
+    for (int i = 0; i < kIconCount; i++)
+        m_Icon[i] = LoadTexture(kIconFile[i]);
+    m_Glow = LoadTexture(L"asset\\texture\\CARD_UI\\slots\\slot_highlight.png");
+}
+
+void Cards::Uninit()
+{
+    for (auto& t : m_Frame) Release(t);
+    for (auto& t : m_RarityGem) Release(t);
+    for (auto& t : m_KeyGem) Release(t);
+    for (auto& t : m_Icon) Release(t);
+    Release(m_Glow);
+    GameObject::Uninit();
 }
 
 void Cards::OddsFor(int grade, int level, float out[3]) const
@@ -167,87 +279,155 @@ void Cards::Update()
             return;
         }
 
-    // ---- the pick window
+    // ---- the pick screen: a see-through window over the whole screen, the cards drawn on it
     const PendingPick& pick = m_Pending.front();
-    const ImVec2 size((240.0f * m_HandSize + 40.0f) * UiScale(), 360.0f * UiScale());   // C9 UI scale
-    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
-    ImGui::SetNextWindowSize(size);
-    ImGui::Begin("Level up", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    const float ui = UiScale();         // C9 UI scale
+    const float sw = (float)SCREEN_WIDTH, sh = (float)SCREEN_HEIGHT;
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(sw, sh));
+    ImGui::Begin("Level up", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(sw, sh), Col(0.0f, 0.0f, 0.0f, 0.55f));    // dim the game
 
-    ImGui::PushFont(NULL, 26.0f);
-    ImGui::TextColored(ImVec4(0.73f, 0.88f, 0.48f, 1.0f), Tr("Level %d! Choose a card"), pick.level);
-    ImGui::PopFont();
-    ImGui::PushFont(NULL, 18.0f);
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.92f, 0.80f, 0.62f, 1.0f));
-    ImGui::TextWrapped(Tr("You levelled up by slaying a %s. Tougher monsters mean rarer cards."),
+    // card size: the frame scaled up, smaller if the hand would not fit across the screen
+    float scale = kCardScale * ui;
+    const float gap = kCardGap * ui;
+    const float maxScale = (sw * 0.94f - gap * (m_HandSize - 1)) / (kCardW * std::max(1, m_HandSize));
+    scale = std::min(scale, maxScale);
+    const float cardW = kCardW * scale, cardH = kCardH * scale;
+    const float handW = cardW * m_HandSize + gap * (m_HandSize - 1);
+
+    // title, the reason and the odds, centred above the cards
+    const float titleY = std::max(16.0f * ui, (sh - cardH) * 0.5f - 120.0f * ui);
+    char line[256];
+    snprintf(line, sizeof(line), Tr("Level %d! Choose a card"), pick.level);
+    CenterText(draw, 34.0f * ui, sw * 0.5f, titleY, sw * 0.9f, Col(0.73f, 0.88f, 0.48f, 1.0f), line, 1.0f);
+    snprintf(line, sizeof(line), Tr("You levelled up by slaying a %s. Tougher monsters mean rarer cards."),
         Tr(kMonster[(int)pick.killer].name));
-    ImGui::PopStyleColor();
-    for (int r = 0; r < 3; r++)
+    CenterText(draw, 18.0f * ui, sw * 0.5f, titleY + 46.0f * ui, sw * 0.9f, Col(0.92f, 0.80f, 0.62f, 1.0f), line, 1.0f);
     {
-        if (r > 0)
-            ImGui::SameLine();
-        ImGui::TextColored(ImVec4(kRarityColor[r][0], kRarityColor[r][1], kRarityColor[r][2], 1.0f),
-            "%s %d%%   ", Tr(kRarityName[r]), (int)(m_Odds[r] * 100.0f + 0.5f));
-    }
-    ImGui::Spacing();
-
-    if (ImGui::BeginTable("hand", m_HandSize, ImGuiTableFlags_BordersInnerV))
-    {
-        for (int i = 0; i < m_HandSize; i++)
+        // the three odds side by side, each in its rarity colour
+        char odds[3][64];
+        float widths[3], total = 0.0f;
+        const float size = 18.0f * ui;
+        for (int r = 0; r < 3; r++)
         {
-            const CardDef& c = kCard[m_Hand[i]];
-            const float* rc = kRarityColor[(int)c.rarity];
-            ImGui::TableNextColumn();
-            ImGui::PushID(i);
-
-            // deal-out: rise into place and fade in; nothing is drawn before the card's turn
-            const float progress = CardProgress(i);
-            const float ease = EaseOutCubic(progress);
-            const bool landed = progress >= 1.0f;
-            const ImVec2 cellMin = ImGui::GetCursorScreenPos();
-            const float cellWidth = ImGui::GetContentRegionAvail().x;
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (1.0f - ease) * kDealRise * UiScale());
-            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * ease);
-            ImGui::BeginDisabled(!landed);
-
-            if (c.onlyFor >= 0)
-                ImGui::TextColored(ImVec4(rc[0], rc[1], rc[2], 1.0f), Tr("%s - %s only   [%d]"),
-                    Tr(kRarityName[(int)c.rarity]), Tr(kClass[c.onlyFor].name), i + 1);
-            else
-                ImGui::TextColored(ImVec4(rc[0], rc[1], rc[2], 1.0f), "%s   [%d]", Tr(kRarityName[(int)c.rarity]), i + 1);
-
-            ImGui::PushFont(NULL, 24.0f);
-            ImGui::TextWrapped("%s", Tr(c.name));
-            ImGui::PopFont();
-            ImGui::TextWrapped("%s", Tr(c.description));
-            if (m_Deck[m_Hand[i]] > 0)
-                ImGui::TextDisabled(Tr("Owned x%d"), m_Deck[m_Hand[i]]);
-
-            ImGui::Spacing();
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(rc[0] * 0.5f, rc[1] * 0.5f, rc[2] * 0.5f, 1.0f));
-            if (ImGui::Button(Tr("Take"), ImVec2(-1.0f, 40.0f)))
-                Choose(i);
-            ImGui::PopStyleColor();
-            ImGui::EndDisabled();
-            ImGui::PopStyleVar();
-
-            // rare / epic: a border in the rarity colour that fades out just after the card lands
-            const float sinceLanded = m_DealTime - kDealGap * i - kDealSlide;
-            if (c.rarity != Rarity::Common && sinceLanded >= 0.0f && sinceLanded < kFlashTime)
-            {
-                const float a = 1.0f - sinceLanded / kFlashTime;
-                const ImVec2 cellMax(cellMin.x + cellWidth, ImGui::GetCursorScreenPos().y);
-                ImGui::GetWindowDrawList()->AddRect(ImVec2(cellMin.x - 4.0f, cellMin.y - 4.0f),
-                    ImVec2(cellMax.x + 4.0f, cellMax.y), ImGui::GetColorU32(ImVec4(rc[0], rc[1], rc[2], a)),
-                    6.0f, 0, 3.0f * UiScale());
-            }
-
-            ImGui::PopID();
+            snprintf(odds[r], sizeof(odds[r]), "%s %d%%", Tr(kRarityName[r]), (int)(m_Odds[r] * 100.0f + 0.5f));
+            widths[r] = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, odds[r]).x;
+            total += widths[r] + (r > 0 ? 28.0f * ui : 0.0f);
         }
-        ImGui::EndTable();
+        float x = (sw - total) * 0.5f;
+        for (int r = 0; r < 3; r++)
+        {
+            CenterText(draw, size, x + widths[r] * 0.5f, titleY + 76.0f * ui, FLT_MAX,
+                Col(kRarityColor[r][0], kRarityColor[r][1], kRarityColor[r][2], 1.0f), odds[r], 1.0f);
+            x += widths[r] + 28.0f * ui;
+        }
     }
 
-    ImGui::PopFont();
+    // the cards: click one (or press its number) once it has landed
+    int chosen = -1;
+    const float cardTop = titleY + 120.0f * ui;
+    for (int i = 0; i < m_HandSize; i++)
+    {
+        const float progress = CardProgress(i);
+        const float ease = EaseOutCubic(progress);
+        const bool landed = progress >= 1.0f;
+        const float x = (sw - handW) * 0.5f + i * (cardW + gap);
+        const float y = cardTop + (1.0f - ease) * kDealRise * ui;
+
+        // the clickable area covers the card and the space it lifts into
+        ImGui::PushID(i);
+        ImGui::SetCursorScreenPos(ImVec2(x, y - kHoverLift * ui));
+        ImGui::BeginDisabled(!landed);
+        const bool clicked = ImGui::InvisibleButton("card", ImVec2(cardW, cardH + kHoverLift * ui));
+        const bool hovered = landed && ImGui::IsItemHovered();
+        ImGui::EndDisabled();
+        ImGui::PopID();
+        if (clicked && landed)
+            chosen = i;
+
+        if (progress > 0.0f)
+            DrawCard(i, x, y - (hovered ? kHoverLift * ui : 0.0f), scale, ease, hovered);
+
+        // rare / epic: a border in the rarity colour that fades out just after the card lands
+        const CardDef& c = kCard[m_Hand[i]];
+        const float sinceLanded = m_DealTime - kDealGap * i - kDealSlide;
+        if (c.rarity != Rarity::Common && sinceLanded >= 0.0f && sinceLanded < kFlashTime)
+        {
+            const float* rc = kRarityColor[(int)c.rarity];
+            const float a = 1.0f - sinceLanded / kFlashTime;
+            const float pad = 6.0f * ui;
+            const float top = y - (hovered ? kHoverLift * ui : 0.0f);
+            draw->AddRect(ImVec2(x - pad, top - pad), ImVec2(x + cardW + pad, top + cardH + pad),
+                Col(rc[0], rc[1], rc[2], a), 14.0f * scale, 0, 4.0f * ui);
+        }
+    }
+
+    CenterText(draw, 16.0f * ui, sw * 0.5f, cardTop + cardH + 24.0f * ui, sw * 0.9f, Col(0.80f, 0.72f, 0.60f, 1.0f),
+        Tr("Click a card or press its number"), 1.0f);
     ImGui::End();
+
+    if (chosen >= 0)
+        Choose(chosen);                 // after the window: Choose closes the pick
+}
+
+// One card at (x, y) top-left, frame pixels x scale, faded by alpha (the deal-out)
+void Cards::DrawCard(int slot, float x, float y, float scale, float alpha, bool hovered)
+{
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const CardDef& c = kCard[m_Hand[slot]];
+    const int r = (int)c.rarity;
+    const float* rc = kRarityColor[r];
+    auto P = [&](float fx, float fy) { return ImVec2(x + fx * scale, y + fy * scale); };   // frame pixels -> screen
+
+    // shadow, and the glow behind the card under the mouse
+    draw->AddRectFilled(P(6.0f, 10.0f), P(kCardW + 6.0f, kCardH + 10.0f), Col(0.0f, 0.0f, 0.0f, 0.45f * alpha), 14.0f * scale);
+    if (hovered)
+        DrawImage(draw, m_Glow, P(-12.0f, -12.0f), P(kCardW + 12.0f, kCardH + 12.0f), alpha);
+
+    // the picture window (the frame is see-through there): a dark backdrop lit in the rarity colour
+    draw->AddRectFilled(P(12.0f, 32.0f), P(168.0f, 140.0f), Col(0.07f, 0.06f, 0.07f, alpha));
+    for (int k = 4; k >= 1; k--)
+        draw->AddCircleFilled(P(90.0f, 86.0f), 16.0f * k * scale, Col(rc[0], rc[1], rc[2], 0.10f * alpha));
+    const float iconHalf = (hovered ? 36.0f : 32.0f);
+    DrawImage(draw, m_Icon[IconFor(c.id)], P(90.0f - iconHalf, 86.0f - iconHalf), P(90.0f + iconHalf, 86.0f + iconHalf), alpha);
+
+    // the frame over it; without the image, a plain box in the rarity colour
+    if (m_Frame[r])
+        DrawImage(draw, m_Frame[r], P(0.0f, 0.0f), P(kCardW, kCardH), alpha);
+    else
+    {
+        draw->AddRect(P(0.0f, 0.0f), P(kCardW, kCardH), Col(rc[0], rc[1], rc[2], alpha), 10.0f * scale, 0, 4.0f * scale);
+        draw->AddRectFilled(P(18.0f, 163.0f), P(162.0f, 236.0f), Col(0.90f, 0.84f, 0.69f, alpha), 4.0f * scale);
+    }
+
+    // name on the top bar, rarity (and class) on the coloured strip
+    CenterText(draw, 11.5f * scale, x + 90.0f * scale, y + 12.5f * scale, 124.0f * scale,
+        Col(0.20f, 0.14f, 0.10f, alpha), Tr(c.name));
+    char strip[96];
+    if (c.onlyFor >= 0)
+        snprintf(strip, sizeof(strip), Tr("%s - %s only"), Tr(kRarityName[r]), Tr(kClass[c.onlyFor].name));
+    else
+        snprintf(strip, sizeof(strip), "%s", Tr(kRarityName[r]));
+    CenterText(draw, 8.0f * scale, x + 90.0f * scale, y + 144.0f * scale, 140.0f * scale,
+        Col(1.0f, 1.0f, 1.0f, alpha), strip, alpha);
+
+    // the description on the parchment, wrapped; how many you own at the bottom
+    const float textSize = 9.5f * scale;
+    draw->AddText(ImGui::GetFont(), textSize, P(24.0f, 170.0f), Col(0.24f, 0.16f, 0.10f, alpha), Tr(c.description),
+        nullptr, 132.0f * scale);
+    if (m_Deck[m_Hand[slot]] > 0)
+    {
+        char owned[48];
+        snprintf(owned, sizeof(owned), Tr("Owned x%d"), m_Deck[m_Hand[slot]]);
+        CenterText(draw, 7.5f * scale, x + 90.0f * scale, y + 220.0f * scale, 130.0f * scale,
+            Col(0.47f, 0.37f, 0.27f, alpha), owned);
+    }
+
+    // the key gem (1..4) top-left, the rarity gem top-right
+    if (slot < 4)
+        DrawImage(draw, m_KeyGem[slot], P(-6.0f, -8.0f), P(30.0f, 28.0f), alpha);
+    DrawImage(draw, m_RarityGem[r], P(154.0f, 4.0f), P(176.0f, 26.0f), alpha);
 }

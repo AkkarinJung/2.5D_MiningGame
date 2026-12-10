@@ -10,6 +10,8 @@
 #include <vector>
 #include <random>
 
+struct ID3D11ShaderResourceView;
+
 struct PendingPick
 {
     int  grade;             // rarity row: the monster's card tier
@@ -32,11 +34,20 @@ private:
 
     float CardProgress(int slot) const; // 0 = not out yet .. 1 = landed (can be taken)
 
+    // Card art (asset/texture/CARD_UI), loaded in Init. Any that fail to load are skipped when drawn.
+    ID3D11ShaderResourceView* m_Frame[3] = {};      // card frame per rarity (common, rare, epic)
+    ID3D11ShaderResourceView* m_RarityGem[3] = {};  // small gem in the top-right corner
+    ID3D11ShaderResourceView* m_KeyGem[4] = {};     // numbered gem 1..4 in the top-left corner (the key)
+    ID3D11ShaderResourceView* m_Icon[10] = {};      // picture in the card's window (CardIcon in Cards.cpp)
+    ID3D11ShaderResourceView* m_Glow = nullptr;     // glow behind the card under the mouse
+    void DrawCard(int slot, float x, float y, float scale, float alpha, bool hovered);
+
     void DealHand(const PendingPick& pick);
     void Choose(int slot);
 
 public:
     void Init() override;
+    void Uninit() override;
     void Update() override;
 
     void QueueKillLevelUp(MonsterType killer, int level)

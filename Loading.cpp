@@ -6,6 +6,7 @@
 #include "Loading.h"
 #include "Spinner.h"
 #include "Fade.h"
+#include "Lighting.h"
 #include "Text.h"
 #include <algorithm>
 #include <cfloat>
@@ -18,20 +19,18 @@ namespace
     const float kFadeTime = 0.5f;       // Fade's length (Fade.cpp)
     const float kIconSize = 96.0f;      // spinner size in pixels
     const float kMargin = 48.0f;        // from the bottom-right corner
-    // The screen behind the spinner is the renderer's clear colour. The town and the class
-    // select set it to the light-blue town sky, so it is dark while loading and put back after.
-    const float kLoadingClear[3] = { 0.04f, 0.03f, 0.03f };
-    float g_SavedClear[3] = {};         // one loading screen at a time
+    // The screen behind the spinner is the renderer's clear colour. In the town look (the town,
+    // the class select) Lighting::Upload sets it to the light-blue sky every frame, so the
+    // loading screen switches to the cave look (dark) and puts the old look back after.
+    bool g_WasTown = false;             // one loading screen at a time
+    bool g_WasForest = false;
 }
 
 void Loading::Init()
 {
-    float* clear = Renderer::GetClearColor();
-    for (int i = 0; i < 3; i++)
-    {
-        g_SavedClear[i] = clear[i];
-        clear[i] = kLoadingClear[i];
-    }
+    g_WasTown = Lighting::IsTown();
+    g_WasForest = Lighting::IsForest();
+    Lighting::ApplyFloorPreset(1);      // the cave look: the dark clear colour
 
     m_Spinner = Manager::AddGameObj<Spinner>();
     m_Spinner->Init(-kIconSize * 0.5f, -kIconSize * 0.5f, kIconSize, kIconSize, L"asset\\texture\\load.png");
@@ -56,9 +55,11 @@ void Loading::Uninit()
 {
     if (m_Thread.joinable())
         m_Thread.join();
-    float* clear = Renderer::GetClearColor();
-    for (int i = 0; i < 3; i++)
-        clear[i] = g_SavedClear[i];     // the next scene starts as it did before
+    // the next scene starts as it did before
+    if (g_WasTown)
+        Lighting::ApplyFloorPreset(0);
+    else if (g_WasForest)
+        Lighting::ApplyFloorPreset(1, true);
     if (!m_OldFinish)
     {
         delete m_Next;                  // closed before loading ended: the next scene never ran

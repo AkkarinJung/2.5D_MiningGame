@@ -346,3 +346,15 @@ Exit	終了
 Up / Down to choose, Enter to confirm	↑↓で選択、Enterで決定
 Back	戻る
 Mouse: drag the banners, the lantern or the spider. Click the water.	マウス：旗・ランタン・クモをドラッグ、水面をクリック
+Credits	クレジット
+Esc to go back	Escで戻る
+3D Models	3Dモデル
+Animation	アニメーション
+Card Art	カードアート
+Music	音楽
+Sound Effects	効果音
+Libraries	ライブラリ
+Font	フォント
+Combat sounds made for this game	このゲームのために作った戦闘効果音
+Thank you for playing!	プレイしてくれてありがとう！
+Characters and weapons: Tripo	キャラクター・武器：Tripo

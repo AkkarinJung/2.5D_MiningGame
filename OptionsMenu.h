@@ -36,11 +36,13 @@ private:
     bool m_Dirty = false;           // a slider changed: save when the menu closes
     bool m_FromTitle = false;       // on the title screen: opened from its menu, no corner button,
                                     // Esc only closes it, "Back" instead of "Back to game"
+    bool m_ShowCredits = false;     // the Credits page is showing in place of the options
 
     void Open();
     void Close();
     void DrawMenu();                // the window (named so it never overrides GameObject::Draw)
     void DrawButton();              // "Options (Esc)" in the top-right corner while it is closed
+    void DrawCredits();             // the Credits page: asset\text\credits.txt, scrolling, and Back
 
 public:
     void SetTitleMode(bool on) { m_FromTitle = on; }

@@ -21,6 +21,9 @@
 #include "Prompts.h"
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <string>
+#include <vector>
 
 #include "imgui/imgui.h"
 
@@ -31,6 +34,29 @@ namespace
 
     const ImVec4 kGold(0.88f, 0.66f, 0.23f, 1.0f);
     const ImVec4 kDim(0.61f, 0.55f, 0.48f, 1.0f);
+
+    // Credits: asset\text\credits.txt (UTF-8), read the first time the page opens.
+    // "# Heading" lines are headings, blank lines are gaps, the rest is shown as written
+    // (through Tr, so a line can be given a Japanese version in ja.txt like any UI text).
+    std::vector<std::string> g_Credits;
+    bool g_CreditsLoaded = false;
+
+    void LoadCredits()
+    {
+        g_CreditsLoaded = true;
+        g_Credits.clear();
+        std::ifstream file("asset\\text\\credits.txt", std::ios::binary);
+        std::string line;
+        while (std::getline(file, line))
+        {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (g_Credits.empty() && line.size() >= 3 && (unsigned char)line[0] == 0xEF &&
+                (unsigned char)line[1] == 0xBB && (unsigned char)line[2] == 0xBF)
+                line.erase(0, 3);           // UTF-8 byte order mark
+            g_Credits.push_back(line);
+        }
+    }
 
     // A slider over whole steps (value in %); returns true when it changed
     bool StepSlider(const char* label, int& value, int lo, int hi, int step)
@@ -134,6 +160,7 @@ void OptionsMenu::Open()
 void OptionsMenu::Close()
 {
     OptionsOpen() = false;
+    m_ShowCredits = false;
     g_ConfirmQuit = false;
     if (m_Dirty)
         SaveData::SaveSettings();       // sliders save once, when the menu closes
@@ -149,8 +176,12 @@ void OptionsMenu::Update()
 
     if (OptionsOpen())
     {
-        if (esc)
+        if (esc && m_ShowCredits)
+            m_ShowCredits = false;          // Esc on the Credits page goes back to the options
+        else if (esc)
             Close();
+        else if (m_ShowCredits)
+            DrawCredits();
         else
             DrawMenu();
     }
@@ -323,7 +354,7 @@ void OptionsMenu::DrawMenu()
     // ---- Buttons
     ImGui::Spacing();
     Prompts* prompts = Manager::GetGameObj<Prompts>();
-    const float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
+    const float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 3.0f) / 4.0f;
     if (ImGui::Button(m_FromTitle ? Tr("Back") : Tr("Back to game"), ImVec2(bw, 40.0f * s)))
         Close();
     ImGui::SameLine();
@@ -346,6 +377,12 @@ void OptionsMenu::DrawMenu()
         MouseAim::GetSettings().holdToAim = true;
         ApplyOptions();
         SaveData::SaveSettings();                   // language stays as it is
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(Tr("Credits"), ImVec2(bw, 40.0f * s)))
+    {
+        g_ConfirmQuit = false;
+        m_ShowCredits = true;
     }
 
     // Quit: needed in borderless fullscreen, which has no title bar to close. Asks once first.
@@ -370,6 +407,59 @@ void OptionsMenu::DrawMenu()
         if (ImGui::Button(Tr("Cancel"), ImVec2(hw, 34.0f * s)))
             g_ConfirmQuit = false;
     }
+
+    ImGui::PopFont();
+    ImGui::End();
+}
+
+// The Credits page, in the same window as the options: credits.txt in a scrolling area, Back below
+void OptionsMenu::DrawCredits()
+{
+    if (!g_CreditsLoaded)
+        LoadCredits();
+    const float s = UiScale();
+    const ImVec2 size(std::min(560.0f * s, SCREEN_WIDTH - 20.0f), std::min(710.0f * s, SCREEN_HEIGHT - 20.0f));
+    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, (SCREEN_HEIGHT - size.y) * 0.5f));
+    ImGui::SetNextWindowSize(size);
+    ImGui::Begin("##options", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    ImGui::PushFont(NULL, 18.0f);
+
+    ImGui::PushFont(NULL, 26.0f);
+    ImGui::TextColored(kGold, "%s", Tr("Credits"));
+    ImGui::PopFont();
+    ImGui::SameLine();
+    ImGui::TextColored(kDim, "%s", Tr("Esc to go back"));
+    ImGui::Separator();
+
+    // the list scrolls; the Back button stays at the bottom
+    const float buttonH = 40.0f * s;
+    ImGui::BeginChild("##credits", ImVec2(0.0f, -(buttonH + ImGui::GetStyle().ItemSpacing.y * 2.0f)));
+    if (g_Credits.empty())
+        ImGui::TextColored(kDim, "asset\\text\\credits.txt not found");
+    for (const std::string& line : g_Credits)
+    {
+        if (line.empty())
+            ImGui::Spacing();
+        else if (line[0] == '#')
+        {
+            size_t start = 1;
+            while (start < line.size() && line[start] == ' ')
+                start++;
+            ImGui::Spacing();
+            ImGui::PushStyleColor(ImGuiCol_Text, kGold);
+            ImGui::SeparatorText(Tr(line.c_str() + start));
+            ImGui::PopStyleColor();
+        }
+        else if (line.compare(0, 4, "http") == 0)
+            ImGui::TextColored(kDim, "%s", line.c_str());   // links: shown dim, not clickable
+        else
+            ImGui::TextWrapped("%s", Tr(line.c_str()));
+    }
+    ImGui::EndChild();
+
+    if (ImGui::Button(Tr("Back"), ImVec2(-1.0f, buttonH)))
+        m_ShowCredits = false;
 
     ImGui::PopFont();
     ImGui::End();

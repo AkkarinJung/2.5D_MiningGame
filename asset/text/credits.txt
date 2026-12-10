@@ -1,0 +1,30 @@
+# 3D Models
+Characters and weapons: Tripo
+Stylized Nature MegaKit by Quaternius
+https://quaternius.itch.io/stylized-nature-megakit
+KayKit Dungeon Pack by Kay Lousberg
+https://kaylousberg.itch.io/kaykit-dungeon-pack
+
+# Animation
+Mixamo (Adobe)
+
+# Card Art
+Free Card Game Frames & Icons by reodesuxz
+https://reodesuxz.itch.io/free-card-game-frames-icons
+
+# Music
+[source]
+
+# Sound Effects
+Combat sounds made for this game
+
+# Libraries
+Dear ImGui - Omar Cornut (MIT License)
+Assimp - Open Asset Import Library (BSD License)
+DirectXTex, DirectXMath - Microsoft (MIT License)
+Direct3D 11, XAudio2 - Microsoft
+
+# Font
+ProggyClean - Tristan Grimmer
+
+Thank you for playing!

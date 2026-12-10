@@ -69,10 +69,13 @@ void DebugUI::Init()
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
 
-    // Fonts: Bad Comic (GGBotNet, SIL Open Font License) for English, plus a Japanese Windows
-    // font merged in for kana and kanji. Bad Comic has the katakana and a few kanji but no
-    // hiragana, so all Japanese is kept out of it: otherwise one sentence would mix two fonts.
-    // ImGui's default font if the file is missing.
+    // Fonts, in order (ImGui takes each character from the first font that has it):
+    //   1. Bad Comic (GGBotNet, SIL Open Font License): English, digits, symbols. Its katakana
+    //      and few kanji are kept out (no hiragana), so Japanese never mixes it in.
+    //      ImGui's default font if the file is missing.
+    //   2. Potepuku felt-tip pen: the Japanese (all kana and the common kanji).
+    //   3. A Windows Japanese font: only the kanji Potepuku lacks (about 80 of the game's,
+    //      sword, magic, attack...), so they never show as boxes.
     ImGuiIO& io = ImGui::GetIO();
     const char* const mainFont = "asset\\Front\\BadComic-Regular.ttf";
     static const ImWchar kJapanese[] =
@@ -92,6 +95,13 @@ void DebugUI::Init()
     }
     else
         io.Fonts->AddFontDefault();
+    const char* const japaneseFont = "asset\\Front\\potepukufelttippen.ttf";
+    if (GetFileAttributesA(japaneseFont) != INVALID_FILE_ATTRIBUTES)
+    {
+        ImFontConfig config;
+        config.MergeMode = true;
+        io.Fonts->AddFontFromFileTTF(japaneseFont, 13.0f, &config);
+    }
     const char* const japaneseFonts[] = { "C:\\Windows\\Fonts\\YuGothM.ttc",
                                           "C:\\Windows\\Fonts\\meiryo.ttc",
                                           "C:\\Windows\\Fonts\\msgothic.ttc" };

@@ -58,6 +58,7 @@ namespace
     bool  g_HasLamp = false;
 
     bool  g_Town = false;                   // floor 0: daylight preset (C8)
+    bool  g_Forest = false;                 // the dark forest floor's preset
     float g_DungeonClear[3] = { 0.04f, 0.03f, 0.03f };   // clear colour to restore when leaving town
 
     float g_FocusX = 0.0f, g_FocusZ = 0.0f;
@@ -219,6 +220,12 @@ namespace Lighting
             for (int i = 0; i < 3; i++)
                 clear[i] = g_Settings.townFogColor[i];      // sky = fog colour (live from the F1 panel)
         }
+        else if (g_Forest)
+        {
+            ambient = g_Settings.forestAmbient;
+            for (int i = 0; i < 3; i++)
+                clear[i] = g_Settings.forestFogColor[i];    // the night beyond the trees = fog colour
+        }
         cb.ambientCount = XMFLOAT4(ambient[0], ambient[1], ambient[2], (float)g_Used);
         cb.fogColorStart = XMFLOAT4(clear[0], clear[1], clear[2], g_Settings.fog ? fogStart : 1000.0f);
         cb.fogEndEnabled = XMFLOAT4(g_Settings.fog ? fogEnd : 2000.0f, g_Settings.enabled ? 1.0f : 0.0f,
@@ -234,22 +241,25 @@ namespace Lighting
             Renderer::GetDeviceContext()->UpdateSubresource(g_Buffer, 0, nullptr, &cb, 0, 0);
     }
 
-    void ApplyFloorPreset(int floor)
+    void ApplyFloorPreset(int floor, bool forest)
     {
         const bool town = floor <= 0;
-        if (town == g_Town)
+        forest = forest && !town;
+        if (town == g_Town && forest == g_Forest)
             return;
         float* clear = Renderer::GetClearColor();
-        if (town)
+        if (!g_Town && !g_Forest)
             for (int i = 0; i < 3; i++)
                 g_DungeonClear[i] = clear[i];               // remember the cave colour (F1 may have changed it)
-        else
+        if (!town && !forest)
             for (int i = 0; i < 3; i++)
-                clear[i] = g_DungeonClear[i];
+                clear[i] = g_DungeonClear[i];               // back in the cave (town and forest set theirs in Upload)
         g_Town = town;
+        g_Forest = forest;
     }
 
     bool IsTown() { return g_Town; }
+    bool IsForest() { return g_Forest; }
 
     // Unlit things (dust, smoke, dirt) have no shader to darken them, so they ask this on
     // the CPU: 1 in the town's daylight, else 0.15 (darkness) rising to 1 at the lamp.

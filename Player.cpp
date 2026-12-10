@@ -322,8 +322,8 @@ void Player::Update()
         else
             m_LampReady = false;
         if (!Lighting::IsTown())        // daylight in the town (floor 0): lamp off, no lamp shadows
-            Lighting::SetLamp(lampX, lampY, lampZ, ls.lampRadius + m_LampBonus, 0xffb866,
-                ls.lampIntensity * Lighting::Flicker(0.0f));   // light 0, casts shadows
+            Lighting::SetLamp(lampX, lampY, lampZ, ls.lampRadius + m_LampBonus, kLampLight[m_LampTier].rgb,
+                ls.lampIntensity * kLampLight[m_LampTier].brightness * Lighting::Flicker(0.0f));   // light 0, casts shadows
 
         // Fog of war: you see a little further than your lamp reaches (lamp radius + 2)
         TileMap* map = Manager::GetGameObj<TileMap>();

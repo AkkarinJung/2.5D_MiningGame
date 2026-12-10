@@ -575,8 +575,10 @@ namespace
     {
         Player* player = Manager::GetGameObj<Player>();
         TileMap* map = Manager::GetGameObj<TileMap>();
+        // twice as many in the dark forest
+        const float forestMore = Lighting::IsForest() ? 2.0f : 1.0f;
         const int want = (g_Settings.fireflies && player && map)
-            ? std::min(kMaxFireflies, (int)(14.0f * g_Settings.fireflyAmount)) : 0;
+            ? std::min(kMaxFireflies, (int)(14.0f * forestMore * g_Settings.fireflyAmount)) : 0;
         g_FireflyCount = std::min(g_FireflyCount, want);
         if (want == 0)
             return;
@@ -662,7 +664,7 @@ namespace
         for (int k = 0; k < n; k++)
         {
             const Firefly& f = g_Fireflies[best[k]];
-            Lighting::AddLight(f.x, f.y, f.z, 1.6f, 0xb8ff5a, bestGlow[k] * strength);
+            Lighting::AddLight(f.x, f.y, f.z, 1.6f, Lighting::IsForest() ? 0x6affc8 : 0xb8ff5a, bestGlow[k] * strength);
         }
     }
 
@@ -715,7 +717,8 @@ namespace
             return;
         }
         const float area = std::min(radius * 0.6f, 3.5f);
-        const int want = std::min(kMaxSpecks, (int)(36.0f * g_Settings.lampDustAmount));
+        // the forest's specks are spores: more of them, pale green (drawn in DrawMotes)
+        const int want = std::min(kMaxSpecks, (int)((Lighting::IsForest() ? 54.0f : 36.0f) * g_Settings.lampDustAmount));
         while (g_SpeckCount < want)
         {
             LampSpeck& s = g_Specks[g_SpeckCount++];
@@ -841,6 +844,7 @@ namespace
         bind(g_SoftTexture);
 
         // Lamp specks: tiny, twinkling, brighter close to the lamp
+        const bool forest = Lighting::IsForest();
         float lx, ly, lz, radius;
         if (g_SpeckCount > 0 && Lighting::GetLamp(lx, ly, lz, radius))
         {
@@ -852,7 +856,10 @@ namespace
                 f *= f;
                 const float envelope = std::min(1.0f, std::min(s.life, s.maxLife - s.life));   // 1 s fade in and out
                 const float twinkle = 0.6f + 0.4f * sinf(g_Time * 3.0f + s.phase);
-                draw(s.x, s.y, s.z, 0.05f, 1.0f, 0.85f, 0.62f, f * envelope * twinkle * 0.9f);
+                if (forest)
+                    draw(s.x, s.y, s.z, 0.055f, 0.55f, 1.0f, 0.7f, f * envelope * twinkle);    // a spore
+                else
+                    draw(s.x, s.y, s.z, 0.05f, 1.0f, 0.85f, 0.62f, f * envelope * twinkle * 0.9f);
             }
         }
 
@@ -863,8 +870,16 @@ namespace
             if (f.life <= 0.0f)
                 continue;
             const float glow = FireflyGlow(f);
-            draw(f.x, f.y, f.z, 0.07f, 1.6f, 2.0f, 0.8f, glow);
-            draw(f.x, f.y, f.z, 0.34f, 0.55f, 0.85f, 0.25f, glow * 0.55f);
+            if (forest)                     // the forest's: cold teal-green
+            {
+                draw(f.x, f.y, f.z, 0.07f, 0.8f, 2.0f, 1.5f, glow);
+                draw(f.x, f.y, f.z, 0.34f, 0.25f, 0.85f, 0.6f, glow * 0.55f);
+            }
+            else
+            {
+                draw(f.x, f.y, f.z, 0.07f, 1.6f, 2.0f, 0.8f, glow);
+                draw(f.x, f.y, f.z, 0.34f, 0.55f, 0.85f, 0.25f, glow * 0.55f);
+            }
         }
         if (instanced)
         {

@@ -1,0 +1,17 @@
+# converted from Tree_Pine_B.fbx (Stylized Nature Pack)
+
+newmtl Pine_Bough_Teal
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ns 0.000000
+d 1.000000
+map_Kd ../Textures/Pine_Bough_Teal.png
+
+newmtl Bark
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ns 0.000000
+d 1.000000
+map_Kd ../Textures/Bark.png

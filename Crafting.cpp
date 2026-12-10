@@ -254,7 +254,8 @@ void Crafting::DrawMenu(Player& player)
         const bool maxed = t + 1 >= kLampTierCount;
         const GearTier& next = kLampTier[maxed ? t : t + 1];
         char desc[96];
-        snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f"), next.value);
+        snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, brightness +%d%%"), next.value,
+                 (int)((kLampLight[maxed ? t : t + 1].brightness - 1.0f) * 100.0f + 0.5f));
         if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
         {
             Pay(player, next.cost);

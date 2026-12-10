@@ -39,6 +39,11 @@ namespace Lighting
         float townFogStart = 14.0f;
         float townFogEnd = 30.0f;
         float townFogColor[3] = { 0.612f, 0.769f, 0.847f };   // #9cc4d8, also the clear colour
+
+        // The dark forest floor (TileMap::IsForestFloor): still dark with the lamp, but a cold
+        // moonlit blue-violet instead of the cave's black, so the tree line reads beyond the lamp
+        float forestAmbient[3] = { 0.07f, 0.08f, 0.13f };
+        float forestFogColor[3] = { 0.035f, 0.045f, 0.080f };  // also the clear colour
     };
 
     void Init();                    // after Renderer::Init
@@ -57,8 +62,9 @@ namespace Lighting
     void Upload();                  // start of Manager::Draw: pick the 16 nearest, fill the buffer
     // C8: switch between the town (floor 0) and dungeon looks. TileMap calls it after
     // every Generate, so per-frame code only asks IsTown().
-    void ApplyFloorPreset(int floor);
+    void ApplyFloorPreset(int floor, bool forest = false);
     bool IsTown();
+    bool IsForest();                // the dark forest floor's preset is on
     float LampLightAt(float x, float y, float z);  // 0.15..1: lamp light reaching a point (unlit effects)
     void SetFogMap(int width, int height);  // the tile map has a fog texture bound this frame (t3, s2)
     float FocusX();                 // where SetFocus put the player (the shadow box follows it)

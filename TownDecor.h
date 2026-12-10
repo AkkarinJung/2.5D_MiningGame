@@ -114,11 +114,20 @@ public:
     // with. False if it is broken (hidden) or off screen.
     bool RockInfo(int rock, int& tile, int& model, float world[16]) const;
     // Dungeon floor: grass patches on tiles where open[z * w + x] is 1 (floor, not stairs), and the
-    // dungeon props against tiles where wall[z * w + x] is 1 (Tile::Wall: never mined away)
+    // dungeon props against tiles where wall[z * w + x] is 1 (Tile::Wall: never mined away).
+    // forest: the dark forest floor instead (BuildForest): trees and bushes stand on the walls
+    // and forest plants grow on the open floor; no kit tiles, cave grass or dungeon props.
     void BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
-                   const std::vector<uint8_t>& wall);
-    // The lit wall torches of this floor (TileMap::Update turns them into lights)
-    struct WallLight { float x, y, z; };
+                   const std::vector<uint8_t>& wall, bool forest = false);
+    // The lights of this floor's props (TileMap::Update turns them into lights): the lit wall torches,
+    // and on the forest floor the glowing mushrooms (their own colour, steady instead of flickering)
+    struct WallLight
+    {
+        float x, y, z;
+        uint32_t rgb = 0xff9a40;
+        float radius = 3.4f, intensity = 1.1f;
+        bool flicker = true;
+    };
     const std::vector<WallLight>& WallLights() const { return m_WallLights; }
     // The kit's wall faces are on and loaded, so TileMap may hide its cube sides behind them
     bool KitWallsLoaded() const;
@@ -149,6 +158,7 @@ private:
         float y = 0.0f;                 // height of the model's origin (wall-hung dungeon pieces)
         float sy = 1.0f;                // extra stretch upward (none use it now; kept for pieces that need it)
         bool hidden = false;            // a broken field rock: not drawn
+        float tint = 1.0f;              // forest floor: brightness of this copy (0.8-1.1, so the trees differ)
     };
     struct Rock { int tile; int prop; };
     std::vector<Rock> m_Rocks;          // breakable field rocks (prop = index in m_Props after the sort)
@@ -180,11 +190,14 @@ private:
     ID3D11PixelShader* m_ShadowPS = nullptr;
     ID3D11RasterizerState* m_NoCull = nullptr;
 
-    void LoadModels();
+    void LoadModels(bool forest = false);
+    bool m_ForestLoaded = false;        // the forest floor's models (loaded on the first forest build)
     void BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open);
     void BuildDungeonTiles(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& wall);
     void BuildDungeonProps(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
                            const std::vector<uint8_t>& wall);
+    void BuildForest(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                     const std::vector<uint8_t>& wall);
     bool Visible(const Prop& p) const;
     bool CastsShadow(const Prop& p) const;
     void DrawProps(bool shadowPass);

@@ -167,6 +167,10 @@ public:
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }
     bool IsTown() const { return m_FloorNo == 0; }  // floor 0: the green field with the dungeon gate
+    // The dark forest floor: trees and bushes are the walls, forest plants grow on the floor, cold
+    // dark light (TownDecor::BuildForest, Lighting's forest preset)
+    static bool IsForestFloor(int floorNo) { return floorNo == 3; }
+    bool IsForest() const { return IsForestFloor(m_FloorNo); }
     TownDecor& GetDecor() { return m_Decor; }
     void RebuildTownDecor();            // F1: place the nature props again (town or cave grass)
 

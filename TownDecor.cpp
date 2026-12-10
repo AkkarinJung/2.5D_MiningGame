@@ -18,6 +18,7 @@ namespace
 {
     TownDecor::Settings g_Settings;
     const char* const kDungeonDir = "asset\\model\\Dungeon\\obj\\";
+    const char* const kForestDir = "asset\\model\\Stylized_Nature_Pack\\OBJ\\";    // converted from the pack's FBX
 
     // ---- the models. width / height: the model's size at scale 1 (measured from the OBJ),
     // used for culling spheres and to scale each kind to a size that fits the 1-tile grid
@@ -62,9 +63,22 @@ namespace
         // 1 deep wall face centred on z = 0
         { "floor_tile_large", 4.0f, 0.15f, kDungeonDir }, { "floor_tile_large_rocks", 4.0f, 0.3f, kDungeonDir },
         { "wall", 4.0f, 4.0f, kDungeonDir }, { "wall_cracked", 4.0f, 4.0f, kDungeonDir },
+        // Dark forest floor (index 74 on), the Stylized Nature Pack. The plants first (fireflies
+        // settle over 74-79), then the ground clutter, the wall pieces and the trees.
+        { "Grass_Tuft_A", 2.9f, 1.3f, kForestDir }, { "Grass_Patch_A", 3.1f, 1.0f, kForestDir },
+        { "Fern_A", 5.6f, 1.3f, kForestDir }, { "Clover_Patch_A", 1.9f, 1.2f, kForestDir },
+        { "Plant_Leafy_A", 3.4f, 1.3f, kForestDir }, { "Bush_Plain_A", 11.2f, 5.0f, kForestDir },
+        { "Mushroom_Red_A", 2.2f, 1.6f, kForestDir }, { "Branch_A", 7.0f, 1.2f, kForestDir },
+        { "Rock_Flat_A", 4.3f, 0.6f, kForestDir }, { "Rock_Medium_A", 3.2f, 1.7f, kForestDir },
+        { "Rock_Boulder_A", 6.0f, 3.9f, kForestDir }, { "Stump_A", 3.4f, 1.6f, kForestDir },
+        { "Log_A", 6.3f, 2.4f, kForestDir },
+        { "Sapling_A", 5.6f, 6.8f, kForestDir }, { "Tree_Pine_B", 30.1f, 45.8f, kForestDir },
+        { "Tree_Medium_A", 40.2f, 43.7f, kForestDir },
+        { "Flower_Daisy_A", 1.6f, 1.8f, kForestDir }, { "Flower_Tulip_Red", 1.9f, 2.4f, kForestDir },
+        { "Lily_Pad_A", 2.5f, 0.1f, kForestDir },
     };
     const int kKindCount = (int)(sizeof(kKinds) / sizeof(kKinds[0]));
-    static_assert(sizeof(kKinds) / sizeof(kKinds[0]) == 74, "the kind index constants below must match the table");
+    static_assert(sizeof(kKinds) / sizeof(kKinds[0]) == 93, "the kind index constants below must match the table");
 
     // Groups: first index and count in kKinds
     struct Group { int first, count; };
@@ -79,6 +93,13 @@ namespace
     const Group kBanners{ 63, 5 };
     const int kFloorTile = 70, kFloorRocks = 71, kWallFace = 72, kWallCracked = 73;
     bool KitTile(int k) { return k >= kFloorTile && k <= kWallCracked; }
+    // Dark forest
+    const int kFGrassTuft = 74, kFGrassPatch = 75, kFFern = 76, kFClover = 77, kFPlant = 78, kFBush = 79;
+    const int kFMushroom = 80, kFBranch = 81, kFRockFlat = 82, kFRockMedium = 83, kFBoulder = 84;
+    const int kFStump = 85, kFLog = 86, kFSapling = 87, kFPine = 88, kFTreeMedium = 89;
+    const int kFDaisy = 90, kFTulip = 91, kFLily = 92;
+    const Group kForestPlants{ 74, 6 };     // grass, fern, clover, leafy plant, bush (fireflies)
+    bool ForestKind(int k) { return k >= kFGrassTuft && k <= kFLily; }
     const float kKitScale = 0.25f;      // the kit is 4 units to a tile; the map is 1
 
     const char* kModelDir = "asset\\model\\Nature\\OBJ\\";
@@ -90,13 +111,32 @@ namespace
     {
         return (k >= kFlowers.first && k < kFlowers.first + kFlowers.count) ||
                (k >= kClovers.first && k < kClovers.first + kClovers.count) ||
-               (k >= kPetals.first && k < kPetals.first + kPetals.count);
+               (k >= kPetals.first && k < kPetals.first + kPetals.count) ||
+               k == kFDaisy || k == kFTulip || k == kFLily;     // too bright for the dark forest
     }
 
-    // Kinds that bend when walked through: grass, flowers, clover, fern, plant
+    // Kinds that bend when walked through: grass, flowers, clover, fern, plant (and the forest's)
     bool SwayKind(int k)
     {
-        return (k >= kGrass.first && k < kClovers.first + kClovers.count) || k == kFern || k == kPlant;
+        return (k >= kGrass.first && k < kClovers.first + kClovers.count) || k == kFern || k == kPlant ||
+               (k >= kFGrassTuft && k <= kFPlant);
+    }
+
+    // Forest floor colours (instance colour, times each copy's tint): a cold blue shift (the leaf
+    // textures are dark already; the darkness comes from the light), the mushrooms turned violet
+    void ForestColor(int k, float out[3])
+    {
+        static const float plants[3] = { 0.80f, 0.92f, 1.00f };
+        static const float trees[3]  = { 0.78f, 0.88f, 1.00f };
+        static const float wood[3]   = { 0.72f, 0.70f, 0.85f };
+        static const float stone[3]  = { 0.70f, 0.72f, 0.86f };
+        static const float shroom[3] = { 0.85f, 0.50f, 1.00f };
+        const float* c = plants;
+        if (k == kFMushroom)                                    c = shroom;
+        else if (k == kFBranch || k == kFStump || k == kFLog)   c = wood;
+        else if (k >= kFRockFlat && k <= kFBoulder)            c = stone;
+        else if (k == kFBush || k >= kFSapling)                c = trees;
+        out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
     }
 
     void ModelPath(int k, char* out, size_t size)
@@ -142,6 +182,7 @@ void TownDecor::Uninit()
     m_Models.clear();
     m_Props.clear();
     m_Loaded = false;
+    m_ForestLoaded = false;
     SafeRelease(m_CutoutPS);
     SafeRelease(m_ShadowPS);
     SafeRelease(m_NoCull);
@@ -190,16 +231,22 @@ void TownDecor::CreateInstancing()
     m_Batch.reserve(kMaxInstances);
 }
 
-void TownDecor::LoadModels()
+// The town and dungeon models on the first build; the forest's only when a forest floor is built
+// (Tree_Medium_A alone is a 9 MB file, so the town does not wait for them)
+void TownDecor::LoadModels(bool forest)
 {
-    if (m_Loaded)
+    if (m_Loaded && (!forest || m_ForestLoaded))
         return;
+    if (!m_Loaded)
+        m_Models.assign(kKindCount, nullptr);
+    const bool first = !m_Loaded;
     m_Loaded = true;
-    m_Models.assign(kKindCount, nullptr);
+    if (forest)
+        m_ForestLoaded = true;
     char path[260];
     for (int k = 0; k < kKindCount; k++)
     {
-        if (Unused(k))
+        if (Unused(k) || m_Models[k] || (ForestKind(k) ? !forest : !first))
             continue;
         ModelPath(k, path, sizeof(path));
         if (!FileExists(path))
@@ -214,14 +261,15 @@ void TownDecor::PreloadModels()
 {
     std::vector<std::string> files;
     char path[260];
-    for (int k = 0; k < kKindCount; k++)
-    {
-        if (Unused(k))
-            continue;
-        ModelPath(k, path, sizeof(path));
-        if (FileExists(path))
-            files.push_back(path);
-    }
+    for (int pass = 0; pass < 2; pass++)        // the forest's last: the town needs the others first
+        for (int k = 0; k < kKindCount; k++)
+        {
+            if (Unused(k) || ForestKind(k) != (pass == 1))
+                continue;
+            ModelPath(k, path, sizeof(path));
+            if (FileExists(path))
+                files.push_back(path);
+        }
     ModelRenderer::PreloadAsync(files, false);  // same key as Load(path, false) in LoadModels
 }
 
@@ -232,9 +280,10 @@ bool TownDecor::RandomGrassNear(float x, float z, float radius, float& outX, flo
         return false;
     // each kind's copies are a contiguous run in the sorted list; try a few random ones. Bushes,
     // ferns and low plants count too, so the thinner grass still leaves fireflies plenty of spots
-    const int ranges[3][2] = { { m_KindStart[kBushes.first], m_KindStart[kBushes.first + kBushes.count] },
+    const int ranges[4][2] = { { m_KindStart[kBushes.first], m_KindStart[kBushes.first + kBushes.count] },
                                { m_KindStart[kGrass.first], m_KindStart[kGrass.first + kGrass.count] },
-                               { m_KindStart[kFern], m_KindStart[kPlantFlat + 1] } };
+                               { m_KindStart[kFern], m_KindStart[kPlantFlat + 1] },
+                               { m_KindStart[kForestPlants.first], m_KindStart[kForestPlants.first + kForestPlants.count] } };
     int total = 0;
     for (const auto& r : ranges)
         total += r[1] - r[0];
@@ -541,13 +590,21 @@ void TownDecor::HideRock(int rock)
 // out at the edge), plus the odd lone tuft. Mostly green grass and clover; ferns and plants where
 // the floor meets a wall, mushrooms and pebbles here and there. Nothing blocks movement.
 void TownDecor::BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
-                          const std::vector<uint8_t>& wall)
+                          const std::vector<uint8_t>& wall, bool forest)
 {
     m_Props.clear();
     m_WallLights.clear();
+    m_Rocks.clear();
     if (!g_Settings.enabled || (int)open.size() != w * h)
         return;
-    LoadModels();
+    LoadModels(forest);
+    if (forest)
+    {
+        if ((int)wall.size() == w * h)
+            BuildForest(seed, floorNo, w, h, open, wall);
+        FinishBuild();
+        return;
+    }
     if ((g_Settings.kitFloor || g_Settings.kitWalls) && (int)wall.size() == w * h)
         BuildDungeonTiles(seed, floorNo, w, h, wall);
     if (g_Settings.caveGrass)
@@ -602,6 +659,146 @@ void TownDecor::BuildCaveGrass(uint32_t seed, int floorNo, int w, int h, const s
         else if (u < 0.90f) add(pick(kMushrooms), x, z, rnd(0.18f, 0.28f), false);
         else if (u < 0.97f) add(kPlantFlat, x, z, rnd(0.4f, 0.55f), true);
         else                add(pick(kPebbles), x, z, rnd(0.18f, 0.26f), true);     // a rare pebble
+    }
+}
+
+// The dark forest floor. Wall tiles are not drawn as walls here: what stands on them is the wall.
+// The camera looks toward +z, so a tall tree hides the tile just north of it: wall tiles with open
+// ground right north of them (the camera side of a clearing) get low pieces (bushes, boulders,
+// stumps, logs) and the others get the trees. Wall tiles with no open neighbour stay bare (the fog
+// of war never shows them). A belt of trees stands outside the map edge too. The open floor gets
+// grass, ferns, clover, leafy plants, fallen branches, flat stones and red mushrooms, some glowing.
+void TownDecor::BuildForest(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
+                            const std::vector<uint8_t>& wall)
+{
+    std::mt19937 rng(seed ^ (uint32_t)(floorNo * 0x27D4EB2Fu) ^ 0xF0E5u);
+    auto rnd = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+    auto chance = [&](float p) { return rnd(0.0f, 1.0f) < p; };
+    auto add = [&](int kind, float x, float z, float size, bool byWidth, float yaw)
+    {
+        if (kind < 0 || kind >= kKindCount || !m_Models[kind])
+            return false;
+        const KindDef& d = kKinds[kind];
+        Prop p{ (uint8_t)kind, x, z, yaw, size / (byWidth ? d.width : d.height) };
+        p.tint = rnd(0.85f, 1.1f);
+        m_Props.push_back(p);
+        return true;
+    };
+    auto isWall = [&](int x, int z) { return x < 0 || z < 0 || x >= w || z >= h || wall[z * w + x]; };
+    auto isOpen = [&](int x, int z) { return x >= 0 && z >= 0 && x < w && z < h && open[z * w + x]; };
+    const float density = std::max(0.0f, std::min(2.0f, g_Settings.density));
+
+    // 1. The walls: trees behind the clearings, low growth and rocks on their camera side
+    int bigTrees = 0;
+    const int kMaxBigTrees = 6;             // Tree_Medium_A is heavy (42k triangles): a few accents only
+    for (int t = 0; t < w * h; t++)
+    {
+        if (!wall[t])
+            continue;
+        const int x = t % w, z = t / w;
+        bool nearOpen = false;
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (!isWall(x + dx, z + dz))
+                    nearOpen = true;        // touches open ground (or ore, or the stairs)
+        if (!nearOpen)
+            continue;
+        const bool front = !isWall(x, z + 1);   // open ground right north: it would hide behind a tree
+        const float cx = x + 0.5f, cz = z + 0.5f;
+        const float yaw = rnd(0.0f, XM_2PI);
+        if (front)
+        {
+            // low, filling the tile: a bush most often, else a boulder, a stump or a log along the wall
+            const float u = rnd(0.0f, 1.0f);
+            const float jx = rnd(-0.12f, 0.12f), jz = rnd(-0.12f, 0.12f);
+            if (u < 0.50f)      add(kFBush, cx + jx, cz + jz, rnd(1.15f, 1.4f), true, yaw);
+            else if (u < 0.75f) add(kFBoulder, cx + jx, cz + jz, rnd(0.85f, 1.05f), true, yaw);
+            else if (u < 0.87f) add(kFStump, cx + jx, cz + jz, rnd(0.6f, 0.75f), true, yaw);
+            else
+            {
+                const bool alongX = isWall(x - 1, z) || isWall(x + 1, z);   // lie along the wall's run
+                add(kFLog, cx + jx, cz + jz, rnd(1.1f, 1.3f), true, (alongX ? 0.0f : XM_PIDIV2) + rnd(-0.25f, 0.25f));
+            }
+            if (chance(0.25f * density))        // a fern or a rock at its foot, on the open side
+                add(chance(0.6f) ? kFFern : kFRockMedium, cx + rnd(-0.3f, 0.3f), cz + 0.35f,
+                    rnd(0.45f, 0.6f), true, rnd(0.0f, XM_2PI));
+            continue;
+        }
+        // tall: mostly the dark teal pine, some bare saplings, a few big leafy trees
+        const float u = rnd(0.0f, 1.0f);
+        const float jx = rnd(-0.15f, 0.15f), jz = rnd(-0.15f, 0.15f);
+        if (u < 0.12f && bigTrees < kMaxBigTrees && add(kFTreeMedium, cx + jx, cz + jz, rnd(2.2f, 2.7f), false, yaw))
+            bigTrees++;
+        else if (u < 0.40f)
+            add(kFSapling, cx + jx, cz + jz, rnd(1.7f, 2.2f), false, yaw);
+        else
+            add(kFPine, cx + jx, cz + jz, rnd(2.0f, 2.6f), false, yaw);
+        if (chance(0.45f * density))            // undergrowth at its foot
+            add(kFBush, cx + rnd(-0.3f, 0.3f), cz + rnd(-0.35f, -0.1f), rnd(0.8f, 1.05f), true, rnd(0.0f, XM_2PI));
+    }
+
+    // 1b. Outside the map: three rows of forest all round, so the edge is not a drop into the dark.
+    // The row just south of the map (the camera side) is bushes, so it hides nothing.
+    for (int z = -3; z < h + 3; z++)
+        for (int x = -3; x < w + 3; x++)
+        {
+            if (x >= 0 && z >= 0 && x < w && z < h)
+                continue;
+            if (!chance(0.7f * density))
+                continue;
+            const float cx = x + 0.5f + rnd(-0.25f, 0.25f), cz = z + 0.5f + rnd(-0.25f, 0.25f);
+            const float yaw = rnd(0.0f, XM_2PI);
+            if (z == -1 && x >= -1 && x <= w)
+                add(chance(0.8f) ? kFBush : kFBoulder, cx, cz, rnd(1.1f, 1.4f), true, yaw);
+            else if (chance(0.75f))
+                add(kFPine, cx, cz, rnd(2.0f, 2.8f), false, yaw);
+            else
+                add(kFSapling, cx, cz, rnd(1.7f, 2.3f), false, yaw);
+        }
+
+    // 2. The open floor
+    struct Spot { float x, z; };
+    std::vector<Spot> glows;
+    auto farFromGlows = [&](float x, float z)
+    {
+        for (const Spot& s : glows)
+            if ((s.x - x) * (s.x - x) + (s.z - z) * (s.z - z) < 16.0f)
+                return false;
+        return true;
+    };
+    const int kMaxGlows = 14;
+    for (int t = 0; t < w * h; t++)
+    {
+        if (!open[t] || !chance(0.6f * density))
+            continue;
+        const int tx = t % w, tz = t / w;
+        const float x = tx + 0.5f + rnd(-0.4f, 0.4f), z = tz + 0.5f + rnd(-0.4f, 0.4f);
+        const float yaw = rnd(0.0f, XM_2PI);
+        const bool byWall = !isOpen(tx - 1, tz) || !isOpen(tx + 1, tz) || !isOpen(tx, tz - 1) || !isOpen(tx, tz + 1);
+        const float u = rnd(0.0f, 1.0f);
+        if (byWall && u < 0.25f)
+        {
+            if (chance(0.6f)) add(kFFern, x, z, rnd(0.75f, 1.0f), true, yaw);
+            else              add(kFPlant, x, z, rnd(0.5f, 0.65f), true, yaw);
+        }
+        else if (u < 0.38f) add(kFGrassTuft, x, z, rnd(0.28f, 0.4f), false, yaw);
+        else if (u < 0.55f) add(kFGrassPatch, x, z, rnd(0.2f, 0.28f), false, yaw);
+        else if (u < 0.63f) add(kFClover, x, z, rnd(0.18f, 0.26f), false, yaw);
+        else if (u < 0.70f) add(kFPlant, x, z, rnd(0.4f, 0.55f), true, yaw);
+        else if (u < 0.76f) add(kFBranch, x, z, rnd(0.45f, 0.65f), true, yaw);
+        else if (u < 0.81f) add(kFRockFlat, x, z, rnd(0.3f, 0.45f), true, yaw);
+        else if (u < 0.87f && add(kFMushroom, x, z, rnd(0.2f, 0.3f), false, yaw) &&
+                 (int)glows.size() < kMaxGlows && farFromGlows(x, z) && chance(0.6f))
+        {
+            // a glowing one: a soft magenta light just above it (TileMap::Update), steady, not a flame
+            glows.push_back({ x, z });
+            WallLight light{ x, 0.3f, z };
+            light.rgb = 0xd060ff;
+            light.radius = 1.9f;
+            light.intensity = 0.7f;
+            light.flicker = false;
+            m_WallLights.push_back(light);
+        }
     }
 }
 
@@ -930,6 +1127,12 @@ void TownDecor::DrawKindInstanced(int kind, bool shadowPass)
         Instance inst;
         PropWorld(i, inst.world);
         inst.color[0] = inst.color[1] = inst.color[2] = inst.color[3] = 1.0f;
+        if (ForestKind(kind))
+        {
+            ForestColor(kind, inst.color);
+            for (int c = 0; c < 3; c++)
+                inst.color[c] *= p.tint;
+        }
         m_Batch.push_back(inst);
         if (!shadowPass)
             m_Drawn++;

@@ -1,0 +1,17 @@
+# converted from Sapling_A.fbx (Stylized Nature Pack)
+
+newmtl Leaf_Atlas_A
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ns 0.000000
+d 1.000000
+map_Kd ../Textures/Leaf_Atlas_A.png
+
+newmtl Wood_Atlas
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ns 0.000000
+d 1.000000
+map_Kd ../Textures/Wood_Atlas.png

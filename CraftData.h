@@ -45,6 +45,16 @@ static const GearTier kLampTier[kLampTierCount] =
     { "Gold Lantern",    { { { MatId::Gold, 2 },    { MatId::Gel, 3 } }, 2 },  2.0f, 0 },
     { "Crystal Lantern", { { { MatId::Crystal, 2 }, { MatId::Gold, 1 } }, 2 }, 3.0f, 0 },
 };
+// Each lamp tier also burns brighter and whiter: brightness times the lamp intensity, and its colour
+// (warm orange, brighter warm, golden white, cool white)
+struct LampLight { float brightness; uint32_t rgb; };
+static const LampLight kLampLight[kLampTierCount] =
+{
+    { 1.00f, 0xffb866 },
+    { 1.20f, 0xffc47a },
+    { 1.40f, 0xffdca8 },
+    { 1.65f, 0xe8f2ff },
+};
 
 // True if a pickaxe of this tier can damage ore of this grade.
 inline bool PickCanMine(int pickTier, int oreGrade) { return pickTier >= oreGrade; }

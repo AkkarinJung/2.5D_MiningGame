@@ -1,0 +1,9 @@
+# converted from Stump_A.fbx (Stylized Nature Pack)
+
+newmtl Wood_Atlas
+Ka 1.000000 1.000000 1.000000
+Kd 1.000000 1.000000 1.000000
+Ks 0.000000 0.000000 0.000000
+Ns 0.000000
+d 1.000000
+map_Kd ../Textures/Wood_Atlas.png

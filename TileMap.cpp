@@ -445,10 +445,15 @@ void TileMap::Update()
         // The dungeon kit's wall torches (TownDecor); the lighting keeps the nearest ones
         if (m_Decor.Ready() && TownDecor::GetSettings().wallTorches)
         {
+            // (and the forest floor's glowing mushrooms: their own colour, a slow steady pulse)
             const std::vector<TownDecor::WallLight>& lights = m_Decor.WallLights();
             for (size_t t = 0; t < lights.size(); t++)
-                Lighting::AddLight(lights[t].x, lights[t].y, lights[t].z, 3.4f, 0xff9a40,
-                                   1.1f * Lighting::Flicker(40.0f + t * 1.7f));
+            {
+                const TownDecor::WallLight& l = lights[t];
+                const float pulse = l.flicker ? Lighting::Flicker(40.0f + t * 1.7f)
+                                              : 0.8f + 0.2f * sinf(m_Time * 1.3f + t * 2.1f);
+                Lighting::AddLight(l.x, l.y, l.z, l.radius, l.rgb, l.intensity * pulse);
+            }
         }
     }
 
@@ -487,7 +492,7 @@ void TileMap::Generate(uint32_t seed, int floorNo)
 {
     m_Seed = seed;
     m_FloorNo = floorNo;
-    Lighting::ApplyFloorPreset(floorNo);    // town daylight or dungeon dark (C8)
+    Lighting::ApplyFloorPreset(floorNo, IsForestFloor(floorNo));   // town daylight, dungeon dark or the dark forest (C8)
     FrameRate::SetSceneCap(floorNo == 0 ? 60 : 0);  // the town is capped at 60; dungeon floors follow the FPS limit
     Juice::ClearAmbient();                  // P5b: last floor's embers and dust specks
 
@@ -684,7 +689,7 @@ void TileMap::RebuildTownDecor()
             open[i] = m_Tiles[i] == Tile::Floor ? 1 : 0;
             wall[i] = m_Tiles[i] == Tile::Wall ? 1 : 0;     // dungeon props hang only on walls, never on ore
         }
-        m_Decor.BuildCave(m_Seed, m_FloorNo, W, H, open, wall);
+        m_Decor.BuildCave(m_Seed, m_FloorNo, W, H, open, wall, IsForest());
         BuildWallMesh();                    // after the decor loaded its models: caps only if the kit faces exist
         return;
     }
@@ -1106,18 +1111,36 @@ void TileMap::Draw()
     Renderer::SetMaterial(material);
 
     const bool town = IsTown();
+    // The dark forest: the trees and bushes on the wall tiles are the walls, so no wall cubes (only
+    // while the forest props are there: without them the floor falls back to the plain dungeon walls)
+    const bool forest = IsForest() && m_Decor.Ready();
 
-    // Floor (grass in the town)
+    // Floor (grass in the town; in the forest the same grass, dark and cold, running past the map
+    // edge under the outer trees)
     Renderer::SetWorldMatrix(XMMatrixIdentity());
-    ctx->PSSetShaderResources(0, 1, town ? &m_GrassTexture : &m_FloorTexture);
-    ctx->IASetVertexBuffers(0, 1, town ? &m_TownFloorVB : &m_FloorVB, &stride, &offset);
+    if (forest)
+    {
+        material.Diffuse = XMFLOAT4(0.60f, 0.45f, 1.00f, 1.0f);    // dark moss, about half the stone floor's brightness
+        Renderer::SetMaterial(material);
+    }
+    ctx->PSSetShaderResources(0, 1, (town || forest) ? &m_GrassTexture : &m_FloorTexture);
+    ctx->IASetVertexBuffers(0, 1, (town || forest) ? &m_TownFloorVB : &m_FloorVB, &stride, &offset);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ctx->Draw(4, 0);
+    if (forest)
+    {
+        material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+        Renderer::SetMaterial(material);
+    }
 
     // Walls: one draw call for the whole floor (hedges in the town)
     ctx->PSSetShaderResources(0, 1, town ? &m_HedgeTexture : &m_WallTexture);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    if (m_WallTopVB && !town)
+    if (forest)
+    {
+        // nothing: the forest props stand on the wall tiles (drawn with the decor below)
+    }
+    else if (m_WallTopVB && !town)
     {
         // Kit walls: only the dark caps here; the kit's wall faces are drawn with the decor and the
         // cubes only cast the shadows (DrawShadow), so no cube side sits on top of a kit face
@@ -1307,8 +1330,9 @@ void TileMap::DrawShadow()
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     UINT stride = sizeof(VERTEX_3D);
     UINT offset = 0;
+    const bool forest = IsForest() && m_Decor.Ready();    // the trees cast instead of wall cubes
 
-    if (m_WallVB)
+    if (m_WallVB && !forest)
     {
         Renderer::SetWorldMatrix(XMMatrixIdentity());
         ctx->IASetVertexBuffers(0, 1, &m_WallVB, &stride, &offset);
@@ -1366,6 +1390,8 @@ void TileMap::DrawShadow()
             }
         }
     }
+    else if (forest)
+        m_Decor.DrawShadow();               // trees, bushes and rocks (leaves alpha-tested; last: own shaders)
     else if (m_WallTopVB)
     {
         // Kit walls: the caps, the slate bands above the faces and the sides cast too (the cubes
@@ -1448,6 +1474,36 @@ void TileMap::UpdateVisibility(float x, float z, float radius)
                     m_Seen[tz * W + tx] = 1;
                 }
             }
+
+    // The dark forest: the trees and bushes on the wall tiles hang over the wall tiles behind them,
+    // and each pixel takes the fog of the tile it is over, so those halves stayed black however close
+    // the player came. One more ring: a wall next to a revealed wall counts as revealed too (only more
+    // forest behind it, nothing to discover). Marked first, then applied, so the ring does not spread.
+    if (IsForest())
+    {
+        std::vector<int> ring;
+        for (int tz = pz - r - 2; tz <= pz + r + 2; tz++)
+            for (int tx = px - r - 2; tx <= px + r + 2; tx++)
+            {
+                if (tx < 0 || tz < 0 || tx >= W || tz >= H || m_Visible[tz * W + tx] || Get(tx, tz) != Tile::Wall)
+                    continue;
+                bool touches = false;
+                for (int dz = -1; dz <= 1 && !touches; dz++)
+                    for (int dx = -1; dx <= 1 && !touches; dx++)
+                    {
+                        const int nx = tx + dx, nz = tz + dz;
+                        touches = nx >= 0 && nz >= 0 && nx < W && nz < H &&
+                                  m_Visible[nz * W + nx] && Get(nx, nz) == Tile::Wall;
+                    }
+                if (touches)
+                    ring.push_back(tz * W + tx);
+            }
+        for (int i : ring)
+        {
+            m_Visible[i] = 1;
+            m_Seen[i] = 1;
+        }
+    }
     m_FogDirty = true;
 }
 

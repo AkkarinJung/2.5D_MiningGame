@@ -2,6 +2,8 @@
 Characters and weapons: Tripo
 Stylized Nature MegaKit by Quaternius
 https://quaternius.itch.io/stylized-nature-megakit
+Stylized Nature Pack by BloxBits
+https://bloxbits.itch.io/stylized-nature-pack
 KayKit Dungeon Pack by Kay Lousberg
 https://kaylousberg.itch.io/kaykit-dungeon-pack
 
@@ -25,6 +27,7 @@ DirectXTex, DirectXMath - Microsoft (MIT License)
 Direct3D 11, XAudio2 - Microsoft
 
 # Font
-ProggyClean - Tristan Grimmer
+Bad Comic - GGBotNet (SIL Open Font License)
+Keinan Mugimaru JP - The Maiyuan Project Authors (SIL Open Font License)
 
 Thank you for playing!

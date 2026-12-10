@@ -45,15 +45,18 @@ static const GearTier kLampTier[kLampTierCount] =
     { "Gold Lantern",    { { { MatId::Gold, 2 },    { MatId::Gel, 3 } }, 2 },  2.0f, 0 },
     { "Crystal Lantern", { { { MatId::Crystal, 2 }, { MatId::Gold, 1 } }, 2 }, 3.0f, 0 },
 };
-// Each lamp tier also burns brighter and whiter: brightness times the lamp intensity, and its colour
-// (warm orange, brighter warm, golden white, cool white)
+// The lamp's light per tier: brightness times the lamp intensity, and its colour (always the warm
+// lantern orange). A bigger radius already brightens everything near the player (the falloff is
+// (1 - dist / radius)^2), so the brightness drops a little as the radius grows: the light right
+// beside the player rises only about 8% a tier (monsters up close are not washed out), while the
+// bigger tiers light much further.
 struct LampLight { float brightness; uint32_t rgb; };
 static const LampLight kLampLight[kLampTierCount] =
 {
     { 1.00f, 0xffb866 },
-    { 1.20f, 0xffc47a },
-    { 1.40f, 0xffdca8 },
-    { 1.65f, 0xe8f2ff },
+    { 0.85f, 0xffb866 },
+    { 0.81f, 0xffb866 },
+    { 0.80f, 0xffb866 },
 };
 
 // True if a pickaxe of this tier can damage ore of this grade.

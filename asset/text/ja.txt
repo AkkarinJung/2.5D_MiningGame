@@ -207,7 +207,7 @@ Mining +%.0f, mines %s	採掘力 +%.0f、%sを掘れる
 Mining +%.0f	採掘力 +%.0f
 Armor %.0f, max HP +%d	防御 %.0f、最大HP +%d
 Lamp radius +%.0f	ランプの範囲 +%.0f
-Lamp radius +%.0f, brightness +%d%%	ランプの範囲 +%.0f、明るさ +%d%%
+Lamp radius +%.0f, light +%d%%	ランプの範囲 +%.0f、明るさ +%d%%
 It's bright out here.	ここは明るい。
 No more torches on this floor.	この階にはもうたいまつを置けない。
 C craft   E bomb   F torch	C クラフト   E 爆弾   F たいまつ

@@ -254,8 +254,15 @@ void Crafting::DrawMenu(Player& player)
         const bool maxed = t + 1 >= kLampTierCount;
         const GearTier& next = kLampTier[maxed ? t : t + 1];
         char desc[96];
-        snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, brightness +%d%%"), next.value,
-                 (int)((kLampLight[maxed ? t : t + 1].brightness - 1.0f) * 100.0f + 0.5f));
+        // the light one tile from the player, against the Old Lantern's (radius and brightness together)
+        const float baseRadius = Lighting::GetSettings().lampRadius;
+        auto nearLight = [&](int tier)
+        {
+            const float f = std::max(0.0f, 1.0f - 1.0f / std::max(baseRadius + kLampTier[tier].value, 1.0f));
+            return kLampLight[tier].brightness * f * f;
+        };
+        const float gain = nearLight(maxed ? t : t + 1) / std::max(nearLight(0), 1e-4f) - 1.0f;
+        snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, light +%d%%"), next.value, (int)(gain * 100.0f + 0.5f));
         if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
         {
             Pay(player, next.cost);

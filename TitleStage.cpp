@@ -2821,10 +2821,14 @@ void TitleStage::UploadCharacterBuffer(const float flat[4])
     if (!m_CharacterBuffer)
         return;
     const CharacterSettings& cs = GetCharacterSettings();
+    // The hall is dark, so the hero gets a higher floor of light than in the game and a soft
+    // warm rim (the brazier and torches catching the edges), so it stands out from the hall.
+    const float kMinLight = 0.30f;                              // the game's is cs.minLight (0.16)
+    const float kRim = 0.30f;                                   // always on here (the game's is cs.rimStrength 0.55, when on)
     const float data[20] =
     {
-        0.0f, 0.0f, 0.0f, cs.rimPower,                          // RimColor (off)
-        cs.minLight, cs.minLight, cs.minLight * 1.05f, 0.0f,    // CharLight
+        1.0f * kRim, 0.75f * kRim, 0.5f * kRim, cs.rimPower,    // RimColor (warm, soft)
+        kMinLight, kMinLight, kMinLight * 1.05f, 0.0f,          // CharLight
         flat[0], flat[1], flat[2], flat[3],                     // FlatColor
         cs.outlineWidth, 0.0f, 0.0f, 0.0f,                      // OutlineParams
         cs.toonBands, cs.toonSoftness, cs.toon ? 1.0f : 0.0f, 0.0f,     // ToonParams

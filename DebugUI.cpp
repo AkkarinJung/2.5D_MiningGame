@@ -73,9 +73,10 @@ void DebugUI::Init()
     //   1. Bad Comic (GGBotNet, SIL Open Font License): English, digits, symbols. Its katakana
     //      and few kanji are kept out (no hiragana), so Japanese never mixes it in.
     //      ImGui's default font if the file is missing.
-    //   2. Potepuku felt-tip pen: the Japanese (all kana and the common kanji).
-    //   3. A Windows Japanese font: only the kanji Potepuku lacks (about 80 of the game's,
-    //      sword, magic, attack...), so they never show as boxes.
+    //   2. Keinan Mugimaru JP (Maiyuan Project, SIL Open Font License): all the Japanese,
+    //      kana and every kanji the game uses, and the arrows.
+    //   3. A Windows Japanese font: a last fallback, for Japanese text added later that
+    //      Mugimaru might lack, or if its file is missing.
     ImGuiIO& io = ImGui::GetIO();
     const char* const mainFont = "asset\\Front\\BadComic-Regular.ttf";
     static const ImWchar kJapanese[] =
@@ -95,7 +96,7 @@ void DebugUI::Init()
     }
     else
         io.Fonts->AddFontDefault();
-    const char* const japaneseFont = "asset\\Front\\potepukufelttippen.ttf";
+    const char* const japaneseFont = "asset\\Front\\KeinanMugimaruJP.ttf";
     if (GetFileAttributesA(japaneseFont) != INVALID_FILE_ATTRIBUTES)
     {
         ImFontConfig config;

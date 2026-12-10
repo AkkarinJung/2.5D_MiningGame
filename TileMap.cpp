@@ -8,6 +8,7 @@
 // and the dungeon gate at the far (north) end, which works like the stairs.
 
 #include "main.h"
+#include "FrameRate.h"
 #include "renderer.h"
 #include "manager.h"
 #include "TileMap.h"
@@ -22,6 +23,9 @@
 #include <cmath>
 #include <algorithm>
 #include <array>
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
 
 namespace
 {
@@ -304,6 +308,7 @@ void TileMap::Init()
     m_CubeVertexCount = (UINT)cube.size();
     m_CubeVB = CreateVB(cube.data(), m_CubeVertexCount);
     BuildOreMeshes();
+    BuildTownRockCracks();
 
     // Floor: one quad over the whole map, texture repeats once per tile.
     const XMFLOAT3 up(0, 1, 0);
@@ -372,6 +377,9 @@ void TileMap::Uninit()
         SafeRelease(vb);
     for (auto& shape : m_CrackVB)
         for (ID3D11Buffer*& vb : shape)
+            SafeRelease(vb);
+    for (auto& model : m_TownCrackVB)
+        for (ID3D11Buffer*& vb : model)
             SafeRelease(vb);
     SafeRelease(m_NuggetVB);
     SafeRelease(m_CrystalVB);
@@ -480,6 +488,7 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     m_Seed = seed;
     m_FloorNo = floorNo;
     Lighting::ApplyFloorPreset(floorNo);    // town daylight or dungeon dark (C8)
+    FrameRate::SetSceneCap(floorNo == 0 ? 60 : 0);  // the town is capped at 60; dungeon floors follow the FPS limit
     Juice::ClearAmbient();                  // P5b: last floor's embers and dust specks
 
     m_Torches.clear();                      // torches stay behind on the old floor (C3)
@@ -940,7 +949,7 @@ int TileMap::BlocksInArc(float ox, float oz, float facing, float range, float ar
             const Tile t = Get(tx, tz);
             if (t == Tile::Wall)
                 break;
-            if (t == Tile::Block)
+            if (t == Tile::Block || IsTownRock(tx, tz))
             {
                 const int index = tz * W + tx;
                 bool already = false;
@@ -955,9 +964,33 @@ int TileMap::BlocksInArc(float ox, float oz, float facing, float range, float ar
     return count;
 }
 
+// A breakable rock in the town field stands on this tile
+bool TileMap::IsTownRock(int x, int z) const
+{
+    if (!IsTown() || x < 0 || z < 0 || x >= W || z >= H || m_PropSolid.empty() || !m_PropSolid[z * W + x])
+        return false;
+    return m_Decor.RockAt(z * W + x) >= 0;
+}
+
 MineResult TileMap::MineBlock(int x, int z, float power, int pickTier)
 {
     MineResult result;
+    if (IsTownRock(x, z))
+    {
+        // a town rock: any tool breaks it after a few hits (copper ore's toughness); no drops
+        const int i = z * W + x;
+        result.hit = true;
+        result.townRock = true;
+        m_BlockDamage[i] += power;
+        if (m_BlockDamage[i] >= kTownRockHp)
+        {
+            m_BlockDamage[i] = 0.0f;
+            m_PropSolid[i] = 0;             // the tile can be walked on now
+            m_Decor.HideRock(m_Decor.RockAt(i));
+            result.broken = true;
+        }
+        return result;
+    }
     if (Get(x, z) != Tile::Block)
         return result;
 
@@ -1247,6 +1280,7 @@ void TileMap::DrawTown(MATERIAL& material)
     // The nature models (TownDecor); without them, the code-made trees: colours in the vertices
     if (m_Decor.Ready())
     {
+        DrawTownRockCracks(material);       // on the rocks being broken (the depth test sorts the order)
         m_Decor.Draw(m_PixelShader);
         return;
     }
@@ -1724,6 +1758,133 @@ XMMATRIX TileMap::OreBlockWorld(int i, float size, float wobble) const
 
 // One ore block: the grey rock (a little of the ore's colour in it), then its ore pieces. The
 // pieces come off one by one as the block takes damage, so you can see it is nearly broken.
+// Crack stages for the town's breakable rocks. The rock's shape comes from its OBJ file (the
+// model loader keeps no copy): positions and faces, fanned into triangles. It is moved and scaled
+// so it is about 1 across with its bottom at y = -0.5, the size the crack walker is made for.
+void TileMap::BuildTownRockCracks()
+{
+    for (int m = 0; m < kTownRockModels; m++)
+    {
+        char path[96];
+        snprintf(path, sizeof(path), "asset\\model\\Nature\\OBJ\\Rock_Medium_%d.obj", m + 1);
+        FILE* file = fopen(path, "r");
+        if (!file)
+            continue;                           // no model: no cracks (the rock still breaks)
+        std::vector<XMFLOAT3> p;
+        std::vector<std::array<int, 3>> faces;
+        char line[512];
+        while (fgets(line, sizeof(line), file))
+        {
+            if (line[0] == 'v' && line[1] == ' ')
+            {
+                XMFLOAT3 v(0.0f, 0.0f, 0.0f);
+                if (sscanf(line + 2, "%f %f %f", &v.x, &v.y, &v.z) == 3)
+                    p.push_back(v);
+            }
+            else if (line[0] == 'f' && line[1] == ' ')
+            {
+                int ids[32], n = 0;
+                for (char* tok = strtok(line + 2, " \t\r\n"); tok && n < 32; tok = strtok(nullptr, " \t\r\n"))
+                    ids[n++] = atoi(tok) - 1;   // "12/5/7": the position index comes first
+                for (int k = 1; k + 1 < n; k++)
+                    faces.push_back({ ids[0], ids[k], ids[k + 1] });
+            }
+        }
+        fclose(file);
+        faces.erase(std::remove_if(faces.begin(), faces.end(), [&](const std::array<int, 3>& f)
+            { return f[0] < 0 || f[1] < 0 || f[2] < 0 || f[0] >= (int)p.size() || f[1] >= (int)p.size() || f[2] >= (int)p.size(); }),
+            faces.end());
+        if (p.empty() || faces.empty())
+            continue;
+
+        XMFLOAT3 lo(1e9f, 1e9f, 1e9f), hi(-1e9f, -1e9f, -1e9f);
+        for (const XMFLOAT3& v : p)
+        {
+            lo = XMFLOAT3(std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z));
+            hi = XMFLOAT3(std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z));
+        }
+        const float size = std::max(hi.x - lo.x, std::max(hi.y - lo.y, hi.z - lo.z));
+        const float cx = (lo.x + hi.x) * 0.5f, cy = lo.y + size * 0.5f, cz = (lo.z + hi.z) * 0.5f;
+        float* fit = m_TownRockFit[m];
+        fit[0] = cx; fit[1] = cy; fit[2] = cz; fit[3] = size;
+        for (XMFLOAT3& v : p)
+            v = XMFLOAT3((v.x - cx) / size, (v.y - cy) / size, (v.z - cz) / size);
+        const float top = (hi.y - cy) / size;   // the rock's top in this frame (its bottom is -0.5)
+
+        // as on the ore rocks: a star out of one point on top, then longer forks, then all over.
+        // The rays that find the surface start from the average of the rock's points: inside it
+        // (the middle of its box is not, for Rock_Medium_2, so its rays missed the surface).
+        XMFLOAT3 mid(0.0f, 0.0f, 0.0f);
+        for (const XMFLOAT3& v : p)
+            mid = XMFLOAT3(mid.x + v.x / p.size(), mid.y + v.y / p.size(), mid.z + v.z / p.size());
+        std::mt19937 crackRng(0x70C4u + m * 104729u);
+        std::vector<VERTEX_3D> cracks;
+        CrackWalker walker{ p, faces, crackRng, cracks, XMVectorSet(mid.x, mid.y, mid.z, 0.0f) };
+        std::vector<XMFLOAT3> upper;
+        for (const XMFLOAT3& v : p)
+            if (v.y > -0.5f + (top + 0.5f) * 0.6f)
+                upper.push_back(v);
+        if (upper.empty())
+            continue;
+        auto pick = [&]() { return upper[std::uniform_int_distribution<size_t>(0, upper.size() - 1)(crackRng)]; };
+        const XMFLOAT3 impact = pick();
+        const float spin = walker.Rand(0.0f, XM_2PI);
+        for (int stage = 0; stage < kCrackStages; stage++)
+        {
+            if (stage == 0)
+                for (int c = 0; c < 3; c++)
+                    walker.Crack(impact, spin + XM_2PI * c / 3.0f + walker.Rand(-0.3f, 0.3f), 5, 0.04f, 0.0f);
+            else if (stage == 1)
+                for (int c = 0; c < 3; c++)
+                    walker.Crack(impact, spin + XM_2PI * (c + 0.5f) / 3.0f + walker.Rand(-0.3f, 0.3f), 8, 0.045f, 0.35f);
+            else
+                for (int c = 0; c < 4; c++)
+                    walker.Crack(pick(), walker.Rand(0.0f, XM_2PI), 9, 0.045f, 0.5f);
+            m_TownCrackVertexCount[m][stage] = (UINT)cracks.size();
+            m_TownCrackVB[m][stage] = cracks.empty() ? nullptr : CreateVB(cracks.data(), m_TownCrackVertexCount[m][stage]);
+        }
+    }
+}
+
+// Cracks on the town rocks being broken: from the first hit, more at 40% and 70% of their HP,
+// like the ore blocks (and off with the same F1 switch)
+void TileMap::DrawTownRockCracks(MATERIAL& material)
+{
+    if (!Juice::GetSettings().cracks || m_BlockDamage.empty())
+        return;
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    UINT stride = sizeof(VERTEX_3D);
+    UINT offset = 0;
+    bool set = false;
+    for (int r = 0; r < m_Decor.RockCount(); r++)
+    {
+        int tile = 0, model = 0;
+        XMFLOAT4X4 world;
+        if (!m_Decor.RockInfo(r, tile, model, &world._11) || model < 0 || model >= kTownRockModels)
+            continue;
+        const float hurt = std::min(1.0f, m_BlockDamage[tile] / kTownRockHp);
+        if (hurt <= 0.0f)
+            continue;
+        const int stage = (hurt >= 0.7f) ? 2 : (hurt >= 0.4f) ? 1 : 0;
+        if (!m_TownCrackVB[model][stage])
+            continue;
+        if (!set)
+        {
+            material.TextureEnable = FALSE;
+            material.Diffuse = XMFLOAT4(0.05f, 0.045f, 0.045f, 1.0f);
+            material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+            Renderer::SetMaterial(material);
+            ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            set = true;
+        }
+        const float* fit = m_TownRockFit[model];
+        Renderer::SetWorldMatrix(XMMatrixScaling(fit[3], fit[3], fit[3]) *
+            XMMatrixTranslation(fit[0], fit[1], fit[2]) * XMLoadFloat4x4(&world));
+        ctx->IASetVertexBuffers(0, 1, &m_TownCrackVB[model][stage], &stride, &offset);
+        ctx->Draw(m_TownCrackVertexCount[model][stage], 0);
+    }
+}
+
 void TileMap::DrawOreBlock(int i, float size, float wobble, MATERIAL& material)
 {
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();

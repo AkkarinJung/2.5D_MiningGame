@@ -9,6 +9,8 @@
 // Owned and drawn by TileMap (GenerateTown -> Build, DrawTown -> Draw, DrawShadow -> DrawShadow).
 // Bushes and rocks inside the field block movement: Build marks their tiles in the solid grid
 // TileMap::Blocks reads. Everything else (grass, flowers, the path) can be walked through.
+// The solid rocks in the field can be broken (TileMap::MineBlock): RockAt finds one on a tile and
+// HideRock takes it away (it stays gone until the next Build). They drop nothing.
 //
 // Drawing: leaves, grass and flowers are cards with see-through pixels, so they use cutoutPS
 // (pointLitPS that throws away pixels under half alpha) with back-face culling off. Without
@@ -103,6 +105,14 @@ public:
 
     // Place everything for this seed. solid (w * h) gets 1 on field tiles a prop now blocks.
     void Build(uint32_t seed, const Layout& layout, std::vector<uint8_t>& solid);
+    // Breakable field rocks: the rock standing on tile index (z * w + x), or -1; HideRock(rock)
+    // stops drawing it (its tile is cleared in the solid grid by the caller)
+    int  RockAt(int tileIndex) const;
+    void HideRock(int rock);
+    int  RockCount() const { return (int)m_Rocks.size(); }
+    // Rock r: its tile, which Rock_Medium model it is (0..2), and the world matrix it is drawn
+    // with. False if it is broken (hidden) or off screen.
+    bool RockInfo(int rock, int& tile, int& model, float world[16]) const;
     // Dungeon floor: grass patches on tiles where open[z * w + x] is 1 (floor, not stairs), and the
     // dungeon props against tiles where wall[z * w + x] is 1 (Tile::Wall: never mined away)
     void BuildCave(uint32_t seed, int floorNo, int w, int h, const std::vector<uint8_t>& open,
@@ -117,7 +127,7 @@ public:
     static float KitWallHeight(int x, int z);
     // Once per update in the town (TileMap::Update): grass sway springs and the wind clock
     void Update(float playerX, float playerZ, float dt);
-    void Clear() { m_Props.clear(); m_WallLights.clear(); }
+    void Clear() { m_Props.clear(); m_WallLights.clear(); m_Rocks.clear(); }
     bool Ready() const { return GetSettings().enabled && !m_Props.empty(); }
 
     // litPS is the caller's normal pixel shader (the fallback when cutoutPS.cso is missing).
@@ -138,7 +148,10 @@ private:
         float x, z, yaw, scale;
         float y = 0.0f;                 // height of the model's origin (wall-hung dungeon pieces)
         float sy = 1.0f;                // extra stretch upward (none use it now; kept for pieces that need it)
+        bool hidden = false;            // a broken field rock: not drawn
     };
+    struct Rock { int tile; int prop; };
+    std::vector<Rock> m_Rocks;          // breakable field rocks (prop = index in m_Props after the sort)
     std::vector<WallLight> m_WallLights;
     std::vector<Prop> m_Props;          // sorted by kind (fewer state changes)
     std::vector<int> m_KindStart;       // first prop of each kind in m_Props (kind count + 1 entries)

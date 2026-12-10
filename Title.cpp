@@ -7,6 +7,7 @@
 // TitleStage::kLoopTime seconds.
 
 #include "main.h"
+#include "FrameRate.h"
 #include "manager.h"
 #include "renderer.h"
 #include "input.h"
@@ -86,6 +87,7 @@ namespace
 
 void Title::Init()
 {
+	FrameRate::SetSceneCap(60);		// a menu: 60 frames a second is plenty
 	m_Leaving = false;
 	m_Choice = kStart;
 	m_Chosen = -1;

@@ -17,6 +17,12 @@ namespace FrameRate
     };
     Settings& GetSettings();
 
+    // The screen's own cap (0 = none): the title, class select and the town (floor 0) set 60, the
+    // dungeon floors 0. These screens gain nothing from more frames; the lower of this and the
+    // player's FPS limit wins. Safe to call from the loading thread (TileMap::Generate).
+    void  SetSceneCap(int fps);
+    int   SceneCap();
+
     void  FrameDrawn(double seconds);   // main loop: once per drawn frame, with the current time
     float Fps();                        // frames drawn per second, measured
 }

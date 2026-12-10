@@ -1,4 +1,5 @@
 ﻿#include "FrameRate.h"
+#include <atomic>
 
 namespace FrameRate
 {
@@ -8,7 +9,11 @@ namespace FrameRate
         double   g_WindowStart = 0.0;   // measuring window
         int      g_Frames = 0;
         float    g_Fps = 0.0f;
+        std::atomic<int> g_SceneCap{ 0 };
     }
+
+    void SetSceneCap(int fps) { g_SceneCap = fps; }
+    int  SceneCap() { return g_SceneCap; }
 
     Settings& GetSettings()
     {

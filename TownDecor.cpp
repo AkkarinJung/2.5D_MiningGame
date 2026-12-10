@@ -267,6 +267,7 @@ bool TownDecor::RandomGrassNear(float x, float z, float radius, float& outX, flo
 void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& solid)
 {
     m_Props.clear();
+    m_Rocks.clear();
     if (!g_Settings.enabled)
         return;
     LoadModels();
@@ -495,6 +496,45 @@ void TownDecor::Build(uint32_t seed, const Layout& L, std::vector<uint8_t>& soli
     }
 
     FinishBuild();
+
+    // The solid rocks in the field can be broken: remember which tile each stands on (after the
+    // sort, so the prop indices stay right)
+    for (int i = 0; i < (int)m_Props.size(); i++)
+    {
+        const Prop& p = m_Props[i];
+        if (p.kind < kRocks.first || p.kind >= kRocks.first + kRocks.count || !inField(p.x, p.z))
+            continue;
+        const int tile = (int)floorf(p.z) * L.w + (int)floorf(p.x);
+        if (tile >= 0 && tile < (int)solid.size() && solid[tile])
+            m_Rocks.push_back({ tile, i });
+    }
+}
+
+int TownDecor::RockAt(int tileIndex) const
+{
+    for (int r = 0; r < (int)m_Rocks.size(); r++)
+        if (m_Rocks[r].tile == tileIndex && !m_Props[m_Rocks[r].prop].hidden)
+            return r;
+    return -1;
+}
+
+bool TownDecor::RockInfo(int rock, int& tile, int& model, float world[16]) const
+{
+    if (rock < 0 || rock >= (int)m_Rocks.size())
+        return false;
+    const Prop& p = m_Props[m_Rocks[rock].prop];
+    if (!Visible(p))
+        return false;
+    tile = m_Rocks[rock].tile;
+    model = p.kind - kRocks.first;
+    PropWorld(m_Rocks[rock].prop, world);
+    return true;
+}
+
+void TownDecor::HideRock(int rock)
+{
+    if (rock >= 0 && rock < (int)m_Rocks.size())
+        m_Props[m_Rocks[rock].prop].hidden = true;
 }
 
 // Dungeon floor: a few patches of growth around random open tiles (thick in the middle, thinning
@@ -823,6 +863,8 @@ void TownDecor::PropWorld(int index, float out[16]) const
 
 bool TownDecor::Visible(const Prop& p) const
 {
+    if (p.hidden)
+        return false;                   // a broken field rock
     const KindDef& d = kKinds[p.kind];
     const float r = 0.5f * sqrtf(d.width * d.width + d.height * d.height) * p.scale;
     return Culling::SphereVisible(p.x, p.y + d.height * 0.5f * p.scale * p.sy, p.z, r * std::max(1.0f, p.sy));

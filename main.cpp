@@ -114,9 +114,25 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 			accumulator -= tick;
 		}
 
-		// Frame limit: wait until the next frame is due
+		// Minimized: nothing can be seen, so draw nothing and rest. The game keeps updating
+		// (about 10 times a second, catching up the missed ticks), so nothing stops or jumps.
+		if (IsIconic(g_Window))
+		{
+			Sleep(100);
+			continue;
+		}
+
+		// Frame limit: wait until the next frame is due. While another window is in front,
+		// draw at most kBackgroundFps frames a second, so the GPU is not busy for nothing.
+		const int kBackgroundFps = 30;
 		const FrameRate::Settings& frameRate = FrameRate::GetSettings();
-		if (frameRate.limit > 0)
+		int limit = frameRate.limit;
+		const int sceneCap = FrameRate::SceneCap();     // title, class select, town: 60
+		if (sceneCap > 0 && (limit == 0 || limit > sceneCap))
+			limit = sceneCap;
+		if (GetForegroundWindow() != g_Window && (limit == 0 || limit > kBackgroundFps))
+			limit = kBackgroundFps;
+		if (limit > 0)
 		{
 			const double wait = nextDraw - Now();
 			if (wait > 0.0)
@@ -125,7 +141,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 					Sleep(1);      // most of the wait: sleep, the last moment: check again
 				continue;
 			}
-			nextDraw += 1.0 / frameRate.limit;
+			nextDraw += 1.0 / limit;
 			if (nextDraw < now)
 				nextDraw = now;   // fell behind: don't try to catch up
 		}

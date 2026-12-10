@@ -1366,6 +1366,23 @@ void Player::MineTile(int x, int z, float power, bool pickSwing)
     if (!result.hit)
         return;
 
+    if (result.townRock)
+    {
+        // a rock in the town field: grey chips, and it crumbles away; it drops nothing
+        const uint32_t rockRgb = 0x9a948c;
+        if (pickSwing)
+        {
+            const float cx = x + 0.5f, cz = z + 0.5f;
+            const float back = atan2f(m_Position.z - cz, m_Position.x - cx);
+            VFX::OreSparks(cx + cosf(back) * 0.5f, cz + sinf(back) * 0.5f, back, rockRgb, result.broken, false);
+        }
+        if (result.broken)
+            Juice::BlockBreak(x, z, rockRgb, 0);
+        else
+            Juice::BlockHit(x, z, rockRgb);
+        return;
+    }
+
     const uint32_t oreRgb = OreRgb(result.grade);
     if (pickSwing)
     {

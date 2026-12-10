@@ -5,6 +5,7 @@
 // SelectedClass(), the hero swings, and the game starts.
 
 #include "main.h"
+#include "FrameRate.h"
 #include "manager.h"
 #include "renderer.h"
 #include "input.h"
@@ -29,6 +30,7 @@ void ClassSelect::LoadAssets()
 
 void ClassSelect::Init()
 {
+    FrameRate::SetSceneCap(60);     // a menu: 60 frames a second is plenty
     m_Chosen = false;
     m_Showcase = Manager::AddGameObj<ClassShowcase>();     // the four heroes over the cards
     Manager::AddGameObj<Fade>()->Init(false, nullptr);

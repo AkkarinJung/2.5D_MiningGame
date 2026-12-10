@@ -18,6 +18,7 @@ struct MineResult
     bool locked = false;    // C2: the pickaxe is below the ore's tier: no damage at all
     bool broken = false;    // the block broke this hit
     int  grade = 0;         // ore grade index into kOre
+    bool townRock = false;  // a rock in the town field, not ore: breaks, drops nothing
 };
 
 class TileMap : public GameObject
@@ -81,6 +82,15 @@ private:
     static const int kCrackStages = 3;
     ID3D11Buffer* m_CrackVB[kOreRockShapes][kCrackStages] = {};
     UINT m_CrackVertexCount[kOreRockShapes][kCrackStages] = {};
+    // The same crack stages on the town's breakable rocks (the three Rock_Medium models, read from
+    // their OBJ files in BuildTownRockCracks). Made in a frame where the model is about 1 across;
+    // m_TownRockFit (centre x, y, z, size) turns that frame back into the model's own.
+    static const int kTownRockModels = 3;
+    ID3D11Buffer* m_TownCrackVB[kTownRockModels][kCrackStages] = {};
+    UINT m_TownCrackVertexCount[kTownRockModels][kCrackStages] = {};
+    float m_TownRockFit[kTownRockModels][4] = {};
+    void BuildTownRockCracks();
+    void DrawTownRockCracks(MATERIAL& material);
     ID3D11Buffer* m_NuggetVB = nullptr;
     UINT m_NuggetVertexCount = 0;
     ID3D11Buffer* m_CrystalVB = nullptr;
@@ -146,10 +156,12 @@ public:
 
     // Tiles hit by a melee swing: rays fanned across the arc, each stopping at the
     // first wall or block. Writes up to maxOut tile indices (z * W + x), returns the count.
-    int BlocksInArc(float ox, float oz, float facing, float range, float arc, int* out, int maxOut) const;
+    int BlocksInArc(float ox, float oz, float facing, float range, float arc, int* out, int maxOut) const;  // ore and town rocks
 
     // Apply one mining hit to the block on tile (x, z). A pickaxe below the ore's tier does nothing.
     MineResult MineBlock(int x, int z, float power, int pickTier);
+    bool IsTownRock(int x, int z) const;    // a breakable rock in the town field stands here
+    static constexpr float kTownRockHp = 8.0f;  // as tough as copper ore on floor 0
     int GetOreGrade(int x, int z) const;    // ore grade of the block on (x, z), -1 if there is none
 
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }

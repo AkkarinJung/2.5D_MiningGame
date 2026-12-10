@@ -69,9 +69,29 @@ void DebugUI::Init()
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
 
-    // Fonts: ImGui's default font, plus a Japanese Windows font merged in for kana and kanji
+    // Fonts: Bad Comic (GGBotNet, SIL Open Font License) for English, plus a Japanese Windows
+    // font merged in for kana and kanji. Bad Comic has the katakana and a few kanji but no
+    // hiragana, so all Japanese is kept out of it: otherwise one sentence would mix two fonts.
+    // ImGui's default font if the file is missing.
     ImGuiIO& io = ImGui::GetIO();
-    io.Fonts->AddFontDefault();
+    const char* const mainFont = "asset\\Front\\BadComic-Regular.ttf";
+    static const ImWchar kJapanese[] =
+    {
+        0x2190, 0x21FF,     // arrows
+        0x3000, 0x30FF,     // CJK punctuation, hiragana, katakana
+        0x31F0, 0x31FF,     // katakana extensions
+        0x4E00, 0x9FFF,     // kanji
+        0xFF00, 0xFFEF,     // full-width forms
+        0,
+    };
+    if (GetFileAttributesA(mainFont) != INVALID_FILE_ATTRIBUTES)
+    {
+        ImFontConfig config;
+        config.GlyphExcludeRanges = kJapanese;
+        io.Fonts->AddFontFromFileTTF(mainFont, 13.0f, &config);
+    }
+    else
+        io.Fonts->AddFontDefault();
     const char* const japaneseFonts[] = { "C:\\Windows\\Fonts\\YuGothM.ttc",
                                           "C:\\Windows\\Fonts\\meiryo.ttc",
                                           "C:\\Windows\\Fonts\\msgothic.ttc" };

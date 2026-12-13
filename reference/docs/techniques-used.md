@@ -220,7 +220,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | One-shot sound pooling with random pitch variation | Sfx |
 | Damage feedback: emissive hurt glow, screen-edge vignette, direction arrow, ghost (delayed) HP bar | Player, Juice, Hud |
 | Spring-damper secondary motion (lamp sway) | Player::Update |
-| Floating damage numbers (crit, element, weakness colours) | Juice::Number, MonsterHit |
+| Floating damage numbers (crit, element, weakness colours) with a text outline drawn at 8 offsets | Juice::Number, MonsterHit |
 | Pooled particle system (physics debris cubes that cast shadows) | Juice::Debris |
 | Procedural animation (squash and stretch, bobbing, wobble) | Monsters, Pickups, TileMap |
 | Hit flash and wind-up flicker | Monsters::Draw |

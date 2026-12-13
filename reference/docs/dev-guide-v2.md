@@ -38,7 +38,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | TileMap | Floor generation (town floor 0, dungeon floors), ore and pickaxe gate, mining, torches, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
 | Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp (with sway), damage, Earth vein breaks, the 3D model: attack timing, combo, leg layer, turning, weapons, outline, behind-walls silhouette |
 | CharacterData.h | The character template: clip list, held weapon meshes, one row per class, character shading settings |
-| Monsters / MonsterData.h | Six monster types, AI, telegraphed attacks (wind-up, lunge), element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, hit reactions, death dissolve, HP bars |
+| Monsters / MonsterData.h | Six monster types, AI, telegraphed attacks (wind-up, lunge), element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, hit reactions, death dissolve, HP bars (white outline, bright red fill) |
 | Projectiles | Bolts (speed, pierce and burst from the weapon), slash waves, bombs, soft blasts, rings |
 | Cards / CardData.h | The 22 level-up cards, deals from kills and the pick screen |
 | ClassData.h | The four classes: HP, speed, base attack, class skill, trait |
@@ -51,7 +51,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | HUD | ImGui HUD (stats, weapon, bag strip, level, skill bar, key help), class select, card pick |
 | Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
-| Juice | Hit-stop, screen shake and kick, damage numbers (element colours), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
+| Juice | Hit-stop, screen shake and kick, damage numbers (element colours, black outline; crits big and red), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
 | VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
 | Sfx | Combat sounds: pooled one-shots with random pitch |
 | PostFX | HDR scene texture, bloom, tone mapping, grading, vignette, hurt colour split, FXAA |

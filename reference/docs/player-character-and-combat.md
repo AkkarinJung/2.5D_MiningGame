@@ -67,7 +67,7 @@ These were the problems found in the old code. Each phase fixes some of them.
 | Impact spark | A star flash at the point of impact, in the element or crit colour | Juice::Spark | Juice > Impact sparks |
 | Slash arc | A crescent that sweeps through the swing | Juice::Slash | Juice > Slash arc |
 | Hit light | A short point light flash at the hit | Lighting::Flash | Juice > Hit lights |
-| Number pop | Damage numbers pop in and drift apart so stacked numbers stay readable | Juice::Number | Juice > Number pop |
+| Number pop | Damage numbers pop in and drift apart so stacked numbers stay readable. Every number has a black comic outline; critical hits are bigger (32 px), bright red, with a thicker outline and a 2x pop | Juice::Number | Juice > Number pop |
 
 ## P3: Getting hit
 

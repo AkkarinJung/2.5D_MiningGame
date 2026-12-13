@@ -167,7 +167,8 @@ void Crafting::DrawMenu(Player& player)
     if (m_MessageTimer > 0.0f)
         ImGui::TextColored(kOk, "%s", m_Message);
     else
-        ImGui::TextColored(kDim, "%s", Tr("C or Esc to close"));
+        ImGui::TextColored(kDim, "%s", !Input::UsingPad() ? Tr("C or Esc to close") :
+            Input::PlayStationStyle() ? Tr("\xE2\x97\x8B to close") : Tr("B to close"));
     ImGui::Separator();
 
     Inventory& bag = player.GetBag();

@@ -449,7 +449,26 @@ void Input::Init()
 void Input::Uninit()
 {
 
-	SendMotors(0.0f);               // never leave the pad buzzing
+	// never leave the pad buzzing: a DualSense stop message must not be cancelled by DsClose
+	if (g_Device == Device::DualSense && g_Ds.handle != INVALID_HANDLE_VALUE)
+	{
+		DWORD got = 0;
+		if (g_Ds.writePending)
+			GetOverlappedResult(g_Ds.handle, &g_Ds.writeOv, &got, TRUE);   // the last message first
+		g_Ds.writePending = false;
+		g_MotorSent = -1.0f;
+		SendMotors(0.0f);
+		if (g_Ds.writePending)
+		{
+			// wait for "stop" to go out, at most half a second
+			if (WaitForSingleObject(g_Ds.writeOv.hEvent, 500) != WAIT_OBJECT_0)
+				CancelIoEx(g_Ds.handle, &g_Ds.writeOv);
+			GetOverlappedResult(g_Ds.handle, &g_Ds.writeOv, &got, TRUE);
+			g_Ds.writePending = false;
+		}
+	}
+	else
+		SendMotors(0.0f);
 	if (g_ScanThread.joinable())
 		g_ScanThread.join();
 	DsClose();
@@ -596,6 +615,11 @@ bool Input::PlayStationStyle()
 	if (m_ControlMode == ControlXbox)
 		return false;
 	return g_Device == Device::DualSense;
+}
+
+bool Input::PadNeedsImGuiFeed()
+{
+	return g_Device == Device::DualSense || (g_Device == Device::Xbox && g_XIndex != 0);
 }
 
 const char* Input::PadName()

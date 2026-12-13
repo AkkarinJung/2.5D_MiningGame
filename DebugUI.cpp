@@ -167,6 +167,44 @@ const char* DebugUI::LogLine(int index)
     return g_Log[(g_LogHead - 1 - index + kLogLines) % kLogLines];
 }
 
+// ImGui's Win32 backend reads only the first Xbox pad. A DualSense (or an Xbox pad in another
+// slot) is passed in here, so the D-pad / left stick and Cross / A work in the menus too.
+static void FeedPadToImGui(ImGuiIO& io)
+{
+    static bool fed = false;                // keys were sent last frame (let them go when it stops)
+    const bool feed = Input::PadNeedsImGuiFeed();
+    if (!feed && !fed)
+        return;
+    fed = feed;
+    struct Map { ImGuiKey key; Input::PadButton button; };
+    static const Map kMap[] =
+    {
+        { ImGuiKey_GamepadFaceDown,  Input::PadA },     // Cross / A: press
+        { ImGuiKey_GamepadFaceRight, Input::PadB },     // Circle / B: back
+        { ImGuiKey_GamepadFaceLeft,  Input::PadX },
+        { ImGuiKey_GamepadFaceUp,    Input::PadY },
+        { ImGuiKey_GamepadL1,        Input::PadLB },
+        { ImGuiKey_GamepadR1,        Input::PadRB },
+        { ImGuiKey_GamepadL2,        Input::PadLT },
+        { ImGuiKey_GamepadR2,        Input::PadRT },
+        { ImGuiKey_GamepadBack,      Input::PadView },
+        { ImGuiKey_GamepadStart,     Input::PadMenu },
+        { ImGuiKey_GamepadDpadUp,    Input::PadUp },
+        { ImGuiKey_GamepadDpadDown,  Input::PadDown },
+        { ImGuiKey_GamepadDpadLeft,  Input::PadLeft },
+        { ImGuiKey_GamepadDpadRight, Input::PadRight },
+    };
+    for (const Map& m : kMap)
+        io.AddKeyEvent(m.key, feed && Input::PadPress(m.button));
+    const float lx = feed ? Input::PadLX() : 0.0f, ly = feed ? Input::PadLY() : 0.0f;
+    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickLeft,  lx < -0.1f, lx < 0.0f ? -lx : 0.0f);
+    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickRight, lx > 0.1f,  lx > 0.0f ? lx : 0.0f);
+    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickUp,    ly > 0.1f,  ly > 0.0f ? ly : 0.0f);
+    io.AddKeyAnalogEvent(ImGuiKey_GamepadLStickDown,  ly < -0.1f, ly < 0.0f ? -ly : 0.0f);
+    if (feed)
+        io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+}
+
 void DebugUI::BeginFrame()
 {
     // Controller in menus: the D-pad / left stick moves between the buttons and A presses one,
@@ -181,6 +219,7 @@ void DebugUI::BeginFrame()
 
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
+    FeedPadToImGui(io);
     ImGui::NewFrame();
     g_InFrame = true;
 }

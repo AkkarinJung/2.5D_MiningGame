@@ -387,3 +387,5 @@ Menus: D-pad to move, × to confirm, ○ to go back	メニュー: 十字キー�
 D-pad to choose, × to confirm	十字キーで選択、×で決定
 Left / right to choose, × to take it	左右で選んで、×で決定
 × to choose	×で決定
+B to close	Bで閉じる
+○ to close	○で閉じる

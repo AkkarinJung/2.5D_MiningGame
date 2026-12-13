@@ -64,6 +64,9 @@ public:
 	static bool  PlayStationStyle();
 	// What is connected, for Options: "Xbox controller", "DualSense (USB)", ... or "" for none
 	static const char* PadName();
+	// The pad in use is one ImGui's own backend cannot see (a DualSense, or an Xbox pad that is
+	// not the first one): DebugUI passes its buttons to ImGui so the menus work with it too
+	static bool  PadNeedsImGuiFeed();
 	// Rumble: strength 0..1 for seconds. Overlapping calls keep the stronger one. Off when
 	// RumbleEnabled() is false (Options) or no pad is connected.
 	static void  Rumble(float strength, float seconds);

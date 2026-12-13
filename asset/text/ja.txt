@@ -324,7 +324,6 @@ Gameplay	ゲームプレイ
 Camera distance	カメラの距離
 Screen shake	画面の揺れ
 Damage numbers	ダメージ表示
-Weakness markers	弱点マーカー
 Mouse aim	マウス照準
 Hold to aim throws	長押しで投てき照準
 Hold E, the Miner skill or Z to aim a throw, release to throw	E・マイナーのスキル・Z を長押しで狙い、離して投げる

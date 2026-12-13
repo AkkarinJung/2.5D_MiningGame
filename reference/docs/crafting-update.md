@@ -79,16 +79,16 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 | Leftover template parts (Score, Result, BestFloor) | Known issue | P0 | Remove before adding new modules, so nothing new gets wired to them. Score is still called from `Player::GainMiningXp` and from `Enemy.cpp` (another template file that is still compiled), and `Result.h` is included by `Game.cpp` and `manager.cpp`. Remove those references along with the files. |
 | G key makes a new floor in normal play | Known issue | P0 | Delete the G hotkey binding. F1 already has the "New random floor" button, so the action stays available there; C8 adds "go to floor 0/1" next to it. |
 | Small juice: block crack stages (done) | Next step | After C2 | Show 3 crack stages from block damage; on locked ore show no cracks, so the pickaxe gate reads clearly. |
-| Small juice: card deal animation | Next step | After C3 | Cards now come from kills; the same animation also suits the "Crafted X!" burst. |
+| Small juice: card deal animation (done) | Next step | After C3 | Cards now come from kills; the level-up cards slide out one by one. |
 | Fog-of-war polish: edge fade, monster fade in/out, remembered-tile tint, clean wall edges | Next step | After C8 | Floor 0 is fully revealed, so polish only affects floor 1+. Pickups and torches must follow the same hide rules as monsters. |
 | Minimap from fog-of-war data | Done (as the Cave Map upgrade) | After C8 | Crafted once a run; shows seen floor, walls, ore, the stairs, monsters in sight and the player; hidden on floor 0. Pickups and torches are not on it. |
-| 1. Theme (deep mine / fungal / frozen / lava, or layered by depth) | Open decision | **Decide before real sprites** | The element system fits layering well: e.g. frozen floors spawn more Ember Slimes (weak to frost) and lava floors more Frost Bats. |
+| 1. Theme (decided Dec 14, 2026: more themes layered by depth after the cave and the forest) | Open decision | Before each theme's art | The element system fits layering well: e.g. frozen floors spawn more Ember Slimes (weak to frost) and lava floors more Frost Bats. |
 | 3. Keep or replace the 3D player model (decided Dec 3, 2026: keep) | Open decision | Decide before M9/M10 | With 15 weapons the 3D model would need 15 weapon models and attack animations; a billboard player only needs weapon sprites. |
-| Real sprites and block textures (replace SpriteDef placeholders) | Next step | After the theme decision and C6 | New art from this update: 11 material icons, 15 weapon icons, Ember Slime, Frost Bat, element status effects, grass, hedge, tree, gate. |
-| Pixel-art UI (replace ImGui stand-ins) | Next step | **After C9** | Wait until every new screen exists: bag strip, craft menu, weapon-skill button, Level/Pick/Weapon stats, options menu, plus v2's HUD, cards and prompts. |
+| Real sprites and block textures (replace SpriteDef placeholders) | Next step | Monsters first | Better-looking monsters come first; then block textures and the rest of the art list (11 material icons, 15 weapon icons, Ember Slime, Frost Bat, element status effects, grass, hedge, tree, gate). |
+| Pixel-art UI (replace ImGui stand-ins) | Next step | Not planned (Dec 14, 2026) | The ImGui UI stays in the Comic Noir style; more art assets may be added to it later. |
 | M9/M10: models and GPU skinning | Milestone | GPU skinning done; the 3D player stays | Untouched by this update. CPU skinning stays as it is until then. |
 | M11: audio and bloom | Milestone | Last | New sounds: pickup, bag full, craft, equip, each element hit, freeze, shatter, chain lightning, each weapon skill, gate. Bloom suits torches, fire and lightning. |
-| v2 mechanic ideas not chosen: lamp fuel, gold and shop, floor objectives, light-fearing monsters, boss floor every 5 | Backlog | Later | Placeable torches is now done (C3). A shop would sit on floor 0; lamp fuel would be a craftable item. |
+| v2 mechanic ideas not chosen: lamp fuel, gold and shop, floor objectives, boss floor every 5 (still thinking); light-fearing monsters (dropped) | Backlog | Later | Placeable torches is now done (C3). A shop would sit on floor 0; lamp fuel would be a craftable item. |
 
 ### Full order with both plans
 
@@ -98,8 +98,8 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 4. **C5–C7:** weapons, elements, weapon skills.
 5. **C8:** floor 0; then fog-of-war polish and the minimap.
 6. **C9:** options menu.
-7. **Decide** the theme (the 3D player is decided: keep it).
-8. Real sprites and textures, then the pixel-art UI.
+7. **Theme:** decided, more themes layered by depth (the 3D player is decided: keep it).
+8. Better-looking monsters, then block textures; the ImGui UI stays (more assets may be added).
 9. M9/M10: GPU skinning is done; next low-poly class models and weapon meshes on the hand bone. M11 audio and bloom last.
 
 ## C0–C2: Materials, drops and the bag
@@ -319,7 +319,7 @@ Visuals: the monster billboard tints (frozen #4ab8e0, burning flickers #9a3a00/#
 
 New monsters reuse existing AI: Ember Slime = slime hop (atk 3, speed 1.1, sight 6), Frost Bat = bat flutter (atk 2, speed 3.5, sight 8). Sprites: recoloured slime (orange #e0603a, highlight #ffd08a) and bat (ice blue #6fc8e0).
 
-**Weakness marker:** a small diamond in the weak element's colour above every monster within 8 tiles, drawn bigger when the held weapon's element matches. It can be turned off in Options.
+**Weakness marker:** removed (Dec 14, 2026). It was a small diamond in the weak element's colour above every monster within 8 tiles.
 
 **As built (C6):**
 
@@ -399,7 +399,6 @@ A player-facing options menu opens with Esc (when no prompt is open) or a HUD "O
 | Camera distance | 75–135%, step 5 | 100% | multiplies the camera's height and back offset |
 | Screen shake | 0–100%, step 10 | 100% | multiplies Juice shake strength |
 | Damage numbers | On / Off | On | monster damage numbers only |
-| Weakness markers | On / Off | On | the element diamonds |
 | Window mode | Windowed / Borderless fullscreen | Windowed | `Screen` (already built; moves from F1 Screen) |
 | Resolution | the sizes that fit the monitor, plus the monitor's own | 1280x720 | `Screen`, windowed mode only (already built) |
 | FPS limit | 30 / 60 / 120 / 144 / 165 / 240 / Unlimited | Unlimited | `FrameRate` (already built; moves from F1 Frame rate) |
@@ -423,7 +422,7 @@ Keep v2's file and safe `.tmp` write. Put the player options under their own key
 ```json
 {
   "options": { "language": "en", "brightness": 100, "quality": 2, "shadows": true,
-               "cameraDistance": 100, "shake": 100, "damageNumbers": true, "weaknessMarkers": true },
+               "cameraDistance": 100, "shake": 100, "damageNumbers": true },
   "...existing F1 keys stay as they are...": null
 }
 ```
@@ -445,7 +444,7 @@ Each milestone adds its F1 controls in the same session, so every feature can be
 | Crafting (new) | Armor and lamp tier sliders, "free crafting" toggle (ignores cost), give one of each item | C3 |
 | Player | Level and XP, give 10 XP, force level-up pick (moved from Mining) | C4 |
 | Weapons (new) | Equip any weapon of the current class, give all class weapons, reset weapon-skill cooldown, debug-only "ignore class lock" toggle (off by default, never saved) | C5, C7 |
-| Elements (new) | Status durations and multipliers (weak 1.5, resist 0.4, chain 60%, shatter 30%), show weakness markers | C6 |
+| Elements (new) | Status durations and multipliers (weak 1.5, resist 0.4, chain 60%, shatter 30%) | C6 |
 | Monsters | Spawn Ember Slime and Frost Bat; freeze / burn / poison all | C6 |
 | Floor | Go to floor 0, go to floor 1, sun direction and intensity | C8 |
 | Render | Language button moves to Options; keep frame stats | C9 |

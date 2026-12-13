@@ -587,8 +587,6 @@ void DebugUI::EndFrame()
             if (ImGui::CollapsingHeader("Elements"))
             {
                 Elements::Settings& es = Elements::GetSettings();
-                ImGui::Checkbox("Show weakness markers", &es.showMarkers);
-                ImGui::SliderFloat("Marker range", &es.markerRange, 2.0f, 16.0f, "%.0f tiles");
                 ImGui::SliderFloat("Weak multiplier", &es.weakMultiplier, 1.0f, 3.0f, "x%.2f");
                 ImGui::SliderFloat("Resist multiplier", &es.resistMultiplier, 0.0f, 1.0f, "x%.2f");
                 ImGui::SeparatorText("Fire");

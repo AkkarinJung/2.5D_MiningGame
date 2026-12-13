@@ -43,7 +43,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | Cards / CardData.h | The 22 level-up cards, deals from kills and the pick screen |
 | ClassData.h | The four classes: HP, speed, base attack, class skill, trait |
 | WeaponData.h / WeaponSkills | 15 weapons with class locks; the Z weapon skills, shared cooldown and skill button |
-| Elements / ElementData.h | Element numbers, weakness multipliers, chain-lightning lines, weakness markers |
+| Elements / ElementData.h | Element numbers, weakness multipliers, chain-lightning lines |
 | Inventory / Pickups / MaterialData.h | The bag (stacks, fixed slots) and floor loot (pool of 128 billboards) |
 | Crafting / CraftData.h | The craft menu (C): gear tiers, weapons, items, upgrades |
 | OreData.h | Ore grades, drops and colours |
@@ -174,7 +174,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Mining:** pickaxe tier, mining power
 - **Floor:** regenerate, next floor, go to floor 0 / 1, sun settings; on dungeon floors the cave grass (on / off, cover, sway, re-place, counts) the dungeon kit's 3D stone floor tiles and wall faces (each on / off), and the small dungeon kit props (off by default for now; barrels, crates, kegs, trunks and candles against the walls; torches, banners, plaques and shelves on the wall faces, from asset/model/Dungeon: on / off, amount, wall torches give light); in the town also the decoration: nature models on / off (off: the old code-made trees), their shadows, instancing, grass sway (strength, radius, wind), density, re-place, and counts of props, visible copies and draw calls
 - **Monsters:** spawn by type, kill all, freeze AI, freeze / burn / poison all
-- **Elements:** every element number, weakness markers
+- **Elements:** every element number
 - **Bag:** add materials, clear, slot count, magnet radius, bag-full test
 - **Crafting:** free crafting, armor and lamp tiers, give one of each item
 - **Weapons:** equip, give all class weapons, ignore class lock, no / reset weapon-skill cooldown
@@ -195,7 +195,7 @@ The F1 panel is for tuning while playing. Its sections:
 
 The core loop works, so mechanics and theme can still change. Decide these before building more content, because they change the art list, the cards and the monster table.
 
-**1. Theme.** The Art & Sprite Guide lists four options: Classic deep mine, Fungal caverns, Frozen depths, Lava foundry. A theme changes the palette, block textures, light colors (lamp, crystals), monster set and card names. Choosing one first lets the art and the remaining milestones follow it. The themes could also be layered by depth (for example mine, then fungal, then lava).
+**1. Theme: decided (Dec 14, 2026), more themes layered by depth.** The game already has two: the cave (the classic deep mine) and the forest floor. More will be added on deeper floors; candidates from the Art & Sprite Guide are Fungal caverns, Frozen depths and Lava foundry. Each theme brings its own palette, block textures, light colours (lamp, crystals), decor and, where it fits, monsters (the element system suits this: frozen floors with more Ember Slimes, lava floors with more Frost Bats).
 
 **2. Mechanic changes.** Write each idea as a short note here before coding it. Questions to answer for each:
 
@@ -208,12 +208,13 @@ Ideas that fit the systems already built:
 
 | Idea | Builds on | Size |
 | --- | --- | --- |
-| Lamp fuel: the light shrinks over time, ore or pickups refill it | Lamp radius, fog of war | Small |
-| Gold and a shop between floors | Ore, stairs prompt, cards | Medium |
-| Floor objectives (break N blocks, find a key) to open the stairs | Stairs prompt, blocks left count | Small |
-| Light-fearing monsters that flee the lamp or hunt in the dark | Lighting, monster AI | Medium |
+| Lamp fuel: the light shrinks over time, ore or pickups refill it (still thinking) | Lamp radius, fog of war | Small |
+| Gold and a shop between floors (still thinking) | Ore, stairs prompt, cards | Medium |
+| Floor objectives (break N blocks, find a key) to open the stairs (still thinking) | Stairs prompt, blocks left count | Small |
 | Placeable torches that leave permanent light (done: crafted torches, C3) | Lighting (16 lights), fog of war | Small |
-| Boss floor every 5 floors | Monsters, floor generation | Large |
+| Boss floor every 5 floors (still thinking) | Monsters, floor generation | Large |
+
+Dropped (Dec 14, 2026): light-fearing monsters.
 
 **3. Keep or replace the 3D player model: decided Dec 3, 2026, keep it.** The player stays a GPU-skinned 3D model; monsters and items stay pixel-art billboards. To sit better with the pixel world, the player should be low-poly and flat-shaded, with one low-poly weapon mesh per weapon attached to the right-hand bone.
 
@@ -221,19 +222,17 @@ Ideas that fit the systems already built:
 
 **Next steps, roughly in order:**
 
-1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, weakness markers, UI scale, screen, frame rate and mouse aim.
-2. Pick the theme (Open decisions above; the 3D player is decided: keep it).
+1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, UI scale, screen, frame rate and mouse aim.
+2. More themes on deeper floors (decided: layered by depth after the cave and the forest; see Open decisions).
 3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). The map came later as a crafted upgrade: the Cave Map (Hud.cpp), from the tiles seen on the floor.
-4. Real sprites and block textures in place of the SpriteDef placeholders.
-5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
-6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); next a rigged model per class (each class uses the Miner model until then).
+4. Better-looking monsters in place of the 8x8 SpriteDef placeholders (the first art job), then block textures.
+5. UI: the ImGui UI stays (Comic Noir style, decided Dec 14, 2026); more art assets may be added to it later instead of a full pixel-art rebuild.
+6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); each class has its own rigged model (Warrior, Miner, Mage, Rogue).
 7. M11: done (combat sounds, bloom). Music per floor still to do.
-8. Small juice: block crack stages (done: 3 stages made in code, F1 > Juice > Block cracks), card deal animation.
+8. Small juice: done. Block crack stages (3 stages made in code, F1 > Juice > Block cracks) and the card deal animation (the level-up cards slide out one by one).
 
 **Known issues:**
 
 - **CPU skinning:** fixed: the player model is skinned on the GPU (skinnedLitVS, bone palette in b8). F1 → Player can switch back to CPU skinning to compare.
 - **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows.
-- **Title image:** sized once when the title screen opens; a resolution change there shows only after it reopens.
-- **Markers between updates:** weakness diamonds and lightning lines are drawn at the last update's positions, not the blended ones (a 1/60 s step at most).
-- **Not built yet:** card deal animation, pixel UI, music per floor, colour grading LUTs, SSAO. (Built since: the 3D character showcase on class select, ClassShowcase.)
+- **Not built yet:** music per floor (only sound effects exist; credits.txt still has a [source] placeholder under Music). Not planned: colour grading LUTs, SSAO, a pixel-art UI rebuild. (Built since: the 3D character showcase on class select, ClassShowcase; the card deal animation.)

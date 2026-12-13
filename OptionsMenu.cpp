@@ -15,7 +15,6 @@
 #include "ShadowMap.h"
 #include "Camera.h"
 #include "Juice.h"
-#include "Elements.h"
 #include "Screen.h"
 #include "FrameRate.h"
 #include "MouseAim.h"
@@ -252,8 +251,6 @@ void ApplyOptions()
     juice.optionShake = o.shake / 100.0f;
     juice.optionMonsterNumbers = o.damageNumbers;
 
-    Elements::GetSettings().showMarkers = o.weaknessMarkers;
-
     if (ImGui::GetCurrentContext())
         ImGui::GetStyle().FontScaleMain = UiScale();
 }
@@ -459,7 +456,6 @@ void OptionsMenu::DrawMenu()
         m_Dirty = true;
     }
     const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
-    const bool markers = ImGui::Checkbox(Tr("Weakness markers"), &o.weaknessMarkers);
     // the melee reach ring on the floor (VFX)
     const char* rings[3] = { Tr("Off"), Tr("While attacking"), Tr("Always") };
     int& ringMode = VFX::GetSettings().reachRing;
@@ -482,7 +478,7 @@ void OptionsMenu::DrawMenu()
     const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
     if (rumble && Input::RumbleEnabled())
         Input::Rumble(0.5f, 0.2f);                  // a short buzz to show it is on
-    if (numbers || markers || ring || mouse || holdAim || rumble || mode)
+    if (numbers || ring || mouse || holdAim || rumble || mode)
     {
         ApplyOptions();
         SaveData::SaveSettings();

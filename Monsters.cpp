@@ -274,6 +274,7 @@ void Monsters::Spawn(MonsterType type, float x, float z)
 
     Monster m;
     m.type = type;
+    m.uid = m_NextUid++;
     m.x = x;
     m.z = z;
     m.maxHp = m.hp = roundf(def.hp * (1.0f + 0.22f * (f - 1)));
@@ -373,6 +374,22 @@ void Monsters::SpawnTutorialSlimes(const TileMap& map)
     for (int k = 0; k < 3; k++)
         SpawnTutorialSlime(map, k);
     m_TutorialRespawn = 3.0f;
+}
+
+bool Monsters::DrawPos(uint32_t uid, float& x, float& z) const
+{
+    if (uid == 0)
+        return false;
+    for (const Monster& m : m_List)
+        if (m.uid == uid)
+        {
+            float bx, by, bz;
+            m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);
+            x = bx;
+            z = bz;
+            return true;
+        }
+    return false;
 }
 
 // ---------------------------------------------------------------- distance map
@@ -1065,7 +1082,7 @@ void Monsters::ApplyElement(Monster& m, Elem elem, float damage, float& knock)
         for (int t = 0; t < found; t++)
         {
             Monster& o = *targets[t];
-            Elements::AddLightning(m.x, m.z, o.x, o.z);
+            Elements::AddLightning(m.uid, m.x, m.z, o.uid, o.x, o.z);
             VFX::ChainZap(m.x, m.z, o.x, o.z);      // a flickering bolt jumps between them
             Lighting::Flash(o.x, 0.8f, o.z, 2.5f, Elements::Color(Elem::Shock), 1.5f);
             Damage(o, damage * es.chainFraction, m.x, m.z, 1.0f, false, Elem::Shock, true);

@@ -1,7 +1,7 @@
 // Elements.cpp
-// Settings, the weakness multiplier, chain-lightning lines (a fixed pool, 7 jagged points
-// each) and the weakness diamonds. Both are drawn on ImGui's background list after
-// projecting world points to the screen, and both follow fog of war.
+// Settings, the weakness multiplier and the chain-lightning lines (a fixed pool, 7 jagged
+// points each), drawn on ImGui's background list after projecting world points to the
+// screen; they follow fog of war.
 
 #include "main.h"
 #include "renderer.h"
@@ -28,6 +28,7 @@ namespace
     {
         bool  active[kMaxLines] = {};
         float x0[kMaxLines], z0[kMaxLines], x1[kMaxLines], z1[kMaxLines];
+        uint32_t from[kMaxLines], to[kMaxLines];   // the two monsters (Monster::uid)
         float t[kMaxLines];                 // seconds shown so far
         float jag[kMaxLines][5];            // sideways offsets of the 5 inner points
     } g_Lines;
@@ -66,7 +67,7 @@ float Elements::Multiplier(MonsterType type, Elem elem)
     return 1.0f;
 }
 
-void Elements::AddLightning(float x0, float z0, float x1, float z1)
+void Elements::AddLightning(uint32_t fromUid, float x0, float z0, uint32_t toUid, float x1, float z1)
 {
     for (int i = 0; i < kMaxLines; i++)
     {
@@ -75,6 +76,7 @@ void Elements::AddLightning(float x0, float z0, float x1, float z1)
         g_Lines.active[i] = true;
         g_Lines.x0[i] = x0; g_Lines.z0[i] = z0;
         g_Lines.x1[i] = x1; g_Lines.z1[i] = z1;
+        g_Lines.from[i] = fromUid; g_Lines.to[i] = toUid;
         g_Lines.t[i] = 0.0f;
         std::uniform_real_distribution<float> jag(-0.22f, 0.22f);
         for (float& j : g_Lines.jag[i])
@@ -101,7 +103,6 @@ void Elements::Update()
 {
     const float dt = GamePaused() ? 0.0f : 1.0f / 60.0f;      // lines hold still while paused
     DrawLines(dt);
-    DrawMarkers();
 }
 
 // Chain lightning: 7 points from the hit monster to the next, the 5 inner ones pushed
@@ -110,6 +111,7 @@ void Elements::DrawLines(float dt)
 {
     Camera* camera = Manager::GetGameObj<Camera>();
     const TileMap* map = Manager::GetGameObj<TileMap>();
+    const Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (!camera)
         return;
     const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
@@ -126,6 +128,12 @@ void Elements::DrawLines(float dt)
         {
             g_Lines.active[i] = false;
             continue;
+        }
+        // Stay on the two monsters as they are drawn this frame (a dead one keeps its last spot)
+        if (monsters)
+        {
+            monsters->DrawPos(g_Lines.from[i], g_Lines.x0[i], g_Lines.z0[i]);
+            monsters->DrawPos(g_Lines.to[i], g_Lines.x1[i], g_Lines.z1[i]);
         }
         if (map && !map->IsVisible((int)floorf(g_Lines.x0[i]), (int)floorf(g_Lines.z0[i])) &&
             !map->IsVisible((int)floorf(g_Lines.x1[i]), (int)floorf(g_Lines.z1[i])))
@@ -148,45 +156,5 @@ void Elements::DrawLines(float dt)
         const float alpha = 1.0f - g_Lines.t[i] / life;
         draw->AddPolyline(pts, 7, ToImCol(rgb, alpha * 0.45f), ImDrawFlags_None, 6.0f);
         draw->AddPolyline(pts, 7, ToImCol(0xffffff, alpha), ImDrawFlags_None, 2.0f);
-    }
-}
-
-// A small diamond above each visible monster within markerRange, in its weak element's
-// colour; bigger (with a white rim) when the held weapon has that element.
-void Elements::DrawMarkers()
-{
-    if (!g_Settings.showMarkers)
-        return;
-    Camera* camera = Manager::GetGameObj<Camera>();
-    const TileMap* map = Manager::GetGameObj<TileMap>();
-    const Monsters* monsters = Manager::GetGameObj<Monsters>();
-    const Player* player = Manager::GetGameObj<Player>();
-    if (!camera || !monsters || !player)
-        return;
-    const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
-    ImDrawList* draw = ImGui::GetBackgroundDrawList();
-    const Vector3 p = player->GetPosition();
-    const Elem held = player->GetWeaponDef().elem;
-    const float range2 = g_Settings.markerRange * g_Settings.markerRange;
-
-    for (const Monster& m : monsters->GetList())
-    {
-        const MonsterDef& def = kMonster[(int)m.type];
-        if (def.weak == Elem::None || m.hp <= 0.0f)
-            continue;
-        const float dx = m.x - p.x, dz = m.z - p.z;
-        if (dx * dx + dz * dz > range2)
-            continue;
-        if (map && !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
-            continue;
-        const float top = def.height + (IsBatLike(m.type) ? 0.45f : 0.0f) + 0.32f;
-        ImVec2 c;
-        if (!ToScreen(viewProj, m.x, top, m.z, c))
-            continue;
-        const bool match = held == def.weak;
-        const float r = match ? 7.0f : 4.5f;
-        const ImVec2 a(c.x, c.y - r), b(c.x + r * 0.75f, c.y), d(c.x, c.y + r), e(c.x - r * 0.75f, c.y);
-        draw->AddQuadFilled(a, b, d, e, ToImCol(Color(def.weak), 1.0f));
-        draw->AddQuad(a, b, d, e, match ? IM_COL32(255, 255, 255, 230) : IM_COL32(0, 0, 0, 160), match ? 2.0f : 1.0f);
     }
 }

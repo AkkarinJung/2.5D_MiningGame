@@ -2,7 +2,7 @@
 // OptionsMenu (C9): the player-facing options menu. Esc (when nothing else is open) or the
 // "Options (Esc)" button opens it and pauses the game; Esc or "Back to game" closes it.
 // Language, brightness, render quality, shadows, camera distance, screen shake, damage
-// numbers, weakness markers, UI scale, plus the window mode, resolution, frame-rate and mouse
+// numbers, UI scale, plus the window mode, resolution, frame-rate and mouse
 // settings that already existed (their F1 copies stay for testing).
 // Values are saved in settings.json under "options" (SaveData), so they never overwrite the
 // F1 tuning values; language, frame rate and screen keep their existing top-level keys.
@@ -20,12 +20,11 @@ struct PlayerOptions
     int  cameraDistance = 100;      // 75..135 %, step 5: camera height and back offset
     int  shake = 100;               // 0..100 %, step 10: multiplies Juice shake
     bool damageNumbers = true;      // monster damage numbers only
-    bool weaknessMarkers = true;    // the element diamonds
     int  uiScale = 100;             // 75..200 %, step 25: ImGui fonts and the main windows
 };
 
 PlayerOptions& Options();
-void ApplyOptions();                // push the values into Lighting, ShadowMap, Camera, Juice, Elements, ImGui
+void ApplyOptions();                // push the values into Lighting, ShadowMap, Camera, Juice, ImGui
 float UiScale();                    // uiScale / 100, for window sizes in the UI code
 
 // The game's UI look, Comic Noir (chosen Dec 2026, "for now"): dark panels, thick white

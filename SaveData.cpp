@@ -238,7 +238,6 @@ namespace SaveData
                     if (ReadInt(text, "cameraDistance", v, opt)) o.cameraDistance = v;
                     if (ReadInt(text, "shake", v, opt))          o.shake = v;
                     if (ReadInt(text, "damageNumbers", v, opt))  o.damageNumbers = v != 0;
-                    if (ReadInt(text, "weaknessMarkers", v, opt)) o.weaknessMarkers = v != 0;
                     if (ReadInt(text, "uiScale", v, opt))        o.uiScale = v;
                     if (ReadInt(text, "mouseAim", v, opt))       MouseAim::GetSettings().enabled = v != 0;
                     if (ReadInt(text, "holdToAim", v, opt))      MouseAim::GetSettings().holdToAim = v != 0;
@@ -313,7 +312,6 @@ namespace SaveData
             ", \"cameraDistance\": " + std::to_string(o.cameraDistance) +
             ", \"shake\": " + std::to_string(o.shake) +
             ", \"damageNumbers\": " + std::string(o.damageNumbers ? "1" : "0") +
-            ", \"weaknessMarkers\": " + std::string(o.weaknessMarkers ? "1" : "0") +
             ", \"uiScale\": " + std::to_string(o.uiScale) +
             ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") +
             ", \"holdToAim\": " + std::string(MouseAim::GetSettings().holdToAim ? "1" : "0") +

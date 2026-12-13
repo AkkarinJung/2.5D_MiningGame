@@ -75,7 +75,7 @@ void Game::Init()
     Timed("Pickups", [] { return Manager::AddGameObj<Pickups>(); });    // C1: loot on the floor, pulled into the bag
     Timed("Juice", [] { return Manager::AddGameObj<Juice>(); });      // debris, damage numbers, hit-stop, shake
     Timed("VFX", [] { return Manager::AddGameObj<VFX>(); });        // textured effects + sword trail (after Player: reads its pose)
-    Timed("Elements", [] { return Manager::AddGameObj<Elements>(); });   // C6: chain-lightning lines and weakness markers
+    Timed("Elements", [] { return Manager::AddGameObj<Elements>(); });   // C6: chain-lightning lines
     Timed("Cards", [] { return Manager::AddGameObj<Cards>(); });      // after Player, so a level-up opens its pick the same frame
     Timed("Crafting", [] { return Manager::AddGameObj<Crafting>(); });   // C3: the craft menu (C)
     Timed("WeaponSkills", [] { return Manager::AddGameObj<WeaponSkills>(); }); // C7: weapon skill on Z / middle click / the skill button

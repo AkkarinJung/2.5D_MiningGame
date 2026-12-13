@@ -115,14 +115,13 @@ Everything that changes (rows, Maxed, Bag full, the bag size, Japanese text) is 
 
 ## Game UI: cursor, aim ring and combat markers
 
-The game is aimed with the mouse: attacks, skills, bombs and dashes go toward the point where the cursor meets the floor. The Windows arrow and today's ImGui stand-ins (a gold ring, element diamonds, the skill button) are replaced by pixel art from the same `asset\sprite\ui.png` sheet, drawn with point sampling at 2x like the rest of the UI.
+The game is aimed with the mouse: attacks, skills, bombs and dashes go toward the point where the cursor meets the floor. The Windows arrow and today's ImGui stand-ins (a gold ring, the skill button) are replaced by pixel art from the same `asset\sprite\ui.png` sheet, drawn with point sampling at 2x like the rest of the UI.
 
 | Piece | Size at 1x (px) | States | Used for |
 | --- | --- | --- | --- |
 | Crosshair cursor | 16x16, hotspot at the centre | normal, attack (pressed in, brighter for 0.1 s) | The mouse in play, over the game world |
 | Pointer cursor | 16x16, hotspot at the top-left tip | normal, pressed | Over menus: craft menu, card pick, prompts, skill button, options |
 | Aim ring (floor decal) | 16x16, drawn flat on the floor, 0.6 tiles across | idle, attack flash | The aim point on the floor while mouse aim is active (hidden after 3 s of keyboard-only play) |
-| Weakness diamond | 5x7 small, 7x9 large | small (weak element shown), large with white rim (held weapon matches) | Above monsters within 8 tiles, tinted by the weak element's colour |
 | Skill button (9-slice) | 32x16, 4 px corners | ready, cooling (dim), pressed | Bottom-centre weapon-skill button; the cooldown fill grows left to right inside it |
 | Skill icons | 16x16 | 15 weapon skills + 4 class skills | Inside the skill button and the HUD class-skill bar |
 

@@ -18,6 +18,7 @@ class TileMap;
 struct Monster
 {
     MonsterType type = MonsterType::Slime;
+    uint32_t uid = 0;                   // unique per spawn (effects that follow a monster find it by this)
     bool  awake = false;
     float x = 0.0f, z = 0.0f;
     float velX = 0.0f, velZ = 0.0f;     // hop / wander velocity
@@ -76,6 +77,7 @@ private:
     std::mt19937 m_Rng;
 
     uint32_t m_Seed = 0;                // floor currently populated
+    uint32_t m_NextUid = 1;             // the next Monster::uid (0 = none)
     int m_FloorNo = 0;
     int m_FlowTile = -1;                // player tile the flow map was built from
     int m_FlowBlocks = -1;              // blocks left when it was built
@@ -154,6 +156,8 @@ public:
 
     void KillAll();
     const std::vector<Monster>& GetList() const { return m_List; }
+    // Where the monster with this uid is drawn this frame (blended between updates); false if gone
+    bool DrawPos(uint32_t uid, float& x, float& z) const;
     // C6 debug (F1): give every monster a status: Fire burns, Frost freezes, Venom poisons
     void ApplyStatusAll(Elem elem);
     int Count() const { return (int)m_List.size(); }

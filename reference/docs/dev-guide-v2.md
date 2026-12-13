@@ -55,7 +55,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
 | Sfx | Combat sounds: pooled one-shots with random pitch |
 | PostFX | HDR scene texture, bloom, tone mapping, grading, vignette, hurt colour split, FXAA |
-| SaveData | records.json and settings.json (language, frame rate, screen) in %LOCALAPPDATA%\\Deepvein |
+| SaveData | records.json and settings.json (language, frame rate, screen) in save\\ in the game's folder (%LOCALAPPDATA%\\Deepvein if the game folder is read-only; old saves there are copied over once) |
 | Text | `Tr()` lookup into asset\\text\\ja.txt |
 | DebugUI | The F1 tuning panel |
 | Util.h | Shared helpers: `SafeRelease`, colour conversion (`Rgb`, `PackRgb`, `Lighten`) |
@@ -219,7 +219,7 @@ Ideas that fit the systems already built:
 
 1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, weakness markers, UI scale, screen, frame rate and mouse aim.
 2. Pick the theme (Open decisions above; the 3D player is decided: keep it).
-3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). No minimap (decided against).
+3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). The map came later as a crafted upgrade: the Cave Map (Hud.cpp), from the tiles seen on the floor.
 4. Real sprites and block textures in place of the SpriteDef placeholders.
 5. Pixel-art UI to replace the ImGui stand-ins (HUD, cards, prompts, craft menu, cursor), using the Art & Sprite Guide.
 6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); next a rigged model per class (each class uses the Miner model until then).

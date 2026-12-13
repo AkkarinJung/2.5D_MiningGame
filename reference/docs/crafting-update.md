@@ -81,7 +81,7 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 | Small juice: block crack stages (done) | Next step | After C2 | Show 3 crack stages from block damage; on locked ore show no cracks, so the pickaxe gate reads clearly. |
 | Small juice: card deal animation | Next step | After C3 | Cards now come from kills; the same animation also suits the "Crafted X!" burst. |
 | Fog-of-war polish: edge fade, monster fade in/out, remembered-tile tint, clean wall edges | Next step | After C8 | Floor 0 is fully revealed, so polish only affects floor 1+. Pickups and torches must follow the same hide rules as monsters. |
-| Minimap from fog-of-war data | Next step | After C8 | Add pickups (dots by material colour), torches and the gate/stairs; hide on floor 0 or show the whole field. |
+| Minimap from fog-of-war data | Done (as the Cave Map upgrade) | After C8 | Crafted once a run; shows seen floor, walls, ore, the stairs, monsters in sight and the player; hidden on floor 0. Pickups and torches are not on it. |
 | 1. Theme (deep mine / fungal / frozen / lava, or layered by depth) | Open decision | **Decide before real sprites** | The element system fits layering well: e.g. frozen floors spawn more Ember Slimes (weak to frost) and lava floors more Frost Bats. |
 | 3. Keep or replace the 3D player model (decided Dec 3, 2026: keep) | Open decision | Decide before M9/M10 | With 15 weapons the 3D model would need 15 weapon models and attack animations; a billboard player only needs weapon sprites. |
 | Real sprites and block textures (replace SpriteDef placeholders) | Next step | After the theme decision and C6 | New art from this update: 11 material icons, 15 weapon icons, Ember Slime, Frost Bat, element status effects, grass, hedge, tree, gate. |
@@ -189,6 +189,7 @@ Miner's Dynamite and the crafted bomb share one projectile type with its own rad
 | Bigger Bag | 4 gel, 2 fang | 2 | +4 bag slots |
 | Heart Charm | 1 crystal, 4 gel | 3 | +8 max HP, heal 8 |
 | Swift Boots | 3 silver, 3 fang | 2 | +10% move speed |
+| Cave Map | 4 silver, 3 fang, 4 gel | 1 | A map of the explored floor in the top-right corner (dungeon floors) |
 
 ### Torches and lights
 

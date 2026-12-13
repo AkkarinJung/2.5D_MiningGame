@@ -455,3 +455,4 @@ Cards	カード
 Cards owned: %d	所持カード: %d
 No lantern	ランタンなし
 A lantern for the dungeon. Every run starts with one.	ダンジョン用のランタン。どの冒険もこれから始まる。
+Crafted	作成済み

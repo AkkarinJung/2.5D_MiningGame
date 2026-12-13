@@ -152,6 +152,7 @@ namespace
         L"asset\\VFX\\particle_pack\\star_02.png",
         L"asset\\VFX\\particle_pack\\flame_01.png",
         L"asset\\VFX\\particle_pack\\flame_03.png",
+        L"asset\\VFX\\particle_pack\\circle_04.png",
     };
 
     ID3D11ShaderResourceView* LoadTexture(const wchar_t* path)
@@ -3139,11 +3140,105 @@ void VFX::Uninit()
     GameObject::Uninit();
 }
 
+// ---- the melee reach ring -----------------------------------------------------------------
+namespace
+{
+    struct ReachState
+    {
+        bool  requested = false;        // Player asked for it this update
+        float x = 0.0f, z = 0.0f, reach = 1.0f, arc = 1.0f, angle = 0.0f;
+        uint32_t rgb = 0xffd36b;
+        float alpha = 0.0f;             // 0..1, faded in and out
+        float swing = 0.0f;             // seconds the "while attacking" ring stays after a swing
+    };
+    ReachState g_Reach;
+    const float kRingPeak = 0.613f;     // circle_04.png: the ring's radius as a share of the half size
+
+    // Fade toward shown / hidden. Paused (menus, hit-stop): hold as it is, so hits do not blink it.
+    void ReachUpdate(float dt)
+    {
+        if (GamePaused())
+            return;
+        const int mode = VFX::GetSettings().reachRing;
+        bool show = false;
+        if (g_Reach.requested)
+            show = mode == 2 || (mode == 1 && g_Reach.swing > 0.0f);
+        g_Reach.swing = std::max(0.0f, g_Reach.swing - dt);
+        g_Reach.alpha = show ? std::min(1.0f, g_Reach.alpha + dt / 0.12f) : std::max(0.0f, g_Reach.alpha - dt / 0.35f);
+        g_Reach.requested = false;
+    }
+
+    // Floor UVs of circle_04: the texture laid flat, centred on the player, half size h
+    XMFLOAT2 RingUv(float dx, float dz, float h)
+    {
+        return XMFLOAT2(0.5f + dx / (2.0f * h), 0.5f - dz / (2.0f * h));
+    }
+
+    void ReachBuild(int tex, bool additive)
+    {
+        if (tex != VFX::TexReachRing || !additive || g_Reach.alpha <= 0.01f || !g_TexLoaded[tex])
+            return;
+        const ReachState& r = g_Reach;
+        const float h = r.reach / kRingPeak;
+        const float y = 0.035f;
+        const float gain = VFX::kBoost * VFX::GetSettings().intensity;
+        const float cr = ((r.rgb >> 16) & 0xff) / 255.0f, cg = ((r.rgb >> 8) & 0xff) / 255.0f, cb = (r.rgb & 0xff) / 255.0f;
+
+        // the whole ring, faint
+        const float baseA = 0.30f * r.alpha;
+        const XMFLOAT4 dim(cr * gain, cg * gain, cb * gain, baseA);
+        Quad(XMFLOAT3(r.x - h, y, r.z + h), XMFLOAT3(r.x + h, y, r.z + h),
+             XMFLOAT3(r.x - h, y, r.z - h), XMFLOAT3(r.x + h, y, r.z - h),
+             RingUv(-h, h, h), RingUv(h, h, h), RingUv(-h, -h, h), RingUv(h, -h, h), dim, dim, dim, dim);
+
+        // the swing's part, bright: a fan of thin slices from the centre (the texture is clear
+        // there), soft at both ends
+        const float arc = std::min(r.arc, XM_2PI);
+        const int n = std::max(6, (int)ceilf(arc / (XM_PI / 24.0f)));
+        const float outer = h * 0.8f / cosf(arc / n * 0.5f);   // past the ring's outer edge between slices
+        const float start = r.angle - arc * 0.5f;
+        auto edge = [&](int k)
+        {
+            const float t = (float)k / n;
+            const float e = std::min(1.0f, std::min(t, 1.0f - t) / 0.15f);    // fades over the end 15 %
+            return (arc >= XM_2PI - 0.01f) ? 1.0f : e * e * (3.0f - 2.0f * e);
+        };
+        const XMFLOAT3 c(r.x, y + 0.002f, r.z);
+        for (int k = 0; k < n; k++)
+        {
+            const float a0 = start + arc * k / n, a1 = start + arc * (k + 1) / n;
+            const float x0 = cosf(a0) * outer, z0 = sinf(a0) * outer, x1 = cosf(a1) * outer, z1 = sinf(a1) * outer;
+            const float w0 = 0.95f * r.alpha * edge(k), w1 = 0.95f * r.alpha * edge(k + 1);
+            const XMFLOAT4 c0(cr * gain, cg * gain, cb * gain, w0), c1(cr * gain, cg * gain, cb * gain, w1);
+            const XMFLOAT4 cc(cr * gain, cg * gain, cb * gain, 0.5f * (w0 + w1));
+            Quad(c, c, XMFLOAT3(r.x + x0, y + 0.002f, r.z + z0), XMFLOAT3(r.x + x1, y + 0.002f, r.z + z1),
+                 RingUv(0.0f, 0.0f, h), RingUv(0.0f, 0.0f, h), RingUv(x0, z0, h), RingUv(x1, z1, h), cc, cc, c0, c1);
+        }
+    }
+}
+
+void VFX::ReachRing(float x, float z, float reach, float arc, float angle, Elem elem)
+{
+    g_Reach.requested = true;
+    g_Reach.x = x;
+    g_Reach.z = z;
+    g_Reach.reach = std::max(0.3f, reach);
+    g_Reach.arc = arc;
+    g_Reach.angle = angle;
+    g_Reach.rgb = elem == Elem::None || elem == Elem::Count ? 0xffd36b : kElem[(int)elem].color;   // no element: gold
+}
+
+void VFX::ReachSwing()
+{
+    g_Reach.swing = 0.6f;               // "while attacking": shown for 0.6 s after each swing
+}
+
 void VFX::Update()
 {
     // World sprites keep playing through hit-stop (like Juice's motes); ribbons, particles and
     // the sword hold still (F1: freeze in hit-stop) and always in menus
     const float dt = 1.0f / 60.0f;
+    ReachUpdate(dt);
     UpdateSprites(dt);
     UpdateSpikes(dt);
     g_Frozen = GamePaused() && (g_Settings.freezeInHitStop || MenuOpen());
@@ -3207,6 +3302,7 @@ void VFX::Draw()
                 BuildSprites(t, additive, view);
             PartsBuild(t, additive, view);
             SwordBuild(t, additive, view);
+            ReachBuild(t, additive);
             Flush();
         }
     }

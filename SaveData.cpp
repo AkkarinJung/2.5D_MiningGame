@@ -10,6 +10,7 @@
 #include "OptionsMenu.h"
 #include "MouseAim.h"
 #include "input.h"
+#include "VFX.h"
 #include <shlobj.h>
 #include <string>
 #include <fstream>
@@ -193,6 +194,7 @@ namespace SaveData
                     if (ReadInt(text, "holdToAim", v, opt))      MouseAim::GetSettings().holdToAim = v != 0;
                     if (ReadInt(text, "rumble", v, opt))         Input::RumbleEnabled() = v != 0;
                     if (ReadInt(text, "controls", v, opt))       Input::ControlModeSetting() = v;
+                    if (ReadInt(text, "reachRing", v, opt) && v >= 0 && v <= 2) VFX::GetSettings().reachRing = v;
                 }
                 ApplyOptions();                 // clamps bad values and pushes them into the systems
             }
@@ -266,7 +268,8 @@ namespace SaveData
             ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") +
             ", \"holdToAim\": " + std::string(MouseAim::GetSettings().holdToAim ? "1" : "0") +
             ", \"rumble\": " + std::string(Input::RumbleEnabled() ? "1" : "0") +
-            ", \"controls\": " + std::to_string(Input::ControlModeSetting()) + " }";
+            ", \"controls\": " + std::to_string(Input::ControlModeSetting()) +
+            ", \"reachRing\": " + std::to_string(VFX::GetSettings().reachRing) + " }";
         text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");

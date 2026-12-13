@@ -351,7 +351,8 @@ void Hud::Update()
     {
         ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
         ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-        ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
+        ImGui::TextColored(kDim, "%s", TutorialRun() ? Tr("Q potion   C craft   E bomb   F torch   Esc options   F1 debug") :
+            Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
     }
     ImGui::PopFont();
     ImGui::End();

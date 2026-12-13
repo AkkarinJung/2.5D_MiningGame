@@ -19,6 +19,7 @@
 #include "Culling.h"
 #include "Util.h"
 #include "Player.h"
+#include "Monsters.h"
 #include <random>
 #include <cmath>
 #include <algorithm>
@@ -685,6 +686,23 @@ void TileMap::PlaceTutorialOre()
     const int wantBlocks = 4;
     const int cx = kTownStartX - 6, cz = kTownStartZ + 4;
     int placed = 0;
+    // Never on (or right beside) the player or a monster: they would be stuck inside the block
+    std::vector<Vector3> avoid;
+    if (const Player* player = Manager::GetGameObj<Player>())
+        avoid.push_back(player->GetPosition());
+    if (const Monsters* monsters = Manager::GetGameObj<Monsters>())
+        for (const Monster& m : monsters->GetList())
+            avoid.push_back(Vector3(m.x, 0.0f, m.z));
+    auto crowded = [&](int x, int z)
+    {
+        for (const Vector3& a : avoid)
+        {
+            const float dx = x + 0.5f - a.x, dz = z + 0.5f - a.z;
+            if (dx * dx + dz * dz < 1.5f * 1.5f)
+                return true;
+        }
+        return false;
+    };
     for (int ring = 0; ring <= 4 && placed < wantBlocks; ring++)
         for (int dz = -ring; dz <= ring && placed < wantBlocks; dz++)
             for (int dx = -ring; dx <= ring && placed < wantBlocks; dx++)
@@ -695,7 +713,7 @@ void TileMap::PlaceTutorialOre()
                 if (x < kTownX0 + 1 || x > kTownX1 - 1 || z < kTownZ0 + 1 || z > kTownZ1 - 1)
                     continue;
                 const int i = z * W + x;
-                if (m_Tiles[i] != Tile::Floor || (!m_PropSolid.empty() && m_PropSolid[i]))
+                if (m_Tiles[i] != Tile::Floor || (!m_PropSolid.empty() && m_PropSolid[i]) || crowded(x, z))
                     continue;
                 m_Tiles[i] = Tile::Block;
                 m_OreGrade[i] = 0;          // copper

@@ -444,3 +444,8 @@ Enter the dungeon  [A]	ダンジョンへ  [A]
 Skip tutorial	チュートリアルをスキップ
 Level and cards reset for the real run.	本番に向けてレベルとカードをリセットした。
 Tutorial skipped. Level and cards reset.	チュートリアルをスキップ。レベルとカードをリセットした。
+Q potion   C craft   E bomb   F torch   Esc options   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   Esc 設定   F1 デバッグ
+Attack range ring	攻撃範囲リング
+Off	オフ
+While attacking	攻撃中のみ
+Always	常に表示

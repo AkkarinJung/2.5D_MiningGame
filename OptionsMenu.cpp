@@ -6,6 +6,7 @@
 #include "renderer.h"
 #include "manager.h"
 #include "input.h"
+#include "VFX.h"
 #include "OptionsMenu.h"
 #include "GameState.h"
 #include "SaveData.h"
@@ -334,6 +335,11 @@ void OptionsMenu::DrawMenu()
     }
     const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
     const bool markers = ImGui::Checkbox(Tr("Weakness markers"), &o.weaknessMarkers);
+    // the melee reach ring on the floor (VFX)
+    const char* rings[3] = { Tr("Off"), Tr("While attacking"), Tr("Always") };
+    int& ringMode = VFX::GetSettings().reachRing;
+    ringMode = std::min(std::max(ringMode, 0), 2);
+    const bool ring = ImGui::Combo(Tr("Attack range ring"), &ringMode, rings, 3);
     const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
     const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
     // Controls: Auto (keyboard first, follows what you use), keyboard only, or one controller
@@ -351,7 +357,7 @@ void OptionsMenu::DrawMenu()
     const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
     if (rumble && Input::RumbleEnabled())
         Input::Rumble(0.5f, 0.2f);                  // a short buzz to show it is on
-    if (numbers || markers || mouse || holdAim || rumble || mode)
+    if (numbers || markers || ring || mouse || holdAim || rumble || mode)
     {
         ApplyOptions();
         SaveData::SaveSettings();
@@ -411,6 +417,7 @@ void OptionsMenu::DrawMenu()
         MouseAim::GetSettings().holdToAim = true;
         Input::RumbleEnabled() = true;
         Input::ControlModeSetting() = Input::ControlAuto;
+        VFX::GetSettings().reachRing = 1;           // while attacking
         ApplyOptions();
         SaveData::SaveSettings();                   // language stays as it is
     }

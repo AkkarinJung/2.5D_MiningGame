@@ -44,6 +44,7 @@ public:
         TexTwirl,                                       // swirl (level-up, healing)
         TexCrystal,                                     // star with a halo (frost, rare ore)
         TexLick1, TexLick2,                             // flames licking upward (fire aura)
+        TexReachRing,                                   // thin soft ring (the melee reach ring on the floor)
         TexDot,                                         // built-in soft dot (stands in for missing files)
         TexMagic,                                       // built-in magic circle (rings, runes, hexagram)
         TexShard,                                       // built-in spike pointing +x (ice and rock spikes)
@@ -154,12 +155,19 @@ public:
         bool  spearFx = true;           // spears: stabs with rings of air drilling along them, a tip flash; Javelin throw
         bool  daggerFx = true;          // daggers: X cut marks, shadow wisps, Fan of Knives burst and knife glints, Shadow Dash afterimages
         float skillSize = 1.0f;         // size of the skill effects
+        int   reachRing = 1;            // melee reach ring: 0 off, 1 while attacking, 2 always (Options)
         RibbonSettings ribbon;
         HitSettings hit;
         SwordSettings sword;
     };
 
     static Settings& GetSettings();
+
+    // ---- the melee reach ring: a ring on the floor at the weapon's reach, the part a swing
+    // covers lit in the weapon's colour. Player calls ReachRing every update while a melee
+    // weapon is held (not dead, no menu) and ReachSwing when a swing starts; VFX fades it.
+    static void ReachRing(float x, float z, float reach, float arc, float angle, Elem elem);
+    static void ReachSwing();
 
     // The loading screen's worker: decode the texture files (several at once) so Init, after
     // the fade, only takes them. Any thread; Init loads whatever is missing itself.

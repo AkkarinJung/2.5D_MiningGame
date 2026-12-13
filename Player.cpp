@@ -278,6 +278,23 @@ void Player::Update()
     MouseAim::Update(m_Position.x, m_Position.z);
     MouseAim::DrawMarker();
 
+    // The melee reach ring (VFX): how far the swing goes, the part it covers lit up. Points where
+    // the swing goes now, else where the next one would (the cursor, the right stick or facing).
+    if (!IsDead() && !MenuOpen() && !GetWeaponDef().bolt)
+    {
+        float angle = atan2f(m_Facing.z, m_Facing.x);
+        float mx = 0.0f, mz = 0.0f;
+        if (m_Action == Action::Attack || m_Action == Action::Mine)
+            angle = m_AttackAngle;
+        else if (MouseAim::Active() && MouseAim::GetPoint(mx, mz))
+        {
+            const float dx = mx - m_Position.x, dz = mz - m_Position.z;
+            if (dx * dx + dz * dz > 0.0025f)
+                angle = atan2f(dz, dx);
+        }
+        VFX::ReachRing(m_Position.x, m_Position.z, HitReach(), HitArc(), angle, GetWeaponDef().elem);
+    }
+
     // Lamp (M7): the light the player carries, with a slight flicker. Added before the
     // pause check so the dungeon stays lit while a card pick or prompt is open.
     {
@@ -985,6 +1002,7 @@ void Player::StartAttack()
     }
 
     m_AttackAngle = AimAngle(Reach() + 1.3f);   // also turns the model to face the swing
+    VFX::ReachSwing();                          // "while attacking": the reach ring shows
 
     bool mining = false;
     Monsters* monsters = Manager::GetGameObj<Monsters>();

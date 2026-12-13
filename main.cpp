@@ -84,6 +84,10 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	double previous = Now();
 	double accumulator = 0.0;
 	double nextDraw = previous;
+	// Unlimited FPS (no limit, no VSync): after each frame the GPU rests for 2/3 of the time
+	// that frame took, so it is busy about 60% of the time instead of flat out
+	const double kGpuShare = 0.6;
+	double restUntil = previous;
 
 	MSG msg = {};
 	bool running = true;
@@ -145,10 +149,30 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 			if (nextDraw < now)
 				nextDraw = now;   // fell behind: don't try to catch up
 		}
+		const bool unlimited = limit == 0 && !frameRate.vsync;
+		if (unlimited)
+		{
+			const double wait = restUntil - Now();
+			if (wait > 0.0)
+			{
+				if (wait > 0.002)
+					Sleep(1);
+				continue;
+			}
+		}
 
 		Screen::ApplyIfRequested();     // a resolution / mode change from the UI, never mid-draw
+		const double drawStart = Now();
 		Manager::Draw((float)(accumulator / tick));
-		FrameRate::FrameDrawn(Now());
+		const double drawEnd = Now();
+		FrameRate::FrameDrawn(drawEnd);
+		if (unlimited)
+		{
+			// the frame's time (drawing + Present, which waits while the GPU is behind), at most
+			// 50 ms so one slow frame (a hitch) never causes a long pause
+			const double busy = std::min(drawEnd - drawStart, 0.05);
+			restUntil = drawEnd + busy * (1.0 / kGpuShare - 1.0);
+		}
 	}
 
 	timeEndPeriod(1);

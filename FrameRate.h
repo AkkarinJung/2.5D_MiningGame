@@ -12,7 +12,8 @@ namespace FrameRate
 
     struct Settings
     {
-        int  limit = 0;         // most frames drawn per second; 0 = unlimited
+        int  limit = 0;         // most frames drawn per second; 0 = unlimited (main.cpp then rests the
+                                // GPU 2/3 of each frame's time after it: about 60% busy)
         bool vsync = false;     // wait for the monitor's refresh (caps at its rate, no tearing)
     };
     Settings& GetSettings();

@@ -293,19 +293,41 @@ void Monsters::SpawnTutorialSlime(const TileMap& map, int k)
 {
     static const int kSpots[][2] = { { 23, 13 }, { 25, 15 }, { 22, 16 }, { 26, 12 }, { 24, 17 } };
     const int count = (int)(sizeof(kSpots) / sizeof(kSpots[0]));
+    // Never right beside the player: spots within 4 tiles are skipped (if every free spot is that
+    // close, the farthest free one is used)
+    const Player* player = Manager::GetGameObj<Player>();
+    const Vector3 p = player ? player->GetPosition() : Vector3(-100.0f, 0.0f, -100.0f);
+    int fallback = -1;
+    float fallbackD = -1.0f;
     for (int n = 0; n < count; n++)
     {
-        const int* s = kSpots[(k + n) % count];
-        if (!map.Blocks(s[0], s[1]))
+        const int j = (k + n) % count;
+        const int* s = kSpots[j];
+        if (map.Blocks(s[0], s[1]))
+            continue;
+        const float dx = s[0] + 0.5f - p.x, dz = s[1] + 0.5f - p.z;
+        const float d = dx * dx + dz * dz;
+        if (d >= 4.0f * 4.0f)
         {
             Spawn(MonsterType::Slime, s[0] + 0.5f, s[1] + 0.5f);
             return;
         }
+        if (d > fallbackD)
+        {
+            fallbackD = d;
+            fallback = j;
+        }
     }
+    if (fallback >= 0)
+        Spawn(MonsterType::Slime, kSpots[fallback][0] + 0.5f, kSpots[fallback][1] + 0.5f);
 }
 
 void Monsters::SpawnTutorialSlimes(const TileMap& map)
 {
+    // The town must be set up first: populating it later (its first unpaused update) would
+    // clear these slimes again
+    if (map.GetSeed() != m_Seed || map.GetFloor() != m_FloorNo)
+        PopulateFloor(map);
     for (int k = 0; k < 3; k++)
         SpawnTutorialSlime(map, k);
     m_TutorialRespawn = 3.0f;

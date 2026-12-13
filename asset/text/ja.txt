@@ -449,3 +449,5 @@ Attack range ring	攻撃範囲リング
 Off	オフ
 While attacking	攻撃中のみ
 Always	常に表示
+Cave Map	洞窟の地図
+A map of the explored floor in the corner.	探索したフロアの地図を画面の隅に表示する。

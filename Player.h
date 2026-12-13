@@ -251,6 +251,7 @@ public:
     bool IsFinisherSwing() const { return m_Action == Action::Attack && m_ActionDamageScale > 1.0f; }
     float GetSlashDir() const { return m_SlashDir; }
     float GetAttackAngle() const { return m_AttackAngle; }
+    Vector3 GetFacing() const { return m_Facing; }
     // The held weapon's blade in world space, from the hand bone (last drawn pose): base and
     // tip at heights inner and outer along the weapon mesh (0 = handle end, 1 = tip; above 1
     // reaches past the tip). hand 1 = the left-hand dagger (false unless dual).

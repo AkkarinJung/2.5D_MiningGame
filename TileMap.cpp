@@ -1593,6 +1593,15 @@ void TileMap::AnimateFog(float dt)
     }
 }
 
+bool TileMap::IsSeen(int x, int z) const
+{
+    if (!Lighting::GetSettings().fogOfWar || IsTown())
+        return true;
+    if (x < 0 || z < 0 || x >= W || z >= H || m_Seen.empty())
+        return false;
+    return m_Seen[z * W + x] != 0;
+}
+
 bool TileMap::IsVisible(int x, int z) const
 {
     if (!Lighting::GetSettings().fogOfWar || IsTown())

@@ -190,6 +190,7 @@ public:
     // Fog of war: the player calls this every frame; work is only redone when needed.
     void UpdateVisibility(float x, float z, float radius);
     bool IsVisible(int x, int z) const;
+    bool IsSeen(int x, int z) const;        // seen at some point on this floor (the Cave Map draws these)
     void RevealAll();                   // debug panel
     int GetStartDistance(int x, int z) const     // steps from the start tile, -1 = unreachable
     {

@@ -79,7 +79,7 @@ static const ItemRecipe kItemRecipe[kItemRecipeCount] =
 };
 
 // Upgrades: permanent for the run, each with a maximum count
-enum class UpgradeId : uint8_t { BiggerBag, HeartCharm, SwiftBoots, Count };
+enum class UpgradeId : uint8_t { BiggerBag, HeartCharm, SwiftBoots, CaveMap, Count };
 
 struct UpgradeDef
 {
@@ -95,6 +95,9 @@ static const UpgradeDef kUpgrade[kUpgradeCount] =
     { "Bigger Bag",  "+4 bag slots.",         { { { MatId::Gel, 4 },     { MatId::Fang, 2 } }, 2 }, 2 },
     { "Heart Charm", "+8 max HP and heal 8.", { { { MatId::Crystal, 1 }, { MatId::Gel, 4 } }, 2 },  3 },
     { "Swift Boots", "+10% move speed.",      { { { MatId::Silver, 3 },  { MatId::Fang, 3 } }, 2 }, 2 },
+    // Hud.cpp draws the map in the top-right corner on dungeon floors once this is owned
+    { "Cave Map",    "A map of the explored floor in the corner.",
+                                              { { { MatId::Silver, 4 },  { MatId::Fang, 3 }, { MatId::Gel, 4 } }, 3 }, 1 },
 };
 
 // Item numbers used in C3

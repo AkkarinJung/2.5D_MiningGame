@@ -18,6 +18,7 @@
 #include "Text.h"
 #include "Camera.h"
 #include "CraftData.h"
+#include "Monsters.h"
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -328,6 +329,169 @@ void Hud::Update()
                 draw->AddText(ImGui::GetFont(), size, pos,
                     IM_COL32((int)(o.r * 255), (int)(o.g * 255), (int)(o.b * 255), 255), label);
             }
+    }
+
+    // ---- the Cave Map (crafted upgrade): the explored floor in the top-right corner, under the
+    // Options button. Dungeon floors only. North (+z, away from the camera) is up. Styled after
+    // the floor's theme: grey stone in the cave, moss, tree tops and fireflies in the dark forest.
+    if (!map->IsTown() && player->GetUpgradeCount(UpgradeId::CaveMap) > 0)
+    {
+        struct MapTheme
+        {
+            ImU32 bg, frameOuter, frameInner, title;
+            ImU32 floorSeen, floorLit, wall, wallEdge, block;
+            ImU32 stairs, stairsEdge, outline;
+        };
+        static const MapTheme kCaveTheme =
+        {
+            IM_COL32(22, 20, 24, 205),   IM_COL32(126, 118, 108, 255), IM_COL32(34, 32, 36, 255), IM_COL32(225, 208, 170, 255),
+            IM_COL32(110, 98, 80, 190),  IM_COL32(168, 150, 118, 225), IM_COL32(50, 52, 60, 230), IM_COL32(98, 100, 112, 245),
+            IM_COL32(128, 122, 116, 235),
+            IM_COL32(120, 230, 140, 255), IM_COL32(20, 40, 24, 255),   IM_COL32(30, 24, 18, 255),
+        };
+        static const MapTheme kForestTheme =
+        {
+            IM_COL32(10, 16, 18, 210),   IM_COL32(74, 116, 72, 255),   IM_COL32(64, 44, 96, 255),  IM_COL32(194, 232, 172, 255),
+            IM_COL32(38, 66, 44, 190),   IM_COL32(70, 118, 72, 225),   IM_COL32(14, 28, 20, 230),  IM_COL32(34, 80, 46, 245),
+            IM_COL32(118, 116, 108, 235),
+            IM_COL32(250, 220, 120, 255), IM_COL32(48, 34, 8, 255),    IM_COL32(8, 14, 10, 255),
+        };
+        const bool forest = map->IsForest();
+        const MapTheme& th = forest ? kForestTheme : kCaveTheme;
+
+        const float s = UiScale();
+        const float ts = 5.0f * s;                          // one tile, in pixels
+        const float pad = 6.0f * s;
+        const float titleH = 18.0f * s;
+        const ImVec2 size(TileMap::W * ts + pad * 2.0f, TileMap::H * ts + pad * 2.0f + titleH);
+        ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, 52.0f * s), 0, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowSize(size);
+        ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 wp = ImGui::GetWindowPos();
+        const float t = (float)ImGui::GetTime();
+
+        // the frame: background, an outer rim and an inner line (stone bevel / moss with violet night)
+        const ImVec2 w1(wp.x + size.x, wp.y + size.y);
+        draw->AddRectFilled(wp, w1, th.bg, 6.0f * s);
+        draw->AddRect(wp, w1, th.frameOuter, 6.0f * s, 0, 2.0f * s);
+        draw->AddRect(ImVec2(wp.x + 3.0f * s, wp.y + 3.0f * s), ImVec2(w1.x - 3.0f * s, w1.y - 3.0f * s), th.frameInner, 4.0f * s, 0, 1.0f);
+
+        // the title row: the floor, as the status panel names it
+        {
+            char title[48];
+            snprintf(title, sizeof(title), Tr("Floor %d"), map->GetFloor());
+            draw->AddText(ImGui::GetFont(), 15.0f * s, ImVec2(wp.x + pad + 2.0f * s, wp.y + pad - 1.0f * s), th.title, title);
+            draw->AddLine(ImVec2(wp.x + pad, wp.y + pad + titleH - 3.0f * s), ImVec2(w1.x - pad, wp.y + pad + titleH - 3.0f * s),
+                          th.frameOuter, 1.0f);
+        }
+
+        const float left = wp.x + pad, top = wp.y + pad + titleH;
+        auto toScreen = [&](float x, float z) { return ImVec2(left + x * ts, top + (TileMap::H - z) * ts); };
+        auto open = [&](int x, int z) { const Tile k = map->Get(x, z); return k != Tile::Wall; };
+
+        for (int z = 0; z < TileMap::H; z++)
+            for (int x = 0; x < TileMap::W; x++)
+            {
+                if (!map->IsSeen(x, z))
+                    continue;
+                const ImVec2 a = toScreen((float)x, (float)(z + 1));
+                const ImVec2 b(a.x + ts, a.y + ts);
+                const Tile k = map->Get(x, z);
+                if (k == Tile::Wall)
+                {
+                    const bool edge = open(x - 1, z) || open(x + 1, z) || open(x, z - 1) || open(x, z + 1);
+                    if (!forest)
+                    {
+                        draw->AddRectFilled(a, b, edge ? th.wallEdge : th.wall);    // the cave's outline reads lighter
+                        continue;
+                    }
+                    // the forest: dark ground under the trees, a round tree top on the edge ones
+                    draw->AddRectFilled(a, b, th.wall);
+                    if (edge)
+                    {
+                        const unsigned h = (unsigned)(x * 73856093) ^ (unsigned)(z * 19349663);
+                        const float shade = 0.85f + 0.15f * (float)(h % 3) / 2.0f;
+                        const ImU32 top3 = IM_COL32((int)(34 * shade), (int)(80 * shade), (int)(46 * shade), 245);
+                        draw->AddCircleFilled(ImVec2(a.x + ts * 0.5f, a.y + ts * 0.5f), ts * 0.68f, top3, 10);
+                    }
+                    continue;
+                }
+                if (k == Tile::Stairs)
+                    continue;                               // drawn on top below
+                ImU32 col = map->IsVisible(x, z) ? th.floorLit : th.floorSeen;
+                if (k == Tile::Block)
+                {
+                    const int grade = map->GetOreGrade(x, z);
+                    if (grade >= 0)
+                    {
+                        const unsigned int rgb = OreRgb(grade);
+                        col = IM_COL32((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff, 240);
+                    }
+                    else
+                        col = th.block;
+                }
+                draw->AddRectFilled(a, b, col);
+            }
+
+        // the forest's fireflies: a few pale dots blinking over explored ground, each drifting to a
+        // new spot every few seconds
+        if (forest)
+            for (int k = 0; k < 12; k++)
+            {
+                const float phase = t * 0.3f + k * 0.618f;
+                const int cycle = (int)floorf(phase);
+                const float frac = phase - cycle;
+                const unsigned h = (unsigned)(k * 2654435761u) ^ (unsigned)(cycle * 40503u + 977u);
+                const int fx = (int)(h % TileMap::W), fz = (int)((h / TileMap::W) % TileMap::H);
+                if (!map->IsSeen(fx, fz) || map->Get(fx, fz) != Tile::Floor)
+                    continue;
+                const float alpha = sinf(frac * XM_PI);
+                const ImVec2 c = toScreen(fx + 0.5f + 0.4f * sinf(t * 0.9f + k), fz + 0.5f + 0.4f * cosf(t * 0.7f + k));
+                draw->AddCircleFilled(c, ts * 0.9f, IM_COL32(220, 240, 140, (int)(50 * alpha)));
+                draw->AddCircleFilled(c, ts * 0.35f, IM_COL32(240, 250, 170, (int)(230 * alpha)));
+            }
+
+        // the stairs, once seen: a bright square with a slow pulse
+        const Vector3 st = map->GetStairsPosition();
+        if (map->IsSeen((int)floorf(st.x), (int)floorf(st.z)))
+        {
+            const ImVec2 c = toScreen(st.x, st.z);
+            const float pulse = 0.5f + 0.5f * sinf(t * 4.0f);
+            const float r = ts * (0.8f + 0.3f * pulse);
+            draw->AddRectFilled(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), th.stairs);
+            draw->AddRect(ImVec2(c.x - r - 1.0f, c.y - r - 1.0f), ImVec2(c.x + r + 1.0f, c.y + r + 1.0f), th.stairsEdge);
+        }
+
+        // monsters in sight right now: red dots
+        if (const Monsters* monsters = Manager::GetGameObj<Monsters>())
+            for (const Monster& m : monsters->GetList())
+            {
+                if (m.hp <= 0.0f || !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
+                    continue;
+                const ImVec2 c = toScreen(m.x, m.z);
+                draw->AddCircleFilled(c, ts * 0.75f, th.outline);
+                draw->AddCircleFilled(c, ts * 0.55f, IM_COL32(235, 60, 50, 255));
+            }
+
+        // the player: a gold arrow pointing the way they face
+        {
+            const Vector3 pp = player->GetPosition();
+            const Vector3 f = player->GetFacing();
+            float fx = f.x, fz = f.z;
+            const float fl = sqrtf(fx * fx + fz * fz);
+            if (fl > 1e-4f) { fx /= fl; fz /= fl; } else { fx = 0.0f; fz = 1.0f; }
+            const ImVec2 c = toScreen(pp.x, pp.z);
+            const ImVec2 dir(fx, -fz);                      // screen y grows downward
+            const ImVec2 side(-dir.y, dir.x);
+            const float len = ts * 1.5f, wid = ts * 0.9f;
+            const ImVec2 tip(c.x + dir.x * len, c.y + dir.y * len);
+            const ImVec2 l(c.x - dir.x * len * 0.6f + side.x * wid, c.y - dir.y * len * 0.6f + side.y * wid);
+            const ImVec2 r(c.x - dir.x * len * 0.6f - side.x * wid, c.y - dir.y * len * 0.6f - side.y * wid);
+            draw->AddTriangleFilled(tip, l, r, IM_COL32(255, 211, 107, 255));
+            draw->AddTriangle(tip, l, r, th.outline, 1.0f);
+        }
+        ImGui::End();
     }
 
     // ---- bottom-right key help

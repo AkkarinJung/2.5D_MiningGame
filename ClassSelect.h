@@ -10,6 +10,7 @@ class ClassSelect : public Scene
 {
 private:
     bool m_Chosen = false;
+    int  m_PadSel = 0;                      // the class the controller points at (left / right, A chooses)
     ClassShowcase* m_Showcase = nullptr;
 
     void Choose(int index);

@@ -9,6 +9,7 @@
 #include "renderer.h"           // OptionsMenu.h includes GameObject.h, which needs it
 #include "OptionsMenu.h"
 #include "MouseAim.h"
+#include "input.h"
 #include <shlobj.h>
 #include <string>
 #include <fstream>
@@ -187,6 +188,8 @@ namespace SaveData
                     if (ReadInt(text, "uiScale", v, opt))        o.uiScale = v;
                     if (ReadInt(text, "mouseAim", v, opt))       MouseAim::GetSettings().enabled = v != 0;
                     if (ReadInt(text, "holdToAim", v, opt))      MouseAim::GetSettings().holdToAim = v != 0;
+                    if (ReadInt(text, "rumble", v, opt))         Input::RumbleEnabled() = v != 0;
+                    if (ReadInt(text, "controls", v, opt))       Input::ControlModeSetting() = v;
                 }
                 ApplyOptions();                 // clamps bad values and pushes them into the systems
             }
@@ -257,7 +260,9 @@ namespace SaveData
             ", \"weaknessMarkers\": " + std::string(o.weaknessMarkers ? "1" : "0") +
             ", \"uiScale\": " + std::to_string(o.uiScale) +
             ", \"mouseAim\": " + std::string(MouseAim::GetSettings().enabled ? "1" : "0") +
-            ", \"holdToAim\": " + std::string(MouseAim::GetSettings().holdToAim ? "1" : "0") + " }";
+            ", \"holdToAim\": " + std::string(MouseAim::GetSettings().holdToAim ? "1" : "0") +
+            ", \"rumble\": " + std::string(Input::RumbleEnabled() ? "1" : "0") +
+            ", \"controls\": " + std::to_string(Input::ControlModeSetting()) + " }";
         text += "\n}\n";
         if (WriteFileSafely(FilePath(L"settings.json"), text))
             SetStatus(g_Settings.language == Language::Japanese ? "saved settings.json (ja)" : "saved settings.json (en)");

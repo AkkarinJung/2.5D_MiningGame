@@ -31,6 +31,7 @@ private:
     int  m_HandSize = 0;
     float m_Odds[3] = {};
     float m_DealTime = 0.0f;            // seconds since the hand was dealt (the deal-out animation)
+    int   m_PadSel = 0;                 // the card the controller points at (left / right, A takes it)
 
     float CardProgress(int slot) const; // 0 = not out yet .. 1 = landed (can be taken)
 

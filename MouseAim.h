@@ -6,6 +6,10 @@
 // Keyboard players keep the old auto-aim: once the mouse has not moved or clicked for
 // idleSeconds, aiming falls back to the nearest visible monster (or the last move direction).
 // A small ring on the floor shows the aim point while mouse aim is active.
+// Controller: the right stick aims the same way, from the player: the stick's direction, and
+// how far it is pushed sets the distance (for throws). Let go and the aim stays there for
+// idleSeconds, so a throw can still be released; then auto-aim again. The mouse takes over
+// as soon as it moves or clicks, and the stick takes over again when pushed.
 
 namespace MouseAim
 {
@@ -21,8 +25,8 @@ namespace MouseAim
     };
     Settings& GetSettings();
 
-    void Update();                      // once per game update (Player::Update), even while paused
-    bool Active();                      // aim with the mouse right now
+    void Update(float playerX, float playerZ);  // once per game update (Player::Update), even while paused
+    bool Active();                      // aim with the mouse (or the right stick) right now
     bool GetPoint(float& x, float& z);  // the cursor on the floor; false if it misses the floor
     void DrawMarker();                  // ImGui background ring at the aim point (Player::Update)
     // A ring on the floor at (x, z), drawn on ImGui's background list. fill > 0: also a

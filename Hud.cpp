@@ -23,6 +23,7 @@
 #include <cstring>
 
 #include "imgui/imgui.h"
+#include "input.h"
 
 namespace
 {
@@ -333,9 +334,24 @@ void Hud::Update()
     ImGui::SetNextWindowBgAlpha(0.35f);
     ImGui::Begin("##hud_keys", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
     ImGui::PushFont(NULL, 15.0f);
-    ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
-    ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-    ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
+    if (Input::UsingPad() && Input::PlayStationStyle())     // a DualSense: PlayStation symbols
+    {
+        ImGui::TextColored(kDim, "%s", Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)"));
+        ImGui::TextColored(kDim, "%s", Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb"));
+        ImGui::TextColored(kDim, "%s", Tr("D-pad up potion   D-pad down torch   Create craft   Options options"));
+    }
+    else if (Input::UsingPad())     // the last input came from the controller: its buttons
+    {
+        ImGui::TextColored(kDim, "%s", Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
+        ImGui::TextColored(kDim, "%s", Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
+        ImGui::TextColored(kDim, "%s", Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
+    }
+    else
+    {
+        ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
+        ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
+        ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
+    }
     ImGui::PopFont();
     ImGui::End();
 }

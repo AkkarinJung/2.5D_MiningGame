@@ -390,7 +390,8 @@ void Title::DrawMenu(ImDrawList* draw, float block)
 
 	// how to pick
 	OutlinedText(draw, std::max(14.0f, size * 0.5f), W * 0.5f, m_ItemBottom[kMenuCount - 1] + size * 0.5f,
-		Rgba(0.85f, 0.82f, 0.75f, 0.7f * a), Rgba(0.05f, 0.03f, 0.02f, 0.7f * a), Tr("Up / Down to choose, Enter to confirm"));
+		Rgba(0.85f, 0.82f, 0.75f, 0.7f * a), Rgba(0.05f, 0.03f, 0.02f, 0.7f * a), !Input::UsingPad() ? Tr("Up / Down to choose, Enter to confirm") :
+		Input::PlayStationStyle() ? Tr("D-pad to choose, \xC3\x97 to confirm") : Tr("D-pad to choose, A to confirm"));
 }
 
 // What the mouse can do in the scene: a ring on the point a click would grab (filled while

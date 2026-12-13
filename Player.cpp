@@ -275,7 +275,7 @@ void Player::Update()
     m_AnimAdvanced = false;
 
     // Mouse aim: where the cursor meets the floor, and the ring that marks it (also while paused)
-    MouseAim::Update();
+    MouseAim::Update(m_Position.x, m_Position.z);
     MouseAim::DrawMarker();
 
     // Lamp (M7): the light the player carries, with a slight flicker. Added before the
@@ -474,16 +474,20 @@ void Player::UpdateGround()
     if (Input::GetKeyPress('A')) input -= right;
     if (Input::GetKeyPress('W')) input += forward;
     if (Input::GetKeyPress('S')) input -= forward;
+    // the controller's left stick: any direction, and a light push walks slower
+    input += right * Input::PadLX();
+    input += forward * Input::PadLY();
 
     const float length = VectorMag(input);
     const bool move = length > 0.0f;
     if (move)
     {
-        input /= length;                        // diagonals are not faster
+        if (length > 1.0f)
+            input /= length;                    // diagonals are not faster (a stick below 1 keeps its speed)
         const float scale = m_HitPending ? kAttackMoveScale : 1.0f;   // the wind-up plants the feet
         m_Velocity += input * (m_Speed * scale * 5.0f * dt);   // friction is 5/s, so top speed = m_Speed
         if (!m_HitPending)
-            m_Facing = input;           // during a wind-up the model keeps facing the swing
+            m_Facing = input / VectorMag(input);    // during a wind-up the model keeps facing the swing
     }
 
     // Facing: the move direction. While an attack is playing with mouse aim, face the cursor
@@ -1677,6 +1681,7 @@ bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source
     }
     m_HurtFlash = 0.15f;
     Juice::HurtFrom(m_Position.x, m_Position.z, fromX, fromZ);  // red edge flash + arc toward the attacker
+    Input::Rumble(0.7f, 0.25f);                                 // the controller: a hard jolt when hit
 
     Camera* camera = Manager::GetGameObj<Camera>();
     if (camera)

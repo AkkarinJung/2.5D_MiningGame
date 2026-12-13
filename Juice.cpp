@@ -27,6 +27,7 @@
 
 #include "imgui/imgui.h"
 #include "Util.h"
+#include "input.h"
 
 namespace
 {
@@ -909,6 +910,11 @@ void Juice::HitStop(float seconds)
 
 void Juice::Shake(float amount)
 {
+    // the controller rumbles with every shake (even with screen shake off): a light tick on a
+    // normal hit (0.03), a hard thump for bombs and big skills (0.25 and up)
+    const float rumble = std::min(1.0f, amount / 0.25f);
+    Input::Rumble(0.12f + 0.78f * rumble, 0.07f + 0.2f * rumble);
+
     if (!g_Instance || !g_Settings.shake)
         return;
     Camera* camera = Manager::GetGameObj<Camera>();

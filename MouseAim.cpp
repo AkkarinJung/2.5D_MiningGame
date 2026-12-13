@@ -20,20 +20,62 @@ namespace
     float g_Idle = 1000.0f;             // seconds since the mouse last moved or clicked
     bool  g_HasPoint = false;
     float g_X = 0.0f, g_Z = 0.0f;
+    // Controller: right-stick aim, kept as an offset from the player
+    bool  g_StickMode = false;          // the stick was used after the mouse
+    float g_StickIdle = 1000.0f;        // seconds since the stick was last pushed
+    float g_StickDX = 0.0f, g_StickDZ = 0.0f;
+    const float kStickMin = 0.2f;       // stick push that counts as aiming
+    const float kStickNear = 1.0f;      // aim distance (tiles) at a light push ...
+    const float kStickFar = 6.0f;       // ... and pushed all the way
 }
 
 MouseAim::Settings& MouseAim::GetSettings() { return g_Settings; }
 
-void MouseAim::Update()
+void MouseAim::Update(float playerX, float playerZ)
 {
     const float dt = 1.0f / 60.0f;
     if (Input::MouseInside() && (Input::MouseMoved() || Input::AnyMouseButton()))
+    {
         g_Idle = 0.0f;
+        g_StickMode = false;            // the mouse takes over
+    }
     else
         g_Idle += dt;
 
     g_HasPoint = false;
     Camera* camera = Manager::GetGameObj<Camera>();
+
+    // ---- the right stick: a direction on the floor (screen up = the camera's forward)
+    const float rx = Input::PadRX(), ry = Input::PadRY();
+    const float push = sqrtf(rx * rx + ry * ry);
+    if (camera && push > kStickMin)
+    {
+        Vector3 forward = camera->GetFoward(), right = camera->GetRight();
+        forward.y = 0.0f;
+        right.y = 0.0f;
+        forward.normalize();
+        right.normalize();
+        float dx = right.x * rx + forward.x * ry, dz = right.z * rx + forward.z * ry;
+        const float len = sqrtf(dx * dx + dz * dz);
+        if (len > 1e-4f)
+        {
+            const float dist = kStickNear + (kStickFar - kStickNear) * std::min(1.0f, push);
+            g_StickDX = dx / len * dist;
+            g_StickDZ = dz / len * dist;
+            g_StickMode = true;
+            g_StickIdle = 0.0f;
+        }
+    }
+    else
+        g_StickIdle += dt;
+    if (g_StickMode)
+    {
+        g_X = playerX + g_StickDX;      // follows the player while the aim is held
+        g_Z = playerZ + g_StickDZ;
+        g_HasPoint = g_StickIdle < g_Settings.idleSeconds;
+        return;
+    }
+
     if (!camera || !Input::MouseInside())
         return;
 
@@ -56,6 +98,8 @@ void MouseAim::Update()
 
 bool MouseAim::Active()
 {
+    if (g_StickMode)
+        return g_HasPoint;              // the stick aims even with "Mouse aim" off
     return g_Settings.enabled && g_HasPoint && g_Idle < g_Settings.idleSeconds;
 }
 

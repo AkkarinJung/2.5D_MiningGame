@@ -408,7 +408,7 @@ void Projectiles::Update()
             {
                 dead = hit = wallHit = true; break;
             }
-            if (t == Tile::Block)
+            if (t == Tile::Block || map->IsTownRock(tx, tz))     // ore blocks and the town's rocks
             {
                 if (player)
                     player->MineTile(tx, tz, b.mine);
@@ -507,9 +507,10 @@ void Projectiles::Update()
             const float nx = w.x + w.vx * dt / 3.0f, nz = w.z + w.vz * dt / 3.0f;
             const int tx = (int)floorf(nx), tz = (int)floorf(nz);
             const Tile t = map->Get(tx, tz);
-            if (t == Tile::Wall || t == Tile::Block)
+            const bool rock = map->IsTownRock(tx, tz);          // the town's rocks break like ore blocks
+            if (t == Tile::Wall || t == Tile::Block || rock)
             {
-                if (t == Tile::Block && player)
+                if ((t == Tile::Block || rock) && player)
                     player->MineTile(tx, tz, w.mine);
                 dead = true;
                 break;

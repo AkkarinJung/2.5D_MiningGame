@@ -176,9 +176,10 @@ void OptionsMenu::Update()
 
     if (OptionsOpen())
     {
-        if (esc && m_ShowCredits)
+        const bool back = esc || Input::PadTrigger(Input::PadB);     // the controller's B: back as Esc
+        if (back && m_ShowCredits)
             m_ShowCredits = false;          // Esc on the Credits page goes back to the options
-        else if (esc)
+        else if (back)
             Close();
         else if (m_ShowCredits)
             DrawCredits();
@@ -335,7 +336,22 @@ void OptionsMenu::DrawMenu()
     const bool markers = ImGui::Checkbox(Tr("Weakness markers"), &o.weaknessMarkers);
     const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
     const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
-    if (numbers || markers || mouse || holdAim)
+    // Controls: Auto (keyboard first, follows what you use), keyboard only, or one controller
+    const char* controls[Input::ControlModeCount] = { Tr("Auto (keyboard first)"), Tr("Keyboard & mouse"),
+                                                      Tr("Xbox controller"), Tr("PlayStation controller") };
+    const bool mode = ImGui::Combo(Tr("Input device"), &Input::ControlModeSetting(), controls, Input::ControlModeCount);
+    if (Input::ControlModeSetting() != Input::ControlKeyboard)
+    {
+        const char* name = Input::PadName();
+        if (name[0])
+            ImGui::TextColored(kDim, Tr("Controller found: %s"), Tr(name));
+        else
+            ImGui::TextColored(kDim, "%s", Tr("No controller found"));
+    }
+    const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
+    if (rumble && Input::RumbleEnabled())
+        Input::Rumble(0.5f, 0.2f);                  // a short buzz to show it is on
+    if (numbers || markers || mouse || holdAim || rumble || mode)
     {
         ApplyOptions();
         SaveData::SaveSettings();
@@ -349,6 +365,23 @@ void OptionsMenu::DrawMenu()
     ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
     ImGui::TextColored(kDim, "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options"));
     ImGui::TextColored(kDim, "%s", Tr("Hold E, the Miner skill or Z to aim a throw, release to throw"));
+    if (Input::PadConnected())
+    {
+        ImGui::PopFont();
+        ImGui::SeparatorText(Tr("Controller"));
+        ImGui::PushFont(NULL, 15.0f);
+        const bool ps = Input::PlayStationStyle();
+        ImGui::TextColored(kDim, "%s", ps ? Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)")
+                                          : Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
+        ImGui::TextColored(kDim, "%s", ps ? Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb")
+                                          : Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
+        ImGui::TextColored(kDim, "%s", ps ? Tr("D-pad up potion   D-pad down torch   Create craft   Options options")
+                                          : Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
+        ImGui::TextColored(kDim, "%s", ps ? Tr("Hold L1, the Miner skill or R1, aim with the R stick, release to throw")
+                                          : Tr("Hold LB, the Miner skill or RB, aim with the R stick, release to throw"));
+        ImGui::TextColored(kDim, "%s", ps ? Tr("Menus: D-pad to move, \xC3\x97 to confirm, \xE2\x97\x8B to go back")
+                                          : Tr("Menus: D-pad to move, A to confirm, B to go back"));
+    }
     ImGui::PopFont();
 
     // ---- Buttons
@@ -375,6 +408,8 @@ void OptionsMenu::DrawMenu()
         FrameRate::GetSettings() = FrameRate::Settings();
         MouseAim::GetSettings().enabled = true;
         MouseAim::GetSettings().holdToAim = true;
+        Input::RumbleEnabled() = true;
+        Input::ControlModeSetting() = Input::ControlAuto;
         ApplyOptions();
         SaveData::SaveSettings();                   // language stays as it is
     }

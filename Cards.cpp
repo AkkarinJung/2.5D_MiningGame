@@ -238,6 +238,7 @@ void Cards::DealHand(const PendingPick& pick)
     }
     m_HandOpen = true;
     m_DealTime = 0.0f;
+    m_PadSel = 0;
 }
 
 void Cards::Grant(CardId id)
@@ -278,6 +279,17 @@ void Cards::Update()
             Choose(i);
             return;
         }
+    // the controller: D-pad / left stick left and right point at a card, A takes it once landed
+    if (Input::GetKeyTrigger(VK_LEFT))
+        m_PadSel = (m_PadSel + m_HandSize - 1) % std::max(1, m_HandSize);
+    if (Input::GetKeyTrigger(VK_RIGHT))
+        m_PadSel = (m_PadSel + 1) % std::max(1, m_HandSize);
+    const bool padPoints = Input::UsingPad() && m_PadSel < m_HandSize;
+    if (padPoints && Input::PadTrigger(Input::PadA) && CardProgress(m_PadSel) >= 1.0f)
+    {
+        Choose(m_PadSel);
+        return;
+    }
 
     // ---- the pick screen: a see-through window over the whole screen, the cards drawn on it
     const PendingPick& pick = m_Pending.front();
@@ -342,7 +354,7 @@ void Cards::Update()
         ImGui::SetCursorScreenPos(ImVec2(x, y - kHoverLift * ui));
         ImGui::BeginDisabled(!landed);
         const bool clicked = ImGui::InvisibleButton("card", ImVec2(cardW, cardH + kHoverLift * ui));
-        const bool hovered = landed && ImGui::IsItemHovered();
+        const bool hovered = landed && (padPoints ? i == m_PadSel : ImGui::IsItemHovered());
         ImGui::EndDisabled();
         ImGui::PopID();
         if (clicked && landed)
@@ -366,7 +378,8 @@ void Cards::Update()
     }
 
     CenterText(draw, 16.0f * ui, sw * 0.5f, cardTop + cardH + 24.0f * ui, sw * 0.9f, Col(0.80f, 0.72f, 0.60f, 1.0f),
-        Tr("Click a card or press its number"), 1.0f);
+        !padPoints ? Tr("Click a card or press its number") :
+        Input::PlayStationStyle() ? Tr("Left / right to choose, \xC3\x97 to take it") : Tr("Left / right to choose, A to take it"), 1.0f);
     ImGui::End();
 
     if (chosen >= 0)

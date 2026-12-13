@@ -22,6 +22,7 @@
 #include "VFX.h"
 #include "Sfx.h"
 #include "CharacterData.h"
+#include "GameState.h"
 #include "PostFX.h"
 #include "Pickups.h"
 #include "Crafting.h"
@@ -168,6 +169,16 @@ const char* DebugUI::LogLine(int index)
 
 void DebugUI::BeginFrame()
 {
+    // Controller in menus: the D-pad / left stick moves between the buttons and A presses one,
+    // in the windows that are menus (Options, crafting, prompts). Off the rest of the time, so
+    // the pad never "clicks" a HUD button in play. The title and the class and card picks read
+    // the pad themselves.
+    ImGuiIO& io = ImGui::GetIO();
+    if (OptionsOpen() || CraftMenuOpen() || PromptOpen())
+        io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    else
+        io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
+
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();

@@ -212,7 +212,7 @@ void Prompts::DrawStairs()
             ImGui::Spacing();
 
             const int choice = TwoButtons(Tr("Stay in town  [1]"), Tr("Enter  [2]"));
-            if (choice == 1 || Input::GetKeyTrigger('1'))
+            if (choice == 1 || Input::GetKeyTrigger('1') || Input::PadTrigger(Input::PadB))     // B: stay
             {
                 m_State = State::None;
                 m_StairLock = true;
@@ -240,7 +240,7 @@ void Prompts::DrawStairs()
         ImGui::Spacing();
 
         const int choice = TwoButtons(Tr("Stay and mine  [1]"), Tr("Descend  [2]"));
-        if (choice == 1 || Input::GetKeyTrigger('1'))
+        if (choice == 1 || Input::GetKeyTrigger('1') || Input::PadTrigger(Input::PadB))       // B: stay
         {
             m_State = State::None;
             m_StairLock = true;
@@ -274,7 +274,8 @@ void Prompts::DrawRestart()
             EndPrompt();
             return;
         }
-        if (ImGui::Button(Tr("Keep playing  [Esc]"), ImVec2(-1.0f, 40.0f)) || Input::GetKeyTrigger(VK_ESCAPE))
+        if (ImGui::Button(Tr("Keep playing  [Esc]"), ImVec2(-1.0f, 40.0f)) || Input::GetKeyTrigger(VK_ESCAPE) ||
+            Input::PadTrigger(Input::PadB))
             m_State = State::None;
     }
     EndPrompt();

@@ -66,8 +66,9 @@ void Crafting::Update()
 
     if (CraftMenuOpen())
     {
-        // C or Esc closes; dying (cannot happen while paused) or a prompt also closes it
-        if (Input::GetKeyTrigger('C') || Input::GetKeyTrigger(VK_ESCAPE) || player->IsDead() || PromptOpen())
+        // C, Esc or the controller's B closes; dying (cannot happen while paused) or a prompt also closes it
+        if (Input::GetKeyTrigger('C') || Input::GetKeyTrigger(VK_ESCAPE) || Input::PadTrigger(Input::PadB) ||
+            player->IsDead() || PromptOpen())
         {
             CraftMenuOpen() = false;
             return;

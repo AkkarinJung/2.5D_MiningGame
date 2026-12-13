@@ -359,3 +359,31 @@ Font	フォント
 Combat sounds made for this game	このゲームのために作った戦闘効果音
 Thank you for playing!	プレイしてくれてありがとう！
 Characters and weapons: Tripo	キャラクター・武器：Tripo
+Controller vibration	コントローラーの振動
+Controller	コントローラー
+L stick move   R stick aim   RT / X attack & mine (hold)	Lスティック 移動   Rスティック 照準   RT / X 攻撃・採掘(長押し)
+LT / A skill   RB / Y weapon skill   LB bomb	LT / A スキル   RB / Y 武器スキル   LB 爆弾
+D-pad up potion   D-pad down torch   View craft   Menu options	十字キー上 回復薬   十字キー下 たいまつ   ビュー クラフト   メニュー 設定
+Hold LB, the Miner skill or RB, aim with the R stick, release to throw	LB・マイナーのスキル・RB を長押しし、Rスティックで狙って離すと投げる
+Menus: D-pad to move, A to confirm, B to go back	メニュー: 十字キーで移動、Aで決定、Bで戻る
+D-pad to choose, A to confirm	十字キーで選択、Aで決定
+Left / right to choose, A to take it	左右で選んで、Aで決定
+A to choose	Aで決定
+left / right	左右で選択
+Auto (keyboard first)	自動（キーボード優先）
+Keyboard & mouse	キーボードとマウス
+Xbox controller	Xboxコントローラー
+PlayStation controller	PlayStationコントローラー
+Input device	入力デバイス
+Controller found: %s	接続中のコントローラー: %s
+No controller found	コントローラーが見つかりません
+DualSense (USB)	DualSense（USB）
+DualSense (Bluetooth)	DualSense（Bluetooth）
+L stick move   R stick aim   R2 / □ attack & mine (hold)	Lスティック 移動   Rスティック 照準   R2 / □ 攻撃・採掘(長押し)
+L2 / × skill   R1 / △ weapon skill   L1 bomb	L2 / × スキル   R1 / △ 武器スキル   L1 爆弾
+D-pad up potion   D-pad down torch   Create craft   Options options	十字キー上 回復薬   十字キー下 たいまつ   クリエイト クラフト   オプション 設定
+Hold L1, the Miner skill or R1, aim with the R stick, release to throw	L1・マイナーのスキル・R1 を長押しし、Rスティックで狙って離すと投げる
+Menus: D-pad to move, × to confirm, ○ to go back	メニュー: 十字キーで移動、×で決定、○で戻る
+D-pad to choose, × to confirm	十字キーで選択、×で決定
+Left / right to choose, × to take it	左右で選んで、×で決定
+× to choose	×で決定

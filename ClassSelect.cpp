@@ -60,6 +60,14 @@ void ClassSelect::Update()
     for (int i = 0; i < kClassCount; i++)
         if (Input::GetKeyTrigger((BYTE)('1' + i)))
             Choose(i);
+    // the controller: D-pad / left stick left and right point at a class, A chooses it
+    if (Input::GetKeyTrigger(VK_LEFT))
+        m_PadSel = (m_PadSel + kClassCount - 1) % kClassCount;
+    if (Input::GetKeyTrigger(VK_RIGHT))
+        m_PadSel = (m_PadSel + 1) % kClassCount;
+    const bool padPoints = Input::UsingPad();
+    if (padPoints && Input::PadTrigger(Input::PadA))
+        Choose(m_PadSel);
 
     // Largest value of each stat, so the bars compare the classes
     const float maxHp = 30.0f, maxAttack = 4.0f, maxMining = 5.0f, maxSpeed = 5.6f;
@@ -89,6 +97,8 @@ void ClassSelect::Update()
     const float colW = size.x / kClassCount;
     if (mouse.x >= pos.x && mouse.x < pos.x + size.x && mouse.y >= 0.0f && mouse.y < pos.y + size.y)
         hover = std::min(kClassCount - 1, (int)((mouse.x - pos.x) / colW));
+    if (padPoints)
+        hover = m_PadSel;
     if (m_Showcase)
     {
         m_Showcase->SetLayout(pos.x, size.x, pos.y);
@@ -113,7 +123,11 @@ void ClassSelect::Update()
             ImGui::PushFont(NULL, 28.0f);
             ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", Tr(c.name));
             ImGui::PopFont();
-            ImGui::TextDisabled(Tr("press %d"), i + 1);
+            if (padPoints)
+                ImGui::TextDisabled("%s", Tr(i != m_PadSel ? "left / right" :
+                    Input::PlayStationStyle() ? "\xC3\x97 to choose" : "A to choose"));
+            else
+                ImGui::TextDisabled(Tr("press %d"), i + 1);
             ImGui::TextWrapped("%s", Tr(c.description));
             ImGui::Spacing();
 
@@ -138,8 +152,13 @@ void ClassSelect::Update()
             ImGui::TextWrapped("%s", Tr(c.trait));
 
             ImGui::Spacing();
+            const bool marked = padPoints && i == m_PadSel;     // the controller's pick: a lit button
+            if (marked)
+                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
             if (ImGui::Button(Tr("Choose"), ImVec2(-1.0f, 40.0f)))
                 Choose(i);
+            if (marked)
+                ImGui::PopStyleColor();
 
             ImGui::PopID();
         }

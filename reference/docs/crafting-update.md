@@ -298,13 +298,13 @@ Every player hit carries the held weapon's element. Monsters take 1.5× from the
 | --- | --- | --- | --- |
 | Fire | #ff7a3a | Burn 3 s: tick every 0.5 s for `1 + floor/2 + ceil(attack × 0.25)` (× 0.4 if fire-resistant) | A burning monster that dies sets every monster within 2.2 tiles burning |
 | Frost | #7fe0ff | +1 chill stack (resets after 2.5 s without a hit); chilled = 55% speed | 3 stacks = frozen 1.6 s: cannot move or deal contact damage. A frozen monster that dies shatters: 30% of its max HP to monsters within 1.9 |
-| Shock | #fff07a | Lightning jumps to the 2 nearest monsters within 2.8 tiles for 60% damage (their own weakness applies) | Draw a jagged line (7 points) for 0.18 s + a short flash; chain hits do not chain again |
+| Shock | #fff07a | Lightning jumps to the 2 nearest monsters within 2.8 tiles for 60% damage (their own weakness applies) | Draw a jagged line (7 points) for 0.18 s that stays on both monsters as they move, + a short flash and a 3D zap; chain hits do not chain again |
 | Venom | #9fe05a | Poison 4 s (ticks add `ceil(attack × 0.2)`) | A poisoned monster drops its whole drop table twice |
 | Earth | #d0a060 | Knockback × 2, stagger 0.35 s (no movement) | Mining × 1.5. Breaking ore also breaks every same-tier ore next to it 0.14 s later, so a whole vein falls (only ore the pick can mine) |
 
 Status fields to add to the monster struct: `burn, burnTick, chill, chillTimer, frozen, stun, venomMarked`. Movement speed factor each update: `frozen or stun → 0`, Mage Frost Nova slow → 0.3, chilled → 0.55, else 1.
 
-Visuals: the monster billboard tints (frozen #4ab8e0, burning flickers #9a3a00/#5a1a00, chilled #1f6a7a, poisoned #2a4a10) and burning spawns small orange debris. Damage numbers use the element colour, "!" after a weak hit, "…" after a resisted one (crit gold still wins).
+Visuals: the monster billboard tints (frozen #4ab8e0, burning flickers #9a3a00/#5a1a00, chilled #1f6a7a, poisoned #2a4a10) and burning spawns small orange debris. Damage numbers use the element colour, "!" after a weak hit, "…" after a resisted one (a critical hit is always bigger and red).
 
 ### Weakness table (`MonsterData.h`)
 

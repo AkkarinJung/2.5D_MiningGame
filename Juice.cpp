@@ -54,6 +54,7 @@ namespace
         float life;                 // 1 -> 0
         float r, g, b;
         bool  big;
+        bool  crit;                 // critical hit: largest, thick outline, bigger pop
         float drift;                // sideways speed (tiles/s) so stacked numbers separate
         char  text[40];
     };
@@ -963,7 +964,7 @@ void Juice::Slash(float x, float z, float angle, float reach, float arc, uint32_
         VFX::FinisherRing(x, z, reach, rgb);        // combo finisher: a shockwave on the floor
 }
 
-void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bool big)
+void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bool big, bool crit)
 {
     if (!g_Instance || !g_Settings.numbers)
         return;
@@ -977,6 +978,7 @@ void Juice::Number(float x, float y, float z, const char* text, uint32_t rgb, bo
     n.life = 1.0f;
     Rgb(rgb, n.r, n.g, n.b);
     n.big = big;
+    n.crit = crit;
     n.drift = Rand(-0.35f, 0.35f);
     snprintf(n.text, sizeof(n.text), "%s", text);
 }
@@ -1130,11 +1132,11 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
     if (elemRgb != 0)
         color = elemRgb;                // C6: the element's colour
     if (crit)
-        color = 0xffd166;
+        color = 0xff3b3b;               // critical: bright red (the Comic Noir red)
     if (executed)
         color = 0xd58cf0;
     if (g_Settings.optionMonsterNumbers)        // C9 Options: damage numbers
-        Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0);
+        Number(x, height * 0.9f, z, text, color, crit || executed || weakness > 0, crit && !executed);
     Debris(x, 0.5f, z, 0xd0554f, 4, 0.6f);
     if (crit || executed)
         HitStop(0.08f);
@@ -1453,14 +1455,23 @@ void Juice::Update()
             continue;
         const float sx = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
         const float sy = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
-        // Pop: numbers appear at 1.6x and settle to normal size in 0.12 s
+        // Pop: numbers appear at 1.6x (crits 2x) and settle to normal size in 0.12 s
         const float age = (1.0f - n.life) / 1.2f;
-        const float pop = g_Settings.numberPop ? 1.0f + 0.6f * std::max(0.0f, 1.0f - age / 0.12f) : 1.0f;
-        const float size = (n.big ? 24.0f : 19.0f) * g_Settings.numberSize * pop;
+        const float popAmount = n.crit ? 1.0f : 0.6f;
+        const float pop = g_Settings.numberPop ? 1.0f + popAmount * std::max(0.0f, 1.0f - age / 0.12f) : 1.0f;
+        const float base = n.crit ? 32.0f : (n.big ? 26.0f : 21.0f);
+        const float size = base * g_Settings.numberSize * pop;
         const float alpha = std::min(1.0f, n.life * 2.0f);
         const ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, n.text);
         const ImVec2 pos(sx - textSize.x * 0.5f, sy - textSize.y * 0.5f);
-        draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + 1.5f, pos.y + 1.5f), IM_COL32(0, 0, 0, (int)(alpha * 200)), n.text);
+        // Comic outline: the text in black at 8 offsets around it (thicker for crits), then a
+        // drop shadow, then the colour on top, so numbers read on any floor
+        const float o = std::max(1.0f, size * (n.crit ? 0.09f : 0.06f));
+        const ImU32 black = IM_COL32(0, 0, 0, (int)(alpha * 230));
+        draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + o * 1.6f, pos.y + o * 1.6f), IM_COL32(0, 0, 0, (int)(alpha * 140)), n.text);
+        static const float kDir[8][2] = { {1,0},{-1,0},{0,1},{0,-1},{0.7f,0.7f},{-0.7f,0.7f},{0.7f,-0.7f},{-0.7f,-0.7f} };
+        for (const auto& d : kDir)
+            draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + d[0] * o, pos.y + d[1] * o), black, n.text);
         draw->AddText(ImGui::GetFont(), size, pos,
             IM_COL32((int)(n.r * 255), (int)(n.g * 255), (int)(n.b * 255), (int)(alpha * 255)), n.text);
     }

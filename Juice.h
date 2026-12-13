@@ -3,7 +3,7 @@
 // and a strength slider in the F1 panel.
 //   hit-stop        a 40-60 ms freeze on big hits (kills, crits, explosions)
 //   screen shake    scaled by ore grade, explosions and getting hurt
-//   damage numbers  pop up and float away; crits yellow, heals pink, XP green
+//   damage numbers  pop up and float away, black-outlined; crits big and red, heals pink, XP green
 //   debris          chunks in the ore's colour that burst out, bounce and fade (they cast shadows)
 //   dust ring       spreads where a block broke
 //   level-up burst  a ring of light and particles around the player
@@ -67,7 +67,8 @@ public:
     // A crescent that sweeps through the swing at about hand height: centred on (x, z), facing
     // angle, out to reach, arc radians wide. dir = +1 / -1 sweeps one way or the other.
     static void Slash(float x, float z, float angle, float reach, float arc, uint32_t rgb, float dir, bool big = false);
-    static void Number(float x, float y, float z, const char* text, uint32_t rgb, bool big = false);
+    // big: larger (weak hits, executions, heals...); crit: largest, a thicker outline and a bigger pop
+    static void Number(float x, float y, float z, const char* text, uint32_t rgb, bool big = false, bool crit = false);
     static void Debris(float x, float y, float z, uint32_t rgb, int count, float speed = 1.0f);
 
     // P5b soft round particles (camera-facing). Embers and glow add light (bloom picks them

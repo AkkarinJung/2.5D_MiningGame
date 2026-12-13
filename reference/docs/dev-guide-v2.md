@@ -4,7 +4,7 @@ Nov 25, 2026 · @Akkarin
 
 ## Status
 
-The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. The player character and combat feel work (P1–P6) is done: real attack clips with damage on the impact frame, combat sounds, hit-stop and camera kick, telegraphed monster attacks, the character template with held weapons, HDR post-processing with bloom and FXAA, toon shading with an outline, ambient particles and instancing (see `player-character-and-combat.md`). All textured effects now live in their own VFX class (element trails, hit sparks, sword trail). A code cleanup on Dec 3, 2026 removed the remaining template leftovers (Explosion, Particle, Box, Tree, field, Collision, litTexture shaders) and merged duplicated helpers; `code-reference.md` explains every file and function and why it is built that way. This guide replaces the original starter guide as the description of the game as built.
+The full prototype game (M0-M6) and the lighting and shadow milestones (M7-M8) run natively in DirectX 11, plus lamp shadows, fog of war and game juice. M9-M11 and the pixel-art UI remain. P0 cleanup is also done: Release shader settings, template leftovers (Score, Result, Enemy, BestFloor) removed, G hotkey removed. The Crafting Update is complete (C0–C9: bag and pickups, ore drops, crafting, combat levels, weapons, elements, weapon skills, the town floor, the options menu), plus smooth high-frame-rate drawing, resolution and window modes, mouse aim and frustum culling. The player character and combat feel work (P1–P6) is done: real attack clips with damage on the impact frame, combat sounds, hit-stop and camera kick, telegraphed monster attacks, the character template with held weapons, HDR post-processing with bloom and FXAA, toon shading with an outline, ambient particles and instancing (see `player-character-and-combat.md`). All textured effects now live in their own VFX class (element trails, hit sparks, sword trail). A code cleanup on Dec 3, 2026 removed the remaining template leftovers (Explosion, Particle, Box, Tree, field, Collision, litTexture shaders) and merged duplicated helpers; `code-reference.md` explains every file and function and why it is built that way. Since then: a town tutorial (Play / Skip every run), Xbox and DualSense controllers, the Comic Noir UI style (dark panels, thick white borders, hard coloured shadows), item icons in the bag and craft menu, and a Cards tab in the C menu. This guide replaces the original starter guide as the description of the game as built.
 
 What changed from the original starter guide:
 
@@ -101,7 +101,9 @@ The numbers below are the current defaults. Most can be changed live in the F1 p
 
 **Weapons and elements.** The held weapon decides attack shape, reach, speed, mining multiplier, element and the Z weapon skill; the class keeps HP, speed, class skill and trait. Each class can craft only its own weapons (15 in WeaponData.h); Equip in the craft menu swaps them. Every hit carries the weapon's element (Fire, Frost, Shock, Venom, Earth): 1.5× on a monster's weak element, 0.4× on its resisted one, plus a status effect. Details: Crafting Update C5–C7.
 
-**Bag and crafting.** Ore and kills drop pickups that are pulled into a 12-slot bag (up to 20 with upgrades). The craft menu (C, pauses the game) makes pickaxe, armor and lamp tiers, weapons, potions, bombs (E), torches (F) and upgrades. Details: Crafting Update C1–C3.
+**Bag and crafting.** Ore and kills drop pickups that are pulled into a 12-slot bag (up to 20 with upgrades). Bag slots show each item's pixel icon (its floor sprite). The C menu pauses the game: the bag and equipped gear on the left, and two tabs on the right. Craft (pickaxe, armor and lamp tiers, weapons, potions, bombs (E), torches (F) and upgrades; each explanation sits under the recipe's name) and Cards (every card you own with its picture, count and effect). Every run starts with the Old Lantern; the Copper Lantern is the first lantern to craft. Details: Crafting Update C1–C3.
+
+**Tutorial.** Every run starts in the town with "Tutorial: Play / Skip" (Play is the default until it was finished once). Play: copper ore and slimes appear in the town and you start with no lantern; a goal panel walks through the controls, moving, fighting for gel, mining copper and crafting the Old Lantern, then the gate takes you to floor 1 with level and cards reset. Options -> Skip tutorial restarts into a fresh town (same class, Level 1, no cards, an empty bag) without asking again. Played or skipped, the dungeon starts with the Old Lantern. Tutorial runs are not recorded.
 
 **Monsters and drops.** Six monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2) and draw as 8x8 billboards from one atlas. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
 
@@ -155,13 +157,15 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | K / Shift / right click | Class skill. The Miner's Dynamite is aimed: hold to see the reach ring and the landing area at the cursor, release to throw |
 | Z / middle click | Weapon skill (or click the skill button at the bottom, which uses auto-aim). Meteor, Toxic Cloud and Blink are aimed the same way: hold, then release |
 | Q | Drink a potion |
-| C | Craft menu (pauses; C or Esc closes) |
+| C | Craft menu with Craft and Cards tabs (pauses; C or Esc closes) |
 | E | Throw a bomb from the bag: hold to aim (up to 4.5 tiles, never over a wall), release to throw |
 | F | Place a torch from the bag |
 | R | Open the restart prompt |
 | 1-4 | Pick a class or card; 1 / 2 at the stairs prompt |
 | Esc | Close a prompt or the craft menu; when nothing is open, open Options |
 | F1 | Debug panel |
+
+Controllers: an Xbox pad (XInput) or a DualSense (USB or Bluetooth) works everywhere; Options -> Input device picks Auto, keyboard only, Xbox or PlayStation. An Xbox pad counts as found once it is used (a button, stick or trigger), so virtual pads made by Steam, DS4Windows or Parsec do not show as a controller. The hints follow the last device used.
 
 The F1 panel is for tuning while playing. Its sections:
 

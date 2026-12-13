@@ -170,6 +170,8 @@ One slot each, crafted one tier at a time. The menu shows only the next tier of 
 | Armor | Copper Mail: 6 copper, 2 gel | Silver Mail: 5 silver, 3 gel | Gold Mail: 5 gold, 1 core | Crystal Mail: 4 crystal, 2 core | armor 0/1/2/3/5, max HP +0/4/8/13/20 |
 | Lamp | Copper Lantern: 2 copper, 2 gel | Gold Lantern: 2 gold, 3 gel | Crystal Lantern: 2 crystal, 1 gold | – | lamp radius +0/1/2/3 (replaces the Bright Lamp card) |
 
+Every run starts with the Old Lantern (tier 0). The tutorial starts with no lantern and its craft step makes the Old Lantern for 2 copper and 2 gel (`Player::HasLantern`), so a played and a skipped tutorial reach floor 1 with the same lantern.
+
 Armor from gear and armor from the Iron Skin card add together: `armor = gearArmor[t] + armorFromCards`. When armor tier rises, add the max-HP difference to both `maxHp` and `hp`.
 
 ### Items (go into the bag)
@@ -197,8 +199,8 @@ Torches use v2's light list: each is a point light (colour #ff9a40, radius 7.5) 
 
 ### Craft menu layout (ImGui stand-in)
 
-- Left column: bag grid (4 per row) with an × button per slot to drop the stack, then the equipped list (weapon, pick, armor, lamp).
-- Right column: groups, each row = icon, name, description, cost chips (have/need, red when short), and a button: Craft / Need more / Bag full / Maxed / Equip / Equipped.
+- Left column: bag grid (4 per row; each slot shows the item's pixel icon, the floor sprite via `Pickups::DrawIcon`) with an × button per slot to drop the stack, then the equipped list (weapon, pick, armor, lamp; "No lantern" in the tutorial before its lantern).
+- Right column: two tabs. Craft (selected every time the menu opens): groups, each row = name, the description on the line under it, cost chips (item icon, name, have/need, red when short), and a button: Craft / Need more / Bag full / Maxed / Equip / Equipped. Cards: every owned card with its picture in a rarity outline, name, count, stack limit and effect.
 - After a craft: keep the menu open, show "Crafted X!" at the top, play the level-up burst at the player, log it.
 - C or Esc closes; the game resumes.
 

@@ -19,7 +19,10 @@
 #include "SaveData.h"
 #include "Text.h"
 #include "OptionsMenu.h"
+#include "Camera.h"
+#include "Monsters.h"
 #include <cmath>
+#include <cfloat>
 
 #include "imgui/imgui.h"
 
@@ -46,7 +49,7 @@ namespace
         ImGui::End();
     }
 
-    void Title(const char* text, ImVec4 color = ImVec4(0.88f, 0.66f, 0.23f, 1.0f))
+    void PromptTitle(const char* text, ImVec4 color = ImVec4(0.88f, 0.66f, 0.23f, 1.0f))
     {
         ImGui::PushFont(NULL, 30.0f);
         ImGui::TextColored(color, "%s", text);
@@ -106,6 +109,24 @@ void Prompts::Update()
         return;
     }
 
+    // Every run starts in the town with "Tutorial: Play / Skip"
+    if (!m_TutAsked && map->IsTown() && m_State == State::None && !player->IsDead())
+    {
+        m_TutAsked = true;
+        m_State = State::TutorialAsk;
+    }
+
+    const bool tutorial = TutorialRun();
+    if (tutorial)
+    {
+        UpdateTutorial();
+        if (g_RestartRequested)
+        {
+            g_RestartRequested = false;     // Options "Skip tutorial": the rest of the run is normal
+            EndTutorial(false);
+        }
+    }
+
     if (m_State == State::None)
     {
         if (player->IsDead())
@@ -113,8 +134,18 @@ void Prompts::Update()
             m_DeathTimer += dt;
             if (m_DeathTimer >= 0.9f)
             {
-                SaveData::RecordRunEnd(player->GetClass(), map->GetFloor());   // +1 run, deepest floor
-                m_State = State::Death;
+                if (tutorial)
+                {
+                    // The tutorial: no death screen, no record; back on your feet at the start
+                    m_DeathTimer = 0.0f;
+                    player->Respawn(map->GetStartPosition());
+                    DebugUI::Log("%s", Tr("You wake up at the start. Try again!"));
+                }
+                else
+                {
+                    SaveData::RecordRunEnd(player->GetClass(), map->GetFloor());   // +1 run, deepest floor
+                    m_State = State::Death;
+                }
             }
         }
         else if (!cards || !cards->IsPicking())     // queued card picks come first
@@ -122,12 +153,22 @@ void Prompts::Update()
             if (map->IsStairs(player->GetPosition()))
             {
                 if (!m_StairLock)
-                    m_State = State::Stairs;
+                {
+                    if (!tutorial)
+                        m_State = State::Stairs;
+                    else if (m_TutStep == TutGate)
+                        m_State = State::TutorialDone;
+                    else
+                    {
+                        m_TutNotYet = 2.5f;     // the gate stays shut until the other steps are done
+                        m_StairLock = true;
+                    }
+                }
             }
             else
                 m_StairLock = false;
 
-            if (m_State == State::None && !CraftMenuOpen() && !OptionsOpen() &&
+            if (!tutorial && m_State == State::None && !CraftMenuOpen() && !OptionsOpen() &&
                 (Input::GetKeyTrigger('R') || g_RestartRequested))
                 m_State = State::Restart;
             g_RestartRequested = false;
@@ -135,9 +176,14 @@ void Prompts::Update()
     }
 
     PromptOpen() = m_State != State::None;
+    if (tutorial && m_State == State::None)
+        DrawTutorialPanel();
 
     switch (m_State)
     {
+    case State::TutorialAsk:      DrawTutorialAsk();      break;
+    case State::TutorialControls: DrawTutorialControls(); break;
+    case State::TutorialDone:     DrawTutorialDone();     break;
     case State::Stairs:  DrawStairs();  break;
     case State::Restart: DrawRestart(); break;
     case State::Death:   DrawDeath();   break;
@@ -197,6 +243,356 @@ void Prompts::RestartRun(bool sameClass)
         Loading::Go(new ClassSelect(), ClassSelect::LoadAssets);
 }
 
+// ---------------------------------------------------------------- the tutorial
+
+namespace
+{
+    // The marker for the Move step: 4 tiles up the path from the start
+    Vector3 TutorialMoveSpot(const TileMap& map)
+    {
+        const Vector3 s = map.GetStartPosition();
+        return Vector3(s.x, 0.0f, s.z + 4.0f);
+    }
+}
+
+void Prompts::StartTutorial()
+{
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    Monsters* monsters = Manager::GetGameObj<Monsters>();
+    if (Player* player = Manager::GetGameObj<Player>())
+        player->SaveTutorialStart();        // put back when the tutorial ends
+    TutorialRun() = true;
+    m_TutStep = TutControls;
+    if (map)
+    {
+        map->PlaceTutorialOre();
+        if (monsters)
+            monsters->SpawnTutorialSlimes(*map);
+    }
+    m_State = State::TutorialControls;
+    DebugUI::Log("%s", Tr("Tutorial started."));
+}
+
+void Prompts::EndTutorial(bool finished)
+{
+    if (finished)
+    {
+        SaveData::Settings().tutorialDone = true;   // from now on Skip is the default choice
+        SaveData::SaveSettings();
+    }
+    TutorialRun() = false;
+
+    // The real run starts fresh: Level 1, no cards (and their effects undone), the Potion Pouch
+    // potions taken back. The lantern and the rest of the bag stay.
+    Player* player = Manager::GetGameObj<Player>();
+    Cards* cards = Manager::GetGameObj<Cards>();
+    if (player && cards)
+    {
+        const int pouch = 2 * cards->Owned(CardId::PotionPouch);
+        const int take = std::min(pouch, player->GetBag().Count(MatId::Potion));
+        if (take > 0)
+            player->GetBag().Take(MatId::Potion, take);
+        cards->ClearAll();
+    }
+    if (player)
+        player->RestoreTutorialStart();
+    DebugUI::Log("%s", Tr(finished ? "Level and cards reset for the real run." : "Tutorial skipped. Level and cards reset."));
+}
+
+void Prompts::DrawTutorialAsk()
+{
+    if (BeginPrompt("tutorial ask", 480.0f, 230.0f))
+    {
+        PromptTitle(Tr("Tutorial"));
+        ImGui::TextWrapped("%s", Tr("Learn the controls, fighting, mining and crafting here in the town before the dungeon?"));
+        ImGui::Spacing();
+        // Play is the default until the tutorial was finished once, then Skip (Enter / A picks it)
+        const bool skipFirst = SaveData::Settings().tutorialDone;
+        const float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+        const bool play = ImGui::Button(Tr("Play  [1]"), ImVec2(w, 44.0f));
+        if (!skipFirst)
+            ImGui::SetItemDefaultFocus();
+        ImGui::SameLine();
+        const bool skip = ImGui::Button(Tr("Skip  [2]"), ImVec2(w, 44.0f));
+        if (skipFirst)
+            ImGui::SetItemDefaultFocus();
+        const bool enter = Input::GetKeyTrigger(VK_RETURN);    // the controller's A goes through ImGui instead
+        if (play || Input::GetKeyTrigger('1') || (enter && !skipFirst))
+            StartTutorial();
+        else if (skip || Input::GetKeyTrigger('2') || (enter && skipFirst))
+        {
+            m_State = State::None;
+            TutorialRun() = false;
+        }
+    }
+    EndPrompt();
+}
+
+// Step 1: the controls for the device in use (keyboard and mouse, Xbox or PlayStation)
+void Prompts::DrawTutorialControls()
+{
+    struct Line { const char* action; const char* keys; };
+    static const Line kKeyboard[] =
+    {
+        { "Move", "W A S D" },
+        { "Aim", "Mouse" },
+        { "Attack & mine (hold)", "J / Space / Left click" },
+        { "Class skill", "K / Shift / Right click" },
+        { "Weapon skill", "Z / Middle click" },
+        { "Potion", "Q" },
+        { "Bomb", "E" },
+        { "Torch", "F" },
+        { "Craft", "C" },
+        { "Options", "Esc" },
+    };
+    static const Line kXbox[] =
+    {
+        { "Move", "Left stick" },
+        { "Aim", "Right stick" },
+        { "Attack & mine (hold)", "RT / X" },
+        { "Class skill", "LT / A" },
+        { "Weapon skill", "RB / Y" },
+        { "Potion", "D-pad up" },
+        { "Bomb", "LB" },
+        { "Torch", "D-pad down" },
+        { "Craft", "View" },
+        { "Options", "Menu" },
+    };
+    static const Line kPlayStation[] =
+    {
+        { "Move", "Left stick" },
+        { "Aim", "Right stick" },
+        { "Attack & mine (hold)", "R2 / \xE2\x96\xA1" },
+        { "Class skill", "L2 / \xC3\x97" },
+        { "Weapon skill", "R1 / \xE2\x96\xB3" },
+        { "Potion", "D-pad up" },
+        { "Bomb", "L1" },
+        { "Torch", "D-pad down" },
+        { "Craft", "Create" },
+        { "Options", "Options" },
+    };
+    const bool pad = Input::UsingPad(), ps = Input::PlayStationStyle();
+    const Line* lines = !pad ? kKeyboard : ps ? kPlayStation : kXbox;
+    const int count = 10;
+
+    if (BeginPrompt("tutorial controls", 520.0f, 470.0f))
+    {
+        PromptTitle(Tr("Controls"));
+        ImGui::TextColored(ImVec4(0.80f, 0.74f, 0.62f, 1.0f), "%s",
+            !pad ? Tr("Keyboard & mouse") : ps ? Tr("PlayStation controller") : Tr("Xbox controller"));
+        ImGui::Spacing();
+        if (ImGui::BeginTable("controls", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+        {
+            ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+            ImGui::TableSetupColumn("keys", ImGuiTableColumnFlags_WidthStretch, 1.1f);
+            for (int i = 0; i < count; i++)
+            {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(Tr(lines[i].action));
+                ImGui::TableNextColumn();
+                ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", Tr(lines[i].keys));
+            }
+            ImGui::EndTable();
+        }
+        ImGui::TextColored(ImVec4(0.70f, 0.66f, 0.58f, 1.0f), "%s", Tr("Change the device in Options > Input device."));
+        ImGui::Spacing();
+        const char* label = !pad ? Tr("Got it  [Enter]") : ps ? Tr("Got it  [\xC3\x97]") : Tr("Got it  [A]");
+        if (ImGui::Button(label, ImVec2(-1.0f, 40.0f)) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        {
+            m_TutStep = TutMove;
+            m_State = State::None;
+        }
+    }
+    EndPrompt();
+}
+
+void Prompts::UpdateTutorial()
+{
+    Player* player = Manager::GetGameObj<Player>();
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!player || !map)
+        return;
+    if (m_TutNotYet > 0.0f)
+        m_TutNotYet -= 1.0f / 60.0f;
+
+    const bool lamp = player->GetLampTier() >= 1;
+    const int gel = player->GetBag().Count(MatId::Gel);
+    const int copper = player->GetBag().Count(MatId::Copper);
+
+    // The ore ran out (or the copper went on something else) before the lantern: put it back
+    if (!lamp && copper < 2 && map->GetBlocksLeft() == 0 && !player->IsDead())
+        map->PlaceTutorialOre();
+
+    // Advance through every step that is already done (gathering in another order is fine)
+    for (;;)
+    {
+        bool done = false;
+        switch (m_TutStep)
+        {
+        case TutMove:
+        {
+            const Vector3 p = player->GetPosition(), spot = TutorialMoveSpot(*map);
+            const float dx = p.x - spot.x, dz = p.z - spot.z;
+            done = dx * dx + dz * dz < 1.2f * 1.2f || lamp;
+            break;
+        }
+        case TutFight: done = gel >= 2 || lamp; break;
+        case TutMine:  done = copper >= 2 || lamp; break;
+        case TutCraft: done = lamp; break;
+        default: break;             // the controls card is closed by its button, the gate by walking in
+        }
+        if (!done)
+            break;
+        m_TutStep++;
+        DebugUI::Log("%s", Tr("Tutorial step done!"));
+    }
+}
+
+void Prompts::DrawTutorialPanel()
+{
+    Player* player = Manager::GetGameObj<Player>();
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    if (!player || !map)
+        return;
+    const bool pad = Input::UsingPad(), ps = Input::PlayStationStyle();
+    const int gel = std::min(2, player->GetBag().Count(MatId::Gel));
+    const int copper = std::min(2, player->GetBag().Count(MatId::Copper));
+
+    char goal[160] = "";
+    const char* hint = "";
+    Vector3 target(0.0f, 0.0f, 0.0f);
+    bool hasTarget = false;
+    switch (m_TutStep)
+    {
+    case TutMove:
+        snprintf(goal, sizeof(goal), "%s", Tr("Walk to the marker."));
+        hint = pad ? Tr("Left stick to move") : Tr("WASD to move");
+        target = TutorialMoveSpot(*map);
+        hasTarget = true;
+        break;
+    case TutFight:
+    {
+        snprintf(goal, sizeof(goal), Tr("Defeat the slimes and pick up 2 Gel (%d/2)."), gel);
+        hint = !pad ? Tr("J, Space or left click to attack") : ps ? Tr("R2 or \xE2\x96\xA1 to attack") : Tr("RT or X to attack");
+        // the nearest slime
+        const Monsters* monsters = Manager::GetGameObj<Monsters>();
+        const Vector3 p = player->GetPosition();
+        float best = FLT_MAX;
+        if (monsters)
+            for (const Monster& m : monsters->GetList())
+            {
+                const float d = (m.x - p.x) * (m.x - p.x) + (m.z - p.z) * (m.z - p.z);
+                if (m.hp > 0.0f && d < best)
+                {
+                    best = d;
+                    target = Vector3(m.x, 0.0f, m.z);
+                    hasTarget = true;
+                }
+            }
+        break;
+    }
+    case TutMine:
+    {
+        snprintf(goal, sizeof(goal), Tr("Mine the copper ore and pick up 2 Copper (%d/2)."), copper);
+        hint = !pad ? Tr("Stand next to the ore and hold J or left click") :
+            ps ? Tr("Stand next to the ore and hold R2 or \xE2\x96\xA1") : Tr("Stand next to the ore and hold RT or X");
+        // the nearest ore block
+        const Vector3 p = player->GetPosition();
+        float best = FLT_MAX;
+        for (int z = 0; z < TileMap::H; z++)
+            for (int x = 0; x < TileMap::W; x++)
+            {
+                if (map->GetOreGrade(x, z) < 0)
+                    continue;
+                const float d = (x + 0.5f - p.x) * (x + 0.5f - p.x) + (z + 0.5f - p.z) * (z + 0.5f - p.z);
+                if (d < best)
+                {
+                    best = d;
+                    target = Vector3(x + 0.5f, 0.4f, z + 0.5f);
+                    hasTarget = true;
+                }
+            }
+        break;
+    }
+    case TutCraft:
+        snprintf(goal, sizeof(goal), "%s", Tr("Open crafting and make the Copper Lantern."));
+        hint = !pad ? Tr("Press C to open crafting") : ps ? Tr("Press Create to open crafting") : Tr("Press View to open crafting");
+        break;
+    default:
+        snprintf(goal, sizeof(goal), "%s", Tr("Walk into the dungeon gate to finish."));
+        hint = Tr("The gate is at the end of the stone path.");
+        target = map->GetStairsPosition();
+        hasTarget = true;
+        break;
+    }
+
+    // ---- the panel, top centre
+    const float ui = UiScale();
+    const float width = 520.0f * ui;
+    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - width) * 0.5f, 12.0f * ui));
+    ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.78f);
+    if (ImGui::Begin("tutorial", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+        ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::PushFont(NULL, 16.0f * ui);
+        char head[64];
+        snprintf(head, sizeof(head), Tr("Tutorial  %d / %d"), std::min(m_TutStep + 1, (int)TutStepCount), (int)TutStepCount);
+        ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", head);
+        ImGui::PopFont();
+        ImGui::PushFont(NULL, 21.0f * ui);
+        ImGui::PushTextWrapPos(width - 16.0f * ui);
+        ImGui::TextUnformatted(goal);
+        ImGui::PopTextWrapPos();
+        ImGui::PopFont();
+        ImGui::PushFont(NULL, 16.0f * ui);
+        ImGui::TextColored(ImVec4(0.80f, 0.74f, 0.62f, 1.0f), "%s", hint);
+        if (m_TutNotYet > 0.0f)
+            ImGui::TextColored(ImVec4(0.92f, 0.42f, 0.36f, 1.0f), "%s", Tr("The gate opens once the steps above are done."));
+        ImGui::PopFont();
+    }
+    ImGui::End();
+
+    // ---- a bobbing arrow over the target
+    Camera* camera = Manager::GetGameObj<Camera>();
+    if (!hasTarget || !camera)
+        return;
+    const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
+    const float bob = 0.18f * sinf((float)ImGui::GetTime() * 4.0f);
+    const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(target.x, target.y + 1.6f + bob, target.z, 1.0f), viewProj);
+    const float cz = XMVectorGetZ(clip);
+    if (cz < 0.0f || cz > 1.0f)
+        return;
+    const float sx = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
+    const float sy = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
+    const float r = 14.0f * ui;
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    draw->AddTriangleFilled(ImVec2(sx - r + 2.0f, sy - r + 2.0f), ImVec2(sx + r + 2.0f, sy - r + 2.0f), ImVec2(sx + 2.0f, sy + r * 0.6f + 2.0f),
+        IM_COL32(0, 0, 0, 150));
+    draw->AddTriangleFilled(ImVec2(sx - r, sy - r), ImVec2(sx + r, sy - r), ImVec2(sx, sy + r * 0.6f), IM_COL32(255, 205, 90, 255));
+    draw->AddTriangle(ImVec2(sx - r, sy - r), ImVec2(sx + r, sy - r), ImVec2(sx, sy + r * 0.6f), IM_COL32(90, 45, 10, 255), 2.0f);
+}
+
+void Prompts::DrawTutorialDone()
+{
+    if (BeginPrompt("tutorial done", 480.0f, 210.0f))
+    {
+        PromptTitle(Tr("Tutorial complete!"));
+        ImGui::TextWrapped("%s", Tr("You know the basics: fight, mine and craft. The real dungeon is waiting."));
+        ImGui::Spacing();
+        const char* label = !Input::UsingPad() ? Tr("Enter the dungeon  [Enter]") :
+            Input::PlayStationStyle() ? Tr("Enter the dungeon  [\xC3\x97]") : Tr("Enter the dungeon  [A]");
+        if (ImGui::Button(label, ImVec2(-1.0f, 44.0f)) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        {
+            EndTutorial(true);
+            Descend();              // the stairs' loading screen, then floor 1: a normal run from here
+        }
+    }
+    EndPrompt();
+}
+
 // ---------------------------------------------------------------- windows
 
 void Prompts::DrawStairs()
@@ -207,7 +603,7 @@ void Prompts::DrawStairs()
         // Floor 0 (C8): the dungeon gate
         if (BeginPrompt("gate", 460.0f, 200.0f))
         {
-            Title(Tr("Dungeon entrance"));
+            PromptTitle(Tr("Dungeon entrance"));
             ImGui::TextWrapped("%s", Tr("Ready? Monsters wait inside."));
             ImGui::Spacing();
 
@@ -228,7 +624,7 @@ void Prompts::DrawStairs()
     {
         char title[48];
         snprintf(title, sizeof(title), Tr("Stairs to floor %d"), map->GetFloor() + 1);
-        Title(title);
+        PromptTitle(title);
 
         const int left = map->GetBlocksLeft();
         if (left > 1)
@@ -259,7 +655,7 @@ void Prompts::DrawRestart()
 
     if (BeginPrompt("restart", 480.0f, 290.0f))
     {
-        Title(Tr("Restart this run?"));
+        PromptTitle(Tr("Restart this run?"));
         const int cardCount = cards ? cards->TotalOwned() : 0;
         ImGui::TextWrapped(Tr("Your run (%s, floor %d, Level %d, %d kills, %d cards) will be lost."),
             Tr(kClass[(int)player->GetClass()].name), map->GetFloor(),
@@ -291,7 +687,7 @@ void Prompts::DrawDeath()
     {
         char title[64];
         snprintf(title, sizeof(title), Tr("Slain by the %s"), Tr(player->GetKilledBy()));
-        Title(title, ImVec4(0.82f, 0.33f, 0.31f, 1.0f));
+        PromptTitle(title, ImVec4(0.82f, 0.33f, 0.31f, 1.0f));
 
         ImGui::Text(Tr("%s  -  floor %d  -  Level %d"), Tr(kClass[(int)player->GetClass()].name),
             map->GetFloor(), player->GetLevel());

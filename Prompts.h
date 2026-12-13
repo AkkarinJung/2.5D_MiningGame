@@ -9,7 +9,21 @@
 class Prompts : public GameObject
 {
 private:
-    enum class State { None, Stairs, Restart, Death, Descending };
+    enum class State { None, Stairs, Restart, Death, Descending, TutorialAsk, TutorialControls, TutorialDone };
+
+    // The tutorial (every run starts with "Play / Skip" in the town). Its steps, in order; a
+    // step already done when reached is skipped at once.
+    enum TutorialStep { TutControls, TutMove, TutFight, TutMine, TutCraft, TutGate, TutStepCount };
+    bool  m_TutAsked = false;       // Play / Skip was shown this run
+    int   m_TutStep = TutControls;
+    float m_TutNotYet = 0.0f;       // "the gate opens once..." shows this long after touching the gate early
+    void  StartTutorial();          // Play: ore and slimes in the town, then the controls card
+    void  EndTutorial(bool finished);   // finished (the gate) or skipped (Options): a normal run from here
+    void  UpdateTutorial();         // advance the steps, refill the ore if it ran out
+    void  DrawTutorialAsk();        // "Tutorial: Play / Skip"
+    void  DrawTutorialControls();   // step 1: every control for the device in use
+    void  DrawTutorialPanel();      // the goal panel at the top and the marker over the target
+    void  DrawTutorialDone();       // "Tutorial complete!" -> into the dungeon
 
     State m_State = State::None;
     bool  m_StairLock = false;      // chose "Stay": no prompt until the player steps off the stairs

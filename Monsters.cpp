@@ -254,7 +254,7 @@ void Monsters::PopulateFloor(const TileMap& map)
     m_SpawnTimer = (float)std::max(7, 17 - m_FloorNo);
 
     if (map.IsTown())
-        return;                     // floor 0 is safe: no monsters, no potions (C8)
+        return;                     // floor 0 is safe: no monsters, no potions (C8); the tutorial adds its slimes
 
     // Free floor tiles more than 9 steps from the start
     std::vector<int> spots;
@@ -285,6 +285,30 @@ void Monsters::PopulateFloor(const TileMap& map)
         if (pickups)
             pickups->Place(MatId::Potion, 1, i % TileMap::W + 0.5f, i / TileMap::W + 0.5f);
     }
+}
+
+// The tutorial's slimes: east of the path, a few steps from the start. Spot k picks one of a
+// handful of places; a blocked one moves to the next free tile.
+void Monsters::SpawnTutorialSlime(const TileMap& map, int k)
+{
+    static const int kSpots[][2] = { { 23, 13 }, { 25, 15 }, { 22, 16 }, { 26, 12 }, { 24, 17 } };
+    const int count = (int)(sizeof(kSpots) / sizeof(kSpots[0]));
+    for (int n = 0; n < count; n++)
+    {
+        const int* s = kSpots[(k + n) % count];
+        if (!map.Blocks(s[0], s[1]))
+        {
+            Spawn(MonsterType::Slime, s[0] + 0.5f, s[1] + 0.5f);
+            return;
+        }
+    }
+}
+
+void Monsters::SpawnTutorialSlimes(const TileMap& map)
+{
+    for (int k = 0; k < 3; k++)
+        SpawnTutorialSlime(map, k);
+    m_TutorialRespawn = 3.0f;
 }
 
 // ---------------------------------------------------------------- distance map
@@ -487,6 +511,19 @@ void Monsters::Update()
             Damage(m, (float)player->GetThorns(), p.x, p.z, 3.0f, false);
     }
     RemoveDead();
+
+    // The tutorial: no slimes left but the lantern still needs gel: another one hops in
+    if (TutorialRun() && map->IsTown())
+    {
+        const bool needGel = player->GetLampTier() == 0 && player->GetBag().Count(MatId::Gel) < 2;
+        if (!needGel || !m_List.empty())
+            m_TutorialRespawn = 3.0f;
+        else if ((m_TutorialRespawn -= dt) <= 0.0f)
+        {
+            SpawnTutorialSlime(*map, std::uniform_int_distribution<int>(0, 4)(m_Rng));
+            m_TutorialRespawn = 3.0f;
+        }
+    }
 
     // New monsters trickle in out of sight: more than 10 steps away and not on a tile the player can see
     m_SpawnTimer -= dt;
@@ -840,7 +877,8 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
             for (int k = 0; k < table.count; k++)
             {
                 const DropDef& d = table.drop[k];
-                if (roll(m_Rng) >= std::min(d.chance, kMaxDropChance))
+                const bool sure = TutorialRun() && d.id == MatId::Gel;  // the tutorial: slimes always drop gel
+                if (!sure && roll(m_Rng) >= std::min(d.chance, kMaxDropChance))
                     continue;
                 const int n = std::uniform_int_distribution<int>(d.min, d.max)(m_Rng);
                 pickups->Spawn(d.id, n, m.x, m.z);

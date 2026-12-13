@@ -64,6 +64,7 @@ void Game::Init()
 {
     g_InitMs = 0.0;
     CurrentRun() = RunStats();          // fresh kill / craft counts for the new run
+    TutorialRun() = false;              // Prompts asks Play / Skip in the town
     Timed("Camera", [] { return Manager::AddGameObj<Camera>(); });
     TileMap* map = Timed("TileMap", [] { return Manager::AddGameObj<TileMap>(); });
     Player* player = Timed("Player", [] { return Manager::AddGameObj<Player>(); });
@@ -102,7 +103,7 @@ void Game::Update()
     if (!map || !player)
         return;
     // Any new floor (stairs or the F1 "Next floor" button) updates the deepest-floor records
-    if (map->GetFloor() != m_RecordedFloor)
+    if (map->GetFloor() != m_RecordedFloor && !TutorialRun())     // the tutorial records nothing
     {
         m_RecordedFloor = map->GetFloor();
         SaveData::RecordFloor(player->GetClass(), m_RecordedFloor);

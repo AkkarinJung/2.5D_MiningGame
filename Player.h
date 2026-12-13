@@ -171,6 +171,16 @@ private:
     // Run stats for the death screen (M6)
     int   m_Kills = 0;
     int   m_BlocksBroken = 0;
+
+    // The tutorial: level, XP and every number a card or level-up changes, as they were at
+    // Play, put back when the tutorial ends (the real run starts from Level 1 with no cards)
+    struct TutorialSave
+    {
+        int   level, xp, maxHp, armor, leech, thorns, kills, blocksBroken;
+        float attack, speed, crit, attackSpeed, area, cooldownScale, luck, twin, aftershock, blast;
+        bool  executioner, motherlode, swordWave, chainBlast, splitBolt, venom;
+    };
+    TutorialSave m_TutorialSave{};
     const char* m_KilledBy = "";
 
     void StartAttack();             // aim, pick the clip (combo swing, mining swing or cast), start it
@@ -254,6 +264,18 @@ public:
 
     bool TakeDamage(int amount, float fromX, float fromZ, const char* source);// true if it hurt
     void HealFull() { m_Hp = m_MaxHp; }
+    // The tutorial: SaveTutorialStart at Play, RestoreTutorialStart when it ends (level, XP, card
+    // effects, kills; HP full). The lantern and the bag stay.
+    void SaveTutorialStart();
+    void RestoreTutorialStart();
+    // The tutorial: back on your feet at pos with full HP and 2 s of invincibility
+    void Respawn(const Vector3& pos)
+    {
+        m_Hp = m_MaxHp;
+        m_Invincible = 2.0f;
+        m_Velocity = Vector3(0.0f, 0.0f, 0.0f);
+        SetPosition(pos);
+    }
     int  GetHp() const { return m_Hp; }
     int  GetMaxHp() const { return m_MaxHp; }
     bool IsDead() const { return m_Hp <= 0; }

@@ -677,6 +677,35 @@ void TileMap::GenerateTown(uint32_t seed)
     m_FogDirty = true;
 }
 
+void TileMap::PlaceTutorialOre()
+{
+    if (!IsTown())
+        return;
+    // West of the path, a few steps from the start: the nearest free tiles first
+    const int wantBlocks = 4;
+    const int cx = kTownStartX - 6, cz = kTownStartZ + 4;
+    int placed = 0;
+    for (int ring = 0; ring <= 4 && placed < wantBlocks; ring++)
+        for (int dz = -ring; dz <= ring && placed < wantBlocks; dz++)
+            for (int dx = -ring; dx <= ring && placed < wantBlocks; dx++)
+            {
+                if (std::max(abs(dx), abs(dz)) != ring || ((dx + dz) & 1))
+                    continue;               // one ring at a time, every other tile (a loose cluster)
+                const int x = cx + dx, z = cz + dz;
+                if (x < kTownX0 + 1 || x > kTownX1 - 1 || z < kTownZ0 + 1 || z > kTownZ1 - 1)
+                    continue;
+                const int i = z * W + x;
+                if (m_Tiles[i] != Tile::Floor || (!m_PropSolid.empty() && m_PropSolid[i]))
+                    continue;
+                m_Tiles[i] = Tile::Block;
+                m_OreGrade[i] = 0;          // copper
+                m_BlockHp[i] = kOre[0].baseHp;
+                m_BlockDamage[i] = 0.0f;
+                m_BlocksLeft++;
+                placed++;
+            }
+}
+
 void TileMap::RebuildTownDecor()
 {
     m_PropSolid.assign(W * H, 0);

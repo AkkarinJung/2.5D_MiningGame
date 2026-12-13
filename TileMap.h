@@ -143,6 +143,9 @@ public:
     void DrawShadow() override;     // walls and ore blocks (M8)
 
     void Generate(uint32_t seed, int floorNo);
+    // The tutorial: copper ore blocks in the west of the town field (free, walkable tiles only).
+    // Called when Play is chosen, and again if the ore runs out before the lantern.
+    void PlaceTutorialOre();
 
     Tile Get(int x, int z) const;       // outside the map counts as Wall
     bool Blocks(int x, int z) const;    // Wall, Block, or a solid town prop (bush, rock)

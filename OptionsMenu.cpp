@@ -392,7 +392,8 @@ void OptionsMenu::DrawMenu()
         Close();
     ImGui::SameLine();
     ImGui::BeginDisabled(prompts == nullptr);       // only during a run
-    if (ImGui::Button(Tr("Restart run"), ImVec2(bw, 40.0f * s)))
+    // in the tutorial the same button skips the rest of it (the run goes on as normal)
+    if (ImGui::Button(TutorialRun() ? Tr("Skip tutorial") : Tr("Restart run"), ImVec2(bw, 40.0f * s)))
     {
         Close();
         Prompts::RequestRestart();                  // opens the existing restart prompt

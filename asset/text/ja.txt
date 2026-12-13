@@ -389,3 +389,58 @@ Left / right to choose, × to take it	左右で選んで、×で決定
 × to choose	×で決定
 B to close	Bで閉じる
 ○ to close	○で閉じる
+Tutorial	チュートリアル
+You wake up at the start. Try again!	スタート地点で目を覚ました。もう一度挑戦しよう！
+Tutorial step done!	チュートリアルのステップ完了！
+Walk to the marker.	目印まで歩こう。
+Left stick to move	左スティックで移動
+WASD to move	WASDで移動
+Defeat the slimes and pick up 2 Gel (%d/2).	スライムを倒してジェルを2個拾おう (%d/2)。
+J, Space or left click to attack	J / スペース / 左クリックで攻撃
+R2 or □ to attack	R2 / □で攻撃
+RT or X to attack	RT / Xで攻撃
+Mine the copper ore and pick up 2 Copper (%d/2).	銅鉱石を掘って銅を2個拾おう (%d/2)。
+Stand next to the ore and hold J or left click	鉱石のとなりでJか左クリックを長押し
+Stand next to the ore and hold R2 or □	鉱石のとなりでR2か□を長押し
+Stand next to the ore and hold RT or X	鉱石のとなりでRTかXを長押し
+Open crafting and make the Copper Lantern.	クラフトを開いて銅のランタンを作ろう。
+Press C to open crafting	Cでクラフトを開く
+Press Create to open crafting	クリエイトボタンでクラフトを開く
+Press View to open crafting	ビューボタンでクラフトを開く
+Walk into the dungeon gate to finish.	ダンジョンの門に入ってクリアしよう。
+The gate is at the end of the stone path.	門は石の道の先にある。
+Tutorial  %d / %d	チュートリアル  %d / %d
+The gate opens once the steps above are done.	上のステップを終えると門が開く。
+Tutorial complete!	チュートリアルクリア！
+You know the basics: fight, mine and craft. The real dungeon is waiting.	戦う、掘る、作る。基本はばっちり。本当のダンジョンが待っている。
+Tutorial started.	チュートリアル開始。
+Learn the controls, fighting, mining and crafting here in the town before the dungeon?	ダンジョンに入る前に、この町で操作・戦い・採掘・クラフトを練習しますか？
+Play  [1]	遊ぶ  [1]
+Skip  [2]	スキップ  [2]
+Move	移動
+Aim	狙う
+Attack & mine (hold)	攻撃・採掘 (長押し)
+Class skill	クラススキル
+Weapon skill	武器スキル
+W A S D	W A S D
+Mouse	マウス
+J / Space / Left click	J / スペース / 左クリック
+K / Shift / Right click	K / Shift / 右クリック
+Z / Middle click	Z / ホイールクリック
+Left stick	左スティック
+Right stick	右スティック
+D-pad up	方向キー上
+D-pad down	方向キー下
+View	ビュー
+Menu	メニュー
+Create	クリエイト
+Change the device in Options > Input device.	デバイスはオプション > 入力デバイスで変更できます。
+Got it  [Enter]	OK  [Enter]
+Got it  [×]	OK  [×]
+Got it  [A]	OK  [A]
+Enter the dungeon  [Enter]	ダンジョンへ  [Enter]
+Enter the dungeon  [×]	ダンジョンへ  [×]
+Enter the dungeon  [A]	ダンジョンへ  [A]
+Skip tutorial	チュートリアルをスキップ
+Level and cards reset for the real run.	本番に向けてレベルとカードをリセットした。
+Tutorial skipped. Level and cards reset.	チュートリアルをスキップ。レベルとカードをリセットした。

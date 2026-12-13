@@ -251,6 +251,16 @@ void Cards::Grant(CardId id)
         m_Deck[(int)id]++;
 }
 
+void Cards::ClearAll()
+{
+    for (int& n : m_Deck)
+        n = 0;
+    m_Pending.clear();
+    m_HandOpen = false;
+    m_HandSize = 0;
+    CardPickOpen() = false;
+}
+
 void Cards::Choose(int slot)
 {
     if (!m_HandOpen || slot < 0 || slot >= m_HandSize || CardProgress(slot) < 1.0f)

@@ -1773,6 +1773,33 @@ void Player::ApplyCard(CardId id)
     }
 }
 
+void Player::SaveTutorialStart()
+{
+    TutorialSave& s = m_TutorialSave;
+    s.level = m_Level; s.xp = m_Xp; s.maxHp = m_MaxHp; s.armor = m_Armor; s.leech = m_Leech;
+    s.thorns = m_Thorns; s.kills = m_Kills; s.blocksBroken = m_BlocksBroken;
+    s.attack = m_Attack; s.speed = m_Speed; s.crit = m_Crit; s.attackSpeed = m_AttackSpeed; s.area = m_Area;
+    s.cooldownScale = m_CooldownScale; s.luck = m_Luck; s.twin = m_Twin; s.aftershock = m_Aftershock; s.blast = m_Blast;
+    s.executioner = m_Executioner; s.motherlode = m_Motherlode; s.swordWave = m_SwordWave;
+    s.chainBlast = m_ChainBlast; s.splitBolt = m_SplitBolt; s.venom = m_Venom;
+}
+
+void Player::RestoreTutorialStart()
+{
+    const TutorialSave& s = m_TutorialSave;
+    m_Level = s.level; m_Xp = s.xp; m_MaxHp = s.maxHp; m_Armor = s.armor; m_Leech = s.leech;
+    m_Thorns = s.thorns; m_Kills = s.kills; m_BlocksBroken = s.blocksBroken;
+    m_Attack = s.attack; m_Speed = s.speed; m_Crit = s.crit; m_AttackSpeed = s.attackSpeed; m_Area = s.area;
+    m_CooldownScale = s.cooldownScale; m_Luck = s.luck; m_Twin = s.twin; m_Aftershock = s.aftershock; m_Blast = s.blast;
+    m_Executioner = s.executioner; m_Motherlode = s.motherlode; m_SwordWave = s.swordWave;
+    m_ChainBlast = s.chainBlast; m_SplitBolt = s.splitBolt; m_Venom = s.venom;
+    m_Hp = m_MaxHp;
+    CurrentRun().kills = 0;             // the death screen counts the real run only
+    TileMap* map = Manager::GetGameObj<TileMap>();
+    if (map)
+        map->SetMotherlode(m_Motherlode);
+}
+
 // Q: drink a potion, healing 40% of max HP (rounded up, never above max).
 void Player::DrinkPotion()
 {

@@ -219,42 +219,49 @@ void Crafting::DrawMenu(Player& player)
     // ---- right column: recipe groups
     ImGui::BeginChild("##recipes", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
 
+    // The tutorial (before the dungeon): only the beginner lamp is shown
+    const bool tutorial = TutorialRun();
+
     // Gear: only the next tier of each slot, or Maxed
     ImGui::TextColored(kDim, "%s", Tr("Gear"));
     ImGui::Separator();
+    if (!tutorial)
     {
-        const int t = player.GetPickTier();
-        const bool maxed = t + 1 >= kPickTierCount;
-        const GearTier& next = kPickTier[maxed ? t : t + 1];
-        char desc[96];
-        if (!maxed && t + 1 < kOreCount)        // tier t mines ore grade t: the next pick opens the next ore
-            snprintf(desc, sizeof(desc), Tr("Mining +%.0f, mines %s"), next.value, Tr(kOre[t + 1].name));
-        else
-            snprintf(desc, sizeof(desc), Tr("Mining +%.0f"), next.value);
-        if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
         {
-            Pay(player, next.cost);
-            player.SetPickTier(t + 1);
-            Crafted(player, next.name);
+            const int t = player.GetPickTier();
+            const bool maxed = t + 1 >= kPickTierCount;
+            const GearTier& next = kPickTier[maxed ? t : t + 1];
+            char desc[96];
+            if (!maxed && t + 1 < kOreCount)        // tier t mines ore grade t: the next pick opens the next ore
+                snprintf(desc, sizeof(desc), Tr("Mining +%.0f, mines %s"), next.value, Tr(kOre[t + 1].name));
+            else
+                snprintf(desc, sizeof(desc), Tr("Mining +%.0f"), next.value);
+            if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+            {
+                Pay(player, next.cost);
+                player.SetPickTier(t + 1);
+                Crafted(player, next.name);
+            }
         }
-    }
-    {
-        const int t = player.GetArmorTier();
-        const bool maxed = t + 1 >= kArmorTierCount;
-        const GearTier& next = kArmorTier[maxed ? t : t + 1];
-        char desc[96];
-        snprintf(desc, sizeof(desc), Tr("Armor %.0f, max HP +%d"), next.value, next.maxHp);
-        if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
         {
-            Pay(player, next.cost);
-            player.SetArmorTier(t + 1);
-            Crafted(player, next.name);
+            const int t = player.GetArmorTier();
+            const bool maxed = t + 1 >= kArmorTierCount;
+            const GearTier& next = kArmorTier[maxed ? t : t + 1];
+            char desc[96];
+            snprintf(desc, sizeof(desc), Tr("Armor %.0f, max HP +%d"), next.value, next.maxHp);
+            if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+            {
+                Pay(player, next.cost);
+                player.SetArmorTier(t + 1);
+                Crafted(player, next.name);
+            }
         }
     }
     {
         const int t = player.GetLampTier();
-        const bool maxed = t + 1 >= kLampTierCount;
-        const GearTier& next = kLampTier[maxed ? t : t + 1];
+        // the tutorial: only the beginner lamp (the Copper Lantern), Crafted once it is made
+        const bool maxed = tutorial ? t >= 1 : t + 1 >= kLampTierCount;
+        const GearTier& next = kLampTier[tutorial ? 1 : (maxed ? t : t + 1)];
         char desc[96];
         // the light one tile from the player, against the Old Lantern's (radius and brightness together)
         const float baseRadius = Lighting::GetSettings().lampRadius;
@@ -265,7 +272,7 @@ void Crafting::DrawMenu(Player& player)
         };
         const float gain = nearLight(maxed ? t : t + 1) / std::max(nearLight(0), 1e-4f) - 1.0f;
         snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, light +%d%%"), next.value, (int)(gain * 100.0f + 0.5f));
-        if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+        if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? (tutorial ? Tr("Crafted") : Tr("Maxed")) : nullptr))
         {
             Pay(player, next.cost);
             player.SetLampTier(t + 1);
@@ -273,44 +280,48 @@ void Crafting::DrawMenu(Player& player)
         }
     }
 
-    WeaponRows(player);
-
-    // Items: go into the bag; refused when the bag has no room for the result
-    ImGui::Spacing();
-    ImGui::TextColored(kDim, "%s", Tr("Items"));
-    ImGui::Separator();
-    for (int i = 0; i < kItemRecipeCount; i++)
+    if (!tutorial)
     {
-        const ItemRecipe& r = kItemRecipe[i];
-        const int room = g_Settings.freeCrafting ? bag.Room(r.result) : bag.RoomAfterPay(r.cost, r.result);
-        char id[16];
-        snprintf(id, sizeof(id), "item%d", i);
-        if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr))
-        {
-            Pay(player, r.cost);
-            bag.Add(r.result, 1);
-            Crafted(player, kMat[(int)r.result].name);
-        }
-    }
+        WeaponRows(player);
 
-    // Upgrades: permanent for the run, each up to its maximum
-    ImGui::Spacing();
-    ImGui::TextColored(kDim, "%s", Tr("Upgrades"));
-    ImGui::Separator();
-    for (int i = 0; i < kUpgradeCount; i++)
-    {
-        const UpgradeDef& u = kUpgrade[i];
-        const int owned = player.GetUpgradeCount((UpgradeId)i);
-        char name[64];
-        snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
-        char id[16];
-        snprintf(id, sizeof(id), "upg%d", i);
-        if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr))
+        // Items: go into the bag; refused when the bag has no room for the result
+        ImGui::Spacing();
+        ImGui::TextColored(kDim, "%s", Tr("Items"));
+        ImGui::Separator();
+        for (int i = 0; i < kItemRecipeCount; i++)
         {
-            Pay(player, u.cost);
-            player.ApplyUpgrade((UpgradeId)i);
-            Crafted(player, u.name);
+            const ItemRecipe& r = kItemRecipe[i];
+            const int room = g_Settings.freeCrafting ? bag.Room(r.result) : bag.RoomAfterPay(r.cost, r.result);
+            char id[16];
+            snprintf(id, sizeof(id), "item%d", i);
+            if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr))
+            {
+                Pay(player, r.cost);
+                bag.Add(r.result, 1);
+                Crafted(player, kMat[(int)r.result].name);
+            }
         }
+
+        // Upgrades: permanent for the run, each up to its maximum
+        ImGui::Spacing();
+        ImGui::TextColored(kDim, "%s", Tr("Upgrades"));
+        ImGui::Separator();
+        for (int i = 0; i < kUpgradeCount; i++)
+        {
+            const UpgradeDef& u = kUpgrade[i];
+            const int owned = player.GetUpgradeCount((UpgradeId)i);
+            char name[64];
+            snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
+            char id[16];
+            snprintf(id, sizeof(id), "upg%d", i);
+            if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr))
+            {
+                Pay(player, u.cost);
+                player.ApplyUpgrade((UpgradeId)i);
+                Crafted(player, u.name);
+            }
+        }
+
     }
 
     ImGui::EndChild();

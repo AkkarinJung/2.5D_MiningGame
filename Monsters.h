@@ -116,6 +116,8 @@ private:
     void RemoveDead();
     int  Flow(int x, int z) const;
     MonsterType RandomType();
+    void SpawnTutorialSlime(const TileMap& map, int k);    // one of the tutorial's slimes (spot k)
+    float m_TutorialRespawn = 3.0f;                         // seconds until a missing tutorial slime returns
 
 public:
     void Init() override;
@@ -125,6 +127,7 @@ public:
     void DrawShadow() override;     // sprite silhouettes (M8)
 
     void Spawn(MonsterType type, float x, float z);
+    void SpawnTutorialSlimes(const TileMap& map);           // the tutorial (Play): three slimes east of the path
 
     // Melee swing: damages every monster in the arc. Returns how many were hit (killed or not).
     int HitInArc(float ox, float oz, float facing, float range, float arc, float damage);

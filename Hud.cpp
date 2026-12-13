@@ -24,6 +24,7 @@
 
 #include "imgui/imgui.h"
 #include "input.h"
+#include "GameState.h"
 
 namespace
 {
@@ -159,7 +160,7 @@ void Hud::Update()
 
     // Row 2: floor, pickaxe (C2), stats
     if (map->IsTown())
-        ImGui::TextUnformatted(Tr("Town"));
+        ImGui::TextUnformatted(TutorialRun() ? Tr("Tutorial") : Tr("Town"));
     else
         ImGui::Text(Tr("Floor %d"), map->GetFloor());      // Japanese: B%dF
     ImGui::SameLine(90.0f);

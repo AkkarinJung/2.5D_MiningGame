@@ -56,6 +56,7 @@ public:
         m_Pending.push_back({ kMonster[(int)killer].cardTier, level, killer });
     }
     void Grant(CardId id);              // apply a card and add it to the deck (also used by the debug panel)
+    void ClearAll();                    // the tutorial's end: no cards owned, no pick waiting (Player undoes the effects)
 
     int  Owned(CardId id) const { return m_Deck[(int)id]; }
     int  TotalOwned() const

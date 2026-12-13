@@ -151,6 +151,9 @@ namespace SaveData
             if (ReadInt(text, "version", version) && text.find("\"language\"") != std::string::npos)
             {
                 g_Settings.language = text.find("\"ja\"") != std::string::npos ? Language::Japanese : Language::English;
+                int tutorial = 0;
+                if (ReadInt(text, "tutorialDone", tutorial))
+                    g_Settings.tutorialDone = tutorial != 0;
 
                 // Frame rate (optional: files from before it was saved keep the defaults)
                 FrameRate::Settings& frameRate = FrameRate::GetSettings();
@@ -243,7 +246,8 @@ namespace SaveData
         const FrameRate::Settings& frameRate = FrameRate::GetSettings();
         std::string text = "{\n  \"version\": 1,\n  \"language\": \"";
         text += g_Settings.language == Language::Japanese ? "ja" : "en";
-        text += "\",\n  \"fpsLimit\": " + std::to_string(frameRate.limit);     // 0 = unlimited
+        text += "\",\n  \"tutorialDone\": " + std::string(g_Settings.tutorialDone ? "1" : "0");
+        text += ",\n  \"fpsLimit\": " + std::to_string(frameRate.limit);     // 0 = unlimited
         text += ",\n  \"vsync\": " + std::string(frameRate.vsync ? "1" : "0");
         const Screen::Settings& screen = Screen::GetSettings();
         text += ",\n  \"screenWidth\": " + std::to_string(screen.width);

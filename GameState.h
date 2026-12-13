@@ -62,3 +62,13 @@ inline RunStats& CurrentRun()
     static RunStats stats;
     return stats;
 }
+
+// The tutorial is running: every run starts in the town with "Tutorial: Play / Skip" (Prompts).
+// Play puts copper ore and three slimes in the town; until the gate takes you into the dungeon
+// nothing is recorded, dying puts you back at the start and crafting shows only the beginner
+// lamp. Cleared on Skip, on entering the dungeon and when a run starts (Game::Init).
+inline bool& TutorialRun()
+{
+    static bool tutorial = false;
+    return tutorial;
+}

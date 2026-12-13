@@ -12,6 +12,7 @@ namespace SaveData
     struct SettingsData
     {
         Language language = Language::English;
+        bool tutorialDone = false;      // the tutorial was finished once (Skip is then the default)
     };
 
     struct RecordsData

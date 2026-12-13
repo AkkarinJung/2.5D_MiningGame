@@ -383,8 +383,11 @@ bool Monsters::DrawPos(uint32_t uid, float& x, float& z) const
     for (const Monster& m : m_List)
         if (m.uid == uid)
         {
+            // ImGui drawing is built once per update and shown until the next, while the
+            // monster is drawn moving from its last spot to this one: the middle of that step
+            // is never more than half a step off (the last frame's alpha would make it wobble)
             float bx, by, bz;
-            m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);
+            m.blend.At(m.x, 0.0f, m.z, 0.5f, bx, by, bz);
             x = bx;
             z = bz;
             return true;

@@ -156,7 +156,8 @@ public:
 
     void KillAll();
     const std::vector<Monster>& GetList() const { return m_List; }
-    // Where the monster with this uid is drawn this frame (blended between updates); false if gone
+    // Where the monster with this uid is drawn over the coming update (the middle of its
+    // blended step; for ImGui drawing, which is built once per update); false if gone
     bool DrawPos(uint32_t uid, float& x, float& z) const;
     // C6 debug (F1): give every monster a status: Fire burns, Frost freezes, Venom poisons
     void ApplyStatusAll(Elem elem);

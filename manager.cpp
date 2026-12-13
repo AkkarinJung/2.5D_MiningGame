@@ -152,7 +152,7 @@ void Manager::Init()
 	ShadowMap::Init();          // moon shadow map (t1, s1, b7)
 	DebugUI::Init();
 	GpuStats::Init();           // GPU counters for F1 -> GPU stats (D3D11 queries)
-	SaveData::Load();          // settings + records from %LOCALAPPDATA%\Deepvein
+	SaveData::Load();          // settings + records from save\ in the game's folder
 	LoadTranslations();        // asset\text\ja.txt
 	Input::Init();
 	Audio::InitMaster();

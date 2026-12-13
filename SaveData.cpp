@@ -1,5 +1,7 @@
 ﻿// SaveData.cpp
-// %LOCALAPPDATA%\Deepvein\settings.json and records.json. The format is tiny and flat,
+// save\settings.json and records.json in the game's folder (the working folder that holds
+// asset\ and cache\). Falls back to %LOCALAPPDATA%\Deepvein\ when the game folder is read-only,
+// and the first time copies the saves over from there. The format is tiny and flat,
 // so it is written and read by hand here instead of pulling in a JSON library.
 
 #include "main.h"
@@ -38,19 +40,67 @@ namespace
 
     const char* const kClassKey[kClassCount] = { "warrior", "miner", "mage", "rogue" };
 
+    // The old place: %LOCALAPPDATA%\Deepvein (empty if Windows cannot say where that is)
+    std::wstring SystemFolder()
+    {
+        std::wstring out;
+        PWSTR path = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path)))
+            out = std::wstring(path) + L"\\Deepvein";
+        CoTaskMemFree(path);                                // also on failure; fine with nullptr
+        return out;
+    }
+
+    // Makes the folder (fine if it already exists), then tries a test file that deletes itself
+    bool Writable(const std::wstring& folder)
+    {
+        CreateDirectoryW(folder.c_str(), nullptr);
+        const std::wstring test = folder + L"\\.write_test";
+        const HANDLE h = CreateFileW(test.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                     FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (h == INVALID_HANDLE_VALUE)
+            return false;
+        CloseHandle(h);
+        return true;
+    }
+
+    bool Exists(const std::wstring& path)
+    {
+        return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+    }
+
+    // save\ in the game's folder. Read-only game folder (e.g. under Program Files): the old
+    // system folder instead.
     std::wstring SaveFolder()
     {
         if (!g_Folder.empty())
             return g_Folder;
-        PWSTR path = nullptr;
-        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path)))
+        const std::wstring old = SystemFolder();
+        wchar_t cwd[MAX_PATH * 2];
+        const DWORD n = GetCurrentDirectoryW(MAX_PATH * 2, cwd);
+        if (n > 0 && n < MAX_PATH * 2)
         {
-            g_Folder = std::wstring(path) + L"\\Deepvein";
-            CoTaskMemFree(path);
+            const std::wstring game = std::wstring(cwd) + L"\\save";
+            if (Writable(game))
+            {
+                g_Folder = game;
+                // The first time (no saves here yet): bring them over from the old system folder.
+                // The old files stay where they are.
+                const wchar_t* const names[2] = { L"settings.json", L"records.json" };
+                if (!old.empty() && !Exists(game + L"\\" + names[0]) && !Exists(game + L"\\" + names[1]))
+                    for (const wchar_t* name : names)
+                        CopyFileW((old + L"\\" + name).c_str(), (game + L"\\" + name).c_str(), TRUE);
+                return g_Folder;
+            }
+        }
+        if (!old.empty())
+        {
+            g_Folder = old;
             CreateDirectoryW(g_Folder.c_str(), nullptr);    // fine if it already exists
+            SetStatus("the game folder is read-only: saving in %LOCALAPPDATA%\\Deepvein");
         }
         else
-            SetStatus("ERROR: could not find %LOCALAPPDATA%");
+            SetStatus("ERROR: no folder to save in (game folder read-only, no %LOCALAPPDATA%)");
         return g_Folder;
     }
 

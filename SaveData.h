@@ -1,6 +1,7 @@
 #pragma once
 // SaveData: settings and records, not runs in progress (dying or quitting ends the run).
-// Two small JSON files in %LOCALAPPDATA%\Deepvein\, written to a .tmp file first and then
+// Two small JSON files in save\ in the game's folder (%LOCALAPPDATA%\Deepvein\ if the game
+// folder is read-only), written to a .tmp file first and then
 // swapped in, so a crash mid-write never leaves a broken file. A bad file is renamed to
 // .bak and replaced with defaults instead of crashing.
 
@@ -31,7 +32,7 @@ namespace SaveData
     void RecordRunEnd(PlayerClass cls, int floor);  // died or restarted: +1 run
 
     // For the F1 panel
-    const wchar_t* Folder();        // %LOCALAPPDATA%\Deepvein
+    const wchar_t* Folder();        // the game's save\ folder (or %LOCALAPPDATA%\Deepvein)
     const char* LastStatus();       // what the last load / save did
     void ResetRecords();
 }

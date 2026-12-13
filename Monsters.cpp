@@ -28,6 +28,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <climits>
+#include <cfloat>
 
 namespace
 {
@@ -37,6 +38,9 @@ namespace
     // P3 fairness: monsters hurt the player only inside 70% of the player's size, so a hit
     // that looks like a near miss is a miss
     const float kPlayerHurtRadius = kPlayerRadius * 0.7f;
+    // Monsters stop this far from the player's middle (plus their own radius) instead of walking
+    // into the player: a little inside kPlayerHurtRadius, so lunges and the brute's charge still reach
+    const float kPlayerBody = kPlayerHurtRadius - 0.02f;
 
     enum BruteState : uint8_t { BruteWalk, BruteWindUp, BruteCharge, BruteRest };
 
@@ -89,6 +93,44 @@ namespace
                 return false;
         }
         return true;
+    }
+
+    // Bolts and arrows: monsters are flat sprites facing the camera, so a bolt hits one where it
+    // crosses the sprite as it looks on screen, not only over its footprint on the floor. The
+    // camera looks down about 57 degrees toward +z (Camera.cpp: (0, -10.2, 6.6)), so screen right
+    // is world +x and the sprite stands along (0, 0.543, 0.84) from its feet.
+    const float kBoltY = 0.42f;         // bolts and arrows fly at about this height (Projectiles.cpp)
+    const float kUpY = 0.543f, kUpZ = 0.84f;
+
+    // How far the bolt at (x, z) is from the monster, or -1 for a miss. A hit: inside the floor
+    // circle (radius + extra), or over the sprite's body (its middle 80 % across, up to 85 % of its
+    // height) with no wall or ore block between the bolt and the monster.
+    float BoltHitDist(const Monster& m, const TileMap* map, float x, float z, float extra)
+    {
+        const MonsterDef& def = kMonster[(int)m.type];
+        const float dx = x - m.x, dz = z - m.z;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (d < def.radius + extra)
+            return d;
+        const float h = def.height;
+        if (fabsf(dx) >= h * 0.4f + extra * 0.5f)
+            return -1.0f;
+        const float feetY = IsBatLike(m.type) ? 0.45f : 0.0f;
+        const float up = dz * kUpZ + (kBoltY - feetY) * kUpY;    // along the sprite, from its feet
+        if (up < -extra * 0.5f || up > h * 0.85f)
+            return -1.0f;
+        if (map)
+        {
+            const int n = (int)ceilf(d * 4.0f);                   // every quarter tile
+            for (int s = 1; s < n; s++)
+            {
+                const float t = (float)s / n;
+                const Tile tile = map->Get((int)floorf(x - dx * t), (int)floorf(z - dz * t));
+                if (tile == Tile::Wall || tile == Tile::Block)
+                    return -1.0f;
+            }
+        }
+        return d;
     }
 
     // P5b: the colour a monster splats and dissolves in (0xRRGGBB)
@@ -498,16 +540,60 @@ void Monsters::Update()
             const float dx = ma.x - mb.x, dz = ma.z - mb.z;
             const float d = sqrtf(dx * dx + dz * dz);
             const float minD = kMonster[(int)ma.type].radius + kMonster[(int)mb.type].radius;
-            if (d <= 0.0f || d >= minD)
+            if (d >= minD)
                 continue;
+            // on the very same spot (a spawn on top of another): apart in a random direction
+            float nx = 0.0f, nz = 0.0f;
+            if (d < 1e-4f)
+            {
+                const float ang = std::uniform_real_distribution<float>(0.0f, XM_2PI)(m_Rng);
+                nx = cosf(ang);
+                nz = sinf(ang);
+            }
+            else
+            {
+                nx = dx / d;
+                nz = dz / d;
+            }
             const float push = (minD - d) * 0.5f;
-            Vector3 pa(ma.x, 0.0f, ma.z), va(dx / d * push, 0.0f, dz / d * push);
-            Vector3 pb(mb.x, 0.0f, mb.z), vb(-dx / d * push, 0.0f, -dz / d * push);
+            Vector3 pa(ma.x, 0.0f, ma.z), va(nx * push, 0.0f, nz * push);
+            Vector3 pb(mb.x, 0.0f, mb.z), vb(-nx * push, 0.0f, -nz * push);
             map->MoveAndSlide(pa, va, 1.0f, kMonster[(int)ma.type].radius);
             map->MoveAndSlide(pb, vb, 1.0f, kMonster[(int)mb.type].radius);
             ma.x = pa.x; ma.z = pa.z;
             mb.x = pb.x; mb.z = pb.z;
         }
+
+    // Monsters stop at the player's body instead of walking into it. Only the monster moves (the
+    // player is never shoved), through MoveAndSlide so never into a wall.
+    for (Monster& m : m_List)
+    {
+        if (m.hp <= 0.0f)
+            continue;
+        const float r = kMonster[(int)m.type].radius;
+        const float minD = r + kPlayerBody;
+        const float dx = m.x - p.x, dz = m.z - p.z;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (d >= minD)
+            continue;
+        float nx = 0.0f, nz = 0.0f;
+        if (d < 1e-4f)
+        {
+            const float ang = std::uniform_real_distribution<float>(0.0f, XM_2PI)(m_Rng);
+            nx = cosf(ang);
+            nz = sinf(ang);
+        }
+        else
+        {
+            nx = dx / d;
+            nz = dz / d;
+        }
+        const float push = minD - d;
+        Vector3 pos(m.x, 0.0f, m.z), vel(nx * push, 0.0f, nz * push);
+        map->MoveAndSlide(pos, vel, 1.0f, r);
+        m.x = pos.x;
+        m.z = pos.z;
+    }
 
     // Attack damage (the player handles armor, invincibility and knockback); Thorns hits back.
     // P3: only a lunge (after its wind-up) or a brute's charge hurts: touching is harmless,
@@ -1151,24 +1237,33 @@ void Monsters::FreezeOnce(float x, float z, float extra, int hitId, float second
     }
 }
 
+// A bolt or arrow (one hit): the closest monster it touches, on the floor or over its sprite
 bool Monsters::HitAtPoint(float x, float z, float extra, float damage, float fromX, float fromZ)
 {
+    const TileMap* map = Manager::GetGameObj<TileMap>();
+    Monster* best = nullptr;
+    float bestD = FLT_MAX;
     for (Monster& m : m_List)
     {
-        const float dx = m.x - x, dz = m.z - z;
-        const float r = kMonster[(int)m.type].radius + extra;
-        if (dx * dx + dz * dz < r * r)
+        if (m.hp <= 0.0f)
+            continue;
+        const float d = BoltHitDist(m, map, x, z, extra);
+        if (d >= 0.0f && d < bestD)
         {
-            Damage(m, damage, fromX, fromZ, 3.0f);
-            RemoveDead();
-            return true;
+            bestD = d;
+            best = &m;
         }
     }
-    return false;
+    if (!best)
+        return false;
+    Damage(*best, damage, fromX, fromZ, 3.0f);
+    RemoveDead();
+    return true;
 }
 
 int Monsters::HitPierce(float x, float z, float extra, float damage, int hitId, float fromX, float fromZ, int maxHits)
 {
+    const TileMap* map = Manager::GetGameObj<TileMap>();
     int hits = 0;
     for (Monster& m : m_List)
     {
@@ -1176,9 +1271,7 @@ int Monsters::HitPierce(float x, float z, float extra, float damage, int hitId, 
             break;
         if (m.lastHitId == hitId || m.hp <= 0.0f)
             continue;                   // already pierced by this bolt
-        const float dx = m.x - x, dz = m.z - z;
-        const float r = extra + kMonster[(int)m.type].radius;
-        if (dx * dx + dz * dz < r * r)
+        if (BoltHitDist(m, map, x, z, extra) >= 0.0f)
         {
             m.lastHitId = hitId;
             Damage(m, damage, fromX, fromZ, 3.0f);

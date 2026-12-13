@@ -364,7 +364,10 @@ void Hud::Update()
         const float pad = 6.0f * s;
         const float titleH = 18.0f * s;
         const ImVec2 size(TileMap::W * ts + pad * 2.0f, TileMap::H * ts + pad * 2.0f + titleH);
-        ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, 52.0f * s), 0, ImVec2(1.0f, 0.0f));
+        // just under the Options button: it sits at y 10, its font (13) grows with the UI scale,
+        // its padding (window 8 + frame 3, top and bottom) does not; then a 6 px gap
+        const float mapTop = 10.0f + 13.0f * s + (8.0f + 3.0f) * 2.0f + 6.0f;
+        ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, mapTop), 0, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowSize(size);
         ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);
         ImDrawList* draw = ImGui::GetWindowDrawList();

@@ -220,7 +220,7 @@ main.cpp WinMain loop
 | `FindTarget` | Nearest visible monster in reach. | Auto-aim. |
 | `DrawPos` | Where the monster with a given `uid` is drawn over the coming update (the middle of its blended step); false once it is gone. Every `Monster` gets a `uid` in `Spawn` that is never reused. | Effects drawn with ImGui (the chain-lightning lines) are built once per update, so they follow a monster by its `uid` instead of keeping a pointer into the list, which changes as monsters spawn and die. |
 | `RemoveDead`, `KillAll`, `ApplyStatusAll`, `Count`, `AwakeCount`, `Frozen` | Upkeep and F1 tools. | |
-| `Draw`, `DrawShadow` | Billboards from the sprite atlas, hit flash and status tints, HP bars, death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
+| `Draw`, `DrawShadow` | Billboards from the sprite atlas, hit flash and status tints, HP bars (white outline, dark background, bright red fill; hurt monsters only), death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
 | file-private `SpriteFor`, `AngleDiff`, `ClearLine`, `GooColor` | Sprite lookup, signed angle difference, line of sight (walls block, ore does not), splat colour. | Slimes and bats take their splat colour from their own sprite, so the splat always matches the body. |
 
 ### Projectiles (Projectiles.h / .cpp)

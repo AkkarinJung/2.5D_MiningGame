@@ -1542,8 +1542,8 @@ void Monsters::Draw()
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
     }
-    // HP bars over hurt monsters: dark background, red fill nudged toward the camera.
-    // Unlit, so they stay readable in the dark.
+    // HP bars over hurt monsters (Comic Noir): a white outline behind, a dark background, a
+    // bright red fill nudged toward the camera. Unlit, so they stay readable in the dark.
     ctx->IASetInputLayout(m_VertexLayout);
     ctx->VSSetShader(m_VertexShader, NULL, 0);
     ctx->PSSetShader(m_PixelShader, NULL, 0);
@@ -1561,9 +1561,16 @@ void Monsters::Draw()
         const float barY = def.height + 0.15f + (IsBatLike(m.type) ? 0.45f : 0.0f);
         if (!Culling::SphereVisible(bx, barY, bz, 0.4f))
             continue;                   // frustum culling
-        const float w = 0.6f, h = 0.07f;
+        const float w = 0.6f, h = 0.09f, border = 0.02f;
         const float f = std::max(0.0f, m.hp / m.maxHp);
         ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
+
+        // the outline: a slightly bigger white quad pushed a little away from the camera
+        material.Diffuse = XMFLOAT4(0.95f * m.fade, 0.95f * m.fade, 0.95f * m.fade, 1.0f);
+        Renderer::SetMaterial(material);
+        Renderer::SetWorldMatrix(XMMatrixScaling(w + border * 2.0f, h + border * 2.0f, 1.0f) *
+            XMMatrixTranslation(0.0f, -border, 0.01f) * invView * XMMatrixTranslation(bx, barY, bz));
+        ctx->Draw(4, 0);
 
         material.Diffuse = XMFLOAT4(0.05f, 0.03f, 0.03f, 1.0f);
         Renderer::SetMaterial(material);        // already dark: no fade needed
@@ -1571,7 +1578,7 @@ void Monsters::Draw()
             invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
 
-        material.Diffuse = XMFLOAT4(0.82f * m.fade, 0.33f * m.fade, 0.31f * m.fade, 1.0f);
+        material.Diffuse = XMFLOAT4(1.0f * m.fade, 0.23f * m.fade, 0.23f * m.fade, 1.0f);   // the HUD's HP red
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w * f, h, 1.0f) *
             XMMatrixTranslation(-(1.0f - f) * w * 0.5f, 0.0f, -0.01f) *

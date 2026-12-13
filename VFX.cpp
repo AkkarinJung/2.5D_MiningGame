@@ -3174,25 +3174,22 @@ namespace
         return XMFLOAT2(0.5f + dx / (2.0f * h), 0.5f - dz / (2.0f * h));
     }
 
-    void ReachBuild(int tex, bool additive)
+    // One copy of the ring with the ring's peak at radius `radius`: the whole ring (fullA) and
+    // the swing's part on top (litA, soft at both ends). col is the colour before alpha.
+    void RingLayer(float radius, float y, float cr, float cg, float cb, float fullA, float litA)
     {
-        if (tex != VFX::TexReachRing || !additive || g_Reach.alpha <= 0.01f || !g_TexLoaded[tex])
-            return;
         const ReachState& r = g_Reach;
-        const float h = r.reach / kRingPeak;
-        const float y = 0.035f;
-        const float gain = VFX::kBoost * VFX::GetSettings().intensity;
-        const float cr = ((r.rgb >> 16) & 0xff) / 255.0f, cg = ((r.rgb >> 8) & 0xff) / 255.0f, cb = (r.rgb & 0xff) / 255.0f;
-
-        // the whole ring, faint
-        const float baseA = 0.30f * r.alpha;
-        const XMFLOAT4 dim(cr * gain, cg * gain, cb * gain, baseA);
-        Quad(XMFLOAT3(r.x - h, y, r.z + h), XMFLOAT3(r.x + h, y, r.z + h),
-             XMFLOAT3(r.x - h, y, r.z - h), XMFLOAT3(r.x + h, y, r.z - h),
-             RingUv(-h, h, h), RingUv(h, h, h), RingUv(-h, -h, h), RingUv(h, -h, h), dim, dim, dim, dim);
-
-        // the swing's part, bright: a fan of thin slices from the centre (the texture is clear
-        // there), soft at both ends
+        const float h = radius / kRingPeak;
+        if (fullA > 0.0f)
+        {
+            const XMFLOAT4 full(cr, cg, cb, fullA);
+            Quad(XMFLOAT3(r.x - h, y, r.z + h), XMFLOAT3(r.x + h, y, r.z + h),
+                 XMFLOAT3(r.x - h, y, r.z - h), XMFLOAT3(r.x + h, y, r.z - h),
+                 RingUv(-h, h, h), RingUv(h, h, h), RingUv(-h, -h, h), RingUv(h, -h, h), full, full, full, full);
+        }
+        if (litA <= 0.0f)
+            return;
+        // the swing's part: a fan of thin slices from the centre (the texture is clear there)
         const float arc = std::min(r.arc, XM_2PI);
         const int n = std::max(6, (int)ceilf(arc / (XM_PI / 24.0f)));
         const float outer = h * 0.8f / cosf(arc / n * 0.5f);   // past the ring's outer edge between slices
@@ -3200,7 +3197,7 @@ namespace
         auto edge = [&](int k)
         {
             const float t = (float)k / n;
-            const float e = std::min(1.0f, std::min(t, 1.0f - t) / 0.15f);    // fades over the end 15 %
+            const float e = std::min(1.0f, std::min(t, 1.0f - t) / 0.12f);    // fades over the end 12 %
             return (arc >= XM_2PI - 0.01f) ? 1.0f : e * e * (3.0f - 2.0f * e);
         };
         const XMFLOAT3 c(r.x, y + 0.002f, r.z);
@@ -3208,11 +3205,61 @@ namespace
         {
             const float a0 = start + arc * k / n, a1 = start + arc * (k + 1) / n;
             const float x0 = cosf(a0) * outer, z0 = sinf(a0) * outer, x1 = cosf(a1) * outer, z1 = sinf(a1) * outer;
-            const float w0 = 0.95f * r.alpha * edge(k), w1 = 0.95f * r.alpha * edge(k + 1);
-            const XMFLOAT4 c0(cr * gain, cg * gain, cb * gain, w0), c1(cr * gain, cg * gain, cb * gain, w1);
-            const XMFLOAT4 cc(cr * gain, cg * gain, cb * gain, 0.5f * (w0 + w1));
+            const float w0 = litA * edge(k), w1 = litA * edge(k + 1);
+            const XMFLOAT4 c0(cr, cg, cb, w0), c1(cr, cg, cb, w1), cc(cr, cg, cb, 0.5f * (w0 + w1));
             Quad(c, c, XMFLOAT3(r.x + x0, y + 0.002f, r.z + z0), XMFLOAT3(r.x + x1, y + 0.002f, r.z + z1),
                  RingUv(0.0f, 0.0f, h), RingUv(0.0f, 0.0f, h), RingUv(x0, z0, h), RingUv(x1, z1, h), cc, cc, c0, c1);
+        }
+    }
+
+    // Drawn in VFX::Draw's texture loop:
+    //  - see-through pass, the ring texture: a dark copy a little wider (an outline, so the glow
+    //    still shows on the bright town grass)
+    //  - additive pass, the ring texture: the faint whole ring, and the swing's part twice
+    //    (two radii a little apart: a solid band)
+    //  - additive pass, the streak texture: a short bright tick at each end of the swing's part
+    void ReachBuild(int tex, bool additive)
+    {
+        const ReachState& r = g_Reach;
+        if (r.alpha <= 0.01f || !g_TexLoaded[VFX::TexReachRing])
+            return;
+        const float y = 0.035f;
+        const float gain = VFX::kBoost * VFX::GetSettings().intensity;
+        const float cr = ((r.rgb >> 16) & 0xff) / 255.0f, cg = ((r.rgb >> 8) & 0xff) / 255.0f, cb = (r.rgb & 0xff) / 255.0f;
+
+        if (tex == VFX::TexReachRing && !additive)
+        {
+            // the dark outline: just inside and just outside the ring
+            const float d = 0.05f;
+            for (int s = -1; s <= 1; s += 2)
+                RingLayer(r.reach + s * d, y - 0.004f, 0.0f, 0.0f, 0.0f, 0.38f * r.alpha, 0.30f * r.alpha);
+            return;
+        }
+        if (tex == VFX::TexReachRing && additive)
+        {
+            RingLayer(r.reach, y, cr * gain, cg * gain, cb * gain, 0.55f * r.alpha, 0.0f);
+            const float d = 0.03f;
+            for (int s = -1; s <= 1; s += 2)
+                RingLayer(r.reach + s * d, y, cr * gain, cg * gain, cb * gain, 0.0f, 1.0f * r.alpha);
+            return;
+        }
+        if (tex == VFX::TexStreak && additive && g_TexLoaded[VFX::TexStreak] && r.arc < XM_2PI - 0.01f)
+        {
+            // a tick across the ring at each end of the swing, pointing out from the player
+            const float len = 0.45f, w = 0.14f;
+            const XMFLOAT4 col(std::min(1.0f, cr * 0.5f + 0.5f) * gain, std::min(1.0f, cg * 0.5f + 0.5f) * gain,
+                               std::min(1.0f, cb * 0.5f + 0.5f) * gain, 0.9f * r.alpha);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                const float a = r.angle + s * std::min(r.arc, XM_2PI) * 0.5f;
+                const float ux = cosf(a), uz = sinf(a);         // along the tick (outward)
+                const float vx = -uz * w * 0.5f, vz = ux * w * 0.5f;
+                const float r0 = r.reach - len * 0.55f, r1 = r.reach + len * 0.45f;
+                const float ax = r.x + ux * r0, az = r.z + uz * r0, bx = r.x + ux * r1, bz = r.z + uz * r1;
+                Quad(XMFLOAT3(ax - vx, y + 0.004f, az - vz), XMFLOAT3(bx - vx, y + 0.004f, bz - vz),
+                     XMFLOAT3(ax + vx, y + 0.004f, az + vz), XMFLOAT3(bx + vx, y + 0.004f, bz + vz),
+                     XMFLOAT2(0, 0), XMFLOAT2(1, 0), XMFLOAT2(0, 1), XMFLOAT2(1, 1), col, col, col, col);
+            }
         }
     }
 }

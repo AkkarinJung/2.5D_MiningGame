@@ -20,6 +20,7 @@
 #include "Text.h"
 #include "OptionsMenu.h"
 #include "Camera.h"
+#include "FrameRate.h"
 #include "Monsters.h"
 #include <cmath>
 #include <cfloat>
@@ -263,6 +264,7 @@ void Prompts::StartTutorial()
         player->SaveTutorialStart();        // put back when the tutorial ends
     TutorialRun() = true;
     m_TutStep = TutControls;
+    FrameRate::SetSceneCap(0);              // no 60 cap in the tutorial: the Options FPS limit / VSync decide
     if (map)
     {
         map->PlaceTutorialOre();
@@ -281,6 +283,9 @@ void Prompts::EndTutorial(bool finished)
         SaveData::SaveSettings();
     }
     TutorialRun() = false;
+
+    if (!finished)
+        FrameRate::SetSceneCap(60);         // skipped, still in the town: its 60 cap is back (the dungeon has none)
 
     // The real run starts fresh: Level 1, no cards (and their effects undone), the Potion Pouch
     // potions taken back. The lantern and the rest of the bag stay.

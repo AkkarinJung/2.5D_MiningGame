@@ -88,4 +88,9 @@ public:
     int  CountOf(MatId id) const;           // pieces of one material lying around
 
     static Settings& GetSettings();
+
+    // The item's ground sprite as a UI icon (HUD bag, craft menu): drawn sharp (nearest pixel),
+    // tinted like on the floor, fitted as a square inside (x0, y0)-(x1, y1).
+    // Returns false (nothing drawn) while no Pickups is loaded; the caller draws its own fallback.
+    static bool DrawIcon(struct ImDrawList* draw, MatId id, float x0, float y0, float x1, float y1);
 };

@@ -32,6 +32,7 @@
 #include "Culling.h"
 #include "input.h"
 #include "FrameRate.h"
+#include "OptionsMenu.h"
 #include "GpuStats.h"
 #include <shellapi.h>
 
@@ -45,6 +46,23 @@
 namespace
 {
     bool g_Visible = true;
+    ImGuiStyle g_DebugStyle;            // ImGui's plain dark look, kept for this panel (the game uses Comic Noir)
+
+    // Draw the F1 panel (and the ImGui demo) in the plain dark look, then put the game's look back.
+    // The font sizes and scale stay the game's (UI scale).
+    struct DebugStyleScope
+    {
+        ImGuiStyle saved;
+        DebugStyleScope() : saved(ImGui::GetStyle())
+        {
+            ImGuiStyle dbg = g_DebugStyle;
+            dbg.FontSizeBase = saved.FontSizeBase;
+            dbg.FontScaleMain = saved.FontScaleMain;
+            dbg.FontScaleDpi = saved.FontScaleDpi;
+            ImGui::GetStyle() = dbg;
+        }
+        ~DebugStyleScope() { ImGui::GetStyle() = saved; }
+    };
     bool g_InFrame = false;     // BeginFrame ran and EndFrame has not finished it yet
     bool g_HasDrawData = false; // EndFrame has finished at least one UI frame to draw
     bool g_ShowDemo = false;
@@ -69,6 +87,8 @@ void DebugUI::Init()
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
+    g_DebugStyle = ImGui::GetStyle();   // the F1 panel keeps this
+    ComicNoir::Apply();                 // the game's look
 
     // Fonts, in order (ImGui takes each character from the first font that has it):
     //   1. Bad Comic (GGBotNet, SIL Open Font License): English, digits, symbols. Its katakana
@@ -236,10 +256,14 @@ void DebugUI::EndFrame()
         Renderer::SetWireframe(!Renderer::GetWireframe());
 
     if (g_ShowDemo)
+    {
+        DebugStyleScope plain;
         ImGui::ShowDemoWindow(&g_ShowDemo);
+    }
 
     if (g_Visible)
     {
+        DebugStyleScope plain;
         ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 340.0f, 10.0f), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(ImVec2(330.0f, 560.0f), ImGuiCond_FirstUseEver);
 

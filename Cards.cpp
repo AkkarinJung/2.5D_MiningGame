@@ -397,6 +397,12 @@ void Cards::Update()
 }
 
 // One card at (x, y) top-left, frame pixels x scale, faded by alpha (the deal-out)
+void Cards::DrawIcon(ImDrawList* draw, CardId id, float x0, float y0, float x1, float y1) const
+{
+    if (draw)
+        DrawImage(draw, m_Icon[IconFor(id)], ImVec2(x0, y0), ImVec2(x1, y1), 1.0f);
+}
+
 void Cards::DrawCard(int slot, float x, float y, float scale, float alpha, bool hovered)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();

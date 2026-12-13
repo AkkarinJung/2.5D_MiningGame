@@ -27,6 +27,27 @@ struct PlayerOptions
 PlayerOptions& Options();
 void ApplyOptions();                // push the values into Lighting, ShadowMap, Camera, Juice, Elements, ImGui
 float UiScale();                    // uiScale / 100, for window sizes in the UI code
+
+// The game's UI look, Comic Noir (chosen Dec 2026, "for now"): dark panels, thick white
+// outlines, hard coloured offset shadows, yellow titles with a black outline, red buttons.
+// Everything that sets the look lives here, so another style later means changing these.
+struct ImDrawList;
+namespace ComicNoir
+{
+    const unsigned int kBlue = 0x3ab0ff;    // panel shadows, highlights
+    const unsigned int kRed = 0xff3b3b;     // HP, buttons
+    const unsigned int kYellow = 0xffd400;  // titles, XP, checkmarks
+
+    void Apply();                           // the ImGui colours and sizes (DebugUI::Init)
+    // Right after ImGui::Begin: the window's hard shadow, offset down-right, under every window
+    void WindowShadow(unsigned int rgb = kBlue, float alpha = 1.0f);
+    // A hard shadow under an item about to be drawn at the cursor, w x h pixels (w <= 0: the rest of the line)
+    void ItemShadow(float w, float h, unsigned int rgb, float alpha = 1.0f);
+    // Text with a thick black outline at pos (screen pixels), size in pixels
+    void OutlinedText(ImDrawList* draw, float x, float y, float size, unsigned int rgb, const char* text);
+    // A title as an ImGui item at the cursor, in the current font size: yellow, outlined
+    void Title(const char* text, unsigned int rgb = kYellow);
+}
 // OptionsOpen() (GameState.h) is true while the menu is open: the game is paused.
 
 class OptionsMenu : public GameObject

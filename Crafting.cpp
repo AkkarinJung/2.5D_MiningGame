@@ -16,6 +16,9 @@
 #include "Text.h"
 #include "OreData.h"
 #include "OptionsMenu.h"
+#include "Pickups.h"
+#include "Cards.h"
+#include "CardData.h"
 #include <algorithm>
 #include "WeaponData.h"
 #include "ElementData.h"
@@ -64,6 +67,8 @@ void Crafting::Update()
     if (m_MessageTimer > 0.0f)
         m_MessageTimer -= dt;
 
+    if (!CraftMenuOpen())
+        m_MenuShown = false;                // next open starts on the Craft tab
     if (CraftMenuOpen())
     {
         // C, Esc or the controller's B closes; dying (cannot happen while paused) or a prompt also closes it
@@ -113,14 +118,69 @@ void Crafting::Crafted(Player& player, const char* name)
 
 // ---------------------------------------------------------------- window
 
+void Crafting::CardList()
+{
+    Cards* cards = Manager::GetGameObj<Cards>();
+    if (!cards || cards->TotalOwned() <= 0)
+    {
+        ImGui::TextColored(kDim, "%s", Tr("No cards yet. Defeat monsters to level up and pick one."));
+        return;
+    }
+    ImGui::TextColored(kDim, Tr("Cards owned: %d"), cards->TotalOwned());
+    ImGui::Separator();
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float icon = 40.0f;
+    for (int i = 0; i < kCardCount; i++)
+    {
+        const int owned = cards->Owned((CardId)i);
+        if (owned <= 0)
+            continue;
+        const CardDef& c = kCard[i];
+        const float* rc = kRarityColor[(int)c.rarity];
+        const ImVec4 rarity(rc[0], rc[1], rc[2], 1.0f);
+
+        // The picture in a dark box with a rarity-coloured outline
+        const ImVec2 p0 = ImGui::GetCursorScreenPos();
+        const ImVec2 p1(p0.x + icon, p0.y + icon);
+        draw->AddRectFilled(p0, p1, IM_COL32(26, 26, 34, 255), 4.0f);
+        cards->DrawIcon(draw, c.id, p0.x + 4.0f, p0.y + 4.0f, p1.x - 4.0f, p1.y - 4.0f);
+        draw->AddRect(p0, p1, ImGui::GetColorU32(rarity), 4.0f, 0, 2.0f);
+        ImGui::Dummy(ImVec2(icon, icon));
+        ImGui::SameLine(0.0f, 10.0f);
+
+        // Name (rarity colour) x count, stack limit, then the effect
+        ImGui::BeginGroup();
+        ImGui::TextColored(rarity, "%s", Tr(c.name));
+        if (owned > 1)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(kGold, "x%d", owned);
+        }
+        if (c.maxStacks > 0)
+        {
+            ImGui::SameLine();
+            ImGui::TextColored(kDim, "%d / %d", owned, c.maxStacks);
+        }
+        ImGui::TextWrapped("%s", Tr(c.description));
+        ImGui::EndGroup();
+        ImGui::Separator();
+    }
+}
+
 bool Crafting::Row(Player& player, const char* id, const char* name, const char* description,
                    const Cost& cost, const char* blocked, const char* action)
 {
     const Inventory& bag = player.GetBag();
     ImGui::PushID(id);
     ImGui::TextColored(kGold, "%s", Tr(name));
-    ImGui::SameLine();
-    ImGui::TextColored(kDim, "%s", Tr(description));
+    // The explanation on its own line under the name (wraps in narrow windows)
+    if (description && description[0])
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, kDim);
+        ImGui::TextWrapped("%s", Tr(description));
+        ImGui::PopStyleColor();
+    }
 
     // Cost chips: have / need, red when short
     for (int k = 0; k < cost.count; k++)
@@ -129,6 +189,14 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
         const int have = bag.Count(c.id);
         if (k > 0)
             ImGui::SameLine(0.0f, 14.0f);
+        // The item's icon, then its name
+        const float iconSize = ImGui::GetTextLineHeight();
+        const ImVec2 ip = ImGui::GetCursorScreenPos();
+        if (Pickups::DrawIcon(ImGui::GetWindowDrawList(), c.id, ip.x, ip.y, ip.x + iconSize, ip.y + iconSize))
+        {
+            ImGui::Dummy(ImVec2(iconSize, iconSize));
+            ImGui::SameLine(0.0f, 4.0f);
+        }
         ImGui::TextColored(MatColor(c.id), "%s", Tr(kMat[(int)c.id].name));
         ImGui::SameLine(0.0f, 4.0f);
         ImGui::TextColored(have >= c.n || g_Settings.freeCrafting ? kOk : kShort, "%d/%d", have, c.n);
@@ -158,10 +226,11 @@ void Crafting::DrawMenu(Player& player)
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##craft", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 18.0f);
 
     ImGui::PushFont(NULL, 26.0f);
-    ImGui::TextColored(kGold, "%s", Tr("Craft"));
+    ComicNoir::Title(Tr("Craft"));
     ImGui::PopFont();
     ImGui::SameLine();
     if (m_MessageTimer > 0.0f)
@@ -183,9 +252,18 @@ void Crafting::DrawMenu(Player& player)
         const Inventory::Slot s = bag.GetSlot(i);
         ImGui::PushID(i);
         ImGui::BeginGroup();
+        // The slot box (same size as before): dark, white outline, the item's icon inside
+        const ImVec2 b0 = ImGui::GetCursorScreenPos();
+        const ImVec2 b1(b0.x + 36.0f, b0.y + 22.0f);
+        ImGui::Dummy(ImVec2(36.0f, 22.0f));
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(b0, b1, IM_COL32(26, 26, 34, 255), 3.0f);
+        if (s.used && !Pickups::DrawIcon(draw, s.id, b0.x + 2.0f, b0.y + 2.0f, b1.x - 2.0f, b1.y - 2.0f))
+            draw->AddRectFilled(ImVec2(b0.x + 3.0f, b0.y + 3.0f), ImVec2(b1.x - 3.0f, b1.y - 3.0f),
+                ImGui::GetColorU32(MatColor(s.id)), 2.0f);     // icons not loaded: the colour square
+        draw->AddRect(b0, b1, IM_COL32(255, 255, 255, 255), 3.0f, 0, 1.5f);
         if (s.used)
         {
-            ImGui::ColorButton("##c", MatColor(s.id), ImGuiColorEditFlags_NoTooltip, ImVec2(36.0f, 22.0f));
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("%s x%d", Tr(kMat[(int)s.id].name), s.n);
             ImGui::Text("%d", s.n);
@@ -194,10 +272,7 @@ void Crafting::DrawMenu(Player& player)
                 player.DropBagSlot(i);          // lands at your feet; not picked up until you walk out of magnet range
         }
         else
-        {
-            ImGui::ColorButton("##c", ImVec4(0.12f, 0.10f, 0.09f, 1.0f), ImGuiColorEditFlags_NoTooltip, ImVec2(36.0f, 22.0f));
             ImGui::TextUnformatted(" ");
-        }
         ImGui::EndGroup();
         ImGui::PopID();
     }
@@ -211,7 +286,7 @@ void Crafting::DrawMenu(Player& player)
     }
     ImGui::Text("%s", Tr(kPickTier[player.GetPickTier()].name));
     ImGui::Text("%s", Tr(kArmorTier[player.GetArmorTier()].name));
-    ImGui::Text("%s", Tr(kLampTier[player.GetLampTier()].name));
+    ImGui::Text("%s", player.HasLantern() ? Tr(kLampTier[player.GetLampTier()].name) : Tr("No lantern"));
     ImGui::EndChild();
 
     ImGui::SameLine();
@@ -219,111 +294,145 @@ void Crafting::DrawMenu(Player& player)
     // ---- right column: recipe groups
     ImGui::BeginChild("##recipes", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders);
 
-    // The tutorial (before the dungeon): only the beginner lamp is shown
-    const bool tutorial = TutorialRun();
-
-    // Gear: only the next tier of each slot, or Maxed
-    ImGui::TextColored(kDim, "%s", Tr("Gear"));
-    ImGui::Separator();
-    if (!tutorial)
+    // Two tabs: Craft (the recipes, picked each time the menu opens) and Cards (every card you own)
+    const bool justOpened = !m_MenuShown;
+    m_MenuShown = true;
+    bool showCards = false;
+    if (ImGui::BeginTabBar("##craft_tabs"))
     {
+        if (ImGui::BeginTabItem(Tr("Craft"), nullptr, justOpened ? ImGuiTabItemFlags_SetSelected : 0))
+            ImGui::EndTabItem();
+        if (ImGui::BeginTabItem(Tr("Cards")))
         {
-            const int t = player.GetPickTier();
-            const bool maxed = t + 1 >= kPickTierCount;
-            const GearTier& next = kPickTier[maxed ? t : t + 1];
+            showCards = true;
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+
+    if (showCards)
+        CardList();
+    else
+    {
+        // The tutorial (before the dungeon): only the beginner lamp is shown
+        const bool tutorial = TutorialRun();
+
+        // Gear: only the next tier of each slot, or Maxed
+        ImGui::TextColored(kDim, "%s", Tr("Gear"));
+        ImGui::Separator();
+        if (!tutorial)
+        {
+            {
+                const int t = player.GetPickTier();
+                const bool maxed = t + 1 >= kPickTierCount;
+                const GearTier& next = kPickTier[maxed ? t : t + 1];
+                char desc[96];
+                if (!maxed && t + 1 < kOreCount)        // tier t mines ore grade t: the next pick opens the next ore
+                    snprintf(desc, sizeof(desc), Tr("Mining +%.0f, mines %s"), next.value, Tr(kOre[t + 1].name));
+                else
+                    snprintf(desc, sizeof(desc), Tr("Mining +%.0f"), next.value);
+                if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+                {
+                    Pay(player, next.cost);
+                    player.SetPickTier(t + 1);
+                    Crafted(player, next.name);
+                }
+            }
+            {
+                const int t = player.GetArmorTier();
+                const bool maxed = t + 1 >= kArmorTierCount;
+                const GearTier& next = kArmorTier[maxed ? t : t + 1];
+                char desc[96];
+                snprintf(desc, sizeof(desc), Tr("Armor %.0f, max HP +%d"), next.value, next.maxHp);
+                if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+                {
+                    Pay(player, next.cost);
+                    player.SetArmorTier(t + 1);
+                    Crafted(player, next.name);
+                }
+            }
+        }
+        if (tutorial)
+        {
+            // The tutorial starts with no lantern: craft the Old Lantern (the lantern a run starts
+            // with), for the Copper Lantern's materials. Crafted once it is made.
+            const bool has = player.HasLantern();
+            const Cost& cost = kLampTier[1].cost;
+            if (Row(player, "lamp", kLampTier[0].name, "A lantern for the dungeon. Every run starts with one.",
+                    has ? kNoCost : cost, has ? Tr("Crafted") : nullptr))
+            {
+                Pay(player, cost);
+                player.SetHasLantern(true);
+                Crafted(player, kLampTier[0].name);
+            }
+        }
+        else
+        {
+            const int t = player.GetLampTier();
+            const bool maxed = t + 1 >= kLampTierCount;
+            const GearTier& next = kLampTier[maxed ? t : t + 1];
             char desc[96];
-            if (!maxed && t + 1 < kOreCount)        // tier t mines ore grade t: the next pick opens the next ore
-                snprintf(desc, sizeof(desc), Tr("Mining +%.0f, mines %s"), next.value, Tr(kOre[t + 1].name));
-            else
-                snprintf(desc, sizeof(desc), Tr("Mining +%.0f"), next.value);
-            if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+            // the light one tile from the player, against the Old Lantern's (radius and brightness together)
+            const float baseRadius = Lighting::GetSettings().lampRadius;
+            auto nearLight = [&](int tier)
+            {
+                const float f = std::max(0.0f, 1.0f - 1.0f / std::max(baseRadius + kLampTier[tier].value, 1.0f));
+                return kLampLight[tier].brightness * f * f;
+            };
+            const float gain = nearLight(maxed ? t : t + 1) / std::max(nearLight(0), 1e-4f) - 1.0f;
+            snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, light +%d%%"), next.value, (int)(gain * 100.0f + 0.5f));
+            if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
             {
                 Pay(player, next.cost);
-                player.SetPickTier(t + 1);
+                player.SetLampTier(t + 1);
                 Crafted(player, next.name);
             }
         }
+
+        if (!tutorial)
         {
-            const int t = player.GetArmorTier();
-            const bool maxed = t + 1 >= kArmorTierCount;
-            const GearTier& next = kArmorTier[maxed ? t : t + 1];
-            char desc[96];
-            snprintf(desc, sizeof(desc), Tr("Armor %.0f, max HP +%d"), next.value, next.maxHp);
-            if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+            WeaponRows(player);
+
+            // Items: go into the bag; refused when the bag has no room for the result
+            ImGui::Spacing();
+            ImGui::TextColored(kDim, "%s", Tr("Items"));
+            ImGui::Separator();
+            for (int i = 0; i < kItemRecipeCount; i++)
             {
-                Pay(player, next.cost);
-                player.SetArmorTier(t + 1);
-                Crafted(player, next.name);
+                const ItemRecipe& r = kItemRecipe[i];
+                const int room = g_Settings.freeCrafting ? bag.Room(r.result) : bag.RoomAfterPay(r.cost, r.result);
+                char id[16];
+                snprintf(id, sizeof(id), "item%d", i);
+                if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr))
+                {
+                    Pay(player, r.cost);
+                    bag.Add(r.result, 1);
+                    Crafted(player, kMat[(int)r.result].name);
+                }
             }
+
+            // Upgrades: permanent for the run, each up to its maximum
+            ImGui::Spacing();
+            ImGui::TextColored(kDim, "%s", Tr("Upgrades"));
+            ImGui::Separator();
+            for (int i = 0; i < kUpgradeCount; i++)
+            {
+                const UpgradeDef& u = kUpgrade[i];
+                const int owned = player.GetUpgradeCount((UpgradeId)i);
+                char name[64];
+                snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
+                char id[16];
+                snprintf(id, sizeof(id), "upg%d", i);
+                if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr))
+                {
+                    Pay(player, u.cost);
+                    player.ApplyUpgrade((UpgradeId)i);
+                    Crafted(player, u.name);
+                }
+            }
+
         }
     }
-    {
-        const int t = player.GetLampTier();
-        // the tutorial: only the beginner lamp (the Copper Lantern), Crafted once it is made
-        const bool maxed = tutorial ? t >= 1 : t + 1 >= kLampTierCount;
-        const GearTier& next = kLampTier[tutorial ? 1 : (maxed ? t : t + 1)];
-        char desc[96];
-        // the light one tile from the player, against the Old Lantern's (radius and brightness together)
-        const float baseRadius = Lighting::GetSettings().lampRadius;
-        auto nearLight = [&](int tier)
-        {
-            const float f = std::max(0.0f, 1.0f - 1.0f / std::max(baseRadius + kLampTier[tier].value, 1.0f));
-            return kLampLight[tier].brightness * f * f;
-        };
-        const float gain = nearLight(maxed ? t : t + 1) / std::max(nearLight(0), 1e-4f) - 1.0f;
-        snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, light +%d%%"), next.value, (int)(gain * 100.0f + 0.5f));
-        if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? (tutorial ? Tr("Crafted") : Tr("Maxed")) : nullptr))
-        {
-            Pay(player, next.cost);
-            player.SetLampTier(t + 1);
-            Crafted(player, next.name);
-        }
-    }
-
-    if (!tutorial)
-    {
-        WeaponRows(player);
-
-        // Items: go into the bag; refused when the bag has no room for the result
-        ImGui::Spacing();
-        ImGui::TextColored(kDim, "%s", Tr("Items"));
-        ImGui::Separator();
-        for (int i = 0; i < kItemRecipeCount; i++)
-        {
-            const ItemRecipe& r = kItemRecipe[i];
-            const int room = g_Settings.freeCrafting ? bag.Room(r.result) : bag.RoomAfterPay(r.cost, r.result);
-            char id[16];
-            snprintf(id, sizeof(id), "item%d", i);
-            if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr))
-            {
-                Pay(player, r.cost);
-                bag.Add(r.result, 1);
-                Crafted(player, kMat[(int)r.result].name);
-            }
-        }
-
-        // Upgrades: permanent for the run, each up to its maximum
-        ImGui::Spacing();
-        ImGui::TextColored(kDim, "%s", Tr("Upgrades"));
-        ImGui::Separator();
-        for (int i = 0; i < kUpgradeCount; i++)
-        {
-            const UpgradeDef& u = kUpgrade[i];
-            const int owned = player.GetUpgradeCount((UpgradeId)i);
-            char name[64];
-            snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
-            char id[16];
-            snprintf(id, sizeof(id), "upg%d", i);
-            if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr))
-            {
-                Pay(player, u.cost);
-                player.ApplyUpgrade((UpgradeId)i);
-                Crafted(player, u.name);
-            }
-        }
-
-    }
-
     ImGui::EndChild();
     ImGui::PopFont();
     ImGui::End();

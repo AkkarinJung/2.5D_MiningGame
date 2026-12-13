@@ -403,7 +403,7 @@ Mine the copper ore and pick up 2 Copper (%d/2).	銅鉱石を掘って銅を2個
 Stand next to the ore and hold J or left click	鉱石のとなりでJか左クリックを長押し
 Stand next to the ore and hold R2 or □	鉱石のとなりでR2か□を長押し
 Stand next to the ore and hold RT or X	鉱石のとなりでRTかXを長押し
-Open crafting and make the Copper Lantern.	クラフトを開いて銅のランタンを作ろう。
+Open crafting and make the Old Lantern.	クラフトを開いて古いランタンを作ろう。
 Press C to open crafting	Cでクラフトを開く
 Press Create to open crafting	クリエイトボタンでクラフトを開く
 Press View to open crafting	ビューボタンでクラフトを開く
@@ -451,3 +451,7 @@ While attacking	攻撃中のみ
 Always	常に表示
 Cave Map	洞窟の地図
 A map of the explored floor in the corner.	探索したフロアの地図を画面の隅に表示する。
+Cards	カード
+Cards owned: %d	所持カード: %d
+No lantern	ランタンなし
+A lantern for the dungeon. Every run starts with one.	ダンジョン用のランタン。どの冒険もこれから始まる。

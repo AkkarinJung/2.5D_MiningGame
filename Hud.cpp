@@ -19,6 +19,7 @@
 #include "Camera.h"
 #include "CraftData.h"
 #include "Monsters.h"
+#include "Pickups.h"
 #include <cfloat>
 #include <cmath>
 #include <cstring>
@@ -30,7 +31,8 @@
 namespace
 {
     const ImVec4 kLamp(0.88f, 0.66f, 0.23f, 1.0f);
-    const ImVec4 kBlood(0.82f, 0.33f, 0.31f, 1.0f);
+    const ImVec4 kHpRed(1.0f, 0.23f, 0.23f, 1.0f);       // Comic Noir red
+    const ImVec4 kXpYellow(1.0f, 0.83f, 0.0f, 1.0f);     // Comic Noir yellow
     const ImVec4 kXp(0.73f, 0.88f, 0.48f, 1.0f);
     const ImVec4 kGem(0.44f, 0.86f, 0.92f, 1.0f);
     const ImVec4 kDim(0.61f, 0.55f, 0.48f, 1.0f);
@@ -39,8 +41,11 @@ namespace
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-    void Bar(float fraction, const ImVec4& color, float width, const char* overlay)
+    // Comic Noir: a hard shadow in the bar's own colour under each bar
+    void Bar(float fraction, const ImVec4& color, float width, const char* overlay,
+             unsigned int shadowRgb = ComicNoir::kBlue)
     {
+        ComicNoir::ItemShadow(width, ImGui::GetFrameHeight(), shadowRgb);
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
         ImGui::ProgressBar(std::max(0.0f, std::min(1.0f, fraction)), ImVec2(width, 0.0f), overlay);
         ImGui::PopStyleColor();
@@ -72,7 +77,7 @@ namespace
         }
         g_LastHp = fraction;
 
-        Bar(fraction, kBlood, width, "");
+        Bar(fraction, kHpRed, width, "", ComicNoir::kRed);
         const ImVec2 p0 = ImGui::GetItemRectMin(), p1 = ImGui::GetItemRectMax();
         ImDrawList* draw = ImGui::GetWindowDrawList();
         if (g_GhostHp > fraction)
@@ -114,10 +119,11 @@ void Hud::Update()
     ImGui::SetNextWindowSize(ImVec2(panelW, 0.0f));         // 0 height = fit the contents
     ImGui::SetNextWindowBgAlpha(0.6f);
     ImGui::Begin("##hud_status", nullptr, kOverlay);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 18.0f);
 
     // Row 1: class, HP, potions
-    ImGui::TextColored(kLamp, "%s", Tr(cls.name));
+    ComicNoir::Title(Tr(cls.name));
     ImGui::SameLine(90.0f);
     char text[64];
     snprintf(text, sizeof(text), Tr("HP %d / %d"), std::max(0, player->GetHp()), player->GetMaxHp());
@@ -143,27 +149,37 @@ void Hud::Update()
             const ImVec2 p1(p0.x + box, p0.y + box);
             ImGui::Dummy(ImVec2(box, box));
             const Inventory::Slot& s = bag.GetSlot(i);
-            draw->AddRectFilled(p0, p1, IM_COL32(20, 16, 14, 200), 3.0f);
+            // Comic Noir: a blue hard shadow, a dark box, a white outline
+            draw->AddRectFilled(ImVec2(p0.x + 3.0f, p0.y + 3.0f), ImVec2(p1.x + 3.0f, p1.y + 3.0f), IM_COL32(58, 176, 255, 255), 3.0f);
+            draw->AddRectFilled(p0, p1, IM_COL32(26, 26, 34, 255), 3.0f);
             if (s.used)
             {
-                const uint32_t c = kMat[(int)s.id].color;
-                draw->AddRectFilled(ImVec2(p0.x + 4, p0.y + 4), ImVec2(p1.x - 4, p1.y - 9),
-                    IM_COL32((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255), 2.0f);
+                // The item's own icon (its floor sprite); a colour square if the icons aren't loaded
+                if (!Pickups::DrawIcon(draw, s.id, p0.x + 3, p0.y + 3, p1.x - 3, p1.y - 7))
+                {
+                    const uint32_t c = kMat[(int)s.id].color;
+                    draw->AddRectFilled(ImVec2(p0.x + 4, p0.y + 4), ImVec2(p1.x - 4, p1.y - 9),
+                        IM_COL32((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255), 2.0f);
+                }
                 char n[8];
                 snprintf(n, sizeof(n), "%d", s.n);
                 const ImVec2 ts = ImGui::CalcTextSize(n);
                 draw->AddText(ImVec2(p1.x - ts.x - 2, p1.y - ts.y), IM_COL32(240, 232, 220, 255), n);
             }
-            draw->AddRect(p0, p1, IM_COL32(110, 96, 80, 200), 3.0f);
+            draw->AddRect(p0, p1, IM_COL32(255, 255, 255, 255), 3.0f, 0, 2.0f);
         }
         ImGui::PopFont();
     }
 
     // Row 2: floor, pickaxe (C2), stats
     if (map->IsTown())
-        ImGui::TextUnformatted(TutorialRun() ? Tr("Tutorial") : Tr("Town"));
+        ComicNoir::Title(TutorialRun() ? Tr("Tutorial") : Tr("Town"), 0xffffff);
     else
-        ImGui::Text(Tr("Floor %d"), map->GetFloor());      // Japanese: B%dF
+    {
+        char floorText[32];
+        snprintf(floorText, sizeof(floorText), Tr("Floor %d"), map->GetFloor());     // Japanese: B%dF
+        ComicNoir::Title(floorText, 0xffffff);
+    }
     ImGui::SameLine(90.0f);
     {
         // The pickaxe name in its tier's colour (stone grey, then copper, silver, gold, crystal)
@@ -210,7 +226,7 @@ void Hud::Update()
         ImGui::SameLine();
         char xpText[32];
         snprintf(xpText, sizeof(xpText), "%d / %d XP", player->GetXp(), lvNeed);
-        Bar((float)player->GetXp() / lvNeed, kLamp, -1.0f, xpText);
+        Bar((float)player->GetXp() / lvNeed, kXpYellow, -1.0f, xpText, ComicNoir::kYellow);
     }
 
     // Row 3: skill cooldown
@@ -260,6 +276,7 @@ void Hud::Update()
     ImGui::SetNextWindowPos(ImVec2(10.0f, SCREEN_HEIGHT - 10.0f), 0, ImVec2(0.0f, 1.0f));
     ImGui::SetNextWindowBgAlpha(0.35f);
     ImGui::Begin("##hud_log", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 17.0f);
     int shown = 0;
     for (int i = 0; i < DebugUI::LogCount() && shown < 4; i++)
@@ -370,6 +387,7 @@ void Hud::Update()
         ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, mapTop), 0, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowSize(size);
         ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);
+        ComicNoir::WindowShadow();
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 wp = ImGui::GetWindowPos();
         const float t = (float)ImGui::GetTime();
@@ -501,6 +519,7 @@ void Hud::Update()
     ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, SCREEN_HEIGHT - 10.0f), 0, ImVec2(1.0f, 1.0f));
     ImGui::SetNextWindowBgAlpha(0.35f);
     ImGui::Begin("##hud_keys", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 15.0f);
     if (Input::UsingPad() && Input::PlayStationStyle())     // a DualSense: PlayStation symbols
     {

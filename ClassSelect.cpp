@@ -82,13 +82,21 @@ void ClassSelect::Update()
     snprintf(windowTitle, sizeof(windowTitle), "%s###classselect", Tr("Choose your class"));
     ImGui::Begin(windowTitle, nullptr,
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    ComicNoir::WindowShadow();
 
     ImGui::PushFont(NULL, 20.0f);
+    // The intro text wraps before the language button, which sits top right beside it
+    const ImVec2 introStart = ImGui::GetCursorPos();
+    const float langW = 100.0f * UiScale(), langX = size.x - 120.0f * UiScale();
+    ImGui::PushTextWrapPos(langX - 10.0f * UiScale());
     ImGui::TextWrapped("%s", Tr("Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go."));
+    ImGui::PopTextWrapPos();
+    const float textEndY = ImGui::GetCursorPosY();
     // Language button (also in Options): shows the language you would switch to
-    ImGui::SameLine(size.x - 120.0f * UiScale());
-    if (ImGui::Button(LanguageButtonLabel(), ImVec2(100.0f * UiScale(), 0.0f)))
+    ImGui::SetCursorPos(ImVec2(langX, introStart.y));
+    if (ImGui::Button(LanguageButtonLabel(), ImVec2(langW, 0.0f)))
         ToggleLanguage();
+    ImGui::SetCursorPosY(std::max(textEndY, ImGui::GetCursorPosY()));   // below the taller of the two
     ImGui::Spacing();
 
     // Which hero to show off: the card under the mouse, or the hero under it above the window

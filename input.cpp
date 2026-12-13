@@ -100,6 +100,11 @@ namespace
 	XSetStateFn g_XSetState = nullptr;
 	int  g_XIndex = -1;                 // the pad in use (0..3), -1 = none
 	int  g_XSearchWait = 0;             // updates until the next search (a missing pad is slow to ask)
+	// Slots that answer but have not been used yet. Programs (Steam, DS4Windows / ViGEm, Parsec...)
+	// make virtual Xbox pads that answer with no controller there, so a slot counts only once its
+	// packet number (it changes with every button, stick or trigger change) has moved.
+	bool  g_XPresent[XUSER_MAX_COUNT] = {};
+	DWORD g_XPacket[XUSER_MAX_COUNT] = {};
 
 	// ================================================================ PS5 DualSense (HID)
 	// Read straight from the HID driver: hid.dll and setupapi.dll are loaded at run time too.
@@ -506,24 +511,49 @@ void Input::UpdatePad()
 	if (wantXbox && g_XGetState)
 	{
 		if (g_XIndex >= 0 && g_XGetState((DWORD)g_XIndex, &state) != ERROR_SUCCESS)
-			g_XIndex = -1;              // unplugged
+		{
+			g_XPresent[g_XIndex] = false;      // unplugged: wait for a pad to be used again
+			g_XIndex = -1;
+		}
 		if (g_XIndex < 0)
 		{
-			if (g_XSearchWait > 0)
-				g_XSearchWait--;
-			else
+			// Slots that answer (cheap to ask): the first one whose input changes is the pad in use
+			for (DWORD i = 0; i < XUSER_MAX_COUNT && g_XIndex < 0; i++)
 			{
-				g_XSearchWait = 60;     // look again in a second
-				for (DWORD i = 0; i < XUSER_MAX_COUNT && g_XIndex < 0; i++)
-					if (g_XGetState(i, &state) == ERROR_SUCCESS)
-						g_XIndex = (int)i;
+				if (!g_XPresent[i])
+					continue;
+				if (g_XGetState(i, &state) != ERROR_SUCCESS)
+					g_XPresent[i] = false;
+				else if (state.dwPacketNumber != g_XPacket[i])
+					g_XIndex = (int)i;
+			}
+			// Empty slots are slow to ask: look for new ones once a second
+			if (g_XIndex < 0)
+			{
+				if (g_XSearchWait > 0)
+					g_XSearchWait--;
+				else
+				{
+					g_XSearchWait = 60;
+					XINPUT_STATE probe{};
+					for (DWORD i = 0; i < XUSER_MAX_COUNT; i++)
+						if (!g_XPresent[i] && g_XGetState(i, &probe) == ERROR_SUCCESS)
+						{
+							g_XPresent[i] = true;    // answers; counts once it is used
+							g_XPacket[i] = probe.dwPacketNumber;
+						}
+				}
 			}
 		}
 		if (g_XIndex >= 0)
 			g_Device = Device::Xbox;
 	}
 	else
+	{
 		g_XIndex = -1;
+		for (bool& p : g_XPresent)
+			p = false;                  // Xbox not wanted: start afresh when it is again
+	}
 
 	// ---- DualSense (only when no Xbox pad is in use)
 	if (g_Device == Device::None && wantDs && HidReady())

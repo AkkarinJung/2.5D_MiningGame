@@ -68,6 +68,9 @@ public:
     }
     bool IsPicking() const { return !m_Pending.empty(); }
 
+    // The card's picture (the level-up card's icon) as a UI image in (x0, y0)-(x1, y1); the C menu's Cards tab
+    void DrawIcon(struct ImDrawList* draw, CardId id, float x0, float y0, float x1, float y1) const;
+
     // Rarity odds (common, rare, epic) for rarity row `grade` (a monster card tier; the rows live
     // in OreData.h), shifted rarer by 0.03 per level above 1 and by Prospector.
     void OddsFor(int grade, int level, float out[3]) const;

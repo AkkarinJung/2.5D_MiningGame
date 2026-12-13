@@ -103,6 +103,129 @@ PlayerOptions& Options() { return g_Options; }
 
 float UiScale() { return g_Options.uiScale / 100.0f; }
 
+// ---------------------------------------------------------------- Comic Noir look
+namespace
+{
+    ImVec4 Rgb(unsigned int rgb, float a = 1.0f)
+    {
+        return ImVec4(((rgb >> 16) & 0xff) / 255.0f, ((rgb >> 8) & 0xff) / 255.0f, (rgb & 0xff) / 255.0f, a);
+    }
+    ImU32 Rgb32(unsigned int rgb, float a = 1.0f)
+    {
+        return ImGui::GetColorU32(Rgb(rgb, a));
+    }
+}
+
+void ComicNoir::Apply()
+{
+    ImGuiStyle& st = ImGui::GetStyle();
+    ImGui::StyleColorsDark(&st);
+    st.WindowRounding = 8.0f;
+    st.ChildRounding = 6.0f;
+    st.PopupRounding = 6.0f;
+    st.FrameRounding = 5.0f;
+    st.GrabRounding = 4.0f;
+    st.TabRounding = 5.0f;
+    st.ScrollbarRounding = 6.0f;
+    st.WindowBorderSize = 3.0f;         // the thick white outline
+    st.ChildBorderSize = 2.0f;
+    st.PopupBorderSize = 2.0f;
+    st.FrameBorderSize = 2.0f;
+    st.TabBorderSize = 1.0f;
+
+    ImVec4* c = st.Colors;
+    const ImVec4 panel(0.086f, 0.086f, 0.118f, 0.95f);          // #16161e
+    c[ImGuiCol_Text] = ImVec4(0.91f, 0.91f, 0.94f, 1.0f);
+    c[ImGuiCol_TextDisabled] = ImVec4(0.50f, 0.50f, 0.58f, 1.0f);
+    c[ImGuiCol_WindowBg] = panel;
+    c[ImGuiCol_ChildBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.09f, 0.09f, 0.12f, 0.98f);
+    c[ImGuiCol_Border] = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+    c[ImGuiCol_BorderShadow] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    c[ImGuiCol_FrameBg] = ImVec4(0.13f, 0.13f, 0.17f, 1.0f);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(0.18f, 0.18f, 0.25f, 1.0f);
+    c[ImGuiCol_FrameBgActive] = ImVec4(0.22f, 0.22f, 0.32f, 1.0f);
+    c[ImGuiCol_TitleBg] = ImVec4(0.06f, 0.06f, 0.08f, 1.0f);
+    c[ImGuiCol_TitleBgActive] = ImVec4(0.06f, 0.06f, 0.08f, 1.0f);
+    c[ImGuiCol_TitleBgCollapsed] = ImVec4(0.06f, 0.06f, 0.08f, 1.0f);
+    c[ImGuiCol_MenuBarBg] = ImVec4(0.10f, 0.10f, 0.13f, 1.0f);
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.05f, 0.07f, 0.6f);
+    c[ImGuiCol_ScrollbarGrab] = ImVec4(0.75f, 0.75f, 0.80f, 0.8f);
+    c[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.90f, 0.90f, 0.95f, 0.9f);
+    c[ImGuiCol_ScrollbarGrabActive] = Rgb(kYellow);
+    c[ImGuiCol_CheckMark] = Rgb(kYellow);
+    c[ImGuiCol_SliderGrab] = Rgb(kYellow);
+    c[ImGuiCol_SliderGrabActive] = ImVec4(1.0f, 0.92f, 0.45f, 1.0f);
+    c[ImGuiCol_Button] = Rgb(kRed);
+    c[ImGuiCol_ButtonHovered] = ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+    c[ImGuiCol_ButtonActive] = ImVec4(0.80f, 0.14f, 0.14f, 1.0f);
+    c[ImGuiCol_Header] = Rgb(kBlue, 0.45f);
+    c[ImGuiCol_HeaderHovered] = Rgb(kBlue, 0.65f);
+    c[ImGuiCol_HeaderActive] = Rgb(kBlue, 0.85f);
+    c[ImGuiCol_Separator] = ImVec4(1.0f, 1.0f, 1.0f, 0.45f);
+    c[ImGuiCol_SeparatorHovered] = Rgb(kBlue, 0.8f);
+    c[ImGuiCol_SeparatorActive] = Rgb(kBlue);
+    c[ImGuiCol_ResizeGrip] = ImVec4(1.0f, 1.0f, 1.0f, 0.2f);
+    c[ImGuiCol_ResizeGripHovered] = Rgb(kBlue, 0.7f);
+    c[ImGuiCol_ResizeGripActive] = Rgb(kBlue);
+    c[ImGuiCol_Tab] = ImVec4(0.13f, 0.13f, 0.17f, 1.0f);
+    c[ImGuiCol_TabHovered] = Rgb(kBlue, 0.7f);
+    c[ImGuiCol_TabSelected] = Rgb(kBlue, 0.55f);
+    c[ImGuiCol_PlotHistogram] = Rgb(kYellow);
+    c[ImGuiCol_PlotHistogramHovered] = ImVec4(1.0f, 0.92f, 0.45f, 1.0f);
+    c[ImGuiCol_TableHeaderBg] = ImVec4(0.13f, 0.13f, 0.17f, 1.0f);
+    c[ImGuiCol_TableBorderStrong] = ImVec4(1.0f, 1.0f, 1.0f, 0.6f);
+    c[ImGuiCol_TableBorderLight] = ImVec4(1.0f, 1.0f, 1.0f, 0.25f);
+    c[ImGuiCol_TextSelectedBg] = Rgb(kBlue, 0.35f);
+    c[ImGuiCol_NavCursor] = Rgb(kYellow);
+}
+
+// Only the part that shows (a strip along the right and one along the bottom), so a
+// see-through window (the HUD's) does not turn blue where the shadow would sit behind it.
+void ComicNoir::WindowShadow(unsigned int rgb, float alpha)
+{
+    const float off = 6.0f * UiScale();
+    const ImVec2 p = ImGui::GetWindowPos(), sz = ImGui::GetWindowSize();
+    const float x1 = p.x + sz.x, y1 = p.y + sz.y;
+    const float r = std::min(ImGui::GetStyle().WindowRounding, off);
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    const ImU32 col = Rgb32(rgb, alpha);
+    bg->AddRectFilled(ImVec2(x1 - r, p.y + off), ImVec2(x1 + off, y1 + off), col, r, ImDrawFlags_RoundCornersRight);
+    bg->AddRectFilled(ImVec2(p.x + off, y1 - r), ImVec2(x1 - r, y1 + off), col, r, ImDrawFlags_RoundCornersBottomLeft);
+}
+
+void ComicNoir::ItemShadow(float w, float h, unsigned int rgb, float alpha)
+{
+    const float off = 4.0f * UiScale();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    if (w <= 0.0f)
+        w = ImGui::GetContentRegionAvail().x;
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x + off, p.y + off), ImVec2(p.x + w + off, p.y + h + off),
+        Rgb32(rgb, alpha), ImGui::GetStyle().FrameRounding);
+}
+
+void ComicNoir::OutlinedText(ImDrawList* draw, float x, float y, float size, unsigned int rgb, const char* text)
+{
+    const float o = std::max(1.0f, size * 0.08f);
+    const ImU32 black = IM_COL32(0, 0, 0, 255);
+    ImFont* font = ImGui::GetFont();
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy)
+                draw->AddText(font, size, ImVec2(x + dx * o, y + dy * o), black, text);
+    draw->AddText(font, size, ImVec2(x + o, y + o * 1.6f), black, text);     // a little drop below
+    draw->AddText(font, size, ImVec2(x, y), Rgb32(rgb), text);
+}
+
+void ComicNoir::Title(const char* text, unsigned int rgb)
+{
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float size = ImGui::GetFontSize();
+    const ImVec2 ts = ImGui::CalcTextSize(text);
+    OutlinedText(ImGui::GetWindowDrawList(), p.x, p.y, size, rgb, text);
+    ImGui::Dummy(ImVec2(ts.x + size * 0.1f, ts.y + size * 0.1f));
+}
+
 // Push every option into the system it drives. Safe to call any time (also before any
 // game object exists): each target is a settings struct or a static.
 void ApplyOptions()
@@ -206,6 +329,7 @@ void OptionsMenu::DrawButton()
     ImGui::Begin("##optionsbutton", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_AlwaysAutoResize);
+    ComicNoir::WindowShadow();
     if (ImGui::Button(Tr("Options (Esc)"), ImVec2(130.0f * s, 0.0f)))
         Open();
     ImGui::End();
@@ -221,10 +345,11 @@ void OptionsMenu::DrawMenu()
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##options", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 18.0f);
 
     ImGui::PushFont(NULL, 26.0f);
-    ImGui::TextColored(kGold, "%s", Tr("Options"));
+    ComicNoir::Title(Tr("Options"));
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::TextColored(kDim, "%s", Tr("Esc to close"));
@@ -398,7 +523,7 @@ void OptionsMenu::DrawMenu()
         Close();
     ImGui::SameLine();
     ImGui::BeginDisabled(prompts == nullptr);       // only during a run
-    // in the tutorial the same button skips the rest of it (the run goes on as normal)
+    // in the tutorial the same button skips it: a fresh town, as if Skip was picked at the start
     if (ImGui::Button(TutorialRun() ? Tr("Skip tutorial") : Tr("Restart run"), ImVec2(bw, 40.0f * s)))
     {
         Close();
@@ -466,10 +591,11 @@ void OptionsMenu::DrawCredits()
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##options", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+    ComicNoir::WindowShadow();
     ImGui::PushFont(NULL, 18.0f);
 
     ImGui::PushFont(NULL, 26.0f);
-    ImGui::TextColored(kGold, "%s", Tr("Credits"));
+    ComicNoir::Title(Tr("Credits"));
     ImGui::PopFont();
     ImGui::SameLine();
     ImGui::TextColored(kDim, "%s", Tr("Esc to go back"));

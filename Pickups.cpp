@@ -22,6 +22,8 @@
 #include "Util.h"
 #include "modelRenderer.h"
 #include <io.h>
+#include "imgui/imgui.h"
+#include "imgui/imgui_impl_dx11.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -92,6 +94,51 @@ namespace
 
 Pickups::Settings& Pickups::GetSettings() { return g_Settings; }
 
+// ---------------------------------------------------------------- UI icons
+
+namespace
+{
+    ID3D11ShaderResourceView* s_IconAtlas = nullptr;   // the live Pickups' atlas (set in Init)
+
+    // ImGui draw callback: sample the next images with the nearest-pixel filter (pixel art stays sharp)
+    void UseNearestSampler(const ImDrawList*, const ImDrawCmd*)
+    {
+        ImGui_ImplDX11_RenderState* rs = (ImGui_ImplDX11_RenderState*)ImGui::GetPlatformIO().Renderer_RenderState;
+        if (rs && rs->SamplerNearest)
+            rs->DeviceContext->PSSetSamplers(0, 1, &rs->SamplerNearest);
+    }
+}
+
+bool Pickups::DrawIcon(ImDrawList* draw, MatId id, float x0, float y0, float x1, float y1)
+{
+    if (!draw || !s_IconAtlas)
+        return false;
+
+    // A square, centred in the box
+    const float side = std::min(x1 - x0, y1 - y0);
+    if (side <= 0.0f)
+        return false;
+    const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+    const ImVec2 p0(cx - side * 0.5f, cy - side * 0.5f), p1(cx + side * 0.5f, cy + side * 0.5f);
+
+    // Sprite k of the atlas (same small inset as SpriteAtlas::CreateQuad)
+    const int k = SpriteFor(id);
+    const float atlasW = 8.0f * kSpriteCount;
+    const ImVec2 uv0((k * 8 + 0.01f) / atlasW, 0.0f), uv1(((k + 1) * 8 - 0.01f) / atlasW, 1.0f);
+
+    ImU32 tint = IM_COL32(255, 255, 255, 255);
+    if (Tinted(id))
+    {
+        const uint32_t c = kMat[(int)id].color;
+        tint = IM_COL32((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255);
+    }
+
+    draw->AddCallback(UseNearestSampler, nullptr);
+    draw->AddImage((ImTextureID)(intptr_t)s_IconAtlas, p0, p1, uv0, uv1, tint);
+    draw->AddCallback(ImDrawCallback_ResetRenderState, nullptr);   // back to ImGui's own sampler
+    return true;
+}
+
 void Pickups::Init()
 {
     m_Layer = 1;
@@ -105,6 +152,7 @@ void Pickups::Init()
     for (int k = 0; k < kSpriteCount; k++)
         m_QuadVB[k] = SpriteAtlas::CreateQuad(k, kSpriteCount);
     m_PointSampler = SpriteAtlas::CreatePointSampler();
+    s_IconAtlas = m_Atlas;                  // UI icons (DrawIcon)
 
     if (_access(kPotionModel, 0) == 0)      // the loader asserts on a missing file: check first
     {
@@ -212,6 +260,8 @@ void Pickups::Uninit()
     SafeRelease(m_VS);
     SafeRelease(m_PS);
     SafeRelease(m_ShadowPS);
+    if (s_IconAtlas == m_Atlas)
+        s_IconAtlas = nullptr;
     SafeRelease(m_Atlas);
     SafeRelease(m_PointSampler);
     delete m_PotionModel;                   // the mesh stays in ModelRenderer's pool (freed by UnloadAll)

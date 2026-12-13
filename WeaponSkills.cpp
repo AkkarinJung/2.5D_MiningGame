@@ -455,6 +455,7 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     ImGui::Begin("##weaponskill", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
+    ComicNoir::WindowShadow();
     ImGui::SetCursorPos(ImVec2(0.0f, 0.0f));
 
     char label[96];
@@ -467,9 +468,10 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const float fill = ready ? 1.0f : 1.0f - left / cd;
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(p0, ImVec2(p0.x + size.x, p0.y + size.y), IM_COL32(20, 16, 14, 200), 6.0f);
+    // Comic Noir: a dark box, the fill in blue (ready) or grey, the button's white outline on top
+    draw->AddRectFilled(p0, ImVec2(p0.x + size.x, p0.y + size.y), IM_COL32(22, 22, 30, 235), 6.0f);
     draw->AddRectFilled(p0, ImVec2(p0.x + size.x * fill, p0.y + size.y),
-        ready ? IM_COL32(112, 220, 234, 120) : IM_COL32(150, 130, 110, 90), 6.0f);
+        ready ? IM_COL32(58, 176, 255, 120) : IM_COL32(140, 140, 160, 80), 6.0f);
 
     ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(255, 255, 255, 30));

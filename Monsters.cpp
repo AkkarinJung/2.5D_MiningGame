@@ -623,7 +623,7 @@ void Monsters::Update()
     // The tutorial: no slimes left but the lantern still needs gel: another one hops in
     if (TutorialRun() && map->IsTown())
     {
-        const bool needGel = player->GetLampTier() == 0 && player->GetBag().Count(MatId::Gel) < 2;
+        const bool needGel = !player->HasLantern() && player->GetBag().Count(MatId::Gel) < 2;
         if (!needGel || !m_List.empty())
             m_TutorialRespawn = 3.0f;
         else if ((m_TutorialRespawn -= dt) <= 0.0f)

@@ -30,6 +30,7 @@
 namespace
 {
     bool g_RestartRequested = false;        // C9: Options "Restart run"
+    bool g_SkipTutorialAsk = false;         // the tutorial was skipped: the fresh town does not ask again
 
     // A centred, fixed window for one prompt (scaled by the Options UI scale).
     bool BeginPrompt(const char* id, float width, float height)
@@ -40,6 +41,7 @@ namespace
         ImGui::SetNextWindowSize(ImVec2(width, height));
         const bool open = ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
+        ComicNoir::WindowShadow();
         ImGui::PushFont(NULL, 20.0f);
         return open;
     }
@@ -50,10 +52,11 @@ namespace
         ImGui::End();
     }
 
-    void PromptTitle(const char* text, ImVec4 color = ImVec4(0.88f, 0.66f, 0.23f, 1.0f))
+    // Comic Noir: outlined, yellow (or the colour given, 0xRRGGBB)
+    void PromptTitle(const char* text, unsigned int rgb = ComicNoir::kYellow)
     {
         ImGui::PushFont(NULL, 30.0f);
-        ImGui::TextColored(color, "%s", text);
+        ComicNoir::Title(text, rgb);
         ImGui::PopFont();
         ImGui::Spacing();
     }
@@ -114,7 +117,10 @@ void Prompts::Update()
     if (!m_TutAsked && map->IsTown() && m_State == State::None && !player->IsDead())
     {
         m_TutAsked = true;
-        m_State = State::TutorialAsk;
+        if (g_SkipTutorialAsk)
+            g_SkipTutorialAsk = false;      // restarted by Skip tutorial: straight into the normal run
+        else
+            m_State = State::TutorialAsk;
     }
 
     const bool tutorial = TutorialRun();
@@ -123,8 +129,15 @@ void Prompts::Update()
         UpdateTutorial();
         if (g_RestartRequested)
         {
-            g_RestartRequested = false;     // Options "Skip tutorial": the rest of the run is normal
-            EndTutorial(false);
+            // Options "Skip tutorial": a fresh town as if Skip was picked at the start (no tutorial
+            // ore, slimes or loot; Level 1, no cards, an empty bag). Not a finished run in the records.
+            g_RestartRequested = false;
+            g_SkipTutorialAsk = true;
+            m_State = State::None;
+            m_Leaving = true;
+            PromptOpen() = true;            // frozen until the new town loads
+            Loading::Go(new Game(), Game::LoadAssets);      // SelectedClass() is unchanged
+            return;
         }
     }
 
@@ -261,7 +274,10 @@ void Prompts::StartTutorial()
     TileMap* map = Manager::GetGameObj<TileMap>();
     Monsters* monsters = Manager::GetGameObj<Monsters>();
     if (Player* player = Manager::GetGameObj<Player>())
+    {
         player->SaveTutorialStart();        // put back when the tutorial ends
+        player->SetHasLantern(false);       // the tutorial's craft step makes the Old Lantern
+    }
     TutorialRun() = true;
     m_TutStep = TutControls;
     FrameRate::SetSceneCap(0);              // no 60 cap in the tutorial: the Options FPS limit / VSync decide
@@ -421,7 +437,7 @@ void Prompts::UpdateTutorial()
     if (m_TutNotYet > 0.0f)
         m_TutNotYet -= 1.0f / 60.0f;
 
-    const bool lamp = player->GetLampTier() >= 1;
+    const bool lamp = player->HasLantern();
     const int gel = player->GetBag().Count(MatId::Gel);
     const int copper = player->GetBag().Count(MatId::Copper);
 
@@ -521,7 +537,7 @@ void Prompts::DrawTutorialPanel()
         break;
     }
     case TutCraft:
-        snprintf(goal, sizeof(goal), "%s", Tr("Open crafting and make the Copper Lantern."));
+        snprintf(goal, sizeof(goal), "%s", Tr("Open crafting and make the Old Lantern."));
         hint = !pad ? Tr("Press C to open crafting") : ps ? Tr("Press Create to open crafting") : Tr("Press View to open crafting");
         break;
     default:
@@ -542,10 +558,11 @@ void Prompts::DrawTutorialPanel()
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize))
     {
+        ComicNoir::WindowShadow();
         ImGui::PushFont(NULL, 16.0f * ui);
         char head[64];
         snprintf(head, sizeof(head), Tr("Tutorial  %d / %d"), std::min(m_TutStep + 1, (int)TutStepCount), (int)TutStepCount);
-        ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", head);
+        ComicNoir::Title(head);
         ImGui::PopFont();
         ImGui::PushFont(NULL, 21.0f * ui);
         ImGui::PushTextWrapPos(width - 16.0f * ui);
@@ -692,7 +709,7 @@ void Prompts::DrawDeath()
     {
         char title[64];
         snprintf(title, sizeof(title), Tr("Slain by the %s"), Tr(player->GetKilledBy()));
-        PromptTitle(title, ImVec4(0.82f, 0.33f, 0.31f, 1.0f));
+        PromptTitle(title, ComicNoir::kRed);
 
         ImGui::Text(Tr("%s  -  floor %d  -  Level %d"), Tr(kClass[(int)player->GetClass()].name),
             map->GetFloor(), player->GetLevel());

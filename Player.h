@@ -98,6 +98,7 @@ private:
     int   m_PickTier = 0;           // C2: 0 Stone Pick .. 4 Crystal Drill (CraftData.h)
     int   m_ArmorTier = 0;          // C3: 0 No Armor .. 4 Crystal Mail
     int   m_LampTier = 0;           // C3: 0 Old Lantern .. 3 Crystal Lantern
+    bool  m_HasLantern = true;      // false only in the tutorial until its lantern (the Old Lantern) is crafted
     int   m_Upgrades[(int)UpgradeId::Count] = {};     // C3: Bigger Bag / Heart Charm / Swift Boots bought
     int   m_Level = 1;              // C4: combat level from monster kills
     int   m_Xp = 0;
@@ -230,6 +231,8 @@ public:
     void SetArmorTier(int tier);    // raising it adds the max-HP difference to max HP and HP
     int  GetLampTier() const { return m_LampTier; }
     void SetLampTier(int tier);
+    bool HasLantern() const { return m_HasLantern; }
+    void SetHasLantern(bool has) { m_HasLantern = has; }   // no lantern: no lamp light
     int  GetUpgradeCount(UpgradeId id) const { return m_Upgrades[(int)id]; }
     void ApplyUpgrade(UpgradeId id);
     void ThrowBombItem();           // E: throw a bomb from the bag toward the aim

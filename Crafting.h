@@ -23,6 +23,7 @@ public:
 private:
     char  m_Message[64] = {};               // "Crafted X!" at the top of the menu
     float m_MessageTimer = 0.0f;
+    bool  m_MenuShown = false;              // the window was drawn last update (opens on the Craft tab)
 
     bool CanAfford(const Player& player, const Cost& cost) const;
     void Pay(Player& player, const Cost& cost);
@@ -34,6 +35,7 @@ private:
     bool Row(Player& player, const char* id, const char* name, const char* description,
              const Cost& cost, const char* blocked, const char* action = nullptr);
     void WeaponRows(Player& player);
+    void CardList();                        // the Cards tab: every card you own
 
 public:
     void Init() override;

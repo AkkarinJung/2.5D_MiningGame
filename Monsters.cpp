@@ -25,6 +25,7 @@
 #include "Sfx.h"
 #include "Util.h"
 #include "VFX.h"
+#include "imgui/imgui.h"
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -148,7 +149,7 @@ namespace
         { L"hurt.png",     5, {  46,  90,  82,  94, 125 }, false },
         { L"die.png",      9, {  85,  70,  85,  75,  60,  63,  94, 120, 300 }, false },  // holds the last pose
         { L"heal.png",     8, { 105,  95,  92, 115, 130, 122, 100, 150 }, false },     // Wildflower mend, heal on 5
-        { L"thorn.png",    8, { 110,  90,  85,  65,  45,  70,  90, 140 }, false },     // Gilded thorn, release on 5
+        { L"thorn.png",    8, { 110,  90,  85,  65,  45,  70,  90, 140 }, false },     // Gilded orb (the pack's thorn cast), release on 5
         { L"starfall.png", 10, { 110, 105,  90, 110, 110,  65,  55,  80,  95, 145 }, false },   // Starfall, cast on 7
     };
     const int kWitchCols = 10;          // widest clip (Starfall)
@@ -165,17 +166,17 @@ namespace
     {
         { WIdle,   1.0f, 0 },
         { WStrike, 0.6f, 4 },           // ~0.49 s wind-up, then the staff connects
-        { WThorn,  0.8f, 4 },           // ~0.44 s, then the dart(s) leave
-        { WStar,   1.0f, 6 },           // ~0.59 s, then the marks appear under the player
+        { WThorn,  1.1f, 4 },           // ~0.32 s, then the orb(s) leave
+        { WStar,   1.2f, 6 },           // ~0.49 s, then the marks appear under the player
         { WMend,   0.8f, 4 },           // ~0.51 s channel: a hit before then cancels the heal
     };
     const float kWitchNear = 2.6f, kWitchFar = 5.5f;    // keeps the player between these (tiles)
     const float kWitchStrikeRange = 1.8f;               // Branch strike: only this close
     const float kWitchStrikeArc = 1.0f;                 // half-angle it reaches (radians)
-    const float kWitchCooldown[2][2] = { { 1.8f, 2.6f }, { 1.1f, 1.7f } };   // pause between moves (phase 1, 2)
-    const float kWitchThornChance = 0.55f;              // at range: Gilded thorn, else Starfall
-    const float kWitchDartSpeed = 7.5f, kWitchDartRange = 11.0f;
-    const int   kWitchDartsEnraged = 3;                 // phase 2: a fan of three
+    const float kWitchCooldown[2][2] = { { 1.1f, 1.6f }, { 0.7f, 1.1f } };   // pause between moves (phase 1, 2)
+    const float kWitchThornChance = 0.55f;              // at range: Gilded orb, else Starfall
+    const float kWitchDartSpeed = 6.5f, kWitchDartRange = 11.0f;   // her orbs
+    const int   kWitchDartsEnraged = 3;                 // phase 2: a fan of three orbs
     const float kWitchDartSpread = 0.3f;                // radians between them
     const float kWitchStarDelay = 1.0f, kWitchStarRadius = 1.1f;
     const float kWitchStarDamage = 1.5f;                // x her attack
@@ -846,6 +847,7 @@ void Monsters::Update()
         const float target = map->IsVisible((int)floorf(m.x), (int)floorf(m.z)) ? 1.0f : 0.0f;
         m.fade = m.fade < target ? std::min(m.fade + fadeStep, target) : std::max(m.fade - fadeStep, target);
     }
+    DrawWitchWarnings(*map);        // (also while paused, so the outlines do not blink out)
     if (GamePaused())
         return;                     // card pick open
     m_Time += dt;
@@ -1336,10 +1338,10 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
 //   farther, drifts sideways in between), facing the player.
 // - Every kWitchCooldown seconds, when she can see the player, she picks a move:
 //   Wildflower mend (below kWitchHealBelow HP, off cooldown) > Branch strike (player within
-//   kWitchStrikeRange) > Gilded thorn (kWitchThornChance) or Starfall.
+//   kWitchStrikeRange) > Gilded orb (kWitchThornChance) or Starfall.
 // - She plants herself for the whole move; it aims where the player stood when it started
 //   (Starfall: where the player stands at the cast). Freeze or stun cancels the move.
-// - Phase 2 below kWitchEnrage HP: 3 darts, 3 stars, shorter pauses.
+// - Phase 2 below kWitchEnrage HP: 3 orbs, 3 stars, shorter pauses.
 void Monsters::UpdateWitch(Monster& m, const TileMap& map, float px, float pz, float sx, float sz,
     float dt, float& vx, float& vz)
 {
@@ -1462,14 +1464,14 @@ void Monsters::WitchCue(Monster& m, float px, float pz)
             player->TakeDamage(m.attack, m.x, m.z, def.name);
         break;
     }
-    case WitchThorn:                        // Gilded thorn: gold dart(s) where the player stood
+    case WitchThorn:                        // Gilded orb: gold magic ball(s) where the player stood
     {
         Sfx::Play(SfxId::Cast, 0.6f, 0.05f, 1.3f);
         if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
         {
             const int n = m.enraged ? kWitchDartsEnraged : 1;
             for (int k = 0; k < n; k++)
-                projectiles->FireHostileDart(m.x, m.z, m.chargeAngle + (k - (n - 1) * 0.5f) * kWitchDartSpread,
+                projectiles->FireHostileOrb(m.x, m.z, m.chargeAngle + (k - (n - 1) * 0.5f) * kWitchDartSpread,
                     m.attack, kWitchDartSpeed, kWitchDartRange, kWitchGold);
         }
         break;
@@ -1507,6 +1509,104 @@ void Monsters::WitchCue(Monster& m, float px, float pz)
     }
     default:
         break;
+    }
+}
+
+// Red outlines on the ground where the witch's move will hit, from the moment it starts until it
+// lands: the Branch strike's fan, each Gilded orb's path (to the first tree or ore), each
+// Starfall circle. Worked out from the same numbers as the hits, so they match them. Drawn with
+// ImGui (built once per update, like the chain-lightning lines), brightening and pulsing faster
+// as the hit comes.
+void Monsters::DrawWitchWarnings(const TileMap& map) const
+{
+    Camera* camera = Manager::GetGameObj<Camera>();
+    if (!camera)
+        return;
+    const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    const float y = 0.03f;
+    auto toScreen = [&](float x, float z, ImVec2& out)
+    {
+        const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(x, y, z, 1.0f), viewProj);
+        const float cz = XMVectorGetZ(clip);
+        if (cz < 0.0f || cz > 1.0f)
+            return false;
+        out.x = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
+        out.y = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
+        return true;
+    };
+    // k: 0 when the warning starts .. 1 when it hits
+    auto outline = [&](const float* xs, const float* zs, int n, float k, bool convex)
+    {
+        ImVec2 pts[40];
+        n = std::min(n, 40);
+        for (int i = 0; i < n; i++)
+            if (!toScreen(xs[i], zs[i], pts[i]))
+                return;
+        k = std::max(0.0f, std::min(1.0f, k));
+        const float pulse = 0.5f + 0.5f * sinf(m_Time * (8.0f + 22.0f * k));
+        const float a = (0.45f + 0.55f * k) * (0.75f + 0.25f * pulse);
+        if (convex)
+            draw->AddConvexPolyFilled(pts, n, IM_COL32(255, 40, 40, (int)(255 * a * 0.18f)));
+        draw->AddPolyline(pts, n, IM_COL32(0, 0, 0, (int)(255 * a * 0.6f)), ImDrawFlags_Closed, 5.0f);
+        draw->AddPolyline(pts, n, IM_COL32(255, 45, 45, (int)(255 * a)), ImDrawFlags_Closed, 2.5f);
+    };
+
+    for (const Monster& m : m_List)
+    {
+        if (m.type != MonsterType::Witch || m.hp <= 0.0f || m.fade < 0.3f || m.cueDone)
+            continue;
+        const WitchActionDef& act = kWitchAction[m.state];
+        const float k = m.clipT / std::max(0.01f, WitchClipTime(act.clip, act.cueFrame));
+        if (m.state == WitchStrike)
+        {
+            // the fan the staff reaches: kWitchStrikeRange, kWitchStrikeArc each side
+            float xs[18], zs[18];
+            xs[0] = m.x;
+            zs[0] = m.z;
+            for (int i = 0; i <= 16; i++)
+            {
+                const float a = m.chargeAngle - kWitchStrikeArc + 2.0f * kWitchStrikeArc * i / 16.0f;
+                xs[i + 1] = m.x + cosf(a) * kWitchStrikeRange;
+                zs[i + 1] = m.z + sinf(a) * kWitchStrikeRange;
+            }
+            outline(xs, zs, 18, k, true);
+        }
+        else if (m.state == WitchThorn)
+        {
+            // each orb's path, as wide as it hits, to the first wall or ore block
+            const int n = m.enraged ? kWitchDartsEnraged : 1;
+            const float half = 0.18f;
+            for (int d = 0; d < n; d++)
+            {
+                const float a = m.chargeAngle + (d - (n - 1) * 0.5f) * kWitchDartSpread;
+                const float cx = cosf(a), cz = sinf(a);
+                const float x0 = m.x + cx * 0.3f, z0 = m.z + cz * 0.3f;
+                float len = 0.0f;
+                while (len < kWitchDartRange)
+                {
+                    const Tile t = map.Get((int)floorf(x0 + cx * (len + 0.1f)), (int)floorf(z0 + cz * (len + 0.1f)));
+                    if (t == Tile::Wall || t == Tile::Block)
+                        break;
+                    len += 0.1f;
+                }
+                const float xs[4] = { x0 - cz * half, x0 + cx * len - cz * half, x0 + cx * len + cz * half, x0 + cz * half };
+                const float zs[4] = { z0 + cx * half, z0 + cz * len + cx * half, z0 + cz * len - cx * half, z0 - cx * half };
+                outline(xs, zs, 4, k, true);
+            }
+        }
+    }
+    // Starfall: the circle each star lands in
+    for (const Star& st : m_Stars)
+    {
+        float xs[32], zs[32];
+        for (int i = 0; i < 32; i++)
+        {
+            const float a = XM_2PI * i / 32.0f;
+            xs[i] = st.x + cosf(a) * kWitchStarRadius;
+            zs[i] = st.z + sinf(a) * kWitchStarRadius;
+        }
+        outline(xs, zs, 32, 1.0f - st.t / kWitchStarDelay, true);
     }
 }
 

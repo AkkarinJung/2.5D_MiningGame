@@ -28,7 +28,7 @@ struct Bolt
     bool  knife;        // a thrown knife (Fan of Knives): drawn as a spinning knife
     bool  javelin;      // a thrown spear (Javelin): the arrow drawn long, with the arrow's trail and hits
     bool  arcane;       // the Mage's Staff bolt (no element, violet): an arcane orb trail (VFX)
-    bool  hostile;      // a monster's shot (the witch's gold dart): hurts the player, not monsters
+    bool  hostile;      // a monster's shot (the witch's gold orb): hurts the player, not monsters
     BlendPos blend;     // smooth drawing between updates
 };
 
@@ -102,9 +102,10 @@ public:
     void FireBolt(float x, float z, float angle, float damage, float mine,
                   float speed, int pierce, float burst, uint32_t rgb, float life = 0.0f, bool arrow = false,
                   bool knife = false, bool javelin = false);
-    // A monster's shot (the Gloamleaf Witch's Gilded thorn): drawn as a gold arrow, flies
-    // straight for range tiles, stops at walls and ore (without mining), hurts only the player.
-    void FireHostileDart(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb);
+    // A monster's shot (the Gloamleaf Witch's Gilded orb): a big round magic ball with a glowing
+    // trail in rgb, flies straight for range tiles, stops at walls and ore (without mining),
+    // hurts only the player.
+    void FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb);
     // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
     // small flash and shake, few debris.
     // C7: mine > 0 also mines the blocks in the radius (Earthsplitter).

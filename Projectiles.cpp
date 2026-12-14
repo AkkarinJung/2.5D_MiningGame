@@ -248,9 +248,9 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     m_Bolts.push_back(b);
 }
 
-void Projectiles::FireHostileDart(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb)
+void Projectiles::FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb)
 {
-    FireBolt(x, z, angle, (float)damage, 0.0f, speed, 0, 0.0f, rgb, range / std::max(speed, 1.0f), true);
+    FireBolt(x, z, angle, (float)damage, 0.0f, speed, 0, 0.0f, rgb, range / std::max(speed, 1.0f));
     Bolt& b = m_Bolts.back();
     b.hitId = -1;
     b.hostile = true;
@@ -428,7 +428,7 @@ void Projectiles::Update()
             b.z = nz;
             if (b.hostile)
             {
-                // a monster's dart: the player only (inside the same 70% body as monster hits)
+                // a monster's orb: the player only (inside the same 70% body as monster hits)
                 if (player)
                 {
                     const Vector3 p = player->GetPosition();
@@ -517,6 +517,9 @@ void Projectiles::Update()
                 VFX::KnifeTrail(b.x, b.z, b.vx, b.vz);
             if (b.arcane)
                 VFX::ArcaneTrail(b.x, b.z, b.vx, b.vz);
+            if (b.hostile)                  // the witch's orb: the staff bolt's trail in its own colour
+                VFX::ArcaneTrail(b.x, b.z, b.vx, b.vz,
+                    ((uint32_t)(b.r * 255.0f) << 16) | ((uint32_t)(b.g * 255.0f) << 8) | (uint32_t)(b.b * 255.0f), 0xfff2c0);
             i++;
         }
     }
@@ -638,7 +641,8 @@ void Projectiles::Draw()
         material.Diffuse = XMFLOAT4(b.r, b.g, b.b, 1.0f);     // C5: the weapon's element colour
         Renderer::SetMaterial(material);
         b.blend.At(b.x, 0.0f, b.z, alpha, bx, by, bz);
-        Renderer::SetWorldMatrix(XMMatrixScaling(0.4f, 0.4f, 1.0f) * invView *
+        const float size = b.hostile ? 0.55f : 0.4f;      // the witch's orb is bigger than a player bolt
+        Renderer::SetWorldMatrix(XMMatrixScaling(size, size, 1.0f) * invView *
             XMMatrixTranslation(bx, 0.35f, bz));
         ctx->Draw(4, 0);
     }

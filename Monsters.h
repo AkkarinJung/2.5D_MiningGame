@@ -149,6 +149,7 @@ private:
     void WitchAction(Monster& m, uint8_t action, float px, float pz);   // start a move
     void WitchCue(Monster& m, float px, float pz);                       // its hit / cast moment
     void UpdateStars(float dt);
+    void DrawWitchWarnings(const TileMap& map) const;   // red outlines where her move will hit
     // Bind the texture and quad for a sprite frame (the witch: her own texture and quad)
     void BindSprite(MonsterType type, int frame, bool mirror, uint8_t witchClip, uint8_t witchDir);
     float DrawY(const Monster& m) const;    // feet height: flyers hover and bob, slimes hop

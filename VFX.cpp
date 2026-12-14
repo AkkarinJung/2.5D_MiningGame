@@ -2743,12 +2743,12 @@ void VFX::ShadowTrail(float x, float z, float angle)
 }
 
 // The Mage's Staff bolt: a white-hot core in a violet halo, two sparks circling it, stars left
-// twinkling behind and a faint streak
-void VFX::ArcaneTrail(float x, float z, float vx, float vz)
+// twinkling behind and a faint streak. halo / pale recolour it (the witch's orbs: her gold).
+void VFX::ArcaneTrail(float x, float z, float vx, float vz, uint32_t halo, uint32_t pale)
 {
     if (!g_Settings.staffFx || !TexOn(TexGlow))
         return;
-    const uint32_t violet = 0xb090ff, pale = 0xe0d4ff;
+    const uint32_t violet = halo;
     const float S = g_Settings.skillSize;
     NewSprite(TexGlow, true, x, 0.5f, z, 0.55f * S, 0.45f * S, 0.05f, violet, 0.9f);
     NewSprite(TexGlow, true, x, 0.5f, z, 0.22f * S, 0.18f * S, 0.05f, 0xffffff, 1.0f);

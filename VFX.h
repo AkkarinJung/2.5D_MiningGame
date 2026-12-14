@@ -226,7 +226,7 @@ public:
     // Daggers: Fan of Knives thrown, a thrown knife's glint, Shadow Dash afterimages (every update of the dash)
     static void KnifeFan(float x, float z);
     // Staff: the Mage's Staff bolt in flight (an arcane orb with sparks circling it)
-    static void ArcaneTrail(float x, float z, float vx, float vz);
+    static void ArcaneTrail(float x, float z, float vx, float vz, uint32_t halo = 0xb090ff, uint32_t pale = 0xe0d4ff);
     static void KnifeTrail(float x, float z, float vx, float vz);
     static void ShadowTrail(float x, float z, float angle);
     static void FlameArc(float x, float z, float facing, float reach, float arc);

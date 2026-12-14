@@ -315,18 +315,23 @@ void Hud::Update()
         }
     }
 
-    // ---- the boss bar (floor 5): the witch's name and HP across the top of the screen while she is awake
+    // ---- the boss bar (floor 5): the witch's name and HP while she is awake, at the bottom centre
+    // just above the weapon-skill button (14 + 44 px from the bottom), 40% of the screen wide (at
+    // most 480 px) so it stays clear of the message log (bottom left) and key help (bottom right).
     if (Monsters* monsters = Manager::GetGameObj<Monsters>())
         if (const Monster* boss = monsters->GetBoss())
         {
             const float s = UiScale();
-            const float w = 560.0f * s, h = 16.0f * s, x0 = (SCREEN_WIDTH - w) * 0.5f, y0 = 40.0f * s;
+            const float h = 16.0f * s;
+            const float w = std::min(480.0f * s, SCREEN_WIDTH * 0.4f);
+            const float x0 = (SCREEN_WIDTH - w) * 0.5f;
+            const float y0 = SCREEN_HEIGHT - (14.0f + 44.0f + 12.0f) * s - h;
             const float f = std::max(0.0f, std::min(1.0f, boss->hp / boss->maxHp));
             ImDrawList* draw = ImGui::GetBackgroundDrawList();
             const char* name = Tr(kMonster[(int)boss->type].name);
             const float nameSize = 22.0f * s;
             const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nameSize, FLT_MAX, 0.0f, name);
-            const ImVec2 np((SCREEN_WIDTH - ns.x) * 0.5f, y0 - ns.y - 4.0f * s);
+            const ImVec2 np(x0 + (w - ns.x) * 0.5f, y0 - ns.y - 4.0f * s);
             draw->AddText(ImGui::GetFont(), nameSize, ImVec2(np.x + 2.0f, np.y + 2.0f), IM_COL32(0, 0, 0, 200), name);
             draw->AddText(ImGui::GetFont(), nameSize, np, IM_COL32(240, 200, 120, 255), name);
             draw->AddRectFilled(ImVec2(x0 - 3.0f * s, y0 - 3.0f * s), ImVec2(x0 + w + 3.0f * s, y0 + h + 3.0f * s),
@@ -337,7 +342,7 @@ void Hud::Update()
             snprintf(hp, sizeof(hp), "%d / %d", (int)ceilf(std::max(0.0f, boss->hp)), (int)boss->maxHp);
             const float hpSize = 14.0f * s;
             const ImVec2 hs = ImGui::GetFont()->CalcTextSizeA(hpSize, FLT_MAX, 0.0f, hp);
-            draw->AddText(ImGui::GetFont(), hpSize, ImVec2((SCREEN_WIDTH - hs.x) * 0.5f, y0 + (h - hs.y) * 0.5f),
+            draw->AddText(ImGui::GetFont(), hpSize, ImVec2(x0 + (w - hs.x) * 0.5f, y0 + (h - hs.y) * 0.5f),
                 IM_COL32(255, 255, 255, 255), hp);
         }
 

@@ -22,6 +22,7 @@
 #include "Camera.h"
 #include "FrameRate.h"
 #include "Monsters.h"
+#include "Projectiles.h"
 #include <cmath>
 #include <cfloat>
 
@@ -231,6 +232,8 @@ void Prompts::BuildNextFloor()
         player->Heal((int)ceilf(player->GetMaxHp() * 0.15f));
     map->Generate(map->GetSeed(), map->GetFloor() + 1);
     player->SetPosition(map->GetStartPosition());
+    if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+        projectiles->Clear();       // shots, bombs and queued blasts stay on the floor they were made on
     SaveData::RecordFloor(player->GetClass(), map->GetFloor());
 
     if (fromTown)

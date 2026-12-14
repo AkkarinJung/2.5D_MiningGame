@@ -4,6 +4,7 @@
 #include "Camera.h"
 #include "Player.h"
 #include "input.h"
+#include "GameState.h"
 #include <cmath>
 #include <algorithm>
 
@@ -14,6 +15,8 @@ namespace
     const float kTraumaDecay = 1.4f;    // trauma lost per second (a full shake lasts ~0.7 s)
     const float kShakeSpeed = 13.0f;    // how fast the noise wanders (Hz-ish)
     const float kKickOmega = 25.0f;     // kick spring: critically damped, peaks after 1/omega s
+    const float kIntroZoom = 0.6f;      // boss intro: camera distance while on the boss (x normal)
+    const float kIntroSlide = 0.5f;     // boss intro: seconds to slide over, and to slide back
 
     // Smooth noise in -1..1: three sines at unrelated frequencies. Unlike cos(t * 100) sampled
     // at 60 Hz (which jumps almost randomly each update), this moves smoothly, so the shake
@@ -44,6 +47,13 @@ void Camera::Kick(float dirX, float dirZ, float amount)
     m_KickVelocity += Vector3(dirX / len * v0, 0.0f, dirZ / len * v0);
 }
 
+void Camera::FocusBoss(float x, float z)
+{
+    m_FocusX = x;
+    m_FocusZ = z;
+    BossIntroTimer() = kBossIntroTime;
+}
+
 void Camera::Init()
 {
     m_Layer = 0;
@@ -53,6 +63,8 @@ void Camera::Init()
     m_ShakeTime = 0.0f;
     m_Roll = 0.0f;
     m_Kick = m_KickVelocity = Vector3(0.0f, 0.0f, 0.0f);
+    m_Zoom = 1.0f;
+    BossIntroTimer() = 0.0f;
 }
 void Camera::Uninit()
 {
@@ -68,12 +80,28 @@ void  Camera::Update()
     Vector3 goal = player->GetPosition();
     goal.y = 0.0f;
 
-    // Smooth follow; snap if the player teleported (new floor)
-    Vector3 diff = goal - m_Target;
-    if (VectorMag(diff) > 6.0f)
-        m_Target = goal;
+    float& intro = BossIntroTimer();
+    if (intro > 0.0f)
+    {
+        // Boss intro: slide over and zoom in (eased), hold, slide back. w = 0 on the player, 1 on her.
+        const float elapsed = kBossIntroTime - intro;
+        float w = std::min(1.0f, std::min(elapsed, intro) / kIntroSlide);
+        w = w * w * (3.0f - 2.0f * w);
+        m_Target = goal + (Vector3(m_FocusX, 0.0f, m_FocusZ) - goal) * w;
+        m_Zoom = 1.0f - (1.0f - kIntroZoom) * w;
+        if (!MenuOpen())
+            intro = std::max(0.0f, intro - dt);
+    }
     else
-        m_Target += diff * std::min(1.0f, 8.0f * dt);
+    {
+        m_Zoom = 1.0f;
+        // Smooth follow; snap if the player teleported (new floor)
+        Vector3 diff = goal - m_Target;
+        if (VectorMag(diff) > 6.0f)
+            m_Target = goal;
+        else
+            m_Target += diff * std::min(1.0f, 8.0f * dt);
+    }
 
     // Trauma shake: keeps running during hit-stop (this object is never paused), which is
     // what makes a frozen frame still feel like an impact
@@ -92,7 +120,7 @@ void  Camera::Update()
 
     // Top-down rig from the 2.5D prototype: about 58 degrees looking down
     // C9: Options camera distance scales the offset (75..135 %)
-    m_Position = m_Target + Vector3(0.0f, 10.2f, -6.4f) * DistanceScale() + shake;
+    m_Position = m_Target + Vector3(0.0f, 10.2f, -6.4f) * (DistanceScale() * m_Zoom) + shake;
 
 }
 void  Camera::Draw()
@@ -102,7 +130,7 @@ void  Camera::Draw()
     Renderer::SetProjectionMatrix(m_projection);
 
     // Look slightly ahead of the player so they sit a bit below screen centre
-    Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f) * DistanceScale();
+    Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f) * (DistanceScale() * m_Zoom);
 
     // Shake roll: turn the up vector around the view direction
     const XMVECTOR eye = XMLoadFloat3((XMFLOAT3*)&m_Position);

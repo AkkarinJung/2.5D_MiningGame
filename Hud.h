@@ -9,5 +9,6 @@ class Hud : public GameObject
 {
 public:
     void Init() override;
+    void Uninit() override;
     void Update() override;
 };

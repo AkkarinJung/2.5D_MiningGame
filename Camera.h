@@ -16,6 +16,9 @@ private:
 	// Kick: one push along a direction (the attack), springing back. Not noise.
 	Vector3 m_Kick{ 0.0f, 0.0f, 0.0f };
 	Vector3 m_KickVelocity{ 0.0f, 0.0f, 0.0f };
+	// Boss intro: where the camera looks while BossIntroTimer runs, and the zoom it is at now
+	float m_FocusX = 0.0f, m_FocusZ = 0.0f;
+	float m_Zoom = 1.0f;            // multiplies the camera distance (1 = normal)
 
 public:
 	void Init() override;
@@ -51,6 +54,12 @@ public:
 	void AddShake(float amount);
 	// Push the camera amount tiles along (dirX, dirZ); it springs back in about 0.15 s.
 	void Kick(float dirX, float dirZ, float amount);
+	// Boss intro: slide over to (x, z) and zoom in, hold, then come back to the player, over
+	// kBossIntroTime seconds (GameState.h); the game is frozen meanwhile.
+	void FocusBoss(float x, float z);
+	// The ground point the camera looks at (the player, or during the boss intro the point
+	// sliding over to the boss): Player puts the lamp and the sight there during the intro
+	Vector3 GetLookPoint() const { return m_Target; }
 
 };
 

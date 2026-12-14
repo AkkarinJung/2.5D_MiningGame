@@ -106,6 +106,9 @@ public:
     // trail in rgb, flies straight for range tiles, stops at walls and ore (without mining),
     // hurts only the player.
     void FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb);
+    // Drop everything in flight (bolts, waves, bombs and queued blasts, rings, stuck arrows): the
+    // stairs call it so nothing carries over onto the next floor's map.
+    void Clear();
     // Soft explosion (C5: bolt bursts, Thunder Hammer shockwave): hurts monsters, no mining,
     // small flash and shake, few debris.
     // C7: mine > 0 also mines the blocks in the radius (Earthsplitter).

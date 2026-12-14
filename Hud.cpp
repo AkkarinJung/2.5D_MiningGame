@@ -94,6 +94,166 @@ namespace
         draw->AddText(ImVec2(tp.x + 1.0f, tp.y + 1.0f), IM_COL32(0, 0, 0, 200), overlay);
         draw->AddText(tp, ImGui::GetColorU32(ImGuiCol_Text), overlay);
     }
+
+    // ---- the boss intro's WARNING banner, from the VFX pattern pack (Kenney, CC0): the diagonal
+    // stripes (pattern_024) as hazard tape and the "!" sign (pattern_083). Both are black and
+    // white; LoadMask turns them into white with alpha = brightness, so ImGui tints them.
+    ID3D11ShaderResourceView* g_Stripes = nullptr;
+    ID3D11ShaderResourceView* g_WarnSign = nullptr;
+    const ImVec2 kSignUv0(70.0f / 256.0f, 68.0f / 256.0f), kSignUv1(199.0f / 256.0f, 192.0f / 256.0f);  // the middle sign
+
+    ID3D11ShaderResourceView* LoadMask(const wchar_t* path)
+    {
+        TexMetadata meta;
+        ScratchImage loaded, converted;
+        if (FAILED(LoadFromWICFile(path, WIC_FLAGS_IGNORE_SRGB, &meta, loaded)))
+            return nullptr;
+        const Image* img = loaded.GetImage(0, 0, 0);
+        if (img && img->format != DXGI_FORMAT_R8G8B8A8_UNORM)
+            img = SUCCEEDED(Convert(*img, DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT, TEX_THRESHOLD_DEFAULT,
+                converted)) ? converted.GetImage(0, 0, 0) : nullptr;
+        if (!img)
+            return nullptr;
+        std::vector<uint32_t> px(img->width * img->height);
+        for (size_t y = 0; y < img->height; y++)
+        {
+            const uint8_t* row = img->pixels + y * img->rowPitch;
+            for (size_t x = 0; x < img->width; x++)
+            {
+                const uint8_t* p = row + x * 4;
+                const uint32_t a = (uint32_t)((p[0] + p[1] + p[2]) / 3) * p[3] / 255;
+                px[y * img->width + x] = (a << 24) | 0x00FFFFFFu;
+            }
+        }
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = (UINT)img->width;
+        td.Height = (UINT)img->height;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_IMMUTABLE;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        D3D11_SUBRESOURCE_DATA init{};
+        init.pSysMem = px.data();
+        init.SysMemPitch = (UINT)img->width * 4;
+        ID3D11Texture2D* texture = nullptr;
+        ID3D11ShaderResourceView* srv = nullptr;
+        if (SUCCEEDED(Renderer::GetDevice()->CreateTexture2D(&td, &init, &texture)))
+        {
+            Renderer::GetDevice()->CreateShaderResourceView(texture, nullptr, &srv);
+            texture->Release();
+        }
+        return srv;
+    }
+
+    // Turn the vertices added since start (the flat banner piece just drawn) about c: ImGui draws
+    // text and images axis-aligned, so the diagonal banner is drawn flat and then rotated
+    void RotateFrom(ImDrawList* draw, int start, ImVec2 c, float cs, float sn)
+    {
+        for (int i = start; i < draw->VtxBuffer.Size; i++)
+        {
+            ImVec2& p = draw->VtxBuffer[i].pos;
+            const float x = p.x - c.x, y = p.y - c.y;
+            p = ImVec2(c.x + x * cs - y * sn, c.y + x * sn + y * cs);
+        }
+    }
+
+    // A strip of hazard tape from xa to xb at y (black with the red stripes, scrolled by sc)
+    void Tape(ImDrawList* draw, float xa, float xb, float y, float h, float sc)
+    {
+        draw->AddRectFilled(ImVec2(xa, y), ImVec2(xb, y + h), IM_COL32(0, 0, 0, 255));
+        if (!g_Stripes)
+            return;
+        const float tile = h * 2.0f;                // the top half of the pattern: tile x tile/2
+        for (float x = xa - tile + sc; x < xb; x += tile)
+            draw->AddImage((ImTextureID)(intptr_t)g_Stripes, ImVec2(x, y), ImVec2(x + tile, y + h),
+                ImVec2(0.0f, 0.0f), ImVec2(1.0f, 0.5f), IM_COL32(230, 40, 40, 255));
+    }
+
+    // The WARNING banner while the boss intro runs (BossIntroTimer, GameState.h), on a diagonal
+    // (kWarnAngle) across the lower part of the screen (kWarnY), clear of the boss. It slides in from the left while the camera goes to the boss,
+    // holds (pulsing WARNING outlined in black like the attack outlines on the ground, "!" signs,
+    // her name, hazard tape scrolling on both edges), then splits along its middle: the top half
+    // slides out to the left, the bottom half to the right, and the boss is shown on her own until
+    // the camera comes back.
+    const float kWarnAngle = -0.21f;                // radians (about 12 degrees, rising to the right)
+    const float kWarnY = 0.78f;                     // its centre, x the screen height: below the boss, who
+                                                    // stands at the middle (feet) to about 0.23 (head) when zoomed in
+    const float kWarnIn = 0.5f;                     // seconds to slide in
+    const float kWarnOut0 = 1.6f, kWarnOut1 = 2.0f; // the split slides out between these
+    float Ease(float x)
+    {
+        x = std::max(0.0f, std::min(1.0f, x));
+        return x * x * (3.0f - 2.0f * x);
+    }
+
+    void DrawBossWarning(const char* name)
+    {
+        const float left = BossIntroTimer();
+        const float e = kBossIntroTime - left;
+        if (left <= 0.0f || e >= kWarnOut1)
+            return;
+        const float s = UiScale();
+        const float t = (float)ImGui::GetTime();
+        const float pulse = 0.75f + 0.25f * sinf(t * 9.0f);
+        ImDrawList* draw = ImGui::GetForegroundDrawList();
+        ImFont* font = ImGui::GetFont();
+
+        const float L = sqrtf((float)SCREEN_WIDTH * SCREEN_WIDTH + (float)SCREEN_HEIGHT * SCREEN_HEIGHT) + 400.0f * s;
+        const float in = -(1.0f - Ease(e / kWarnIn)) * L;                         // from the left
+        const float out = Ease((e - kWarnOut0) / (kWarnOut1 - kWarnOut0)) * L;     // the split
+        const ImVec2 c(SCREEN_WIDTH * 0.5f, SCREEN_HEIGHT * kWarnY);
+        const float cs = cosf(kWarnAngle), sn = sinf(kWarnAngle);
+
+        const char* word = "WARNING";
+        const float wordSize = 64.0f * s, nameSize = 26.0f * s;
+        const ImVec2 ws = font->CalcTextSizeA(wordSize, FLT_MAX, 0.0f, word);
+        const ImVec2 ns = font->CalcTextSizeA(nameSize, FLT_MAX, 0.0f, name);
+        const float tape = 16.0f * s, pad = 8.0f * s;
+        const float yTop = c.y - (pad + ws.y + pad + tape), yBottom = c.y + (pad + ns.y + pad + tape);
+        const float scroll = fmodf(t * 70.0f * s, tape * 2.0f);
+        const ImU32 band = IM_COL32(18, 4, 6, 225);
+
+        // top half: tape, WARNING between two "!" signs
+        {
+            const int start = draw->VtxBuffer.Size;
+            const float ox = in - out;
+            draw->AddRectFilled(ImVec2(c.x - L * 0.5f + ox, yTop), ImVec2(c.x + L * 0.5f + ox, c.y), band);
+            Tape(draw, c.x - L * 0.5f + ox, c.x + L * 0.5f + ox, yTop, tape, tape * 2.0f - scroll);
+            const ImVec2 wp(c.x + ox - ws.x * 0.5f, c.y - pad - ws.y);
+            const float o = 3.0f * s;
+            for (int k = 0; k < 8; k++)
+            {
+                const float a = k * 0.785398f;
+                draw->AddText(font, wordSize, ImVec2(wp.x + cosf(a) * o, wp.y + sinf(a) * o), IM_COL32(0, 0, 0, 255), word);
+            }
+            draw->AddText(font, wordSize, wp, IM_COL32(255, (int)(60 * pulse), (int)(50 * pulse), 255), word);
+            if (g_WarnSign)
+            {
+                const float sign = 64.0f * s * (0.92f + 0.08f * pulse);
+                const float gap = 28.0f * s;
+                const float sy = wp.y + ws.y * 0.5f - sign * 0.5f;
+                const ImU32 red = IM_COL32(240, 50, 45, (int)(255 * pulse));
+                draw->AddImage((ImTextureID)(intptr_t)g_WarnSign, ImVec2(wp.x - gap - sign, sy), ImVec2(wp.x - gap, sy + sign),
+                    kSignUv0, kSignUv1, red);
+                draw->AddImage((ImTextureID)(intptr_t)g_WarnSign, ImVec2(wp.x + ws.x + gap, sy),
+                    ImVec2(wp.x + ws.x + gap + sign, sy + sign), kSignUv0, kSignUv1, red);
+            }
+            RotateFrom(draw, start, c, cs, sn);
+        }
+        // bottom half: the boss's name in gold, tape
+        {
+            const int start = draw->VtxBuffer.Size;
+            const float ox = in + out;
+            draw->AddRectFilled(ImVec2(c.x - L * 0.5f + ox, c.y), ImVec2(c.x + L * 0.5f + ox, yBottom), band);
+            const ImVec2 np(c.x + ox - ns.x * 0.5f, c.y + pad);
+            draw->AddText(font, nameSize, ImVec2(np.x + 2.0f, np.y + 2.0f), IM_COL32(0, 0, 0, 220), name);
+            draw->AddText(font, nameSize, np, IM_COL32(240, 200, 120, 255), name);
+            Tape(draw, c.x - L * 0.5f + ox, c.x + L * 0.5f + ox, yBottom - tape, tape, scroll);
+            RotateFrom(draw, start, c, cs, sn);
+        }
+    }
 }
 
 void Hud::Init()
@@ -101,6 +261,20 @@ void Hud::Init()
     m_Layer = 4;
     g_GhostHp = g_LastHp = 1.0f;
     g_GhostHold = 0.0f;
+    if (!g_Stripes)
+        g_Stripes = LoadMask(L"asset\\VFX\\pattern_pack\\pattern_024.png");
+    if (!g_WarnSign)
+        g_WarnSign = LoadMask(L"asset\\VFX\\pattern_pack\\pattern_083.png");
+}
+
+void Hud::Uninit()
+{
+    if (g_Stripes)
+        g_Stripes->Release();
+    if (g_WarnSign)
+        g_WarnSign->Release();
+    g_Stripes = g_WarnSign = nullptr;
+    GameObject::Uninit();
 }
 
 void Hud::Update()
@@ -344,6 +518,7 @@ void Hud::Update()
             const ImVec2 hs = ImGui::GetFont()->CalcTextSizeA(hpSize, FLT_MAX, 0.0f, hp);
             draw->AddText(ImGui::GetFont(), hpSize, ImVec2(x0 + (w - hs.x) * 0.5f, y0 + (h - hs.y) * 0.5f),
                 IM_COL32(255, 255, 255, 255), hp);
+            DrawBossWarning(name);      // the intro banner, while it runs
         }
 
     // ---- C2: locked ore within 6 tiles shows the pickaxe it needs, in the ore's colour

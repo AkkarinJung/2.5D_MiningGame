@@ -216,6 +216,15 @@ void Projectiles::Uninit()
     GameObject::Uninit();
 }
 
+void Projectiles::Clear()
+{
+    m_Bolts.clear();
+    m_Waves.clear();
+    m_Bombs.clear();
+    m_Rings.clear();
+    m_Stuck.clear();
+}
+
 void Projectiles::FireBolt(float x, float z, float angle, float damage, float mine,
                            float speed, int pierce, float burst, uint32_t rgb, float life, bool arrow, bool knife, bool javelin)
 {

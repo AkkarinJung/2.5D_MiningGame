@@ -59,6 +59,9 @@ namespace
     const float kStartupMax = 0.16f;        // ...and at most this: the hit never feels late
     const float kComboWindow = 0.6f;        // seconds after a swing ends in which the next continues the combo
     const float kBufferTime = 0.15f;        // a press this early is kept until the cooldown ends
+    const float kIntroLampRadius = 4.5f;    // boss intro: the lamp at the boss reaches at least this far
+    const uint32_t kIntroLampRgb = 0xffffff;    // boss intro: a plain white light on her
+    const float kIntroLampBrightness = 0.7f;    // boss intro: x the normal lamp brightness
     const float kComboFinisherDamage = 1.2f;    // last combo swing (the finisher)
     const float kThrustArc = 0.55f;             // a stab's hit area: about 30 degrees wide...
     const float kThrustReach = 1.3f;            // ...and 30% longer than the slash
@@ -344,7 +347,19 @@ void Player::Update()
 
         // Fog of war: you see a little further than your lamp reaches (lamp radius + 2)
         TileMap* map = Manager::GetGameObj<TileMap>();
-        if (map)
+        const Camera* camera = Manager::GetGameObj<Camera>();
+        if (BossIntroTimer() > 0.0f && camera)
+        {
+            // Boss intro: the lamp and the sight travel with the camera to the boss and back, so
+            // she and the ground around her are lit and out of the fog while the camera is on her
+            const Vector3 look = camera->GetLookPoint();
+            const float radius = std::max(ls.lampRadius + m_LampBonus, kIntroLampRadius);
+            Lighting::SetFocus(look.x, look.z);
+            Lighting::SetLamp(look.x, 1.7f, look.z, radius, kIntroLampRgb, ls.lampIntensity * kIntroLampBrightness);
+            if (map)
+                map->UpdateVisibility(look.x, look.z, radius + ls.viewExtra);
+        }
+        else if (map)
             map->UpdateVisibility(m_Position.x, m_Position.z, ls.lampRadius + m_LampBonus + ls.viewExtra);
     }
 

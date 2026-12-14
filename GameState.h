@@ -37,6 +37,16 @@ inline bool& OptionsOpen()
     return open;
 }
 
+// The boss intro (floor 5): seconds left of the camera's look at the witch and the WARNING
+// banner. Started by Monsters when she first wakes, counted down by Camera (not while a menu is
+// open), drawn by Hud. Everything else is frozen while it runs (GamePaused).
+const float kBossIntroTime = 3.2f;
+inline float& BossIntroTimer()
+{
+    static float seconds = 0.0f;
+    return seconds;
+}
+
 // A menu or prompt is open (GamePaused without the hit-stop freeze)
 inline bool MenuOpen()
 {
@@ -45,7 +55,8 @@ inline bool MenuOpen()
 
 inline bool GamePaused()
 {
-    return CardPickOpen() || PromptOpen() || CraftMenuOpen() || OptionsOpen() || HitStopTimer() > 0.0f;
+    return CardPickOpen() || PromptOpen() || CraftMenuOpen() || OptionsOpen() || HitStopTimer() > 0.0f ||
+           BossIntroTimer() > 0.0f;
 }
 
 // Counts for the current run, shown on the death and restart prompts (Crafting Update C4).

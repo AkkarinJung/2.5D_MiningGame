@@ -114,6 +114,7 @@ private:
     // Starfall: stars falling on marked spots
     struct Star { float x, z, t; int damage; };
     std::vector<Star> m_Stars;
+    bool m_BossMet = false;             // the boss intro has played on this floor
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
     ID3D11PixelShader* m_PixelShader = nullptr;

@@ -639,6 +639,7 @@ void Monsters::PopulateFloor(const TileMap& map)
     m_SpawnTimer = (float)std::max(7, 17 - m_FloorNo);
 
     m_Stars.clear();
+    m_BossMet = false;
     if (map.IsTown())
         return;                     // floor 0 is safe: no monsters, no potions (C8); the tutorial adds its slimes
 
@@ -844,12 +845,24 @@ void Monsters::Update()
     const float fadeStep = fadeSpeed > 0.0f ? fadeSpeed * dt : 1.0f;
     for (Monster& m : m_List)
     {
-        const float target = map->IsVisible((int)floorf(m.x), (int)floorf(m.z)) ? 1.0f : 0.0f;
+        // (the boss is always shown while the intro looks at her, even out in the dark)
+        const float target = map->IsVisible((int)floorf(m.x), (int)floorf(m.z)) ||
+            (m.type == MonsterType::Witch && BossIntroTimer() > 0.0f) ? 1.0f : 0.0f;
         m.fade = m.fade < target ? std::min(m.fade + fadeStep, target) : std::max(m.fade - fadeStep, target);
     }
     DrawWitchWarnings(*map);        // (also while paused, so the outlines do not blink out)
     if (GamePaused())
         return;                     // card pick open
+    // Boss intro: the first time the witch wakes on this floor, the camera goes to her and the
+    // WARNING banner shows (Camera::FocusBoss, Hud); Player moves the lamp over to light her
+    if (!m_BossMet)
+        if (const Monster* boss = GetBoss())
+        {
+            m_BossMet = true;
+            if (Camera* camera = Manager::GetGameObj<Camera>())
+                camera->FocusBoss(boss->x, boss->z);
+            Sfx::Play(SfxId::Cast, 0.9f, 0.0f, 0.55f);
+        }
     m_Time += dt;
     UpdateStars(dt);                // the witch's Starfall: stars landing on their marks
 

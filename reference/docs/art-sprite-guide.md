@@ -10,7 +10,7 @@ Deepvein is a lamp-lit pixel-art cave seen from above at about 58 degrees: a 3D 
 - **World:** walls, floor and ore are textured 3D cubes, lit per pixel by the lamp, crystals and flashes, with shadows and fog of war.
 - **Characters, monsters, items:** camera-facing billboards (flat sprites that always face the camera), anchored at their feet.
 - **Mood:** dark, quiet, a little dangerous; colour comes mainly from ore, crystals, potions and effects.
-- **Engine today:** sprites are 8x8 pixel grids written as text rows in code (SpriteDef); textures are PNG/JPG files loaded with DirectXTex. The plan below moves sprites to PNG atlases drawn by artists.
+- **Engine today:** monsters use the Lantern Depths PNG sheet (32x32 cells, see below); other sprites are still 8x8 pixel grids written as text rows in code (SpriteDef); textures are PNG/JPG files loaded with DirectXTex. The plan below moves sprites to PNG atlases drawn by artists.
 
 ## Sprite type: what to use for each object
 
@@ -57,10 +57,11 @@ Everything the current game draws, and what art each needs. Placeholder = the 8x
 | Miner | low-poly 3D | idle, run, attack, hurt (Mixamo) | 3D model |
 | Mage | low-poly 3D | idle, run, cast, hurt (Mixamo) | 3D model |
 | Rogue | low-poly 3D | idle, run, attack, dash, hurt (Mixamo) | 3D model |
-| Cave Slime | 16x16 | hop 4 | 8x8 placeholder |
-| Gloom Bat | 16x16 | flap 3 | 8x8 placeholder |
-| Goblin | 16x16 | run 4 | 8x8 placeholder |
-| Stone Brute | 24x24 | walk 4, wind-up 2, charge 2 | 8x8 placeholder |
+| Cave Slime | 32x32 | idle 4, attack 4 | Done: Brine Slime (Lantern Depths) |
+| Gloom Bat | 32x32 | idle 4, attack 4 | Done: Gutter Bat |
+| Goblin | 32x32 | idle 4, attack 4 | Done: Bellbone |
+| Stone Brute | 32x32 | idle 4, attack 4 | Done: Grout Golem |
+| Ember Slime / Frost Bat | 32x32 | idle 4, attack 4 | Done: Brine Slime / Gutter Bat recoloured in code at load |
 | Red potion | 8x8 | 1 + emission | 8x8 placeholder |
 | Dynamite bomb | 8x8 | 2 (fuse spark) | 8x8 placeholder |
 | Magic bolt | 8x8 | 2 | 8x8 placeholder |
@@ -164,7 +165,7 @@ Art is drawn in a pixel editor, exported as PNG atlases into `asset\sprite\`, an
 2. **Name** files and tags in lower case: `class_miner.aseprite`, tags `idle`, `walk`, `attack`, `hurt`.
 3. **Export** a sprite sheet PNG (packed by rows, 1 px padding) plus the JSON frame data Aseprite writes.
 4. **Engine (to build):** a texture-atlas loader reads the PNG with DirectXTex and the JSON for frame rectangles; `SpriteAtlas` switches from text rows to these frames; an `Animator` plays tags at the table's fps.
-5. **Today:** sprites are 8x8 text rows in `MonsterData.h` / `Projectiles.cpp` (`SpriteDef`). They stay as placeholders until the PNG path exists.
+5. **Today:** monsters load `asset/Monster/Lantern Depths/dungeon-atlas.png` (one row per creature, columns 1-4 idle, 5-8 attack, feet at (16, 28) in each 32x32 cell; `kMonsterArt` in `MonsterData.h` picks the row, size in tiles, hover height and recolour). Items and projectiles are still 8x8 text rows (`SpriteDef` in `MonsterData.h` / `Projectiles.cpp`). A new monster from the sheet needs only a `kMonsterArt` row.
 6. **Check in game:** F1 panel shows the lamp, fog and shadows; check each sprite in the dark, under the lamp, frozen (cyan tint), poisoned (green tint) and flashing white.
 
 Textures (walls, floor, ore faces) keep the current path: PNG/JPG in `asset\texture\`, loaded once at start.

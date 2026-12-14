@@ -1,6 +1,6 @@
 #pragma once
-// MonsterData.h: monster types as a data table (stats and 8x8 pixel-art sprites
-// from the Deepvein prototype). Behaviour lives in Monsters.cpp; numbers live here.
+// MonsterData.h: monster types as a data table (stats, plus which Lantern Depths sprite each
+// one is drawn with). Behaviour lives in Monsters.cpp; numbers live here.
 // C6: every monster has a weak and a resisted element; Ember Slime and Frost Bat join
 // from floor 2 (they reuse the slime hop and the bat zigzag).
 
@@ -30,43 +30,62 @@ struct MonsterDef
     float speed;        // tiles per second
     float sight;        // wakes when the player is this close and in line of sight
     float radius;       // collision half-width / circle radius
-    float height;       // sprite height in tiles
+    float height;       // body height in tiles (bolt hit box, "!" and damage number height)
     float knockback;    // multiplier on knockback taken (the brute shrugs off 2/3)
     int   xp;           // C4: base XP per kill, x (1 + 0.15 per floor below the first)
     int   cardTier;     // C4: rarity row for the level-up pick it causes (0 common .. 2 rare)
     Elem  weak;         // C6: takes 1.5x from this element (None = no weakness)
     Elem  resist;       // C6: takes 0.4x from this element (None = resists nothing)
-    SpriteDef sprite;
 };
 
 static const int kMonsterTypeCount = (int)MonsterType::Count;
 
 static const MonsterDef kMonster[kMonsterTypeCount] =
 {
-    { "Cave Slime", 8.0f, 2, 1.0f, 6.0f, 0.32f, 0.80f, 1.0f, 3, 0, Elem::Shock, Elem::Venom,
-      { { "........", "........", "..pppp..", ".pwpppp.", ".peppep.", "pppppppp", "pppppppp", ".pppppp." },
-        { { 'p', 0x9a6be0 },{ 'w', 0xd6c2ff },{ 'e', 0x1a1024 },{ 0, 0 } } } },
+    { "Cave Slime", 8.0f, 2, 1.0f, 6.0f, 0.32f, 0.80f, 1.0f, 3, 0, Elem::Shock, Elem::Venom },
 
-    { "Gloom Bat", 4.0f, 1, 3.3f, 8.0f, 0.25f, 0.75f, 1.0f, 2, 0, Elem::Fire, Elem::None,
-      { { "........", "........", "r.r..r.r", "rrrrrrrr", "rryrryrr", ".rrrrrr.", "r..rr..r", "........" },
-        { { 'r', 0xc25a5a },{ 'y', 0xffd166 },{ 0, 0 },{ 0, 0 } } } },
+    { "Gloom Bat", 4.0f, 1, 3.3f, 8.0f, 0.25f, 0.75f, 1.0f, 2, 0, Elem::Fire, Elem::None },
 
-    { "Goblin", 12.0f, 3, 2.7f, 9.0f, 0.30f, 1.00f, 1.0f, 6, 1, Elem::Shock, Elem::None,
-      { { "..g..g..", "..gggg..", ".grggrg.", "..gggg..", ".tttttt.", "g.tttt.g", "..tttt..", "..t..t.." },
-        { { 'g', 0x7d8c3a },{ 'r', 0xff5a4a },{ 't', 0x6a4a2e },{ 0, 0 } } } },
+    { "Goblin", 12.0f, 3, 2.7f, 9.0f, 0.30f, 1.00f, 1.0f, 6, 1, Elem::Shock, Elem::None },
 
-    { "Stone Brute", 32.0f, 5, 1.3f, 7.0f, 0.44f, 1.50f, 1.0f / 3.0f, 15, 2, Elem::Frost, Elem::Venom,
-      { { "..oooo..", ".oooooo.", ".okooko.", ".owwwwo.", "oooooooo", "otttttto", ".tt..tt.", "oo....oo" },
-        { { 'o', 0x8d8f99 },{ 'k', 0x1a1414 },{ 't', 0x5b4636 },{ 'w', 0xe8e0d0 } } } },
+    { "Stone Brute", 32.0f, 5, 1.3f, 7.0f, 0.44f, 1.50f, 1.0f / 3.0f, 15, 2, Elem::Frost, Elem::Venom },
 
-    // C6: a recoloured slime (orange) and bat (ice blue)
-    { "Ember Slime", 10.0f, 3, 1.1f, 6.0f, 0.32f, 0.80f, 1.0f, 4, 1, Elem::Frost, Elem::Fire,
-      { { "........", "........", "..pppp..", ".pwpppp.", ".peppep.", "pppppppp", "pppppppp", ".pppppp." },
-        { { 'p', 0xe0603a },{ 'w', 0xffd08a },{ 'e', 0x2a0e06 },{ 0, 0 } } } },
+    // C6: a recoloured slime (orange) and bat (ice blue), see kMonsterArt
+    { "Ember Slime", 10.0f, 3, 1.1f, 6.0f, 0.32f, 0.80f, 1.0f, 4, 1, Elem::Frost, Elem::Fire },
 
-    { "Frost Bat", 6.0f, 2, 3.5f, 8.0f, 0.25f, 0.75f, 1.0f, 3, 1, Elem::Fire, Elem::Frost,
-      { { "........", "........", "r.r..r.r", "rrrrrrrr", "rryrryrr", ".rrrrrr.", "r..rr..r", "........" },
-        { { 'r', 0x6fc8e0 },{ 'y', 0xe8f8ff },{ 0, 0 },{ 0, 0 } } } },
+    { "Frost Bat", 6.0f, 2, 3.5f, 8.0f, 0.25f, 0.75f, 1.0f, 3, 1, Elem::Fire, Elem::Frost },
+};
+
+// Monster art: asset\Monster\Lantern Depths\dungeon-atlas.png, 32x32 cells, one row per
+// creature: columns 0-3 idle (looping), 4-7 attack (once; column 5 is the strike). Every cell
+// stands on the point (16, 28). When it loads, Monsters builds its own atlas with one row per
+// monster type, copied from srcRow (recoloured for the Ember Slime and the Frost Bat).
+static const int kArtCell = 32;             // pixels per cell
+static const int kArtOriginY = 28;          // feet line inside a cell (x is centred: 16)
+static const int kArtSheetRows = 10;        // rows in the PNG
+static const int kArtFrames = 8;            // 4 idle + 4 attack
+
+struct MonsterArt
+{
+    int      srcRow;        // row in the PNG: 0 Brine Slime, 1 Gutter Bat, 2 Wick Wisp, 3 Sporecap,
+                            // 4 Lockjaw, 5 Bellbone, 6 Grout Golem, 7 Tangle Spider, 8 Ragbound, 9 Rust Beetle
+    float    hueShift;      // recolour at load, degrees (0 = as drawn)
+    float    satMul, valMul;// recolour: saturation and brightness multipliers
+    float    cell;          // size of one 32x32 cell in tiles
+    float    hover;         // feet height above the floor (flyers)
+    uint32_t goo;           // splat / dissolve colour 0xRRGGBB
+    uint16_t idleMs[4];     // frame times from dungeon-atlas.json
+    uint16_t attackMs[4];
+};
+
+static const MonsterArt kMonsterArt[kMonsterTypeCount] =
+{
+    { 0,    0.0f, 1.00f, 1.00f, 1.00f, 0.00f, 0x4bb69b, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },  // Cave Slime: Brine Slime
+    { 1,    0.0f, 1.00f, 1.00f, 0.85f, 0.38f, 0xa66892, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },  // Gloom Bat: Gutter Bat
+    { 5,    0.0f, 1.00f, 1.00f, 1.20f, 0.00f, 0xcfba9c, { 180, 145, 120, 145 }, { 160, 65, 110, 175 } },  // Goblin: Bellbone
+    { 6,    0.0f, 1.00f, 1.00f, 1.80f, 0.00f, 0x829a8a, { 210, 140, 150, 200 }, { 220, 65, 145, 180 } },  // Stone Brute: Grout Golem
+    { 0, -148.0f, 1.30f, 1.35f, 1.00f, 0.00f, 0xf0703a, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },  // Ember Slime: Brine Slime, orange
+    { 1, -110.0f, 0.85f, 1.45f, 0.85f, 0.38f, 0x8cc8e8, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },  // Frost Bat: Gutter Bat, ice blue
 };
 
 // C6: monsters that move and draw like a slime (hop) or a bat (zigzag, flying)

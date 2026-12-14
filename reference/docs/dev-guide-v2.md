@@ -12,7 +12,7 @@ What changed from the original starter guide:
 | --- | --- | --- |
 | Project base | New CMake project, single main.cpp | The existing GM31 school template (Manager / GameObject / Scene / Renderer), Visual Studio 2026 solution, toolset v145 |
 | Language | C++20 | C++14 (template default) |
-| Characters | Pixel-art billboards | Monsters and items are 8x8 billboards; the player is a 3D Mixamo model (GPU skinning, toon shaded, held weapons) |
+| Characters | Pixel-art billboards | Monsters are animated 32x32 billboards (Lantern Depths sheet), items 8x8; the player is a 3D Mixamo model (GPU skinning, toon shaded, held weapons) |
 | Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select, cards, prompts |
 | Text | text\_ja.json / text\_en.json | Code is English; Japanese lines in asset\\text\\ja.txt (English, tab, Japanese) |
 | Save | nlohmann/json | Small hand-written JSON reader/writer, safe .tmp writes |
@@ -105,7 +105,7 @@ The numbers below are the current defaults. Most can be changed live in the F1 p
 
 **Tutorial.** Every run starts in the town with "Tutorial: Play / Skip" (Play is the default until it was finished once). Play: copper ore and slimes appear in the town and you start with no lantern; a goal panel walks through the controls, moving, fighting for gel, mining copper and crafting the Old Lantern, then the gate takes you to floor 1 with level and cards reset. Options -> Skip tutorial restarts into a fresh town (same class, Level 1, no cards, an empty bag) without asking again. Played or skipped, the dungeon starts with the Old Lantern. Tutorial runs are not recorded.
 
-**Monsters and drops.** Six monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2) and draw as 8x8 billboards from one atlas. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
+**Monsters and drops.** Six monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2) and draw as animated 32x32 billboards from the Lantern Depths sheet (Slime: Brine Slime, Bat: Gutter Bat, Goblin: Bellbone, Brute: Grout Golem; the Ember Slime and Frost Bat are recoloured at load). Idle loops; the attack frames follow the wind-up, lunge and recovery; they face the way they move. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
 
 **Run end.** At 0 HP the death prompt shows the run; R opens a restart prompt any time (same class or new class). Best depth and totals go to records.json.
 
@@ -225,7 +225,7 @@ Dropped (Dec 14, 2026): light-fearing monsters.
 1. Done: C9 options menu (Esc) with language, brightness, render quality, shadows, camera distance, shake, damage numbers, UI scale, screen, frame rate and mouse aim.
 2. More themes on deeper floors (decided: layered by depth after the cave and the forest; see Open decisions).
 3. Done: fog-of-war polish (tiles fade over time, remembered tiles tinted cool blue-grey, clean wall edges, monsters / loot / torches fade in and out). The map came later as a crafted upgrade: the Cave Map (Hud.cpp), from the tiles seen on the floor.
-4. Better-looking monsters in place of the 8x8 SpriteDef placeholders (the first art job), then block textures.
+4. Done (Dec 14, 2026): monsters use the Lantern Depths sheet. Its other six creatures (Wick Wisp, Sporecap, Lockjaw, Tangle Spider, Ragbound, Rust Beetle) are free for new monsters and themes. Next art job: block textures.
 5. UI: the ImGui UI stays (Comic Noir style, decided Dec 14, 2026); more art assets may be added to it later instead of a full pixel-art rebuild.
 6. M9/M10: GPU skinning and weapon meshes on the hand bone are done (character template, P4); each class has its own rigged model (Warrior, Miner, Mage, Rogue).
 7. M11: done (combat sounds, bloom). Music per floor still to do.

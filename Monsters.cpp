@@ -3,7 +3,8 @@
 // C6: element hits (weakness x1.5 / resist x0.4), burn / chill / freeze / poison / stagger
 // timers, shock chains, burn spread and frozen shatters,
 // potion drops (handed to Pickups), and drawing everything as camera-facing
-// pixel-art billboards built from MonsterData.h, with HP bars over hurt monsters.
+// pixel-art billboards (the animated Lantern Depths sheet, see kMonsterArt in MonsterData.h),
+// with HP bars over hurt monsters.
 
 #include "main.h"
 #include "renderer.h"
@@ -43,6 +44,7 @@ namespace
     const float kPlayerBody = kPlayerHurtRadius - 0.02f;
 
     enum BruteState : uint8_t { BruteWalk, BruteWindUp, BruteCharge, BruteRest };
+    const float kBruteRestTime = 0.9f;  // seconds the brute rests after a charge
 
     // P3 telegraphed attacks. Instead of hurting on touch, a monster close to the player stops,
     // winds up (glows red, crouches, "!" pops), then lunges along the direction it locked at
@@ -68,9 +70,36 @@ namespace
     };
     const float kLungeReach = 0.12f;    // a lunge hurts a little beyond touching
 
-    const SpriteDef& SpriteFor(int k)
+    // Recolour one pixel (RGBA in memory): turn its hue and scale its saturation and brightness.
+    // Dark outlines and pale highlights (low saturation or brightness) keep their colour.
+    uint32_t Recolour(uint32_t px, float hueShift, float satMul, float valMul)
     {
-        return kMonster[k].sprite;
+        const float r = (px & 0xFF) / 255.0f, g = ((px >> 8) & 0xFF) / 255.0f, b = ((px >> 16) & 0xFF) / 255.0f;
+        const float mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b));
+        const float v = mx, d = mx - mn, sat = mx > 0.0f ? d / mx : 0.0f;
+        if (sat < 0.25f || v < 0.2f)
+            return px;
+        float h;                                        // 0..6
+        if (mx == r)      h = (g - b) / d;
+        else if (mx == g) h = 2.0f + (b - r) / d;
+        else              h = 4.0f + (r - g) / d;
+        h = fmodf(h + hueShift / 60.0f, 6.0f);
+        if (h < 0.0f) h += 6.0f;
+        const float s2 = std::min(1.0f, sat * satMul), v2 = std::min(1.0f, v * valMul);
+        const float c = v2 * s2, x = c * (1.0f - fabsf(fmodf(h, 2.0f) - 1.0f)), m = v2 - c;
+        float rr = 0, gg = 0, bb = 0;
+        switch ((int)h)
+        {
+        case 0:  rr = c; gg = x; break;
+        case 1:  rr = x; gg = c; break;
+        case 2:  gg = c; bb = x; break;
+        case 3:  gg = x; bb = c; break;
+        case 4:  rr = x; bb = c; break;
+        default: rr = c; bb = x; break;
+        }
+        const uint32_t R = (uint32_t)((rr + m) * 255.0f + 0.5f), G = (uint32_t)((gg + m) * 255.0f + 0.5f),
+                       B = (uint32_t)((bb + m) * 255.0f + 0.5f);
+        return (px & 0xFF000000u) | (B << 16) | (G << 8) | R;
     }
 
     float AngleDiff(float a, float b)
@@ -115,7 +144,7 @@ namespace
         const float h = def.height;
         if (fabsf(dx) >= h * 0.4f + extra * 0.5f)
             return -1.0f;
-        const float feetY = IsBatLike(m.type) ? 0.45f : 0.0f;
+        const float feetY = kMonsterArt[(int)m.type].hover;
         const float up = dz * kUpZ + (kBoltY - feetY) * kUpY;    // along the sprite, from its feet
         if (up < -extra * 0.5f || up > h * 0.85f)
             return -1.0f;
@@ -133,17 +162,11 @@ namespace
         return d;
     }
 
-    // P5b: the colour a monster splats and dissolves in (0xRRGGBB)
-    // Slimes and bats splat in their own body colour (the sprite's first palette entry, so a
-    // recoloured sprite splats to match); goblins and the brute bleed red.
+    // P5b: the colour a monster splats and dissolves in (0xRRGGBB): its body colour
+    // (slime green, bat purple, bone dust, golem stone; the recoloured ones match their tint)
     uint32_t GooColor(MonsterType type)
     {
-        switch (type)
-        {
-        case MonsterType::Goblin:     return 0xb03a2e;
-        case MonsterType::Brute:      return 0x9a2a24;
-        default:                      return kMonster[(int)type].sprite.palette[0].rgb;
-        }
+        return kMonsterArt[(int)type].goo;
     }
 
 }
@@ -164,21 +187,43 @@ void Monsters::Init()
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
     Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
 
-    // Sprite atlas: every 8x8 monster sprite side by side in one texture.
-    const int atlasW = 8 * kSpriteCount, atlasH = 8;
+    // Monster art (Lantern Depths): load the sheet, then build an atlas with one row per
+    // monster type (8 frames across), copied from its sheet row and recoloured where needed.
+    const int cell = kArtCell, atlasW = cell * kArtFrames, atlasH = cell * kMonsterTypeCount;
     std::vector<uint32_t> pixels(atlasW * atlasH, 0);
-    for (int k = 0; k < kSpriteCount; k++)
-        for (int y = 0; y < 8; y++)
-            for (int x = 0; x < 8; x++)
+    {
+        TexMetadata meta;
+        ScratchImage loaded, converted;
+        const Image* img = nullptr;
+        if (SUCCEEDED(LoadFromWICFile(L"asset\\Monster\\Lantern Depths\\dungeon-atlas.png", WIC_FLAGS_IGNORE_SRGB,
+                &meta, loaded)))
+        {
+            img = loaded.GetImage(0, 0, 0);
+            if (img && img->format != DXGI_FORMAT_R8G8B8A8_UNORM)
+                img = SUCCEEDED(Convert(*img, DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT, TEX_THRESHOLD_DEFAULT,
+                    converted)) ? converted.GetImage(0, 0, 0) : nullptr;
+        }
+        if (img && img->width >= (size_t)atlasW && img->height >= (size_t)(cell * kArtSheetRows))
+        {
+            for (int k = 0; k < kMonsterTypeCount; k++)
             {
-                const char key = SpriteFor(k).rows[y][x];
-                for (const PaletteEntry& p : SpriteFor(k).palette)
-                    if (p.key != 0 && p.key == key)
+                const MonsterArt& art = kMonsterArt[k];
+                for (int y = 0; y < cell; y++)
+                {
+                    const uint32_t* src = (const uint32_t*)(img->pixels + (size_t)(art.srcRow * cell + y) * img->rowPitch);
+                    uint32_t* dst = &pixels[(size_t)(k * cell + y) * atlasW];
+                    for (int x = 0; x < atlasW; x++)
                     {
-                        const uint32_t r = (p.rgb >> 16) & 0xFF, g = (p.rgb >> 8) & 0xFF, b = p.rgb & 0xFF;
-                        pixels[y * atlasW + k * 8 + x] = 0xFF000000u | (b << 16) | (g << 8) | r;   // RGBA in memory
+                        const uint32_t px = src[x];
+                        dst[x] = (art.hueShift != 0.0f && (px >> 24) != 0)
+                            ? Recolour(px, art.hueShift, art.satMul, art.valMul) : px;
                     }
+                }
             }
+        }
+        else
+            DebugUI::Log("[monsters] could not load asset\\Monster\\Lantern Depths\\dungeon-atlas.png");
+    }
 
     D3D11_TEXTURE2D_DESC td{};
     td.Width = atlasW;
@@ -208,32 +253,45 @@ void Monsters::Init()
     sd.MaxLOD = D3D11_FLOAT32_MAX;
     Renderer::GetDevice()->CreateSamplerState(&sd, &m_PointSampler);
 
-    // One quad per sprite, anchored at the feet (y 0..1), facing -Z, UVs pointing into the atlas.
-    for (int k = 0; k < kSpriteCount; k++)
+    // One quad per type, frame and facing, facing -Z. The feet line of the cell (y = 28 of 32)
+    // sits at y = 0, so the quad runs from -4/32 to 28/32 and is scaled by the art's cell size.
+    const XMFLOAT3 n(0, 0, -1);
+    const XMFLOAT4 white(1, 1, 1, 1);
+    const float top = (float)kArtOriginY / cell, bottom = top - 1.0f;
+    auto makeQuad = [&](float x0, float x1, float y0, float y1, float u0, float u1, float v0, float v1,
+                        ID3D11Buffer** vb)
     {
-        const float u0 = (k * 8 + 0.01f) / atlasW, u1 = ((k + 1) * 8 - 0.01f) / atlasW;
         VERTEX_3D v[4];
-        const XMFLOAT3 n(0, 0, -1);
-        const XMFLOAT4 white(1, 1, 1, 1);
-        v[0] = { XMFLOAT3(-0.5f, 1, 0), n, white, XMFLOAT2(u0, 0) };
-        v[1] = { XMFLOAT3(0.5f, 1, 0), n, white, XMFLOAT2(u1, 0) };
-        v[2] = { XMFLOAT3(-0.5f, 0, 0), n, white, XMFLOAT2(u0, 1) };
-        v[3] = { XMFLOAT3(0.5f, 0, 0), n, white, XMFLOAT2(u1, 1) };
-
+        v[0] = { XMFLOAT3(x0, y1, 0), n, white, XMFLOAT2(u0, v0) };
+        v[1] = { XMFLOAT3(x1, y1, 0), n, white, XMFLOAT2(u1, v0) };
+        v[2] = { XMFLOAT3(x0, y0, 0), n, white, XMFLOAT2(u0, v1) };
+        v[3] = { XMFLOAT3(x1, y0, 0), n, white, XMFLOAT2(u1, v1) };
         D3D11_BUFFER_DESC bd{};
         bd.Usage = D3D11_USAGE_DEFAULT;
         bd.ByteWidth = sizeof(v);
         bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
         D3D11_SUBRESOURCE_DATA vd{};
         vd.pSysMem = v;
-        Renderer::GetDevice()->CreateBuffer(&bd, &vd, &m_QuadVB[k]);
-    }
+        Renderer::GetDevice()->CreateBuffer(&bd, &vd, vb);
+    };
+    for (int k = 0; k < kMonsterTypeCount; k++)
+        for (int f = 0; f < kArtFrames; f++)
+        {
+            const float u0 = (f * cell + 0.01f) / atlasW, u1 = ((f + 1) * cell - 0.01f) / atlasW;
+            const float v0 = (k * cell + 0.01f) / atlasH, v1 = ((k + 1) * cell - 0.01f) / atlasH;
+            makeQuad(-0.5f, 0.5f, bottom, top, u0, u1, v0, v1, &m_FrameVB[k][f][0]);
+            makeQuad(-0.5f, 0.5f, bottom, top, u1, u0, v0, v1, &m_FrameVB[k][f][1]);   // mirrored
+        }
+    makeQuad(-0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, &m_BarVB);
 }
 
 void Monsters::Uninit()
 {
-    for (ID3D11Buffer*& vb : m_QuadVB)
-        SafeRelease(vb);
+    for (auto& type : m_FrameVB)
+        for (auto& frame : type)
+            for (ID3D11Buffer*& vb : frame)
+                SafeRelease(vb);
+    SafeRelease(m_BarVB);
     SafeRelease(m_VertexLayout);
     SafeRelease(m_VertexShader);
     SafeRelease(m_PixelShader);
@@ -859,6 +917,21 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         }
     }
 
+    // Which way the art faces (it is drawn facing right): the locked direction while attacking,
+    // toward the player when awake, else the way it wanders. The dead zone stops flip-flopping.
+    {
+        float look;
+        if (m.type == MonsterType::Brute ? (m.state == BruteWindUp || m.state == BruteCharge)
+                                         : (m.atk == AtkWindUp || m.atk == AtkLunge))
+            look = cosf(m.type == MonsterType::Brute ? m.chargeAngle : m.atkAngle);
+        else if (m.awake)
+            look = px - m.x;
+        else
+            look = vx;
+        if (fabsf(look) > 0.1f)
+            m.faceLeft = look < 0.0f;
+    }
+
     Vector3 pos(m.x, 0.0f, m.z);
     Vector3 vel(vx * speed + m.knockX, 0.0f, vz * speed + m.knockZ);
     map.MoveAndSlide(pos, vel, dt, def.radius);
@@ -900,7 +973,7 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
     case BruteCharge:
         vx = cosf(m.chargeAngle) * 7.5f;
         vz = sinf(m.chargeAngle) * 7.5f;
-        if (m.stateTimer <= 0.0f) { m.state = BruteRest; m.stateTimer = 0.9f; }
+        if (m.stateTimer <= 0.0f) { m.state = BruteRest; m.stateTimer = kBruteRestTime; }
         break;
     default:    // BruteRest
         if (m.stateTimer <= 0.0f) { m.state = BruteWalk; m.stateTimer = 1.0f; }
@@ -975,8 +1048,10 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         MonsterCorpse c;
         c.type = m.type;
         c.x = m.x; c.z = m.z;
-        c.y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
+        c.y = DrawY(m);
         c.fade = m.fade;
+        c.frame = FrameFor(m);
+        c.faceLeft = m.faceLeft;
         c.t = 0.0f;
         if (m_Corpses.size() < 32)
             m_Corpses.push_back(c);
@@ -1385,6 +1460,58 @@ int Monsters::AwakeCount() const
 
 // ---------------------------------------------------------------- drawing
 
+// Animation frame (column of the monster's atlas row): the idle loop with the sheet's frame
+// times, each monster out of step with the others (m.phase), or an attack pose that follows
+// the telegraph: 4 wind-up, 5 strike (lunge / charge), 6 and 7 as it recovers, then idle again.
+int Monsters::FrameFor(const Monster& m) const
+{
+    const MonsterArt& art = kMonsterArt[(int)m.type];
+    float since = -1.0f;                // seconds since the strike ended (recovering)
+    if (m.type == MonsterType::Brute)
+    {
+        if (m.state == BruteWindUp) return 4;
+        if (m.state == BruteCharge) return 5;
+        if (m.state == BruteRest)   since = kBruteRestTime - m.stateTimer;
+    }
+    else
+    {
+        if (m.atk == AtkWindUp) return 4;
+        if (m.atk == AtkLunge)  return 5;
+        if (m.atk == AtkRecover) since = kAttack[(int)m.type].recover - m.atkTimer;
+    }
+    if (since >= 0.0f)
+    {
+        const float a = art.attackMs[2] * 0.001f, b = a + art.attackMs[3] * 0.001f;
+        if (since < a) return 6;
+        if (since < b) return 7;
+    }
+    if (m.frozen > 0.0f)
+        return 0;                       // frozen solid: holds still
+    const int loop = art.idleMs[0] + art.idleMs[1] + art.idleMs[2] + art.idleMs[3];
+    int t = (int)((m_Time + m.phase) * 1000.0f) % std::max(1, loop);
+    for (int f = 0; f < 4; f++)
+    {
+        if (t < art.idleMs[f])
+            return f;
+        t -= art.idleMs[f];
+    }
+    return 0;
+}
+
+// Feet height: flyers hover (and bob a little), slimes hop
+float Monsters::DrawY(const Monster& m) const
+{
+    const float hover = kMonsterArt[(int)m.type].hover;
+    if (hover > 0.0f)
+        return hover + sinf(m_Time * 11.0f + m.phase) * 0.06f;
+    if (IsSlimeLike(m.type))
+    {
+        const float hop = std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f);
+        return sinf(hop * XM_PI) * 0.18f;
+    }
+    return 0.0f;
+}
+
 void Monsters::Draw()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
@@ -1427,16 +1554,11 @@ void Monsters::Draw()
             continue;                   // fog of war: out of sight (faded out)
         float bx, by, bz;               // where to draw it this frame (Blend.h)
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
-        const MonsterDef& def = kMonster[(int)m.type];
-        float y = 0.0f, squash = 1.0f;
-        if (IsBatLike(m.type))
-            y = 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f;
+        const MonsterArt& art = kMonsterArt[(int)m.type];
+        const float y = DrawY(m);
+        float squash = 1.0f;
         if (IsSlimeLike(m.type))
-        {
-            const float hop = std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f);
-            y = sinf(hop * XM_PI) * 0.18f;
-            squash = 1.0f - hop * 0.15f;
-        }
+            squash = 1.0f - std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f) * 0.15f;
 
         // Brute wind-up: shakes and flickers white as a warning
         const bool windUp = m.type == MonsterType::Brute && m.state == BruteWindUp;
@@ -1508,11 +1630,11 @@ void Monsters::Draw()
         material.Diffuse.x *= m.fade; material.Diffuse.y *= m.fade; material.Diffuse.z *= m.fade;
         material.Emission.x *= m.fade; material.Emission.y *= m.fade; material.Emission.z *= m.fade;
         Renderer::SetMaterial(material);
-        if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
+        if (!Culling::SphereVisible(bx, y + art.cell * 0.4f, bz, art.cell * 0.75f))
             continue;                   // frustum culling: off screen
-        Renderer::SetWorldMatrix(XMMatrixScaling(def.height * squashX, def.height * squash * squashY, 1.0f) *
+        Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * squashX, art.cell * squash * squashY, 1.0f) *
             XMMatrixRotationZ(tilt) * invView * XMMatrixTranslation(bx + shakeX, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
+        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][m.faceLeft ? 1 : 0], &stride, &offset);
         ctx->Draw(4, 0);
     }
     // P5b death dissolve: the sprite loses its pixels in random order, each one glowing in the
@@ -1522,8 +1644,8 @@ void Monsters::Draw()
         ctx->PSSetShader(m_DissolvePS, NULL, 0);
         for (const MonsterCorpse& c : m_Corpses)
         {
-            const MonsterDef& def = kMonster[(int)c.type];
-            if (!Culling::SphereVisible(c.x, c.y + def.height * 0.5f, c.z, def.height * 0.75f))
+            const MonsterArt& art = kMonsterArt[(int)c.type];
+            if (!Culling::SphereVisible(c.x, c.y + art.cell * 0.4f, c.z, art.cell * 0.75f))
                 continue;
             float r, g, b;
             const uint32_t goo = Lighten(GooColor(c.type));
@@ -1535,9 +1657,9 @@ void Monsters::Draw()
             material.Specular = XMFLOAT4(r * e, g * e, b * e, c.t);   // rgb = edge glow, w = how much is gone
             Renderer::SetMaterial(material);
             const float sx = 1.0f + 0.15f * c.t, sy = 1.0f - 0.1f * c.t;
-            Renderer::SetWorldMatrix(XMMatrixScaling(def.height * sx, def.height * sy, 1.0f) *
+            Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * sx, art.cell * sy, 1.0f) *
                 invView * XMMatrixTranslation(c.x, c.y + 0.12f * c.t, c.z));
-            ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)c.type], &stride, &offset);
+            ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)c.type][c.frame][c.faceLeft ? 1 : 0], &stride, &offset);
             ctx->Draw(4, 0);
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -1557,13 +1679,13 @@ void Monsters::Draw()
             continue;                   // no HP bars for monsters out of sight
         float bx, by, bz;
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
-        const MonsterDef& def = kMonster[(int)m.type];
-        const float barY = def.height + 0.15f + (IsBatLike(m.type) ? 0.45f : 0.0f);
+        const MonsterArt& art = kMonsterArt[(int)m.type];
+        const float barY = art.hover + art.cell * kArtOriginY / kArtCell + 0.05f;   // just over the top of the cell
         if (!Culling::SphereVisible(bx, barY, bz, 0.4f))
             continue;                   // frustum culling
         const float w = 0.6f, h = 0.09f, border = 0.02f;
         const float f = std::max(0.0f, m.hp / m.maxHp);
-        ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
+        ctx->IASetVertexBuffers(0, 1, &m_BarVB, &stride, &offset);
 
         // the outline: a slightly bigger white quad pushed a little away from the camera
         material.Diffuse = XMFLOAT4(0.95f * m.fade, 0.95f * m.fade, 0.95f * m.fade, 1.0f);
@@ -1622,13 +1744,13 @@ void Monsters::DrawShadow()
             continue;                   // hidden monsters must not give themselves away by their shadow
         float bx, by, bz;
         m.blend.At(m.x, 0.0f, m.z, Manager::GetRenderAlpha(), bx, by, bz);
-        const MonsterDef& def = kMonster[(int)m.type];
-        const float y = IsBatLike(m.type) ? 0.45f + sinf(m_Time * 11.0f + m.phase) * 0.08f : 0.0f;
-        if (!Culling::SphereVisible(bx, y + def.height * 0.5f, bz, def.height * 0.75f))
+        const MonsterArt& art = kMonsterArt[(int)m.type];
+        const float y = DrawY(m);
+        if (!Culling::SphereVisible(bx, y + art.cell * 0.4f, bz, art.cell * 0.75f))
             continue;                   // outside this shadow camera (moon box or lamp cube face)
-        Renderer::SetWorldMatrix(XMMatrixScaling(def.height, def.height, 1.0f) *
+        Renderer::SetWorldMatrix(XMMatrixScaling(art.cell, art.cell, 1.0f) *
             invView * XMMatrixTranslation(bx, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_QuadVB[(int)m.type], &stride, &offset);
+        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][m.faceLeft ? 1 : 0], &stride, &offset);
         ctx->Draw(4, 0);
     }
 

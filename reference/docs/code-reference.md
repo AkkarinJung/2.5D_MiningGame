@@ -220,8 +220,8 @@ main.cpp WinMain loop
 | `FindTarget` | Nearest visible monster in reach. | Auto-aim. |
 | `DrawPos` | Where the monster with a given `uid` is drawn over the coming update (the middle of its blended step); false once it is gone. Every `Monster` gets a `uid` in `Spawn` that is never reused. | Effects drawn with ImGui (the chain-lightning lines) are built once per update, so they follow a monster by its `uid` instead of keeping a pointer into the list, which changes as monsters spawn and die. |
 | `RemoveDead`, `KillAll`, `ApplyStatusAll`, `Count`, `AwakeCount`, `Frozen` | Upkeep and F1 tools. | |
-| `Draw`, `DrawShadow` | Billboards from the sprite atlas, hit flash and status tints, HP bars (white outline, dark background, bright red fill; hurt monsters only), death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
-| file-private `SpriteFor`, `AngleDiff`, `ClearLine`, `GooColor` | Sprite lookup, signed angle difference, line of sight (walls block, ore does not), splat colour. | Slimes and bats take their splat colour from their own sprite, so the splat always matches the body. |
+| `Draw`, `DrawShadow`, `FrameFor`, `DrawY` | Billboards from the animated Lantern Depths sheet (`asset/Monster/Lantern Depths/dungeon-atlas.png`, 32x32 cells, 4 idle + 4 attack frames), flipped to face the way the monster moves or looks; hit flash and status tints, HP bars (white outline, dark background, bright red fill; hurt monsters only), death dissolve. | Alpha-tested quads, so no sorting is needed and shadows show the sprite's silhouette (`shadowAlphaPS`). |
+| file-private `Recolour`, `AngleDiff`, `ClearLine`, `GooColor` | Hue / saturation / brightness shift of one atlas pixel, signed angle difference, line of sight (walls block, ore does not), splat colour (`MonsterArt::goo`). | `Init` loads the sheet and builds its own atlas with one row per monster type, recolouring the Ember Slime (orange Brine Slime) and the Frost Bat (ice-blue Gutter Bat) at load, so no extra art files are needed. `FrameFor` loops idle with the sheet's frame times (each monster out of step) and follows the attack telegraph: wind-up frame 4, strike 5 (lunge or charge), 6 and 7 while recovering. One quad per type, frame and facing (`m_FrameVB`), feet on the cell's floor point (16, 28); HP bars use their own plain quad (`m_BarVB`). |
 
 ### Projectiles (Projectiles.h / .cpp)
 
@@ -335,7 +335,7 @@ All game numbers live in headers as `static const` arrays indexed by an enum, so
 | --- | --- |
 | ClassData.h | The 4 classes (HP, speed, base attack, skill, trait); `SelectedClass()` |
 | WeaponData.h | 15 weapons, families, class locks, `StarterWeapon`, `ClassCanUse` |
-| MonsterData.h | 6 monster types, stats, weaknesses, 8x8 sprites |
+| MonsterData.h | 6 monster types, stats, weaknesses; `kMonsterArt`: which Lantern Depths row each type uses, recolour, size in tiles, hover height, splat colour, frame times |
 | CardData.h | 22 level-up cards, rarity names and colours |
 | CraftData.h | Pickaxe, armor and lamp tiers, item and upgrade recipes |
 | MaterialData.h | Everything that fits in the bag, stack sizes, costs, drop tables |

@@ -276,7 +276,7 @@ Bombs (E), the Miner's Dynamite, and the Meteor, Toxic Cloud and Blink weapon sk
 | Sword trail and drawn blade could drift apart after tuning | `GetBlade` copied the weapon matrix chain from `DrawWeapons` | Player (`WeaponMatrix`, shared) |
 | Memory leak on every scene change | `GameObject` had no virtual destructor, so derived members were never destroyed | GameObject.h |
 | Dropped items flew straight back into the bag | They were released at 1.1 tiles, inside the 1.7-tile magnet | Pickups (`dropAwayMargin`: walk out past the magnet first) |
-| Purple slime splatted green (red bat splatted purple) | Hard-coded splat colours | Monsters (`GooColor` reads the sprite's body colour) |
+| Purple slime splatted green (red bat splatted purple) | Hard-coded splat colours | Monsters (`GooColor` uses `kMonsterArt::goo`, the body colour of each monster's art) |
 | Bombs and Dynamite could land on the far side of a thin wall | The arc only checked the tile under the bomb each frame, so it could hop a one-tile wall | TileMap::StopAtWall, used by Player::ThrowTarget |
 
 ## Frame order now

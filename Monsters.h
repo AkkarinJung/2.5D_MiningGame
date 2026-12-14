@@ -55,6 +55,7 @@ struct Monster
     float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
     float shocked = 0.0f;               // > 0: just hit by shock: crackles (VFX only)
     float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight (drawn while > 0)
+    bool  faceLeft = false;             // the art faces right; flipped while it moves or looks left
 
     BlendPos blend;                     // smooth drawing between updates
 };
@@ -65,6 +66,8 @@ struct MonsterCorpse
     MonsterType type;
     float x, y, z;
     float fade;                         // fog-of-war brightness when it died
+    int   frame;                        // animation frame it died in (0..kArtFrames-1)
+    bool  faceLeft;
     float t;                            // 0 -> 1 over Juice dissolveTime
 };
 
@@ -86,9 +89,9 @@ private:
     bool  m_Frozen = false;
     int   m_NextHitId = 0;
 
-    static const int kSpriteCount = kMonsterTypeCount;         // one sprite per monster type
-
-    ID3D11Buffer* m_QuadVB[kSpriteCount] = {};
+    // One quad per monster type, animation frame and facing (right, left), UVs into m_Atlas
+    ID3D11Buffer* m_FrameVB[kMonsterTypeCount][kArtFrames][2] = {};
+    ID3D11Buffer* m_BarVB = nullptr;    // plain quad (-0.5..0.5, 0..1) for the HP bars
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
     ID3D11PixelShader* m_PixelShader = nullptr;
@@ -97,7 +100,7 @@ private:
     ID3D11PixelShader*  m_LitPS = nullptr;
     ID3D11PixelShader*  m_ShadowPS = nullptr;
     ID3D11PixelShader*  m_DissolvePS = nullptr;     // P5b: pointLitPS that eats the sprite in pixel noise       // M8: alpha-tested depth for sprite shadows
-    ID3D11ShaderResourceView* m_Atlas = nullptr;
+    ID3D11ShaderResourceView* m_Atlas = nullptr;   // Lantern Depths art, one row per monster type
     ID3D11SamplerState* m_PointSampler = nullptr;
 
     void PopulateFloor(const TileMap& map);
@@ -116,6 +119,8 @@ private:
     void ApplyElement(Monster& m, Elem elem, float damage, float& knock);   // statuses + shock chain
     void OnDeathEffects(const Monster& m);                                  // burn spread, shatter
     void RemoveDead();
+    int  FrameFor(const Monster& m) const;  // animation frame to draw (idle loop or attack pose)
+    float DrawY(const Monster& m) const;    // feet height: flyers hover and bob, slimes hop
     int  Flow(int x, int z) const;
     MonsterType RandomType();
     void SpawnTutorialSlime(const TileMap& map, int k);    // one of the tutorial's slimes (spot k)

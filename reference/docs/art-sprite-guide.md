@@ -62,6 +62,7 @@ Everything the current game draws, and what art each needs. Placeholder = the 8x
 | Goblin | 32x32 | idle 4, attack 4 | Done: Bellbone |
 | Stone Brute | 32x32 | idle 4, attack 4 | Done: Grout Golem |
 | Ember Slime / Frost Bat | 32x32 | idle 4, attack 4 | Done: Brine Slime / Gutter Bat recoloured in code at load |
+| Chomp Bomb (forest) | 32x32 | idle 4 x front, side, back | Done: Chom Bombs by chiecola (`asset/Monster/chomp_idle.png`), recoloured mint body and teal-blue leaves at load; its baked-in shadow is dropped. No walk or attack frames (the attack sheet is in the paid pack): the fuse face is made at load by repainting the eyes as "> <" (`Squint`), and the swelling, flashing and blast are drawn in code |
 | Red potion | 8x8 | 1 + emission | 8x8 placeholder |
 | Dynamite bomb | 8x8 | 2 (fuse spark) | 8x8 placeholder |
 | Magic bolt | 8x8 | 2 | 8x8 placeholder |

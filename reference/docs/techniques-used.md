@@ -12,7 +12,7 @@ Every technique the DirectX 11 build of Deepvein uses, grouped by area, as of th
 | Painter's algorithm: draw layers with back-to-front depth sorting | manager |
 | Spherical billboarding (inverse view rotation) | Monsters, Pickups, Projectiles |
 | Bottom-pivot sprite quads | Monsters, Pickups |
-| Texture atlasing (sprite atlas generated at runtime; the monster atlas rebuilt from the Lantern Depths PNG with recoloured rows; frame animation by per-frame quads) | SpriteAtlas, Monsters.cpp, MonsterData.h |
+| Texture atlasing (sprite atlas generated at runtime; the monster atlas rebuilt from the Lantern Depths and Chom Bombs PNGs with recoloured rows (hue bands); frame animation by per-frame quads) | SpriteAtlas, Monsters.cpp, MonsterData.h |
 | Point-filtered (nearest-neighbour) texture sampling | SpriteAtlas, Monsters |
 | Alpha testing / alpha-to-coverage (cut-out transparency) | cutoutPS (ALPHA_CUTOUT), Renderer::SetATCEnable, TownDecor |
 | Flip-model swap chain (FLIP_DISCARD) with tearing support for uncapped windowed VSync off, and fallbacks for older Windows | Renderer::Init, Renderer::End |

@@ -8,7 +8,7 @@
 #include "MaterialData.h"    // DropDef, MatId (monster drop tables)
 #include "ElementData.h"     // Elem (weaknesses)
 
-enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, Count };
+enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, ChompBomb, Count };
 
 struct PaletteEntry
 {
@@ -54,23 +54,40 @@ static const MonsterDef kMonster[kMonsterTypeCount] =
     { "Ember Slime", 10.0f, 3, 1.1f, 6.0f, 0.32f, 0.80f, 1.0f, 4, 1, Elem::Frost, Elem::Fire },
 
     { "Frost Bat", 6.0f, 2, 3.5f, 8.0f, 0.25f, 0.75f, 1.0f, 3, 1, Elem::Fire, Elem::Frost },
+
+    // The forest floor only: walks up to the player, lights its fuse (0.9 s) and explodes.
+    // attack = the blast's damage to the player (other monsters in it take twice that)
+    { "Chomp Bomb", 6.0f, 5, 2.4f, 7.0f, 0.28f, 0.75f, 1.0f, 4, 1, Elem::Fire, Elem::Venom },
 };
 
-// Monster art: asset\Monster\Lantern Depths\dungeon-atlas.png, 32x32 cells, one row per
-// creature: columns 0-3 idle (looping), 4-7 attack (once; column 5 is the strike). Every cell
-// stands on the point (16, 28). When it loads, Monsters builds its own atlas with one row per
-// monster type, copied from srcRow (recoloured for the Ember Slime and the Frost Bat).
+// Monster art, 32x32 cells.
+// Sheet 0: asset\Monster\Lantern Depths\dungeon-atlas.png (Lantern Depths by derozedev), one
+// row per creature: columns 0-3 idle (looping), 4-7 attack (once; column 5 is the strike),
+// standing on the point (16, 28).
+// Sheet 1: asset\Monster\chomp_idle.png (Chom Bombs by chiecola): 4 idle frames each looking
+// front, side (facing left) and back, one row each, standing on (16, 30); its baked-in shadow
+// (half-transparent pixels) is dropped, the game draws real shadows.
+// When they load, Monsters builds its own atlas with one row per monster type, copied from
+// srcRow (recoloured where recolour says so); the Chomp Bomb's back view goes in one extra row.
 static const int kArtCell = 32;             // pixels per cell
-static const int kArtOriginY = 28;          // feet line inside a cell (x is centred: 16)
 static const int kArtSheetRows = 10;        // rows in the PNG
 static const int kArtFrames = 8;            // 4 idle + 4 attack
 
+// Recolour: pixels whose hue lies in from..to (degrees) turn by shift and get their saturation
+// and brightness scaled. Dark outlines and pale highlights keep their colour. shift 0 = unused.
+struct HueBand
+{
+    float from, to;
+    float shift, satMul, valMul;
+};
+
 struct MonsterArt
 {
+    int      sheet;         // 0 Lantern Depths, 1 Chom Bombs
+    int      originY;       // feet line inside a cell (x is centred: 16)
     int      srcRow;        // row in the PNG: 0 Brine Slime, 1 Gutter Bat, 2 Wick Wisp, 3 Sporecap,
                             // 4 Lockjaw, 5 Bellbone, 6 Grout Golem, 7 Tangle Spider, 8 Ragbound, 9 Rust Beetle
-    float    hueShift;      // recolour at load, degrees (0 = as drawn)
-    float    satMul, valMul;// recolour: saturation and brightness multipliers
+    HueBand  recolour[2];   // at load; the first band that holds a pixel's hue applies
     float    cell;          // size of one 32x32 cell in tiles
     float    hover;         // feet height above the floor (flyers)
     uint32_t goo;           // splat / dissolve colour 0xRRGGBB
@@ -80,12 +97,16 @@ struct MonsterArt
 
 static const MonsterArt kMonsterArt[kMonsterTypeCount] =
 {
-    { 0,    0.0f, 1.00f, 1.00f, 1.00f, 0.00f, 0x4bb69b, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },  // Cave Slime: Brine Slime
-    { 1,    0.0f, 1.00f, 1.00f, 0.85f, 0.38f, 0xa66892, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },  // Gloom Bat: Gutter Bat
-    { 5,    0.0f, 1.00f, 1.00f, 1.20f, 0.00f, 0xcfba9c, { 180, 145, 120, 145 }, { 160, 65, 110, 175 } },  // Goblin: Bellbone
-    { 6,    0.0f, 1.00f, 1.00f, 1.80f, 0.00f, 0x829a8a, { 210, 140, 150, 200 }, { 220, 65, 145, 180 } },  // Stone Brute: Grout Golem
-    { 0, -148.0f, 1.30f, 1.35f, 1.00f, 0.00f, 0xf0703a, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },  // Ember Slime: Brine Slime, orange
-    { 1, -110.0f, 0.85f, 1.45f, 0.85f, 0.38f, 0x8cc8e8, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },  // Frost Bat: Gutter Bat, ice blue
+    { 0, 28, 0, {}, 1.00f, 0.00f, 0x4bb69b, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },     // Cave Slime: Brine Slime
+    { 0, 28, 1, {}, 0.85f, 0.38f, 0xa66892, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },     // Gloom Bat: Gutter Bat
+    { 0, 28, 5, {}, 1.20f, 0.00f, 0xcfba9c, { 180, 145, 120, 145 }, { 160, 65, 110, 175 } },     // Goblin: Bellbone
+    { 0, 28, 6, {}, 1.80f, 0.00f, 0x829a8a, { 210, 140, 150, 200 }, { 220, 65, 145, 180 } },     // Stone Brute: Grout Golem
+    { 0, 28, 0, { { 0.0f, 360.0f, -148.0f, 1.30f, 1.35f } },                                     // Ember Slime: Brine Slime, orange
+      1.00f, 0.00f, 0xf0703a, { 170, 130, 130, 160 }, { 160, 65, 100, 160 } },
+    { 0, 28, 1, { { 0.0f, 360.0f, -110.0f, 0.85f, 1.45f } },                                     // Frost Bat: Gutter Bat, ice blue
+      0.85f, 0.38f, 0x8cc8e8, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },
+    { 1, 30, 0, { { 20.0f, 65.0f, 48.0f, 0.75f, 0.97f }, { 65.0f, 160.0f, 100.0f, 1.0f, 0.95f } }, // Chomp Bomb: mint body,
+      1.00f, 0.00f, 0xb8e0a0, { 150, 150, 150, 150 }, { 150, 150, 150, 150 } },                  // teal-blue leaves
 };
 
 // C6: monsters that move and draw like a slime (hop) or a bat (zigzag, flying)
@@ -128,4 +149,5 @@ static const MonsterDrops kMonsterDrops[kMonsterTypeCount] =
     { { { MatId::Core, 1, 1, 0.70f }, { MatId::Stone, 2, 3, 0.70f } }, 2 }, // Stone Brute
     { { { MatId::Gel,  1, 2, 0.70f }, { MatId::Core,  1, 1, 0.15f } }, 2 }, // Ember Slime
     { { { MatId::Fang, 1, 1, 0.70f }, { MatId::Crystal, 1, 1, 0.15f } }, 2 }, // Frost Bat
+    { { { MatId::Gel,  1, 1, 0.70f } }, 1 },                                // Chomp Bomb (killed before it blows)
 };

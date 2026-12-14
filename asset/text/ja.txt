@@ -262,6 +262,7 @@ Frostfang Daggers	氷牙の短剣
 # --- C6: elements and new monsters
 Ember Slime	残り火スライム
 Frost Bat	氷コウモリ
+Chomp Bomb	チョムボム
 Frozen!	凍結!
 Shatter!	粉砕!
 # --- C7: weapon skills

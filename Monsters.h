@@ -55,7 +55,8 @@ struct Monster
     float stun = 0.0f;                  // > 0: staggered (earth) or stunned (C7 skills): no movement
     float shocked = 0.0f;               // > 0: just hit by shock: crackles (VFX only)
     float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight (drawn while > 0)
-    bool  faceLeft = false;             // the art faces right; flipped while it moves or looks left
+    bool  faceLeft = false;             // moving or looking left (the art is mirrored to match)
+    uint8_t view = 0;                   // Chomp Bomb: 0 front, 1 side, 2 back (which way it walks)
 
     BlendPos blend;                     // smooth drawing between updates
 };
@@ -66,8 +67,8 @@ struct MonsterCorpse
     MonsterType type;
     float x, y, z;
     float fade;                         // fog-of-war brightness when it died
-    int   frame;                        // animation frame it died in (0..kArtFrames-1)
-    bool  faceLeft;
+    int   frame;                        // animation frame it died in (see FrameFor)
+    bool  mirror;                       // drawn mirrored when it died
     float t;                            // 0 -> 1 over Juice dissolveTime
 };
 
@@ -89,8 +90,11 @@ private:
     bool  m_Frozen = false;
     int   m_NextHitId = 0;
 
-    // One quad per monster type, animation frame and facing (right, left), UVs into m_Atlas
-    ID3D11Buffer* m_FrameVB[kMonsterTypeCount][kArtFrames][2] = {};
+    // One quad per monster type, animation frame and mirroring (no, yes), UVs into m_Atlas.
+    // 8 frames from the type's atlas row; the Chomp Bomb has 20 (front, side, back, and the fuse
+    // face front and side, x 4).
+    static const int kMaxFrames = 20;
+    ID3D11Buffer* m_FrameVB[kMonsterTypeCount][kMaxFrames][2] = {};
     ID3D11Buffer* m_BarVB = nullptr;    // plain quad (-0.5..0.5, 0..1) for the HP bars
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
@@ -120,6 +124,8 @@ private:
     void OnDeathEffects(const Monster& m);                                  // burn spread, shatter
     void RemoveDead();
     int  FrameFor(const Monster& m) const;  // animation frame to draw (idle loop or attack pose)
+    static bool Mirror(const Monster& m);   // draw the art mirrored (to face the way it goes)
+    void ChompExplode(Monster& m);          // Chomp Bomb: blast where it stands, then it is gone
     float DrawY(const Monster& m) const;    // feet height: flyers hover and bob, slimes hop
     int  Flow(int x, int z) const;
     MonsterType RandomType();

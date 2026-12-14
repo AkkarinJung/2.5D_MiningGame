@@ -58,7 +58,8 @@ namespace
         float lungeSpeed;   // tiles per second
         float recover;      // seconds before it can start another
     };
-    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat
+    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat, Chomp Bomb
+    // (the Chomp Bomb's wind-up is its fuse: when it runs out it explodes instead of lunging)
     const AttackDef kAttack[(int)MonsterType::Count] =
     {
         { 0.55f, 0.42f, 0.18f, 4.5f, 0.75f },
@@ -67,13 +68,17 @@ namespace
         { 0.00f, 0.00f, 0.00f, 0.0f, 0.00f },
         { 0.55f, 0.38f, 0.18f, 5.0f, 0.70f },
         { 0.50f, 0.28f, 0.14f, 7.0f, 0.55f },
+        { 0.60f, 0.90f, 0.00f, 0.0f, 0.00f },
     };
     const float kLungeReach = 0.12f;    // a lunge hurts a little beyond touching
 
-    // Recolour one pixel (RGBA in memory): turn its hue and scale its saturation and brightness.
-    // Dark outlines and pale highlights (low saturation or brightness) keep their colour.
-    uint32_t Recolour(uint32_t px, float hueShift, float satMul, float valMul)
+    // Recolour one pixel (RGBA in memory): the first band that holds its hue turns the hue and
+    // scales its saturation and brightness. Dark outlines and pale highlights (low saturation or
+    // brightness) keep their colour, and so do hues outside every band.
+    uint32_t Recolour(uint32_t px, const HueBand* bands, int bandCount)
     {
+        if ((px >> 24) == 0)
+            return px;                                  // transparent
         const float r = (px & 0xFF) / 255.0f, g = ((px >> 8) & 0xFF) / 255.0f, b = ((px >> 16) & 0xFF) / 255.0f;
         const float mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b));
         const float v = mx, d = mx - mn, sat = mx > 0.0f ? d / mx : 0.0f;
@@ -83,9 +88,16 @@ namespace
         if (mx == r)      h = (g - b) / d;
         else if (mx == g) h = 2.0f + (b - r) / d;
         else              h = 4.0f + (r - g) / d;
-        h = fmodf(h + hueShift / 60.0f, 6.0f);
         if (h < 0.0f) h += 6.0f;
-        const float s2 = std::min(1.0f, sat * satMul), v2 = std::min(1.0f, v * valMul);
+        const HueBand* band = nullptr;
+        for (int i = 0; i < bandCount && !band; i++)
+            if (bands[i].shift != 0.0f && h * 60.0f >= bands[i].from && h * 60.0f < bands[i].to)
+                band = &bands[i];
+        if (!band)
+            return px;
+        h = fmodf(h + band->shift / 60.0f, 6.0f);
+        if (h < 0.0f) h += 6.0f;
+        const float s2 = std::min(1.0f, sat * band->satMul), v2 = std::min(1.0f, v * band->valMul);
         const float c = v2 * s2, x = c * (1.0f - fabsf(fmodf(h, 2.0f) - 1.0f)), m = v2 - c;
         float rr = 0, gg = 0, bb = 0;
         switch ((int)h)
@@ -100,6 +112,60 @@ namespace
         const uint32_t R = (uint32_t)((rr + m) * 255.0f + 0.5f), G = (uint32_t)((gg + m) * 255.0f + 0.5f),
                        B = (uint32_t)((bb + m) * 255.0f + 0.5f);
         return (px & 0xFF000000u) | (B << 16) | (G << 8) | R;
+    }
+
+    // Load a PNG as RGBA8 (kept alive in the ScratchImages); nullptr if it fails
+    const Image* LoadRgba(const wchar_t* path, ScratchImage& loaded, ScratchImage& converted)
+    {
+        TexMetadata meta;
+        if (FAILED(LoadFromWICFile(path, WIC_FLAGS_IGNORE_SRGB, &meta, loaded)))
+            return nullptr;
+        const Image* img = loaded.GetImage(0, 0, 0);
+        if (img && img->format != DXGI_FORMAT_R8G8B8A8_UNORM)
+            img = SUCCEEDED(Convert(*img, DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT, TEX_THRESHOLD_DEFAULT,
+                converted)) ? converted.GetImage(0, 0, 0) : nullptr;
+        return img;
+    }
+
+    const float kChompBlast = 1.6f;     // Chomp Bomb blast radius (tiles)
+
+    // Chomp Bomb fuse face, drawn on one 32x32 cell (RGBA in memory) of the free idle art: the
+    // eyes (single-pixel-wide dark lines) are painted over in the body colour and redrawn as a
+    // squeezed-shut "> <" (the left eye of the pair '>', the right one '<').
+    void Squint(uint32_t* c)
+    {
+        const uint32_t kEye = 0xFF0E2639u, kBody = 0xFFA0D8F3u;     // #39260e, #f3d8a0
+        int top[32];
+        int lo = 32, hi = -1;
+        for (int x = 0; x < 32; x++)
+        {
+            top[x] = -1;
+            for (int y = 0; y < 32; y++)
+                if (c[y * 32 + x] == kEye)
+                {
+                    if (top[x] < 0)
+                        top[x] = y;
+                    c[y * 32 + x] = kBody;
+                }
+            if (top[x] >= 0)
+            {
+                lo = std::min(lo, x);
+                hi = std::max(hi, x);
+            }
+        }
+        if (hi < 0)
+            return;                                     // no face (the back view)
+        for (int x = lo; x <= hi; x++)
+        {
+            if (top[x] < 0)
+                continue;
+            const int t = top[x];
+            const int s = (lo == hi || x * 2 <= lo + hi) ? 1 : -1;     // '>' or '<'
+            const int px[5] = { x - s, x, x + s, x, x - s }, py[5] = { t, t + 1, t + 2, t + 3, t + 4 };
+            for (int i = 0; i < 5; i++)
+                if (px[i] >= 0 && px[i] < 32 && py[i] < 32 && (c[py[i] * 32 + px[i]] >> 24) == 255)
+                    c[py[i] * 32 + px[i]] = kEye;
+        }
     }
 
     float AngleDiff(float a, float b)
@@ -187,42 +253,69 @@ void Monsters::Init()
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
     Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
 
-    // Monster art (Lantern Depths): load the sheet, then build an atlas with one row per
-    // monster type (8 frames across), copied from its sheet row and recoloured where needed.
-    const int cell = kArtCell, atlasW = cell * kArtFrames, atlasH = cell * kMonsterTypeCount;
+    // Monster art: load the sheets, then build an atlas with one row per monster type (8 frames
+    // across), copied from its sheet row and recoloured where needed. The Chomp Bomb's row holds
+    // its front (0-3) and side (4-7) frames; two extra rows hold its back frames (8-11), its
+    // fuse-face front (12-15) and its fuse-face side (16-19).
+    const int cell = kArtCell, atlasW = cell * kArtFrames, atlasH = cell * (kMonsterTypeCount + 2);
+    const int chompBackRow = kMonsterTypeCount;
     std::vector<uint32_t> pixels(atlasW * atlasH, 0);
     {
-        TexMetadata meta;
-        ScratchImage loaded, converted;
-        const Image* img = nullptr;
-        if (SUCCEEDED(LoadFromWICFile(L"asset\\Monster\\Lantern Depths\\dungeon-atlas.png", WIC_FLAGS_IGNORE_SRGB,
-                &meta, loaded)))
+        static const wchar_t* kSheetPath[2] =
+            { L"asset\\Monster\\Lantern Depths\\dungeon-atlas.png", L"asset\\Monster\\chomp_idle.png" };
+        static const int kSheetW[2] = { 8, 4 }, kSheetH[2] = { kArtSheetRows, 3 };    // in cells
+        ScratchImage loaded[2], converted[2];
+        const Image* sheet[2];
+        for (int i = 0; i < 2; i++)
         {
-            img = loaded.GetImage(0, 0, 0);
-            if (img && img->format != DXGI_FORMAT_R8G8B8A8_UNORM)
-                img = SUCCEEDED(Convert(*img, DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT, TEX_THRESHOLD_DEFAULT,
-                    converted)) ? converted.GetImage(0, 0, 0) : nullptr;
+            sheet[i] = LoadRgba(kSheetPath[i], loaded[i], converted[i]);
+            if (sheet[i] && (sheet[i]->width < (size_t)(cell * kSheetW[i]) || sheet[i]->height < (size_t)(cell * kSheetH[i])))
+                sheet[i] = nullptr;
+            if (!sheet[i])
+                DebugUI::Log("[monsters] could not load the monster sheet %s",
+                    i == 0 ? "Lantern Depths\\dungeon-atlas.png" : "chomp_idle.png");
         }
-        if (img && img->width >= (size_t)atlasW && img->height >= (size_t)(cell * kArtSheetRows))
+        // one cell: sheet cell (sx, sy) to atlas cell (ax, ay); squint: the Chomp Bomb's fuse face
+        auto copyCell = [&](const MonsterArt& art, int sx, int sy, int ax, int ay, bool squint = false)
         {
-            for (int k = 0; k < kMonsterTypeCount; k++)
+            const Image* img = sheet[art.sheet];
+            if (!img)
+                return;
+            uint32_t c[kArtCell * kArtCell];
+            for (int y = 0; y < cell; y++)
             {
-                const MonsterArt& art = kMonsterArt[k];
-                for (int y = 0; y < cell; y++)
+                const uint32_t* src = (const uint32_t*)(img->pixels + (size_t)(sy * cell + y) * img->rowPitch) + sx * cell;
+                for (int x = 0; x < cell; x++)
                 {
-                    const uint32_t* src = (const uint32_t*)(img->pixels + (size_t)(art.srcRow * cell + y) * img->rowPitch);
-                    uint32_t* dst = &pixels[(size_t)(k * cell + y) * atlasW];
-                    for (int x = 0; x < atlasW; x++)
-                    {
-                        const uint32_t px = src[x];
-                        dst[x] = (art.hueShift != 0.0f && (px >> 24) != 0)
-                            ? Recolour(px, art.hueShift, art.satMul, art.valMul) : px;
-                    }
+                    const uint32_t px = src[x];
+                    c[y * cell + x] = (art.sheet == 1 && (px >> 24) < 255) ? 0 : px;   // Chom Bombs: drop the baked-in shadow
                 }
             }
+            if (squint)
+                Squint(c);
+            for (int y = 0; y < cell; y++)
+            {
+                uint32_t* dst = &pixels[(size_t)(ay * cell + y) * atlasW + ax * cell];
+                for (int x = 0; x < cell; x++)
+                    dst[x] = Recolour(c[y * cell + x], art.recolour, 2);
+            }
+        };
+        for (int k = 0; k < kMonsterTypeCount; k++)
+        {
+            const MonsterArt& art = kMonsterArt[k];
+            if (art.sheet == 0)
+                for (int f = 0; f < kArtFrames; f++)
+                    copyCell(art, f, art.srcRow, f, k);
+            else
+                for (int f = 0; f < 4; f++)
+                {
+                    copyCell(art, f, 0, f, k);              // front
+                    copyCell(art, f, 1, f + 4, k);          // side
+                    copyCell(art, f, 2, f, chompBackRow);   // back
+                    copyCell(art, f, 0, f + 4, chompBackRow, true);     // fuse face, front
+                    copyCell(art, f, 1, f, chompBackRow + 1, true);     // fuse face, side
+                }
         }
-        else
-            DebugUI::Log("[monsters] could not load asset\\Monster\\Lantern Depths\\dungeon-atlas.png");
     }
 
     D3D11_TEXTURE2D_DESC td{};
@@ -253,11 +346,11 @@ void Monsters::Init()
     sd.MaxLOD = D3D11_FLOAT32_MAX;
     Renderer::GetDevice()->CreateSamplerState(&sd, &m_PointSampler);
 
-    // One quad per type, frame and facing, facing -Z. The feet line of the cell (y = 28 of 32)
-    // sits at y = 0, so the quad runs from -4/32 to 28/32 and is scaled by the art's cell size.
+    // One quad per type, frame and mirroring, facing -Z. The feet line of the cell (y = originY
+    // of 32) sits at y = 0, so the quad runs from (originY - 32)/32 to originY/32 and is scaled
+    // by the art's cell size.
     const XMFLOAT3 n(0, 0, -1);
     const XMFLOAT4 white(1, 1, 1, 1);
-    const float top = (float)kArtOriginY / cell, bottom = top - 1.0f;
     auto makeQuad = [&](float x0, float x1, float y0, float y1, float u0, float u1, float v0, float v1,
                         ID3D11Buffer** vb)
     {
@@ -275,13 +368,18 @@ void Monsters::Init()
         Renderer::GetDevice()->CreateBuffer(&bd, &vd, vb);
     };
     for (int k = 0; k < kMonsterTypeCount; k++)
-        for (int f = 0; f < kArtFrames; f++)
+    {
+        const float top = (float)kMonsterArt[k].originY / cell, bottom = top - 1.0f;
+        const int frames = kMonsterArt[k].sheet == 1 ? kMaxFrames : kArtFrames;
+        for (int f = 0; f < frames; f++)
         {
-            const float u0 = (f * cell + 0.01f) / atlasW, u1 = ((f + 1) * cell - 0.01f) / atlasW;
-            const float v0 = (k * cell + 0.01f) / atlasH, v1 = ((k + 1) * cell - 0.01f) / atlasH;
+            const int col = f % kArtFrames, row = f < 8 ? k : f < 16 ? chompBackRow : chompBackRow + 1;
+            const float u0 = (col * cell + 0.01f) / atlasW, u1 = ((col + 1) * cell - 0.01f) / atlasW;
+            const float v0 = (row * cell + 0.01f) / atlasH, v1 = ((row + 1) * cell - 0.01f) / atlasH;
             makeQuad(-0.5f, 0.5f, bottom, top, u0, u1, v0, v1, &m_FrameVB[k][f][0]);
             makeQuad(-0.5f, 0.5f, bottom, top, u1, u0, v0, v1, &m_FrameVB[k][f][1]);   // mirrored
         }
+    }
     makeQuad(-0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, &m_BarVB);
 }
 
@@ -311,8 +409,8 @@ void Monsters::Uninit()
 MonsterType Monsters::RandomType()
 {
     // Floor pool: slimes and bats; goblins, Ember Slimes and Frost Bats from floor 2 (C6),
-    // brutes from floor 3, more goblins and brutes from 5.
-    MonsterType pool[12];
+    // brutes from floor 3, more goblins and brutes from 5; Chomp Bombs on the forest floor only.
+    MonsterType pool[16];
     int n = 0;
     pool[n++] = MonsterType::Slime;
     pool[n++] = MonsterType::Bat;
@@ -322,6 +420,7 @@ MonsterType Monsters::RandomType()
     if (m_FloorNo >= 2) { pool[n++] = MonsterType::EmberSlime; pool[n++] = MonsterType::FrostBat; }
     if (m_FloorNo >= 3) { pool[n++] = MonsterType::Brute; }
     if (m_FloorNo >= 5) { pool[n++] = MonsterType::Goblin; pool[n++] = MonsterType::Brute; }
+    if (TileMap::IsForestFloor(m_FloorNo)) { pool[n++] = MonsterType::ChompBomb; pool[n++] = MonsterType::ChompBomb; }
     return pool[std::uniform_int_distribution<int>(0, n - 1)(m_Rng)];
 }
 
@@ -884,11 +983,18 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
                 m.atkTimer = ad.windUp;
                 m.atkAngle = atan2f(dz, dx);
                 Juice::Number(m.x, def.height + 0.25f, m.z, "!", 0xff6a3a, true);
+                if (m.type == MonsterType::ChompBomb)
+                    Sfx::Play(SfxId::Cast, 0.4f, 0.05f, 1.6f);     // the fuse catches
             }
             break;
         case AtkWindUp:
             vx = vz = 0.0f;             // plants itself: the warning
             m.velX = m.velZ = 0.0f;
+            if (m.atkTimer <= 0.0f && m.type == MonsterType::ChompBomb)
+            {
+                ChompExplode(m);        // the fuse burnt down
+                return;
+            }
             if (m.atkTimer <= 0.0f)
             {
                 m.atk = AtkLunge;
@@ -930,6 +1036,21 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
             look = vx;
         if (fabsf(look) > 0.1f)
             m.faceLeft = look < 0.0f;
+        // Chomp Bomb: front, side or back art by the way it walks (toward the camera is -z),
+        // the way it looks at the player while standing still
+        if (m.type == MonsterType::ChompBomb)
+        {
+            float wx = vx, wz = vz;
+            if (wx * wx + wz * wz < 0.01f)
+            {
+                wx = m.awake ? px - m.x : 0.0f;
+                wz = m.awake ? pz - m.z : -1.0f;
+            }
+            if (fabsf(wz) > fabsf(wx) * 1.2f)
+                m.view = wz < 0.0f ? 0 : 2;
+            else if (fabsf(wx) > fabsf(wz) * 0.8f)
+                m.view = 1;
+        }
     }
 
     Vector3 pos(m.x, 0.0f, m.z);
@@ -982,6 +1103,39 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
 }
 
 // ---------------------------------------------------------------- combat
+
+// Chomp Bomb: blows up where it stands (the dynamite bomb's fire, flash, ring, shake and boom).
+// The player takes its attack inside the blast (step out during the fuse to dodge), other
+// monsters in it take twice that; blocks are not touched. It is gone afterwards: blowing itself
+// up gives no XP or drops (Damage still rewards a kill that set it off mid-fuse).
+void Monsters::ChompExplode(Monster& m)
+{
+    const float x = m.x, z = m.z, r = kChompBlast;
+    const int damage = m.attack;
+    m.hp = 0.0f;                        // first, so the blast and chain blasts skip it
+    m.atk = AtkReady;
+    Juice::Explosion(x, z, r);
+    Lighting::Flash(x, 1.2f, z, r * 4.0f, 0xffa050, 5.0f);
+    if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+        projectiles->AddRing(x, z, r, 0xffb35a);
+    // its own loop, not HitInRadius: that removes the dead, and this can run inside a loop over
+    // m_List (UpdateOne, a chain of blasts); the dead are removed after those loops as usual
+    for (Monster& o : m_List)
+    {
+        if (&o == &m || o.hp <= 0.0f)
+            continue;
+        const float dx = o.x - x, dz = o.z - z, reach = r + kMonster[(int)o.type].radius;
+        if (dx * dx + dz * dz <= reach * reach)
+            Damage(o, (float)damage * 2.0f, x, z, 6.0f, false, Elem::None);
+    }
+    if (Player* player = Manager::GetGameObj<Player>())
+    {
+        const Vector3 p = player->GetPosition();
+        const float dx = p.x - x, dz = p.z - z;
+        if (dx * dx + dz * dz < (r + kPlayerHurtRadius) * (r + kPlayerHurtRadius))
+            player->TakeDamage(damage, x, z, kMonster[(int)m.type].name);
+    }
+}
 
 // Apply one hit: damage, white flash, wake up, knockback away from (fromX, fromZ).
 // C6: the player's hits use the held weapon's element (weakness / resistance, then its status
@@ -1041,8 +1195,12 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
     if (m.hp > 0.0f)
         return false;
     DebugUI::Log("You defeated the %s.", Tr(def.name));
+    // a Chomp Bomb killed while its fuse burns goes off at once (no body left to dissolve)
+    const bool blew = m.type == MonsterType::ChompBomb && m.atk == AtkWindUp;
+    if (blew)
+        ChompExplode(m);
     Juice::MonsterKilled(m.x, m.z, GooColor(m.type));
-    if (Juice::GetSettings().deathDissolve && m_DissolvePS && m.fade > 0.05f)
+    if (!blew && Juice::GetSettings().deathDissolve && m_DissolvePS && m.fade > 0.05f)
     {
         // P5b: keep the sprite for a moment and burn it away (drawn in Draw, see m_Corpses)
         MonsterCorpse c;
@@ -1051,7 +1209,7 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         c.y = DrawY(m);
         c.fade = m.fade;
         c.frame = FrameFor(m);
-        c.faceLeft = m.faceLeft;
+        c.mirror = Mirror(m);
         c.t = 0.0f;
         if (m_Corpses.size() < 32)
             m_Corpses.push_back(c);
@@ -1466,6 +1624,20 @@ int Monsters::AwakeCount() const
 int Monsters::FrameFor(const Monster& m) const
 {
     const MonsterArt& art = kMonsterArt[(int)m.type];
+    if (m.type == MonsterType::ChompBomb)
+    {
+        // idle art only: front 0-3, side 4-7, back 8-11; while the fuse burns the loop runs 3x as
+        // fast with the squeezed-shut "> <" face (Squint): front 12-15, side 16-19 (back: no face)
+        const bool fuse = m.atk == AtkWindUp;
+        const float speed = fuse ? 3.0f : 1.0f;
+        const int loop = art.idleMs[0] + art.idleMs[1] + art.idleMs[2] + art.idleMs[3];
+        int t = (int)((m_Time * speed + m.phase) * 1000.0f) % std::max(1, loop);
+        int f = 0;
+        while (f < 3 && t >= art.idleMs[f])
+            t -= art.idleMs[f++];
+        static const int kBase[2][3] = { { 0, 4, 8 }, { 12, 16, 8 } };
+        return (m.frozen > 0.0f ? 0 : f) + kBase[fuse ? 1 : 0][std::min<int>(m.view, 2)];
+    }
     float since = -1.0f;                // seconds since the strike ended (recovering)
     if (m.type == MonsterType::Brute)
     {
@@ -1496,6 +1668,15 @@ int Monsters::FrameFor(const Monster& m) const
         t -= art.idleMs[f];
     }
     return 0;
+}
+
+// Mirror the art so it faces the way the monster goes: the Lantern Depths art faces right; the
+// Chomp Bomb's side view faces left, and its front and back views are never mirrored
+bool Monsters::Mirror(const Monster& m)
+{
+    if (m.type == MonsterType::ChompBomb)
+        return m.view == 1 && !m.faceLeft;
+    return m.faceLeft;
 }
 
 // Feet height: flyers hover (and bob a little), slimes hop
@@ -1586,11 +1767,22 @@ void Monsters::Draw()
                 squashY *= 1.12f;
             }
         }
-        squashX *= 1.0f + 0.12f * warn;
-        squashY *= 1.0f - 0.18f * warn;
+        const bool fuse = m.type == MonsterType::ChompBomb && warn > 0.0f;
+        if (fuse)
+        {
+            squashX *= 1.0f + 0.3f * warn;              // Chomp Bomb: swells up as the fuse burns
+            squashY *= 1.0f + 0.15f * warn;
+        }
+        else
+        {
+            squashX *= 1.0f + 0.12f * warn;
+            squashY *= 1.0f - 0.18f * warn;
+        }
         if (warn > 0.6f)
             shakeX += sinf(m_Time * 80.0f) * 0.02f * warn;
-        const bool flicker = windUp && ((int)(m_Time / 0.07f) % 2) == 0;
+        // brute wind-up: white flicker; Chomp Bomb fuse: white and red, faster and faster
+        const bool flicker = (windUp && ((int)(m_Time / 0.07f) % 2) == 0) ||
+                             (fuse && ((int)(m_Time / (0.2f - 0.15f * warn)) % 2) == 0);
 
         const float bright = (m.flash > 0.0f || flicker) ? 4.0f : 1.0f;     // hit flash
         material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -1634,7 +1826,7 @@ void Monsters::Draw()
             continue;                   // frustum culling: off screen
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * squashX, art.cell * squash * squashY, 1.0f) *
             XMMatrixRotationZ(tilt) * invView * XMMatrixTranslation(bx + shakeX, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][m.faceLeft ? 1 : 0], &stride, &offset);
+        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][Mirror(m) ? 1 : 0], &stride, &offset);
         ctx->Draw(4, 0);
     }
     // P5b death dissolve: the sprite loses its pixels in random order, each one glowing in the
@@ -1659,7 +1851,7 @@ void Monsters::Draw()
             const float sx = 1.0f + 0.15f * c.t, sy = 1.0f - 0.1f * c.t;
             Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * sx, art.cell * sy, 1.0f) *
                 invView * XMMatrixTranslation(c.x, c.y + 0.12f * c.t, c.z));
-            ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)c.type][c.frame][c.faceLeft ? 1 : 0], &stride, &offset);
+            ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)c.type][c.frame][c.mirror ? 1 : 0], &stride, &offset);
             ctx->Draw(4, 0);
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -1680,7 +1872,7 @@ void Monsters::Draw()
         float bx, by, bz;
         m.blend.At(m.x, 0.0f, m.z, alpha, bx, by, bz);
         const MonsterArt& art = kMonsterArt[(int)m.type];
-        const float barY = art.hover + art.cell * kArtOriginY / kArtCell + 0.05f;   // just over the top of the cell
+        const float barY = art.hover + art.cell * art.originY / kArtCell + 0.05f;   // just over the top of the cell
         if (!Culling::SphereVisible(bx, barY, bz, 0.4f))
             continue;                   // frustum culling
         const float w = 0.6f, h = 0.09f, border = 0.02f;
@@ -1750,7 +1942,7 @@ void Monsters::DrawShadow()
             continue;                   // outside this shadow camera (moon box or lamp cube face)
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell, art.cell, 1.0f) *
             invView * XMMatrixTranslation(bx, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][m.faceLeft ? 1 : 0], &stride, &offset);
+        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][Mirror(m) ? 1 : 0], &stride, &offset);
         ctx->Draw(4, 0);
     }
 

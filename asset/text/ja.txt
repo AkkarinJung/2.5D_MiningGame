@@ -351,6 +351,7 @@ Esc to go back	Escで戻る
 3D Models	3Dモデル
 Animation	アニメーション
 Card Art	カードアート
+Monster Art	モンスターアート
 Music	音楽
 Sound Effects	効果音
 Libraries	ライブラリ

@@ -165,7 +165,7 @@ Art is drawn in a pixel editor, exported as PNG atlases into `asset\sprite\`, an
 2. **Name** files and tags in lower case: `class_miner.aseprite`, tags `idle`, `walk`, `attack`, `hurt`.
 3. **Export** a sprite sheet PNG (packed by rows, 1 px padding) plus the JSON frame data Aseprite writes.
 4. **Engine (to build):** a texture-atlas loader reads the PNG with DirectXTex and the JSON for frame rectangles; `SpriteAtlas` switches from text rows to these frames; an `Animator` plays tags at the table's fps.
-5. **Today:** monsters load `asset/Monster/Lantern Depths/dungeon-atlas.png` (one row per creature, columns 1-4 idle, 5-8 attack, feet at (16, 28) in each 32x32 cell; `kMonsterArt` in `MonsterData.h` picks the row, size in tiles, hover height and recolour). Items and projectiles are still 8x8 text rows (`SpriteDef` in `MonsterData.h` / `Projectiles.cpp`). A new monster from the sheet needs only a `kMonsterArt` row.
+5. **Today:** monsters load `asset/Monster/Lantern Depths/dungeon-atlas.png` (Lantern Depths by derozedev, https://derozedev.itch.io/lantern-depths, listed under Monster Art in `asset/text/credits.txt`) (one row per creature, columns 1-4 idle, 5-8 attack, feet at (16, 28) in each 32x32 cell; `kMonsterArt` in `MonsterData.h` picks the row, size in tiles, hover height and recolour). Items and projectiles are still 8x8 text rows (`SpriteDef` in `MonsterData.h` / `Projectiles.cpp`). A new monster from the sheet needs only a `kMonsterArt` row.
 6. **Check in game:** F1 panel shows the lamp, fog and shadows; check each sprite in the dark, under the lamp, frozen (cyan tint), poisoned (green tint) and flashing white.
 
 Textures (walls, floor, ore faces) keep the current path: PNG/JPG in `asset\texture\`, loaded once at start.

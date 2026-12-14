@@ -88,7 +88,7 @@ Guide v2 left 14 items unfinished: 3 open decisions, 7 next steps and 4 known is
 | Pixel-art UI (replace ImGui stand-ins) | Next step | Not planned (Dec 14, 2026) | The ImGui UI stays in the Comic Noir style; more art assets may be added to it later. |
 | M9/M10: models and GPU skinning | Milestone | GPU skinning done; the 3D player stays | Untouched by this update. CPU skinning stays as it is until then. |
 | M11: audio and bloom | Milestone | Last | New sounds: pickup, bag full, craft, equip, each element hit, freeze, shatter, chain lightning, each weapon skill, gate. Bloom suits torches, fire and lightning. |
-| v2 mechanic ideas not chosen: lamp fuel, gold and shop, floor objectives, boss floor every 5 (still thinking); light-fearing monsters (dropped) | Backlog | Later | Placeable torches is now done (C3). A shop would sit on floor 0; lamp fuel would be a craftable item. |
+| v2 mechanic ideas not chosen: lamp fuel, gold and shop, floor objectives, boss floor every 5 (floor 5 done: the Gloamleaf Witch; more still thinking); light-fearing monsters (dropped) | Backlog | Later | Placeable torches is now done (C3). A shop would sit on floor 0; lamp fuel would be a craftable item. |
 
 ### Full order with both plans
 

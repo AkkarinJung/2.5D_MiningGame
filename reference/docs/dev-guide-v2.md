@@ -38,7 +38,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | TileMap | Floor generation (town floor 0, dungeon floors), ore and pickaxe gate, mining, torches, baked wall meshes, fog-of-war visibility and fog texture, block wobble |
 | Player | Movement, class stats, held weapon, class skill, dashes and blink, cards, gear tiers, bag, lamp (with sway), damage, Earth vein breaks, the 3D model: attack timing, combo, leg layer, turning, weapons, outline, behind-walls silhouette |
 | CharacterData.h | The character template: clip list, held weapon meshes, one row per class, character shading settings |
-| Monsters / MonsterData.h | Seven monster types, AI, telegraphed attacks (wind-up, lunge), element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, hit reactions, death dissolve, HP bars (white outline, bright red fill) |
+| Monsters / MonsterData.h | Eight monster types (the Gloamleaf Witch is the floor 5 boss), AI, telegraphed attacks (wind-up, lunge), element status effects (burn, chill, freeze, poison, stagger, stun), drops, billboard drawing, hit reactions, death dissolve, HP bars (white outline, bright red fill) |
 | Projectiles | Bolts (speed, pierce and burst from the weapon), slash waves, bombs, soft blasts, rings |
 | Cards / CardData.h | The 22 level-up cards, deals from kills and the pick screen |
 | ClassData.h | The four classes: HP, speed, base attack, class skill, trait |
@@ -105,7 +105,26 @@ The numbers below are the current defaults. Most can be changed live in the F1 p
 
 **Tutorial.** Every run starts in the town with "Tutorial: Play / Skip" (Play is the default until it was finished once). Play: copper ore and slimes appear in the town and you start with no lantern; a goal panel walks through the controls, moving, fighting for gel, mining copper and crafting the Old Lantern, then the gate takes you to floor 1 with level and cards reset. Options -> Skip tutorial restarts into a fresh town (same class, Level 1, no cards, an empty bag) without asking again. Played or skipped, the dungeon starts with the Old Lantern. Tutorial runs are not recorded.
 
-**Monsters and drops.** Seven monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2, the Chomp Bomb on the forest floor) and draw as animated 32x32 billboards from the Lantern Depths sheet (Slime: Brine Slime, Bat: Gutter Bat, Goblin: Bellbone, Brute: Grout Golem; the Ember Slime and Frost Bat are recoloured at load). Idle loops; the attack frames follow the wind-up, lunge and recovery; they face the way they move. The Chomp Bomb (forest floor 3 only; Chom Bombs by chiecola, recoloured mint and teal at load) walks up to the player, lights a 0.9 s fuse ("!", squeezes its eyes shut into a "> <" face, swells, flashes white and red faster and faster) and explodes: 1.6 tiles, its attack to the player if still inside (step out to dodge), twice that to other monsters, no blocks broken; blowing itself up gives no XP or drops. Killed before the fuse it pops and drops Gel; killed during the fuse it goes off at once. Freezing or stunning it puts the fuse out. Its sheet has only idle frames (front, side, back), picked by the way it walks. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
+**Monsters and drops.** Eight monster types live in MonsterData.h (Ember Slime and Frost Bat from floor 2, the Chomp Bomb on forest floors 3 and 4, the Gloamleaf Witch as the floor 5 boss) and draw as animated 32x32 billboards from the Lantern Depths sheet (Slime: Brine Slime, Bat: Gutter Bat, Goblin: Bellbone, Brute: Grout Golem; the Ember Slime and Frost Bat are recoloured at load). Idle loops; the attack frames follow the wind-up, lunge and recovery; they face the way they move. The Chomp Bomb (forest floors 3 and 4; Chom Bombs by chiecola, recoloured mint and teal at load) walks up to the player, lights a 0.9 s fuse ("!", squeezes its eyes shut into a "> <" face, swells, flashes white and red faster and faster) and explodes: 1.6 tiles, its attack to the player if still inside (step out to dodge), twice that to other monsters, no blocks broken; blowing itself up gives no XP or drops. Killed before the fuse it pops and drops Gel; killed during the fuse it goes off at once. Freezing or stunning it puts the fuse out. Its sheet has only idle frames (front, side, back), picked by the way it walks. Each has a weak and a resisted element. Kills drop crafting materials (no chance above 70%) and a potion 6% of the time; one or two potions also lie on each dungeon floor. Q drinks one and heals 40% of max HP. Monsters on tiles the player can't see aren't drawn.
+
+**The Gloamleaf Witch (floor 5 boss).** *The attack pattern below is a first version and may change; when it does, update this section together with the `kWitch...` numbers at the top of Monsters.cpp and the pattern comment above `Monsters::UpdateWitch`.*
+
+Floors 3, 4 and 5 are forest floors. Floor 5 is the boss arena (`TileMap::GenerateArena`): an oval clearing with six clumps of trees for cover and no ore. You start at the near (bottom) end, the witch waits at the far end, and two potions lie near the start. No other monsters spawn there. The stairs behind her are a plain floor tile until she dies (`OpenStairs`), then they appear with a flash and "The way down opens." While she is awake, her name and HP show in a bar at the top of the screen (Hud). Art: Gloamleaf Witch by watsubara (8 facings, her own texture built from the pack's sheets).
+
+Stats on floor 5: about 410 HP (220 base, floor scaling), 6 damage per hit, weak to Fire, resists Venom, knocked back only 15%. Executioner cannot kill her outright; freeze and stun wear off 3x as fast on her. Killing her gives 60 base XP (a rare card pick) and drops Core 2-3 and Crystal 1-2 (70% each).
+
+How she fights:
+
+| Part | What she does | How to answer it | Numbers (Monsters.cpp) |
+| --- | --- | --- | --- |
+| Walking | Keeps the player 2.6-5.5 tiles away: closes in when farther, backs off when closer, drifts sideways in between, always watching the player. A hit makes her flinch (hurt clip) without breaking a move. | Stay close to keep her backing off, or use cover against her ranged moves. | `kWitchNear`, `kWitchFar` |
+| Choosing a move | When she can see the player and her pause has run out she picks: Wildflower mend if she is under 60% HP and it is ready, else Branch strike if the player is within 1.8 tiles, else Gilded thorn (55%) or Starfall (45%). She stands still for the whole move. | Each move aims where the player stood when it started (Starfall: when it is cast), so moving dodges it. Freezing or stunning her cancels the move. | `kWitchCooldown` (1.8-2.6 s; phase 2 1.1-1.7 s), `kWitchThornChance` |
+| Branch strike | "!" and a red glow, a slowed staff swing (about 0.5 s), then the staff hits in front of her. | Step back or to the side during the wind-up. | 6 damage; range `kWitchStrikeRange` 1.8, half-angle `kWitchStrikeArc` 1.0 rad |
+| Gilded thorn | About 0.45 s of casting, then a gold dart flies in a straight line (7.5 tiles/s, 11 tiles). Walls and ore stop it. | Sidestep it, or put a tree clump between you. | 6 damage; `kWitchDartSpeed`, `kWitchDartRange` |
+| Starfall | About 0.6 s of casting, then a circle is marked under the player and a star lands on it 1 s later. | Walk out of the circle. | 9 damage (1.5x); radius 1.1; `kWitchStarDelay`, `kWitchStarRadius` |
+| Wildflower mend | Under 60% HP, at most every 12 s: blossoms rise and after about 0.5 s she heals 10% of her max HP. | Hit her before it finishes ("Interrupted!"): the heal is lost and still goes on cooldown. | `kWitchHealBelow`, `kWitchHeal`, `kWitchHealCool` |
+| Phase 2 (under 50% HP) | "!!" and a gold flash. Gilded thorn fires a fan of 3 darts, Starfall drops 3 stars (one on the player, two 1.5-2.5 tiles away), and her pauses get shorter. | Keep moving between casts. | `kWitchEnrage`, `kWitchDartsEnraged`, `kWitchDartSpread`, `kWitchStarsEnraged` |
+| Death | Plays her fall (death clip), holds the last pose, then burns away like other monsters. The stairs appear. | | |
 
 **Run end.** At 0 HP the death prompt shows the run; R opens a restart prompt any time (same class or new class). Best depth and totals go to records.json.
 
@@ -195,7 +214,7 @@ The F1 panel is for tuning while playing. Its sections:
 
 The core loop works, so mechanics and theme can still change. Decide these before building more content, because they change the art list, the cards and the monster table.
 
-**1. Theme: decided (Dec 14, 2026), more themes layered by depth.** The game already has two: the cave (the classic deep mine) and the forest floor. More will be added on deeper floors; candidates from the Art & Sprite Guide are Fungal caverns, Frozen depths and Lava foundry. Each theme brings its own palette, block textures, light colours (lamp, crystals), decor and, where it fits, monsters (the element system suits this: frozen floors with more Ember Slimes, lava floors with more Frost Bats).
+**1. Theme: decided (Dec 14, 2026), more themes layered by depth.** The game already has two: the cave (the classic deep mine) and the forest (floors 3-5, with the witch's arena on 5). More will be added on deeper floors; candidates from the Art & Sprite Guide are Fungal caverns, Frozen depths and Lava foundry. Each theme brings its own palette, block textures, light colours (lamp, crystals), decor and, where it fits, monsters (the element system suits this: frozen floors with more Ember Slimes, lava floors with more Frost Bats).
 
 **2. Mechanic changes.** Write each idea as a short note here before coding it. Questions to answer for each:
 
@@ -212,7 +231,7 @@ Ideas that fit the systems already built:
 | Gold and a shop between floors (still thinking) | Ore, stairs prompt, cards | Medium |
 | Floor objectives (break N blocks, find a key) to open the stairs (still thinking) | Stairs prompt, blocks left count | Small |
 | Placeable torches that leave permanent light (done: crafted torches, C3) | Lighting (16 lights), fog of war | Small |
-| Boss floor every 5 floors (still thinking) | Monsters, floor generation | Large |
+| Boss floor every 5 floors (started: floor 5 is the Gloamleaf Witch's arena; deeper bosses still thinking) | Monsters, floor generation | Large |
 
 Dropped (Dec 14, 2026): light-fearing monsters.
 

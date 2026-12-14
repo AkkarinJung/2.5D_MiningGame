@@ -58,7 +58,7 @@ namespace
         float lungeSpeed;   // tiles per second
         float recover;      // seconds before it can start another
     };
-    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat, Chomp Bomb
+    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat, Chomp Bomb, Witch (unused)
     // (the Chomp Bomb's wind-up is its fuse: when it runs out it explodes instead of lunging)
     const AttackDef kAttack[(int)MonsterType::Count] =
     {
@@ -69,6 +69,7 @@ namespace
         { 0.55f, 0.38f, 0.18f, 5.0f, 0.70f },
         { 0.50f, 0.28f, 0.14f, 7.0f, 0.55f },
         { 0.60f, 0.90f, 0.00f, 0.0f, 0.00f },
+        { 0.00f, 0.00f, 0.00f, 0.0f, 0.00f },     // the witch has her own moves (UpdateWitch)
     };
     const float kLungeReach = 0.12f;    // a lunge hurts a little beyond touching
 
@@ -128,6 +129,102 @@ namespace
     }
 
     const float kChompBlast = 1.6f;     // Chomp Bomb blast radius (tiles)
+
+    // ---- the Gloamleaf Witch (floor 5 boss). Her fight pattern is written up in the docs
+    // (dev-guide-v2.md, "The Gloamleaf Witch"); keep the two in step when these change.
+    enum WitchClip : uint8_t { WIdle, WWalk, WStrike, WHurt, WDie, WMend, WThorn, WStar, WClipCount };
+    struct WitchClipDef
+    {
+        const wchar_t* sheet;           // asset\Monster\gloamleaf-witch-32x32\sheets\<name>.png
+        int  frames;                    // per facing (rows: S, SE, E, NE, N, NW, W, SW)
+        uint16_t ms[10];                // frame times from the pack's README
+        bool loop;
+    };
+    const WitchClipDef kWitchClip[WClipCount] =
+    {
+        { L"idle.png",     6, { 220, 145, 160, 230,  85, 130 }, true },
+        { L"walk.png",     8, {  92,  79,  82,  87,  92,  79,  82,  87 }, true },
+        { L"attack.png",   8, { 105,  85,  61,  42,  58,  72,  84, 125 }, false },     // Branch strike, contact on 5
+        { L"hurt.png",     5, {  46,  90,  82,  94, 125 }, false },
+        { L"die.png",      9, {  85,  70,  85,  75,  60,  63,  94, 120, 300 }, false },  // holds the last pose
+        { L"heal.png",     8, { 105,  95,  92, 115, 130, 122, 100, 150 }, false },     // Wildflower mend, heal on 5
+        { L"thorn.png",    8, { 110,  90,  85,  65,  45,  70,  90, 140 }, false },     // Gilded thorn, release on 5
+        { L"starfall.png", 10, { 110, 105,  90, 110, 110,  65,  55,  80,  95, 145 }, false },   // Starfall, cast on 7
+    };
+    const int kWitchCols = 10;          // widest clip (Starfall)
+
+    // Her moves: WitchMove = walking (keeps a middle distance); the others play one clip.
+    enum WitchState : uint8_t { WitchMove, WitchStrike, WitchThorn, WitchStar, WitchMend };
+    struct WitchActionDef
+    {
+        uint8_t clip;
+        float   speed;                  // clip playback speed (below 1: a slower, readable wind-up)
+        int     cueFrame;               // 0-based frame where it hits / casts
+    };
+    const WitchActionDef kWitchAction[5] =
+    {
+        { WIdle,   1.0f, 0 },
+        { WStrike, 0.6f, 4 },           // ~0.49 s wind-up, then the staff connects
+        { WThorn,  0.8f, 4 },           // ~0.44 s, then the dart(s) leave
+        { WStar,   1.0f, 6 },           // ~0.59 s, then the marks appear under the player
+        { WMend,   0.8f, 4 },           // ~0.51 s channel: a hit before then cancels the heal
+    };
+    const float kWitchNear = 2.6f, kWitchFar = 5.5f;    // keeps the player between these (tiles)
+    const float kWitchStrikeRange = 1.8f;               // Branch strike: only this close
+    const float kWitchStrikeArc = 1.0f;                 // half-angle it reaches (radians)
+    const float kWitchCooldown[2][2] = { { 1.8f, 2.6f }, { 1.1f, 1.7f } };   // pause between moves (phase 1, 2)
+    const float kWitchThornChance = 0.55f;              // at range: Gilded thorn, else Starfall
+    const float kWitchDartSpeed = 7.5f, kWitchDartRange = 11.0f;
+    const int   kWitchDartsEnraged = 3;                 // phase 2: a fan of three
+    const float kWitchDartSpread = 0.3f;                // radians between them
+    const float kWitchStarDelay = 1.0f, kWitchStarRadius = 1.1f;
+    const float kWitchStarDamage = 1.5f;                // x her attack
+    const int   kWitchStarsEnraged = 3;                 // phase 2: one on the player, two near
+    const float kWitchHealBelow = 0.6f, kWitchHeal = 0.10f, kWitchHealCool = 12.0f;
+    const float kWitchEnrage = 0.5f;                    // phase 2 below this much HP
+    const float kWitchControl = 3.0f;                   // freeze and stun wear off this many times as fast
+    const uint32_t kWitchGold = 0xffcf4a;
+
+    // Frame of a clip after t seconds (loops, or holds the last frame)
+    int WitchFrame(int clip, float t)
+    {
+        const WitchClipDef& c = kWitchClip[clip];
+        int total = 0;
+        for (int f = 0; f < c.frames; f++)
+            total += c.ms[f];
+        int ms = (int)(t * 1000.0f);
+        if (c.loop)
+            ms %= std::max(1, total);
+        for (int f = 0; f < c.frames; f++)
+        {
+            if (ms < c.ms[f])
+                return f;
+            ms -= c.ms[f];
+        }
+        return c.frames - 1;
+    }
+    float WitchClipTime(int clip, int upToFrame)    // seconds before frame upToFrame starts
+    {
+        int ms = 0;
+        for (int f = 0; f < upToFrame && f < kWitchClip[clip].frames; f++)
+            ms += kWitchClip[clip].ms[f];
+        return ms * 0.001f;
+    }
+    // Facing 0..7 (S, SE, E, NE, N, NW, W, SW) for a direction on the floor (toward the camera is -z)
+    uint8_t WitchDir(float dx, float dz)
+    {
+        const float a = atan2f(dz, dx);                 // E 0, N +pi/2, S -pi/2
+        int k = (int)floorf((a + XM_PIDIV2) / XM_PIDIV4 + 0.5f);
+        return (uint8_t)(((k % 8) + 8) % 8);
+    }
+    void SetWitchClip(Monster& m, uint8_t clip)
+    {
+        if (m.clip != clip)
+        {
+            m.clip = clip;
+            m.clipT = 0.0f;
+        }
+    }
 
     // Chomp Bomb fuse face, drawn on one 32x32 cell (RGBA in memory) of the free idle art: the
     // eyes (single-pixel-wide dark lines) are painted over in the body colour and redrawn as a
@@ -306,7 +403,7 @@ void Monsters::Init()
             if (art.sheet == 0)
                 for (int f = 0; f < kArtFrames; f++)
                     copyCell(art, f, art.srcRow, f, k);
-            else
+            else if (art.sheet == 1)
                 for (int f = 0; f < 4; f++)
                 {
                     copyCell(art, f, 0, f, k);              // front
@@ -370,7 +467,7 @@ void Monsters::Init()
     for (int k = 0; k < kMonsterTypeCount; k++)
     {
         const float top = (float)kMonsterArt[k].originY / cell, bottom = top - 1.0f;
-        const int frames = kMonsterArt[k].sheet == 1 ? kMaxFrames : kArtFrames;
+        const int frames = kMonsterArt[k].sheet == 0 ? kArtFrames : kMonsterArt[k].sheet == 1 ? kMaxFrames : 0;
         for (int f = 0; f < frames; f++)
         {
             const int col = f % kArtFrames, row = f < 8 ? k : f < 16 ? chompBackRow : chompBackRow + 1;
@@ -381,6 +478,86 @@ void Monsters::Init()
         }
     }
     makeQuad(-0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, &m_BarVB);
+
+    // The Gloamleaf Witch: her clips stacked into one texture, 10 frames across, one row per
+    // clip and facing (clip * 8 + facing)
+    {
+        const int ww = cell * kWitchCols, wh = cell * WClipCount * 8;
+        std::vector<uint32_t> wp((size_t)ww * wh, 0);
+        for (int c = 0; c < WClipCount; c++)
+        {
+            wchar_t path[160];
+            swprintf(path, 160, L"asset\\Monster\\gloamleaf-witch-32x32\\sheets\\%ls", kWitchClip[c].sheet);
+            ScratchImage loaded, converted;
+            const Image* img = LoadRgba(path, loaded, converted);
+            if (!img || img->width < (size_t)(cell * kWitchClip[c].frames) || img->height < (size_t)(cell * 8))
+            {
+                DebugUI::Log("[monsters] could not load a Gloamleaf Witch sheet (clip %d)", c);
+                continue;
+            }
+            for (int y = 0; y < cell * 8; y++)
+            {
+                const uint32_t* src = (const uint32_t*)(img->pixels + (size_t)y * img->rowPitch);
+                uint32_t* dst = &wp[(size_t)(c * cell * 8 + y) * ww];
+                for (int x = 0; x < cell * kWitchClip[c].frames; x++)
+                    dst[x] = src[x];
+            }
+        }
+        D3D11_TEXTURE2D_DESC wd = td;
+        wd.Width = ww;
+        wd.Height = wh;
+        D3D11_SUBRESOURCE_DATA wi{};
+        wi.pSysMem = wp.data();
+        wi.SysMemPitch = ww * 4;
+        ID3D11Texture2D* wt = nullptr;
+        Renderer::GetDevice()->CreateTexture2D(&wd, &wi, &wt);
+        if (wt)
+        {
+            Renderer::GetDevice()->CreateShaderResourceView(wt, nullptr, &m_WitchTex);
+            wt->Release();
+        }
+        D3D11_BUFFER_DESC bd{};
+        bd.Usage = D3D11_USAGE_DYNAMIC;
+        bd.ByteWidth = sizeof(VERTEX_3D) * 4;
+        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        Renderer::GetDevice()->CreateBuffer(&bd, nullptr, &m_WitchVB);
+    }
+}
+
+// Bind the texture and quad for one sprite frame. Most monsters: the shared atlas and a fixed
+// quad per frame. The witch: her own texture, and her dynamic quad rewritten with the UVs of
+// her clip, facing and frame.
+void Monsters::BindSprite(MonsterType type, int frame, bool mirror, uint8_t witchClip, uint8_t witchDir)
+{
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    UINT stride = sizeof(VERTEX_3D), offset = 0;
+    if (kMonsterArt[(int)type].sheet != 2)
+    {
+        ctx->PSSetShaderResources(0, 1, &m_Atlas);
+        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)type][frame][mirror ? 1 : 0], &stride, &offset);
+        return;
+    }
+    if (!m_WitchVB || !m_WitchTex)
+        return;
+    const float ww = (float)(kArtCell * kWitchCols), wh = (float)(kArtCell * WClipCount * 8);
+    const int row = witchClip * 8 + witchDir;
+    const float u0 = (frame * kArtCell + 0.01f) / ww, u1 = ((frame + 1) * kArtCell - 0.01f) / ww;
+    const float v0 = (row * kArtCell + 0.01f) / wh, v1 = ((row + 1) * kArtCell - 0.01f) / wh;
+    const float top = (float)kMonsterArt[(int)type].originY / kArtCell, bottom = top - 1.0f;
+    const XMFLOAT3 n(0, 0, -1);
+    const XMFLOAT4 white(1, 1, 1, 1);
+    D3D11_MAPPED_SUBRESOURCE ms;
+    if (FAILED(ctx->Map(m_WitchVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &ms)))
+        return;
+    VERTEX_3D* v = (VERTEX_3D*)ms.pData;
+    v[0] = { XMFLOAT3(-0.5f, top, 0), n, white, XMFLOAT2(u0, v0) };
+    v[1] = { XMFLOAT3(0.5f, top, 0), n, white, XMFLOAT2(u1, v0) };
+    v[2] = { XMFLOAT3(-0.5f, bottom, 0), n, white, XMFLOAT2(u0, v1) };
+    v[3] = { XMFLOAT3(0.5f, bottom, 0), n, white, XMFLOAT2(u1, v1) };
+    ctx->Unmap(m_WitchVB, 0);
+    ctx->PSSetShaderResources(0, 1, &m_WitchTex);
+    ctx->IASetVertexBuffers(0, 1, &m_WitchVB, &stride, &offset);
 }
 
 void Monsters::Uninit()
@@ -390,6 +567,8 @@ void Monsters::Uninit()
             for (ID3D11Buffer*& vb : frame)
                 SafeRelease(vb);
     SafeRelease(m_BarVB);
+    SafeRelease(m_WitchVB);
+    SafeRelease(m_WitchTex);
     SafeRelease(m_VertexLayout);
     SafeRelease(m_VertexShader);
     SafeRelease(m_PixelShader);
@@ -409,7 +588,8 @@ void Monsters::Uninit()
 MonsterType Monsters::RandomType()
 {
     // Floor pool: slimes and bats; goblins, Ember Slimes and Frost Bats from floor 2 (C6),
-    // brutes from floor 3, more goblins and brutes from 5; Chomp Bombs on the forest floor only.
+    // brutes from floor 3, more goblins and brutes from 5; Chomp Bombs on forest floors 3 and 4.
+    // The witch is never random: PopulateFloor puts her in the floor 5 arena.
     MonsterType pool[16];
     int n = 0;
     pool[n++] = MonsterType::Slime;
@@ -420,7 +600,11 @@ MonsterType Monsters::RandomType()
     if (m_FloorNo >= 2) { pool[n++] = MonsterType::EmberSlime; pool[n++] = MonsterType::FrostBat; }
     if (m_FloorNo >= 3) { pool[n++] = MonsterType::Brute; }
     if (m_FloorNo >= 5) { pool[n++] = MonsterType::Goblin; pool[n++] = MonsterType::Brute; }
-    if (TileMap::IsForestFloor(m_FloorNo)) { pool[n++] = MonsterType::ChompBomb; pool[n++] = MonsterType::ChompBomb; }
+    if (TileMap::IsForestFloor(m_FloorNo) && !TileMap::IsBossFloor(m_FloorNo))
+    {
+        pool[n++] = MonsterType::ChompBomb;
+        pool[n++] = MonsterType::ChompBomb;
+    }
     return pool[std::uniform_int_distribution<int>(0, n - 1)(m_Rng)];
 }
 
@@ -453,8 +637,23 @@ void Monsters::PopulateFloor(const TileMap& map)
         pickups->Clear();           // last floor's loot stays behind (C1)
     m_SpawnTimer = (float)std::max(7, 17 - m_FloorNo);
 
+    m_Stars.clear();
     if (map.IsTown())
         return;                     // floor 0 is safe: no monsters, no potions (C8); the tutorial adds its slimes
+
+    if (map.IsBossArena())
+    {
+        // Floor 5: only the Gloamleaf Witch, and two potions near the start
+        const Vector3 b = map.GetBossPosition();
+        Spawn(MonsterType::Witch, b.x, b.z);
+        const Vector3 st = map.GetStartPosition();
+        if (pickups)
+        {
+            pickups->Place(MatId::Potion, 1, st.x - 3.0f, st.z + 1.0f);
+            pickups->Place(MatId::Potion, 1, st.x + 3.0f, st.z + 1.0f);
+        }
+        return;
+    }
 
     // Free floor tiles more than 9 steps from the start
     std::vector<int> spots;
@@ -650,6 +849,7 @@ void Monsters::Update()
     if (GamePaused())
         return;                     // card pick open
     m_Time += dt;
+    UpdateStars(dt);                // the witch's Starfall: stars landing on their marks
 
     // P5b death dissolve: corpses burn away, shedding a few embers in their goo colour
     {
@@ -657,6 +857,13 @@ void Monsters::Update()
         for (size_t i = 0; i < m_Corpses.size();)
         {
             MonsterCorpse& c = m_Corpses[i];
+            if (c.hold > 0.0f)
+            {
+                c.hold -= dt;           // the witch falls (her death clip) before she burns away
+                c.holdT += dt;
+                i++;
+                continue;
+            }
             c.t += step;
             if (c.t >= 1.0f)
             {
@@ -812,7 +1019,7 @@ void Monsters::Update()
 
     // New monsters trickle in out of sight: more than 10 steps away and not on a tile the player can see
     m_SpawnTimer -= dt;
-    if (m_SpawnTimer <= 0.0f && !map->IsTown())
+    if (m_SpawnTimer <= 0.0f && !map->IsTown() && !map->IsBossArena())     // the arena: the witch only
     {
         m_SpawnTimer = (float)std::max(7, 17 - m_FloorNo);
         if ((int)m_List.size() < 10 + 3 * m_FloorNo)
@@ -845,6 +1052,11 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
     m.slow -= dt;
     m.frozen -= dt;
     m.stun -= dt;
+    if (m.type == MonsterType::Witch)
+    {
+        m.frozen -= dt * (kWitchControl - 1.0f);    // the boss shakes off freeze and stun 3x as fast
+        m.stun -= dt * (kWitchControl - 1.0f);
+    }
     m.shocked -= dt;
     if (m.chill > 0)
     {
@@ -934,6 +1146,11 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         case MonsterType::Brute:            // walk, then wind up, charge and rest
             UpdateBrute(m, map, px, pz, sx, sz, dt, vx, vz);
             break;
+        case MonsterType::Witch:            // the boss: keeps her distance and picks a move
+            UpdateWitch(m, map, px, pz, sx, sz, dt, vx, vz);
+            if (m.hp <= 0.0f)
+                return;
+            break;
         default:                            // goblin: run straight along the steering
             vx = sx * def.speed;
             vz = sz * def.speed;
@@ -942,7 +1159,16 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
     }
     else
     {
-        m.state = BruteWalk;
+        if (m.type == MonsterType::Witch)
+        {
+            m.state = WitchMove;            // asleep: the boss waits where she stands
+            SetWitchClip(m, WIdle);
+            m.clipT += dt;
+            m.dir = 0;
+            m.velX = m.velZ = 0.0f;
+        }
+        else
+            m.state = BruteWalk;
         // Asleep: wander, picking a new direction about 60% of seconds
         if (std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < dt * 0.6f)
         {
@@ -952,6 +1178,8 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         }
         vx = m.velX;
         vz = m.velZ;
+        if (m.type == MonsterType::Witch)
+            vx = vz = 0.0f;
     }
 
     // C6 speed factor: frozen or stunned 0, Frost Nova slow 0.3, chilled 0.55, else 1
@@ -964,7 +1192,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         speed = es.chillSpeed;
 
     // P3 telegraphed attack (overrides the type's movement while it runs)
-    if (m.type != MonsterType::Brute)
+    if (m.type != MonsterType::Brute && m.type != MonsterType::Witch)
     {
         const AttackDef& ad = kAttack[(int)m.type];
         m.atkTimer -= dt;
@@ -1102,6 +1330,218 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
     }
 }
 
+// ---------------------------------------------------------------- the Gloamleaf Witch (boss)
+// Her fight pattern (keep the docs in step: dev-guide-v2.md, "The Gloamleaf Witch"):
+// - Walks to keep the player kNear..kFar tiles away (backs off when closer, closes in when
+//   farther, drifts sideways in between), facing the player.
+// - Every kWitchCooldown seconds, when she can see the player, she picks a move:
+//   Wildflower mend (below kWitchHealBelow HP, off cooldown) > Branch strike (player within
+//   kWitchStrikeRange) > Gilded thorn (kWitchThornChance) or Starfall.
+// - She plants herself for the whole move; it aims where the player stood when it started
+//   (Starfall: where the player stands at the cast). Freeze or stun cancels the move.
+// - Phase 2 below kWitchEnrage HP: 3 darts, 3 stars, shorter pauses.
+void Monsters::UpdateWitch(Monster& m, const TileMap& map, float px, float pz, float sx, float sz,
+    float dt, float& vx, float& vz)
+{
+    const MonsterDef& def = kMonster[(int)m.type];
+    const float dx = px - m.x, dz = pz - m.z;
+    const float d = sqrtf(dx * dx + dz * dz);
+    if (!m.enraged && m.hp < m.maxHp * kWitchEnrage)
+    {
+        m.enraged = true;                   // phase 2
+        m.timer = std::min(m.timer, 0.5f);
+        Juice::Number(m.x, def.height + 0.5f, m.z, "!!", 0xff6a3a, true);
+        Lighting::Flash(m.x, 1.0f, m.z, 5.0f, kWitchGold, 3.0f);
+        DebugUI::Log("%s", Tr("The Gloamleaf Witch is furious!"));
+    }
+    m.timer -= dt;
+    m.healCool -= dt;
+    m.hurtT -= dt;
+
+    if (m.frozen > 0.0f || m.stun > 0.0f)
+    {
+        m.state = WitchMove;                // frozen or stunned: the move is lost
+        vx = vz = 0.0f;
+        return;                             // (her clip holds still)
+    }
+
+    if (m.state != WitchMove)
+    {
+        vx = vz = 0.0f;                     // plants herself for the move
+        m.velX = m.velZ = 0.0f;
+        const WitchActionDef& a = kWitchAction[m.state];
+        m.clipT += dt * a.speed;
+        if (!m.cueDone && m.clipT >= WitchClipTime(a.clip, a.cueFrame))
+        {
+            m.cueDone = true;
+            WitchCue(m, px, pz);
+        }
+        if (m.clipT >= WitchClipTime(a.clip, kWitchClip[a.clip].frames))
+        {
+            m.state = WitchMove;
+            const float* c = kWitchCooldown[m.enraged ? 1 : 0];
+            m.timer = std::uniform_real_distribution<float>(c[0], c[1])(m_Rng);
+            SetWitchClip(m, WIdle);
+        }
+        return;
+    }
+
+    // Walking: keep a middle distance
+    float mx = 0.0f, mz = 0.0f;
+    if (d > kWitchFar)
+    {
+        mx = sx;
+        mz = sz;
+    }
+    else if (d < kWitchNear && d > 0.01f)
+    {
+        mx = -dx / d;
+        mz = -dz / d;
+    }
+    else if (d > 0.01f)
+    {
+        m.phase += dt * 0.6f;               // drift sideways, changing side now and then
+        const float side = sinf(m.phase) >= 0.0f ? 0.5f : -0.5f;
+        mx = -dz / d * side;
+        mz = dx / d * side;
+    }
+    vx = mx * def.speed;
+    vz = mz * def.speed;
+    const bool moving = mx * mx + mz * mz > 0.01f;
+    SetWitchClip(m, m.hurtT > 0.0f ? WHurt : moving ? WWalk : WIdle);
+    m.clipT += dt;
+    if (d > kWitchFar && moving)
+        m.dir = WitchDir(mx, mz);           // closing in: faces the way she walks
+    else if (d > 0.01f)
+        m.dir = WitchDir(dx, dz);           // otherwise she watches the player
+
+    if (m.timer <= 0.0f && d < def.sight && ClearLine(map, m.x, m.z, px, pz))
+    {
+        if (m.hp < m.maxHp * kWitchHealBelow && m.healCool <= 0.0f)
+            WitchAction(m, WitchMend, px, pz);
+        else if (d < kWitchStrikeRange)
+            WitchAction(m, WitchStrike, px, pz);
+        else if (std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < kWitchThornChance)
+            WitchAction(m, WitchThorn, px, pz);
+        else
+            WitchAction(m, WitchStar, px, pz);
+    }
+}
+
+void Monsters::WitchAction(Monster& m, uint8_t action, float px, float pz)
+{
+    const float dx = px - m.x, dz = pz - m.z;
+    m.state = action;
+    m.cueDone = false;
+    m.chargeAngle = atan2f(dz, dx);         // locked: step aside to dodge
+    m.dir = WitchDir(dx, dz);
+    m.clip = 0xFF;                          // force a restart even if the same clip is playing
+    SetWitchClip(m, kWitchAction[action].clip);
+    if (action == WitchStrike)
+        Juice::Number(m.x, kMonster[(int)m.type].height + 0.25f, m.z, "!", 0xff6a3a, true);
+    if (action == WitchMend)
+    {
+        m.healCool = kWitchHealCool;        // also when it gets interrupted
+        Juice::Embers(m.x, 0.6f, m.z, 0x9be37a, 8, 0.6f);
+    }
+}
+
+// The hit / cast moment of her move
+void Monsters::WitchCue(Monster& m, float px, float pz)
+{
+    const MonsterDef& def = kMonster[(int)m.type];
+    Player* player = Manager::GetGameObj<Player>();
+    switch (m.state)
+    {
+    case WitchStrike:                       // Branch strike: the staff in front of her
+    {
+        Sfx::Play(SfxId::SwingHeavy, 0.7f);
+        const float dx = px - m.x, dz = pz - m.z;
+        const float d = sqrtf(dx * dx + dz * dz);
+        if (player && d < kWitchStrikeRange + kPlayerHurtRadius && AngleDiff(atan2f(dz, dx), m.chargeAngle) < kWitchStrikeArc)
+            player->TakeDamage(m.attack, m.x, m.z, def.name);
+        break;
+    }
+    case WitchThorn:                        // Gilded thorn: gold dart(s) where the player stood
+    {
+        Sfx::Play(SfxId::Cast, 0.6f, 0.05f, 1.3f);
+        if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+        {
+            const int n = m.enraged ? kWitchDartsEnraged : 1;
+            for (int k = 0; k < n; k++)
+                projectiles->FireHostileDart(m.x, m.z, m.chargeAngle + (k - (n - 1) * 0.5f) * kWitchDartSpread,
+                    m.attack, kWitchDartSpeed, kWitchDartRange, kWitchGold);
+        }
+        break;
+    }
+    case WitchStar:                         // Starfall: marks under the player, the stars land later
+    {
+        Sfx::Play(SfxId::Cast, 0.5f, 0.05f, 0.8f);
+        const int n = m.enraged ? kWitchStarsEnraged : 1;
+        const int damage = (int)roundf(m.attack * kWitchStarDamage);
+        for (int k = 0; k < n; k++)
+        {
+            float x = px, z = pz;
+            if (k > 0)
+            {
+                const float a = std::uniform_real_distribution<float>(0.0f, XM_2PI)(m_Rng);
+                const float r = std::uniform_real_distribution<float>(1.5f, 2.5f)(m_Rng);
+                x += cosf(a) * r;
+                z += sinf(a) * r;
+            }
+            VFX::MeteorMark(x, z, kWitchStarRadius, kWitchStarDelay);
+            m_Stars.push_back({ x, z, kWitchStarDelay, damage });
+        }
+        break;
+    }
+    case WitchMend:                         // Wildflower mend: heals herself
+    {
+        const float heal = roundf(m.maxHp * kWitchHeal);
+        m.hp = std::min(m.maxHp, m.hp + heal);
+        char text[16];
+        snprintf(text, sizeof(text), "+%d", (int)heal);
+        Juice::Number(m.x, def.height + 0.3f, m.z, text, 0x9be37a, true);
+        Juice::Embers(m.x, 0.8f, m.z, 0x9be37a, 14, 0.9f);
+        Lighting::Flash(m.x, 1.0f, m.z, 3.0f, 0x9be37a, 2.0f);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+// Starfall: each star lands kWitchStarDelay after its mark, hurting the player inside the mark
+void Monsters::UpdateStars(float dt)
+{
+    Player* player = Manager::GetGameObj<Player>();
+    for (size_t i = 0; i < m_Stars.size();)
+    {
+        Star& st = m_Stars[i];
+        st.t -= dt;
+        if (st.t > 0.0f)
+        {
+            i++;
+            continue;
+        }
+        Lighting::Flash(st.x, 1.0f, st.z, 4.0f, kWitchGold, 3.0f);
+        Juice::Debris(st.x, 0.3f, st.z, kWitchGold, 12, 1.0f);
+        Juice::Embers(st.x, 0.3f, st.z, 0xfff0b0, 10, 1.0f);
+        Juice::Shake(0.12f);
+        Sfx::Play(SfxId::Explosion, 0.5f, 0.06f, 1.4f);
+        if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+            projectiles->AddRing(st.x, st.z, kWitchStarRadius, kWitchGold, 0.3f);
+        if (player)
+        {
+            const Vector3 p = player->GetPosition();
+            const float dx = p.x - st.x, dz = p.z - st.z, r = kWitchStarRadius + kPlayerHurtRadius;
+            if (dx * dx + dz * dz < r * r)
+                player->TakeDamage(st.damage, st.x, st.z, kMonster[(int)MonsterType::Witch].name);
+        }
+        m_Stars[i] = m_Stars.back();
+        m_Stars.pop_back();
+    }
+}
+
 // ---------------------------------------------------------------- combat
 
 // Chomp Bomb: blows up where it stands (the dynamite bomb's fire, flash, ring, shake and boom).
@@ -1157,7 +1597,8 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
     if (attack && player)
     {
         // Executioner: a hit that would leave it under 25% HP kills it instead
-        if (player->IsExecutioner() && m.hp - dealt > 0.0f && (m.hp - dealt) / m.maxHp < 0.25f)
+        if (player->IsExecutioner() && m.type != MonsterType::Witch &&     // not the boss
+            m.hp - dealt > 0.0f && (m.hp - dealt) / m.maxHp < 0.25f)
         {
             dealt = m.hp;
             executed = true;
@@ -1176,6 +1617,18 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
                       mult > 1.0f ? 1 : (mult < 1.0f ? -1 : 0));
     m.flash = 0.1f;
     m.awake = true;
+    if (m.type == MonsterType::Witch && m.hp > 0.0f)
+    {
+        if (m.state == WitchMend && !m.cueDone)
+        {
+            m.state = WitchMove;            // a hit before the blossoms bloom cancels the heal
+            m.timer = 0.8f;
+            m.hurtT = 0.35f;
+            Juice::Number(m.x, def.height + 0.45f, m.z, Tr("Interrupted!"), 0xffe08a, true);
+        }
+        else if (m.state == WitchMove)
+            m.hurtT = 0.3f;                 // a short flinch while walking (moves are not broken)
+    }
 
     if (attack)
         ApplyElement(m, elem, damage, knock);      // may hit other monsters (shock chains)
@@ -1199,6 +1652,22 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
     const bool blew = m.type == MonsterType::ChompBomb && m.atk == AtkWindUp;
     if (blew)
         ChompExplode(m);
+    if (m.type == MonsterType::Witch)
+    {
+        // the boss is down: the stairs of the arena appear
+        TileMap* map = Manager::GetGameObj<TileMap>();
+        if (map && !map->StairsOpen())
+        {
+            map->OpenStairs();
+            const Vector3 st = map->GetStairsPosition();
+            Lighting::Flash(st.x, 1.0f, st.z, 6.0f, 0xe0a83a, 4.0f);
+            Juice::Embers(st.x, 0.3f, st.z, 0xffd27a, 24, 1.2f);
+            if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+                projectiles->AddRing(st.x, st.z, 1.5f, 0xffd27a, 0.6f);
+            DebugUI::Log("%s", Tr("The way down opens."));
+            Juice::Number(m.x, def.height + 0.8f, m.z, Tr("The way down opens."), 0xffd27a, true);
+        }
+    }
     Juice::MonsterKilled(m.x, m.z, GooColor(m.type));
     if (!blew && Juice::GetSettings().deathDissolve && m_DissolvePS && m.fade > 0.05f)
     {
@@ -1210,6 +1679,9 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         c.fade = m.fade;
         c.frame = FrameFor(m);
         c.mirror = Mirror(m);
+        c.dir = m.dir;
+        c.holdT = 0.0f;
+        c.hold = m.type == MonsterType::Witch ? WitchClipTime(WDie, kWitchClip[WDie].frames) + 0.6f : 0.0f;
         c.t = 0.0f;
         if (m_Corpses.size() < 32)
             m_Corpses.push_back(c);
@@ -1593,6 +2065,15 @@ void Monsters::KillAll()
 {
     m_List.clear();
     m_Corpses.clear();
+    m_Stars.clear();
+}
+
+const Monster* Monsters::GetBoss() const
+{
+    for (const Monster& m : m_List)
+        if (m.type == MonsterType::Witch && m.hp > 0.0f && m.awake)
+            return &m;
+    return nullptr;
 }
 
 void Monsters::ApplyStatusAll(Elem elem)
@@ -1624,6 +2105,8 @@ int Monsters::AwakeCount() const
 int Monsters::FrameFor(const Monster& m) const
 {
     const MonsterArt& art = kMonsterArt[(int)m.type];
+    if (m.type == MonsterType::Witch)
+        return WitchFrame(m.clip, m.clipT);     // her clip and facing are in m.clip, m.dir
     if (m.type == MonsterType::ChompBomb)
     {
         // idle art only: front 0-3, side 4-7, back 8-11; while the fuse burns the loop runs 3x as
@@ -1674,6 +2157,8 @@ int Monsters::FrameFor(const Monster& m) const
 // Chomp Bomb's side view faces left, and its front and back views are never mirrored
 bool Monsters::Mirror(const Monster& m)
 {
+    if (m.type == MonsterType::Witch)
+        return false;                   // she has all 8 facings
     if (m.type == MonsterType::ChompBomb)
         return m.view == 1 && !m.faceLeft;
     return m.faceLeft;
@@ -1757,7 +2242,13 @@ void Monsters::Draw()
         // P3 attack telegraph: crouch and glow red more and more through the wind-up (shivering
         // near the end), then stretch during the lunge
         float warn = 0.0f;
-        if (m.type != MonsterType::Brute)
+        if (m.type == MonsterType::Witch)
+        {
+            // the witch: glows red through her Branch strike wind-up (no crouch)
+            if (m.state == WitchStrike && !m.cueDone)
+                warn = std::min(1.0f, m.clipT / std::max(0.01f, WitchClipTime(WStrike, kWitchAction[WitchStrike].cueFrame)));
+        }
+        else if (m.type != MonsterType::Brute)
         {
             if (m.atk == AtkWindUp)
                 warn = 1.0f - std::max(0.0f, m.atkTimer) / std::max(0.01f, kAttack[(int)m.type].windUp);
@@ -1768,7 +2259,9 @@ void Monsters::Draw()
             }
         }
         const bool fuse = m.type == MonsterType::ChompBomb && warn > 0.0f;
-        if (fuse)
+        if (m.type == MonsterType::Witch)
+            ;                                           // the witch keeps her shape
+        else if (fuse)
         {
             squashX *= 1.0f + 0.3f * warn;              // Chomp Bomb: swells up as the fuse burns
             squashY *= 1.0f + 0.15f * warn;
@@ -1826,7 +2319,7 @@ void Monsters::Draw()
             continue;                   // frustum culling: off screen
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * squashX, art.cell * squash * squashY, 1.0f) *
             XMMatrixRotationZ(tilt) * invView * XMMatrixTranslation(bx + shakeX, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][Mirror(m) ? 1 : 0], &stride, &offset);
+        BindSprite(m.type, FrameFor(m), Mirror(m), m.clip, m.dir);
         ctx->Draw(4, 0);
     }
     // P5b death dissolve: the sprite loses its pixels in random order, each one glowing in the
@@ -1851,7 +2344,8 @@ void Monsters::Draw()
             const float sx = 1.0f + 0.15f * c.t, sy = 1.0f - 0.1f * c.t;
             Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * sx, art.cell * sy, 1.0f) *
                 invView * XMMatrixTranslation(c.x, c.y + 0.12f * c.t, c.z));
-            ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)c.type][c.frame][c.mirror ? 1 : 0], &stride, &offset);
+            const bool witch = c.type == MonsterType::Witch;
+            BindSprite(c.type, witch ? WitchFrame(WDie, c.holdT) : c.frame, c.mirror, WDie, c.dir);
             ctx->Draw(4, 0);
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -1865,8 +2359,8 @@ void Monsters::Draw()
     material.Emission = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
     for (const Monster& m : m_List)
     {
-        if (m.hp >= m.maxHp)
-            continue;
+        if (m.hp >= m.maxHp || m.type == MonsterType::Witch)
+            continue;                   // (the witch has the boss bar at the top of the screen)
         if (m.fade < 0.3f)
             continue;                   // no HP bars for monsters out of sight
         float bx, by, bz;
@@ -1927,8 +2421,6 @@ void Monsters::DrawShadow()
 
     XMMATRIX invView = XMMatrixInverse(nullptr, camera->GetViewMatrix());
     invView.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
-    UINT stride = sizeof(VERTEX_3D);
-    UINT offset = 0;
 
     for (const Monster& m : m_List)
     {
@@ -1942,7 +2434,7 @@ void Monsters::DrawShadow()
             continue;                   // outside this shadow camera (moon box or lamp cube face)
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell, art.cell, 1.0f) *
             invView * XMMatrixTranslation(bx, y, bz));
-        ctx->IASetVertexBuffers(0, 1, &m_FrameVB[(int)m.type][FrameFor(m)][Mirror(m) ? 1 : 0], &stride, &offset);
+        BindSprite(m.type, FrameFor(m), Mirror(m), m.clip, m.dir);
         ctx->Draw(4, 0);
     }
 

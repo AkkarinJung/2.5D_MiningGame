@@ -57,6 +57,14 @@ struct Monster
     float fade = 0.0f;                  // fog-of-war polish: 0..1, fades in / out of sight (drawn while > 0)
     bool  faceLeft = false;             // moving or looking left (the art is mirrored to match)
     uint8_t view = 0;                   // Chomp Bomb: 0 front, 1 side, 2 back (which way it walks)
+    // Gloamleaf Witch (the boss): state = her move (Monsters.cpp WitchState), stateTimer = time in it
+    uint8_t clip = 0;                   // her animation clip (WitchClip) and facing (0 S .. 7 SW)
+    uint8_t dir = 0;
+    float clipT = 0.0f;                 // seconds into the clip (already scaled by the move's speed)
+    bool  cueDone = false;              // the move's hit / cast moment has happened
+    bool  enraged = false;              // phase 2 (below half HP)
+    float healCool = 0.0f;              // Wildflower mend cooldown
+    float hurtT = 0.0f;                 // > 0: flinching (hurt clip)
 
     BlendPos blend;                     // smooth drawing between updates
 };
@@ -69,6 +77,9 @@ struct MonsterCorpse
     float fade;                         // fog-of-war brightness when it died
     int   frame;                        // animation frame it died in (see FrameFor)
     bool  mirror;                       // drawn mirrored when it died
+    float hold;                         // the witch: seconds of her death clip before she dissolves
+    float holdT;                        // seconds into the death clip
+    uint8_t dir;                        // the witch's facing
     float t;                            // 0 -> 1 over Juice dissolveTime
 };
 
@@ -96,6 +107,13 @@ private:
     static const int kMaxFrames = 20;
     ID3D11Buffer* m_FrameVB[kMonsterTypeCount][kMaxFrames][2] = {};
     ID3D11Buffer* m_BarVB = nullptr;    // plain quad (-0.5..0.5, 0..1) for the HP bars
+    // The Gloamleaf Witch: her own texture (8 clips x 8 facings, up to 10 frames) and one dynamic
+    // quad whose UVs are written before each draw
+    ID3D11ShaderResourceView* m_WitchTex = nullptr;
+    ID3D11Buffer* m_WitchVB = nullptr;
+    // Starfall: stars falling on marked spots
+    struct Star { float x, z, t; int damage; };
+    std::vector<Star> m_Stars;
     ID3D11InputLayout* m_VertexLayout = nullptr;
     ID3D11VertexShader* m_VertexShader = nullptr;
     ID3D11PixelShader* m_PixelShader = nullptr;
@@ -126,6 +144,13 @@ private:
     int  FrameFor(const Monster& m) const;  // animation frame to draw (idle loop or attack pose)
     static bool Mirror(const Monster& m);   // draw the art mirrored (to face the way it goes)
     void ChompExplode(Monster& m);          // Chomp Bomb: blast where it stands, then it is gone
+    void UpdateWitch(Monster& m, const TileMap& map, float px, float pz, float sx, float sz,
+        float dt, float& vx, float& vz);    // the boss's moves (see the docs for the pattern)
+    void WitchAction(Monster& m, uint8_t action, float px, float pz);   // start a move
+    void WitchCue(Monster& m, float px, float pz);                       // its hit / cast moment
+    void UpdateStars(float dt);
+    // Bind the texture and quad for a sprite frame (the witch: her own texture and quad)
+    void BindSprite(MonsterType type, int frame, bool mirror, uint8_t witchClip, uint8_t witchDir);
     float DrawY(const Monster& m) const;    // feet height: flyers hover and bob, slimes hop
     int  Flow(int x, int z) const;
     MonsterType RandomType();
@@ -166,6 +191,7 @@ public:
     bool FindTarget(float x, float z, float reach, float& angle) const;
 
     void KillAll();
+    const Monster* GetBoss() const;     // the witch while she is alive and awake (the HUD's boss bar)
     const std::vector<Monster>& GetList() const { return m_List; }
     // Where the monster with this uid is drawn over the coming update (the middle of its
     // blended step; for ImGui drawing, which is built once per update); false if gone

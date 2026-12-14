@@ -263,6 +263,10 @@ Frostfang Daggers	氷牙の短剣
 Ember Slime	残り火スライム
 Frost Bat	氷コウモリ
 Chomp Bomb	チョムボム
+Gloamleaf Witch	薄明の葉の魔女
+Interrupted!	中断！
+The way down opens.	下への道が開いた。
+The Gloamleaf Witch is furious!	薄明の葉の魔女が怒り狂った！
 Frozen!	凍結!
 Shatter!	粉砕!
 # --- C7: weapon skills

@@ -315,6 +315,32 @@ void Hud::Update()
         }
     }
 
+    // ---- the boss bar (floor 5): the witch's name and HP across the top of the screen while she is awake
+    if (Monsters* monsters = Manager::GetGameObj<Monsters>())
+        if (const Monster* boss = monsters->GetBoss())
+        {
+            const float s = UiScale();
+            const float w = 560.0f * s, h = 16.0f * s, x0 = (SCREEN_WIDTH - w) * 0.5f, y0 = 40.0f * s;
+            const float f = std::max(0.0f, std::min(1.0f, boss->hp / boss->maxHp));
+            ImDrawList* draw = ImGui::GetBackgroundDrawList();
+            const char* name = Tr(kMonster[(int)boss->type].name);
+            const float nameSize = 22.0f * s;
+            const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nameSize, FLT_MAX, 0.0f, name);
+            const ImVec2 np((SCREEN_WIDTH - ns.x) * 0.5f, y0 - ns.y - 4.0f * s);
+            draw->AddText(ImGui::GetFont(), nameSize, ImVec2(np.x + 2.0f, np.y + 2.0f), IM_COL32(0, 0, 0, 200), name);
+            draw->AddText(ImGui::GetFont(), nameSize, np, IM_COL32(240, 200, 120, 255), name);
+            draw->AddRectFilled(ImVec2(x0 - 3.0f * s, y0 - 3.0f * s), ImVec2(x0 + w + 3.0f * s, y0 + h + 3.0f * s),
+                IM_COL32(240, 240, 240, 255));                                  // white outline
+            draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + w, y0 + h), IM_COL32(13, 8, 8, 255));
+            draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + w * f, y0 + h), ImGui::ColorConvertFloat4ToU32(kHpRed));
+            char hp[32];
+            snprintf(hp, sizeof(hp), "%d / %d", (int)ceilf(std::max(0.0f, boss->hp)), (int)boss->maxHp);
+            const float hpSize = 14.0f * s;
+            const ImVec2 hs = ImGui::GetFont()->CalcTextSizeA(hpSize, FLT_MAX, 0.0f, hp);
+            draw->AddText(ImGui::GetFont(), hpSize, ImVec2((SCREEN_WIDTH - hs.x) * 0.5f, y0 + (h - hs.y) * 0.5f),
+                IM_COL32(255, 255, 255, 255), hp);
+        }
+
     // ---- C2: locked ore within 6 tiles shows the pickaxe it needs, in the ore's colour
     if (camera && !map->IsTown())
     {
@@ -475,7 +501,7 @@ void Hud::Update()
 
         // the stairs, once seen: a bright square with a slow pulse
         const Vector3 st = map->GetStairsPosition();
-        if (map->IsSeen((int)floorf(st.x), (int)floorf(st.z)))
+        if (map->StairsOpen() && map->IsSeen((int)floorf(st.x), (int)floorf(st.z)))
         {
             const ImVec2 c = toScreen(st.x, st.z);
             const float pulse = 0.5f + 0.5f * sinf(t * 4.0f);

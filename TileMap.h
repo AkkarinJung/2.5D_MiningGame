@@ -56,6 +56,8 @@ private:
     int m_FloorNo = 1;
     int m_StartX = 0, m_StartZ = 0;
     int m_StairsX = 0, m_StairsZ = 0;
+    bool m_StairsHidden = false;        // the boss floor: the stairs appear when the boss dies
+    int m_BossX = 0, m_BossZ = 0;       // the boss floor: where the boss waits
     int m_DrawnWalls = 0;
 
     ID3D11Buffer* m_CubeVB = nullptr;
@@ -124,6 +126,8 @@ private:
     int  ComputeDistances(int start);   // breadth-first steps into m_Dist; returns the farthest tile
     void FindVisibleWalls();
     void GenerateTown(uint32_t seed);
+    void GenerateArena(uint32_t seed);     // the boss floor (5)
+    void FinishFloor(uint32_t seed, int floorNo);   // wall mesh, ore, decor and fog for a new dungeon floor
     void BuildTreeMesh();
     void DrawTown(MATERIAL& material);  // gate and trees
     bool BoxHits(float x, float z, float half) const;
@@ -170,10 +174,17 @@ public:
     Vector3 GetStartPosition() const { return Vector3(m_StartX + 0.5f, 0.0f, m_StartZ + 0.5f); }
     Vector3 GetStairsPosition() const { return Vector3(m_StairsX + 0.5f, 0.0f, m_StairsZ + 0.5f); }
     bool IsTown() const { return m_FloorNo == 0; }  // floor 0: the green field with the dungeon gate
-    // The dark forest floor: trees and bushes are the walls, forest plants grow on the floor, cold
-    // dark light (TownDecor::BuildForest, Lighting's forest preset)
-    static bool IsForestFloor(int floorNo) { return floorNo == 3; }
+    // The dark forest floors (3-5): trees and bushes are the walls, forest plants grow on the floor,
+    // cold dark light (TownDecor::BuildForest, Lighting's forest preset)
+    static bool IsForestFloor(int floorNo) { return floorNo >= 3 && floorNo <= 5; }
     bool IsForest() const { return IsForestFloor(m_FloorNo); }
+    // The boss floor (5): an open forest clearing with the Gloamleaf Witch and no ore; its stairs
+    // stay hidden until she dies (OpenStairs)
+    static bool IsBossFloor(int floorNo) { return floorNo == 5; }
+    bool IsBossArena() const { return IsBossFloor(m_FloorNo); }
+    bool StairsOpen() const { return !m_StairsHidden; }
+    void OpenStairs();                  // the boss died: the stairs appear
+    Vector3 GetBossPosition() const { return Vector3(m_BossX + 0.5f, 0.0f, m_BossZ + 0.5f); }
     TownDecor& GetDecor() { return m_Decor; }
     void RebuildTownDecor();            // F1: place the nature props again (town or cave grass)
 

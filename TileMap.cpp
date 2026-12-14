@@ -436,7 +436,8 @@ void TileMap::Update()
             if (m_Tiles[i] == Tile::Block && m_OreGrade[i] == 3)
                 Lighting::AddLight(i % W + 0.5f, 0.8f, i / W + 0.5f, 4.5f, 0x6fdcea,
                                    1.1f * Lighting::Flicker((float)i));
-        Lighting::AddLight(m_StairsX + 0.5f, 0.6f, m_StairsZ + 0.5f, 3.0f, 0xe0a83a, 0.8f);
+        if (!m_StairsHidden)
+            Lighting::AddLight(m_StairsX + 0.5f, 0.6f, m_StairsZ + 0.5f, 3.0f, 0xe0a83a, 0.8f);
 
         // C3: placed torches
         for (size_t t = 0; t < m_Torches.size(); t++)
@@ -513,6 +514,13 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     auto randInt = [&](int n) { return std::uniform_int_distribution<int>(0, n - 1)(rng); };
     auto chance = [&](float p) { return std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < p; };
 
+    m_StairsHidden = false;
+    if (IsBossFloor(floorNo))
+    {
+        GenerateArena(seed);
+        return;
+    }
+
     // 1. Border is wall, inside is floor.
     m_Tiles.assign(W * H, Tile::Floor);
     for (int z = 0; z < H; z++)
@@ -571,9 +579,15 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     m_StairsZ = stairs / W;
     assert(m_Dist[stairs] >= 0);
 
+    FinishFloor(seed, floorNo);
+}
+
+// The rest of a dungeon floor once its tiles are laid: wall mesh, ore, decor, fresh fog
+void TileMap::FinishFloor(uint32_t seed, int floorNo)
+{
     FindVisibleWalls();
     BuildWallMesh();
-    PlaceOre(seed, floorNo);
+    PlaceOre(seed, IsBossFloor(floorNo) ? 0 : floorNo);    // the boss arena has no ore
     RebuildTownDecor();                     // cave grass on the open floor
 
     // New floor: nothing seen yet (and every tile starts black, then fades in)
@@ -583,6 +597,50 @@ void TileMap::Generate(uint32_t seed, int floorNo)
     m_FogMemory.assign(W * H, 0.0f);
     m_ViewTile = -1;
     m_FogDirty = true;
+}
+
+// The boss floor (5): an oval forest clearing with six clumps of trees for cover. You start at
+// the near (low z, bottom of the screen) end, the witch waits at the far end, and the stairs
+// behind her stay a plain floor tile until she dies (OpenStairs).
+void TileMap::GenerateArena(uint32_t seed)
+{
+    const float cx = W * 0.5f, cz = H * 0.5f, rx = 20.0f, rz = 13.5f;
+    m_Tiles.assign(W * H, Tile::Wall);
+    for (int z = 1; z < H - 1; z++)
+        for (int x = 1; x < W - 1; x++)
+        {
+            const float dx = (x + 0.5f - cx) / rx, dz = (z + 0.5f - cz) / rz;
+            if (dx * dx + dz * dz <= 1.0f)
+                Set(x, z, Tile::Floor);
+        }
+    static const int kClumps[6][2] = { { 15, 10 }, { 31, 10 }, { 11, 17 }, { 35, 17 }, { 16, 23 }, { 30, 23 } };
+    for (const auto& c : kClumps)
+        for (int j = 0; j < 2; j++)
+            for (int i = 0; i < 2; i++)
+                Set(c[0] + i, c[1] + j, Tile::Wall);
+
+    m_StartX = W / 2;
+    m_StartZ = 6;
+    m_BossX = W / 2;
+    m_BossZ = 25;
+    ComputeDistances(m_StartZ * W + m_StartX);
+    for (int i = 0; i < W * H; i++)
+        if (m_Tiles[i] == Tile::Floor && m_Dist[i] < 0)
+            m_Tiles[i] = Tile::Wall;            // (nothing is cut off, but stay safe)
+    m_StairsX = W / 2;
+    m_StairsZ = 28;
+    m_StairsHidden = true;                      // a floor tile until the boss dies
+    assert(Get(m_StairsX, m_StairsZ) == Tile::Floor && Get(m_BossX, m_BossZ) == Tile::Floor);
+
+    FinishFloor(seed, m_FloorNo);
+}
+
+void TileMap::OpenStairs()
+{
+    if (!m_StairsHidden)
+        return;
+    m_StairsHidden = false;
+    Set(m_StairsX, m_StairsZ, Tile::Stairs);
 }
 
 // Breadth-first search (4 directions) from the start tile: m_Dist = steps, -1 = unreachable.
@@ -1281,7 +1339,9 @@ void TileMap::Draw()
         ctx->Draw(m_CubeVertexCount, 0);
     }
 
-    // Stairs marker: a flat gold square
+    // Stairs marker: a flat gold square (not while the boss floor hides it)
+    if (m_StairsHidden)
+        return;
     material.TextureEnable = FALSE;
     material.Diffuse = XMFLOAT4(0.88f, 0.66f, 0.23f, 1.0f);
     material.Emission = XMFLOAT4(0.35f, 0.25f, 0.08f, 0.0f);    // visible even in the dark

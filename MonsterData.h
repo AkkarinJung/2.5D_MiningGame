@@ -8,7 +8,7 @@
 #include "MaterialData.h"    // DropDef, MatId (monster drop tables)
 #include "ElementData.h"     // Elem (weaknesses)
 
-enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, ChompBomb, Count };
+enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, ChompBomb, Witch, Count };
 
 struct PaletteEntry
 {
@@ -55,15 +55,21 @@ static const MonsterDef kMonster[kMonsterTypeCount] =
 
     { "Frost Bat", 6.0f, 2, 3.5f, 8.0f, 0.25f, 0.75f, 1.0f, 3, 1, Elem::Fire, Elem::Frost },
 
-    // The forest floor only: walks up to the player, lights its fuse (0.9 s) and explodes.
+    // Forest floors 3 and 4: walks up to the player, lights its fuse (0.9 s) and explodes.
     // attack = the blast's damage to the player (other monsters in it take twice that)
     { "Chomp Bomb", 6.0f, 5, 2.4f, 7.0f, 0.28f, 0.75f, 1.0f, 4, 1, Elem::Fire, Elem::Venom },
+
+    // The floor 5 boss (forest arena only, never in the random mix): about 410 HP and 6 damage per
+    // hit there. Her moves and their numbers are in Monsters.cpp (kWitch...) and the docs.
+    { "Gloamleaf Witch", 220.0f, 4, 1.6f, 12.0f, 0.40f, 1.40f, 0.15f, 60, 2, Elem::Fire, Elem::Venom },
 };
 
 // Monster art, 32x32 cells.
 // Sheet 0: asset\Monster\Lantern Depths\dungeon-atlas.png (Lantern Depths by derozedev), one
 // row per creature: columns 0-3 idle (looping), 4-7 attack (once; column 5 is the strike),
 // standing on the point (16, 28).
+// Sheet 2: the Gloamleaf Witch (by watsubara) has her own texture, built in Monsters::Init from
+// asset\Monster\gloamleaf-witch-32x32\sheets\*.png (8 facings, standing on (16, 29)).
 // Sheet 1: asset\Monster\chomp_idle.png (Chom Bombs by chiecola): 4 idle frames each looking
 // front, side (facing left) and back, one row each, standing on (16, 30); its baked-in shadow
 // (half-transparent pixels) is dropped, the game draws real shadows.
@@ -83,7 +89,7 @@ struct HueBand
 
 struct MonsterArt
 {
-    int      sheet;         // 0 Lantern Depths, 1 Chom Bombs
+    int      sheet;         // 0 Lantern Depths, 1 Chom Bombs, 2 the witch's own texture
     int      originY;       // feet line inside a cell (x is centred: 16)
     int      srcRow;        // row in the PNG: 0 Brine Slime, 1 Gutter Bat, 2 Wick Wisp, 3 Sporecap,
                             // 4 Lockjaw, 5 Bellbone, 6 Grout Golem, 7 Tangle Spider, 8 Ragbound, 9 Rust Beetle
@@ -107,6 +113,7 @@ static const MonsterArt kMonsterArt[kMonsterTypeCount] =
       0.85f, 0.38f, 0x8cc8e8, { 100,  85,  80,  95 }, { 125, 80, 105, 115 } },
     { 1, 30, 0, { { 20.0f, 65.0f, 48.0f, 0.75f, 0.97f }, { 65.0f, 160.0f, 100.0f, 1.0f, 0.95f } }, // Chomp Bomb: mint body,
       1.00f, 0.00f, 0xb8e0a0, { 150, 150, 150, 150 }, { 150, 150, 150, 150 } },                  // teal-blue leaves
+    { 2, 29, 0, {}, 1.70f, 0.00f, 0xe0c060, {}, {} },                                            // Gloamleaf Witch (own clips)
 };
 
 // C6: monsters that move and draw like a slime (hop) or a bat (zigzag, flying)
@@ -150,4 +157,5 @@ static const MonsterDrops kMonsterDrops[kMonsterTypeCount] =
     { { { MatId::Gel,  1, 2, 0.70f }, { MatId::Core,  1, 1, 0.15f } }, 2 }, // Ember Slime
     { { { MatId::Fang, 1, 1, 0.70f }, { MatId::Crystal, 1, 1, 0.15f } }, 2 }, // Frost Bat
     { { { MatId::Gel,  1, 1, 0.70f } }, 1 },                                // Chomp Bomb (killed before it blows)
+    { { { MatId::Core, 2, 3, 0.70f }, { MatId::Crystal, 1, 2, 0.70f } }, 2 }, // Gloamleaf Witch
 };

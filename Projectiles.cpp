@@ -244,7 +244,16 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.knife = knife;
     b.javelin = javelin;
     b.arcane = rgb == 0xb090ff && !arrow && !knife;    // Player::DoAttack's colour for a bolt with no element
+    b.hostile = false;
     m_Bolts.push_back(b);
+}
+
+void Projectiles::FireHostileDart(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb)
+{
+    FireBolt(x, z, angle, (float)damage, 0.0f, speed, 0, 0.0f, rgb, range / std::max(speed, 1.0f), true);
+    Bolt& b = m_Bolts.back();
+    b.hitId = -1;
+    b.hostile = true;
 }
 
 void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32_t rgb, float mine)
@@ -410,13 +419,29 @@ void Projectiles::Update()
             }
             if (t == Tile::Block || map->IsTownRock(tx, tz))     // ore blocks and the town's rocks
             {
-                if (player)
+                if (player && !b.hostile)
                     player->MineTile(tx, tz, b.mine);
                 dead = hit = wallHit = true;
                 break;
             }
             b.x = nx;
             b.z = nz;
+            if (b.hostile)
+            {
+                // a monster's dart: the player only (inside the same 70% body as monster hits)
+                if (player)
+                {
+                    const Vector3 p = player->GetPosition();
+                    const float dx = p.x - b.x, dz = p.z - b.z;
+                    if (dx * dx + dz * dz < 0.36f * 0.36f)
+                    {
+                        player->TakeDamage((int)b.damage, b.x - b.vx * 0.05f, b.z - b.vz * 0.05f,
+                                           kMonster[(int)MonsterType::Witch].name);
+                        dead = hit = true;
+                    }
+                }
+                continue;
+            }
             if (!monsters)
                 continue;
             const float fromX = b.x - b.vx * 0.05f, fromZ = b.z - b.vz * 0.05f;

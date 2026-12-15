@@ -41,7 +41,7 @@ public:
         // P3 getting hit
         bool  hurtVignette = true;   float hurtVignetteStrength = 1.0f;   // red screen-edge flash
         bool  lowHpPulse = true;     // the edges pulse red below 30% HP
-        bool  hurtArrow = true;      // a red arc pointing at whatever hit you
+        bool  hurtArrow = false;     // a red arc pointing at whatever hit you (off: removed from play, F1 can show it)
         bool  hurtBlink = false;     // old style: the model blinks during i-frames (else it glows)
         // P5b ambient effects
         bool  motes = true;          float moteAmount = 1.0f;    // soft embers, glow puffs and dust clouds

@@ -455,7 +455,7 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     ImGui::Begin("##weaponskill", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoBackground);
-    ComicNoir::WindowShadow();
+    UiTheme::WindowFrame(0.96f);        // the torn parchment sheet
     ImGui::SetCursorPos(ImVec2(0.0f, 0.0f));
 
     char label[96];
@@ -468,17 +468,18 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const float fill = ready ? 1.0f : 1.0f - left / cd;
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    // Comic Noir: a dark box, the fill in blue (ready) or grey, the button's white outline on top
-    draw->AddRectFilled(p0, ImVec2(p0.x + size.x, p0.y + size.y), IM_COL32(22, 22, 30, 235), 6.0f);
-    draw->AddRectFilled(p0, ImVec2(p0.x + size.x * fill, p0.y + size.y),
-        ready ? IM_COL32(58, 176, 255, 120) : IM_COL32(140, 140, 160, 80), 6.0f);
+    // Treasure Map: on the parchment sheet, the fill in red (ready) or brown, a few pixels inside
+    // the torn edge; the button's dashed red border on top
+    const float in = 5.0f * UiScale();
+    draw->AddRectFilled(ImVec2(p0.x + in, p0.y + in), ImVec2(p0.x + in + (size.x - in * 2.0f) * fill, p0.y + size.y - in),
+        ready ? IM_COL32(176, 42, 26, 90) : IM_COL32(106, 62, 24, 60), 2.0f);
 
     ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(0, 0, 0, 0));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(255, 255, 255, 30));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(255, 255, 255, 60));
-    ImGui::PushStyleColor(ImGuiCol_Text, ready ? IM_COL32(240, 232, 220, 255) : IM_COL32(160, 150, 140, 255));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(176, 42, 26, 40));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(176, 42, 26, 80));
+    ImGui::PushStyleColor(ImGuiCol_Text, ready ? IM_COL32(58, 32, 16, 255) : IM_COL32(138, 106, 72, 255));
     ImGui::PushFont(NULL, 18.0f);
-    clicked = ImGui::Button(label, size);
+    clicked = UiTheme::Button(label, size.x, size.y, false);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Tr(skill.description));
     ImGui::PopFont();

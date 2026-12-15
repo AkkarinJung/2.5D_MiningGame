@@ -1132,7 +1132,7 @@ void Juice::MonsterHit(float x, float height, float z, int damage, bool crit, bo
     if (elemRgb != 0)
         color = elemRgb;                // C6: the element's colour
     if (crit)
-        color = 0xff3b3b;               // critical: bright red (the Comic Noir red)
+        color = 0xff3b3b;               // critical: bright red
     if (executed)
         color = 0xd58cf0;
     if (g_Settings.optionMonsterNumbers)        // C9 Options: damage numbers

@@ -27,25 +27,56 @@ PlayerOptions& Options();
 void ApplyOptions();                // push the values into Lighting, ShadowMap, Camera, Juice, ImGui
 float UiScale();                    // uiScale / 100, for window sizes in the UI code
 
-// The game's UI look, Comic Noir (chosen Dec 2026, "for now"): dark panels, thick white
-// outlines, hard coloured offset shadows, yellow titles with a black outline, red buttons.
-// Everything that sets the look lives here, so another style later means changing these.
+// The game's UI look, Treasure Map (chosen Dec 2026, replacing Comic Noir): old parchment
+// sheets with torn edges fading to burnt brown, dark brown ink, deep red titles with a cream
+// outline, paper tags over the scene for the HUD, red bars, a thin dashed red XP trail, round
+// parchment slots and see-through buttons with a dashed red border. Everything that sets the
+// look lives here, so another style later means changing these.
 struct ImDrawList;
-namespace ComicNoir
+struct ImVec2;
+struct ImVec4;
+namespace UiTheme
 {
-    const unsigned int kBlue = 0x3ab0ff;    // panel shadows, highlights
-    const unsigned int kRed = 0xff3b3b;     // HP, buttons
-    const unsigned int kYellow = 0xffd400;  // titles, XP, checkmarks
+    const unsigned int kParchment = 0xf4e4bc;   // panels
+    const unsigned int kPaper = 0xe8d2a0;       // frames, labels, slots
+    const unsigned int kTan = 0xd8be88;         // bar backgrounds, the XP strip
+    const unsigned int kBurnt = 0x8a5a28;       // the burnt rim of each sheet
+    const unsigned int kBrown = 0x6a3e18;       // borders
+    const unsigned int kInk = 0x3a2010;         // text
+    const unsigned int kRed = 0xb02a1a;         // HP, buttons, checkmarks, the XP trail
+    const unsigned int kDeepRed = 0x8a1a0a;     // titles
 
     void Apply();                           // the ImGui colours and sizes (DebugUI::Init)
-    // Right after ImGui::Begin: the window's hard shadow, offset down-right, under every window
-    void WindowShadow(unsigned int rgb = kBlue, float alpha = 1.0f);
-    // A hard shadow under an item about to be drawn at the cursor, w x h pixels (w <= 0: the rest of the line)
-    void ItemShadow(float w, float h, unsigned int rgb, float alpha = 1.0f);
-    // Text with a thick black outline at pos (screen pixels), size in pixels
-    void OutlinedText(ImDrawList* draw, float x, float y, float size, unsigned int rgb, const char* text);
-    // A title as an ImGui item at the cursor, in the current font size: yellow, outlined
-    void Title(const char* text, unsigned int rgb = kYellow);
+    // Right after ImGui::Begin: the window's background, a sheet of parchment with torn edges,
+    // cream in the middle and burnt brown at the rim, reaching 6 px past the window (the theme's
+    // WindowBg is clear, so a window without this has no background). alpha: how solid it is.
+    void WindowFrame(float alpha = 1.0f);
+    // The same torn parchment, a to b in screen pixels, on any draw list
+    void Parchment(ImDrawList* draw, const ImVec2& a, const ImVec2& b, float alpha = 1.0f);
+    // A paper tag as an ImGui item at the cursor: the text on a small paper label, so it reads
+    // over the dark scene with no panel behind it
+    void Tag(const char* text, const ImVec4& color);
+    void Tag(const char* text, unsigned int rgb = kInk);
+    // A paper note (the message log): a tag with a thin brown border; alpha fades the whole note
+    void Note(const char* text, float alpha = 1.0f);
+    // A round parchment slot of diameter d at the cursor, as an ImGui item: cream in the middle,
+    // tan at the rim, brown border. Returns its top-left; draw the icon on top.
+    ImVec2 Slot(float d);
+    // A paper ring around an item about to be drawn at the cursor, w x h pixels (w <= 0: the rest of the line)
+    void ItemFrame(float w, float h);
+    // Text with an outline at pos (screen pixels), size in pixels: ink-coloured text on a
+    // cream outline by default, so it reads on parchment and over the dark cave alike
+    void OutlinedText(ImDrawList* draw, float x, float y, float size, unsigned int rgb, const char* text,
+                      unsigned int outlineRgb = kParchment);
+    // A title as an ImGui item at the cursor, in the current font size: deep red, cream outline
+    void Title(const char* text, unsigned int rgb = kDeepRed);
+    // A text colour made dark enough to read on the parchment, keeping its hue (rarity, element
+    // and ore colours were picked for dark panels)
+    ImVec4 Ink(const ImVec4& c);
+    // A game button: see-through (a faint red tint while hovered), a dashed red border around
+    // it (deeper red while hovered) and deep red text (redText false: the caller's text colour).
+    // size as ImGui::Button: (0, 0) fits the label, -1 fills the width.
+    bool Button(const char* label, float w = 0.0f, float h = 0.0f, bool redText = true);
 }
 // OptionsOpen() (GameState.h) is true while the menu is open: the game is paused.
 

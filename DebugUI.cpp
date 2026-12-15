@@ -46,7 +46,7 @@
 namespace
 {
     bool g_Visible = true;
-    ImGuiStyle g_DebugStyle;            // ImGui's plain dark look, kept for this panel (the game uses Comic Noir)
+    ImGuiStyle g_DebugStyle;            // ImGui's plain dark look, kept for this panel (the game uses Treasure Map)
 
     // Draw the F1 panel (and the ImGui demo) in the plain dark look, then put the game's look back.
     // The font sizes and scale stay the game's (UI scale).
@@ -88,7 +88,7 @@ void DebugUI::Init()
     ImGui::CreateContext();
     ImGui::StyleColorsDark();
     g_DebugStyle = ImGui::GetStyle();   // the F1 panel keeps this
-    ComicNoir::Apply();                 // the game's look
+    UiTheme::Apply();                   // the game's look
 
     // Fonts, in order (ImGui takes each character from the first font that has it):
     //   1. Bad Comic (GGBotNet, SIL Open Font License): English, digits, symbols. Its katakana

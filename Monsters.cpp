@@ -46,6 +46,9 @@ namespace
 
     enum BruteState : uint8_t { BruteWalk, BruteWindUp, BruteCharge, BruteRest };
     const float kBruteRestTime = 0.9f;  // seconds the brute rests after a charge
+    const float kBruteWindUp = 0.6f;    // seconds of warning before the charge
+    const float kBruteChargeTime = 0.5f;
+    const float kBruteChargeSpeed = 7.5f;   // tiles per second
 
     // P3 telegraphed attacks. Instead of hurting on touch, a monster close to the player stops,
     // winds up (glows red, crouches, "!" pops), then lunges along the direction it locked at
@@ -479,6 +482,16 @@ void Monsters::Init()
         }
     }
     makeQuad(-0.5f, 0.5f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, &m_BarVB);
+    {
+        // the attack warnings on the floor: rewritten every frame (BuildAttackWarnings)
+        D3D11_BUFFER_DESC bd{};
+        bd.Usage = D3D11_USAGE_DYNAMIC;
+        bd.ByteWidth = sizeof(VERTEX_3D) * kWarnMaxVerts;
+        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        Renderer::GetDevice()->CreateBuffer(&bd, nullptr, &m_WarnVB);
+        m_WarnVerts.reserve(kWarnMaxVerts);
+    }
 
     // The Gloamleaf Witch: her clips stacked into one texture, 10 frames across, one row per
     // clip and facing (clip * 8 + facing)
@@ -568,6 +581,7 @@ void Monsters::Uninit()
             for (ID3D11Buffer*& vb : frame)
                 SafeRelease(vb);
     SafeRelease(m_BarVB);
+    SafeRelease(m_WarnVB);
     SafeRelease(m_WitchVB);
     SafeRelease(m_WitchTex);
     SafeRelease(m_VertexLayout);
@@ -850,7 +864,7 @@ void Monsters::Update()
             (m.type == MonsterType::Witch && BossIntroTimer() > 0.0f) ? 1.0f : 0.0f;
         m.fade = m.fade < target ? std::min(m.fade + fadeStep, target) : std::max(m.fade - fadeStep, target);
     }
-    DrawWitchWarnings(*map);        // (also while paused, so the outlines do not blink out)
+    BuildAttackWarnings(*map);      // (also while paused, so the outlines do not blink out)
     if (GamePaused())
         return;                     // card pick open
     // Boss intro: the first time the witch wakes on this floor, the camera goes to her and the
@@ -1327,16 +1341,16 @@ void Monsters::UpdateBrute(Monster& m, const TileMap& map, float px, float pz, f
         if (d < 4.5f && m.stateTimer <= 0.0f && ClearLine(map, m.x, m.z, px, pz))
         {
             m.state = BruteWindUp;
-            m.stateTimer = 0.6f;
+            m.stateTimer = kBruteWindUp;
             m.chargeAngle = atan2f(dz, dx);     // locked in: sidestep to dodge
         }
         break;
     case BruteWindUp:
-        if (m.stateTimer <= 0.0f) { m.state = BruteCharge; m.stateTimer = 0.5f; }
+        if (m.stateTimer <= 0.0f) { m.state = BruteCharge; m.stateTimer = kBruteChargeTime; }
         break;
     case BruteCharge:
-        vx = cosf(m.chargeAngle) * 7.5f;
-        vz = sinf(m.chargeAngle) * 7.5f;
+        vx = cosf(m.chargeAngle) * kBruteChargeSpeed;
+        vz = sinf(m.chargeAngle) * kBruteChargeSpeed;
         if (m.stateTimer <= 0.0f) { m.state = BruteRest; m.stateTimer = kBruteRestTime; }
         break;
     default:    // BruteRest
@@ -1525,45 +1539,127 @@ void Monsters::WitchCue(Monster& m, float px, float pz)
     }
 }
 
-// Red outlines on the ground where the witch's move will hit, from the moment it starts until it
-// lands: the Branch strike's fan, each Gilded orb's path (to the first tree or ore), each
-// Starfall circle. Worked out from the same numbers as the hits, so they match them. Drawn with
-// ImGui (built once per update, like the chain-lightning lines), brightening and pulsing faster
-// as the hit comes.
-void Monsters::DrawWitchWarnings(const TileMap& map) const
+// Red outlines on the ground where an attack will hit, from the moment it starts until it lands.
+// Normal monsters: the lunge's path (wind-up and lunge), the brute's charge path (wind-up and
+// charge), the Chomp Bomb's blast circle (the fuse). The witch: the Branch strike's fan, each
+// Gilded orb's path (to the first tree or ore), each Starfall circle. Worked out from the same
+// numbers as the hits, so they match them. Built once per update as flat triangles just above
+// the floor (m_WarnVerts); Draw puts them on the ground before the sprites, depth-tested, so
+// monsters, the player and walls cover them. Brightening and pulsing faster as the hit comes.
+void Monsters::BuildAttackWarnings(const TileMap& map)
 {
-    Camera* camera = Manager::GetGameObj<Camera>();
-    if (!camera)
-        return;
-    const XMMATRIX viewProj = camera->GetViewMatrix() * camera->GetProjectionMatrix();
-    ImDrawList* draw = ImGui::GetBackgroundDrawList();
-    const float y = 0.03f;
-    auto toScreen = [&](float x, float z, ImVec2& out)
+    m_WarnVerts.clear();
+    const XMFLOAT3 up(0.0f, 1.0f, 0.0f);
+    auto vert = [&](float x, float y, float z, const XMFLOAT4& c)
     {
-        const XMVECTOR clip = XMVector3TransformCoord(XMVectorSet(x, y, z, 1.0f), viewProj);
-        const float cz = XMVectorGetZ(clip);
-        if (cz < 0.0f || cz > 1.0f)
-            return false;
-        out.x = (XMVectorGetX(clip) + 1.0f) * 0.5f * SCREEN_WIDTH;
-        out.y = (1.0f - XMVectorGetY(clip)) * 0.5f * SCREEN_HEIGHT;
-        return true;
+        if (m_WarnVerts.size() < (size_t)kWarnMaxVerts)
+            m_WarnVerts.push_back({ XMFLOAT3(x, y, z), up, c, XMFLOAT2(0.0f, 0.0f) });
+    };
+    // one band along each edge, `half` to each side, a little past both ends so corners close
+    auto band = [&](const float* xs, const float* zs, int n, float half, float y, const XMFLOAT4& c)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            const int j = (i + 1) % n;
+            float dx = xs[j] - xs[i], dz = zs[j] - zs[i];
+            const float len = sqrtf(dx * dx + dz * dz);
+            if (len < 1e-4f)
+                continue;
+            dx /= len; dz /= len;
+            const float ax = xs[i] - dx * half, az = zs[i] - dz * half;
+            const float bx = xs[j] + dx * half, bz = zs[j] + dz * half;
+            const float nx = -dz * half, nz = dx * half;
+            vert(ax - nx, y, az - nz, c); vert(ax + nx, y, az + nz, c); vert(bx + nx, y, bz + nz, c);
+            vert(ax - nx, y, az - nz, c); vert(bx + nx, y, bz + nz, c); vert(bx - nx, y, bz - nz, c);
+        }
     };
     // k: 0 when the warning starts .. 1 when it hits
     auto outline = [&](const float* xs, const float* zs, int n, float k, bool convex)
     {
-        ImVec2 pts[40];
-        n = std::min(n, 40);
-        for (int i = 0; i < n; i++)
-            if (!toScreen(xs[i], zs[i], pts[i]))
-                return;
         k = std::max(0.0f, std::min(1.0f, k));
         const float pulse = 0.5f + 0.5f * sinf(m_Time * (8.0f + 22.0f * k));
         const float a = (0.45f + 0.55f * k) * (0.75f + 0.25f * pulse);
-        if (convex)
-            draw->AddConvexPolyFilled(pts, n, IM_COL32(255, 40, 40, (int)(255 * a * 0.18f)));
-        draw->AddPolyline(pts, n, IM_COL32(0, 0, 0, (int)(255 * a * 0.6f)), ImDrawFlags_Closed, 5.0f);
-        draw->AddPolyline(pts, n, IM_COL32(255, 45, 45, (int)(255 * a)), ImDrawFlags_Closed, 2.5f);
+        if (convex)                     // the area: a pale red fan
+        {
+            const XMFLOAT4 fill(1.0f, 0.16f, 0.16f, a * 0.18f);
+            for (int i = 1; i + 1 < n; i++)
+            {
+                vert(xs[0], 0.02f, zs[0], fill);
+                vert(xs[i], 0.02f, zs[i], fill);
+                vert(xs[i + 1], 0.02f, zs[i + 1], fill);
+            }
+        }
+        band(xs, zs, n, 0.045f, 0.025f, XMFLOAT4(0.0f, 0.0f, 0.0f, a * 0.6f));   // dark under the line
+        band(xs, zs, n, 0.022f, 0.03f, XMFLOAT4(1.0f, 0.18f, 0.18f, a));         // the red line
     };
+    // how far a straight move from (x0, z0) along (cx, cz) gets before the first wall or ore block
+    auto pathLength = [&](float x0, float z0, float cx, float cz, float maxLen)
+    {
+        float len = 0.0f;
+        while (len < maxLen)
+        {
+            const Tile t = map.Get((int)floorf(x0 + cx * (len + 0.1f)), (int)floorf(z0 + cz * (len + 0.1f)));
+            if (t == Tile::Wall || t == Tile::Block)
+                break;
+            len += 0.1f;
+        }
+        return std::min(len, maxLen);
+    };
+    // a rectangle with square ends: from `half` behind (x, z) to `half` past the end of the
+    // move, `len` along angle a, `half` to each side (the body's reach at both ends)
+    auto strip = [&](float x, float z, float a, float len, float half, float k)
+    {
+        const float cx = cosf(a), cz = sinf(a);
+        const float bx = x - cx * half, bz = z - cz * half;             // back edge
+        const float fx = x + cx * (len + half), fz = z + cz * (len + half);   // front edge
+        const float xs[4] = { bx - cz * half, fx - cz * half, fx + cz * half, bx + cz * half };
+        const float zs[4] = { bz + cx * half, fz + cx * half, fz - cx * half, bz - cx * half };
+        outline(xs, zs, 4, k, true);
+    };
+
+    // Normal monsters (hidden in the dark, frozen or dying: none)
+    for (const Monster& m : m_List)
+    {
+        if (m.type == MonsterType::Witch || m.hp <= 0.0f || m.fade < 0.3f || m.frozen > 0.0f)
+            continue;
+        const MonsterDef& def = kMonster[(int)m.type];
+        if (m.type == MonsterType::Brute)
+        {
+            // the charge: kBruteChargeSpeed x kBruteChargeTime along the locked angle, as wide as it hits
+            float k;
+            if (m.state == BruteWindUp)
+                k = 1.0f - std::max(0.0f, m.stateTimer) / kBruteWindUp;
+            else if (m.state == BruteCharge)
+                k = 1.0f;
+            else
+                continue;
+            const float cx = cosf(m.chargeAngle), cz = sinf(m.chargeAngle);
+            const float left = m.state == BruteCharge ? std::max(0.0f, m.stateTimer) : kBruteChargeTime;
+            strip(m.x, m.z, m.chargeAngle, pathLength(m.x, m.z, cx, cz, kBruteChargeSpeed * left), def.radius, k);
+            continue;
+        }
+        const AttackDef& ad = kAttack[(int)m.type];
+        if (m.atk != AtkWindUp && m.atk != AtkLunge)
+            continue;
+        const float k = m.atk == AtkWindUp ? 1.0f - std::max(0.0f, m.atkTimer) / std::max(0.01f, ad.windUp) : 1.0f;
+        if (m.type == MonsterType::ChompBomb)
+        {
+            // the fuse: the blast circle around it
+            float xs[32], zs[32];
+            for (int i = 0; i < 32; i++)
+            {
+                const float a = XM_2PI * i / 32.0f;
+                xs[i] = m.x + cosf(a) * kChompBlast;
+                zs[i] = m.z + sinf(a) * kChompBlast;
+            }
+            outline(xs, zs, 32, k, true);
+            continue;
+        }
+        // the lunge: lungeSpeed x lunge time along the locked angle, as wide as its body and reach
+        const float cx = cosf(m.atkAngle), cz = sinf(m.atkAngle);
+        const float left = m.atk == AtkLunge ? std::max(0.0f, m.atkTimer) : ad.lunge;
+        strip(m.x, m.z, m.atkAngle, pathLength(m.x, m.z, cx, cz, ad.lungeSpeed * left), def.radius + kLungeReach, k);
+    }
 
     for (const Monster& m : m_List)
     {
@@ -1595,14 +1691,7 @@ void Monsters::DrawWitchWarnings(const TileMap& map) const
                 const float a = m.chargeAngle + (d - (n - 1) * 0.5f) * kWitchDartSpread;
                 const float cx = cosf(a), cz = sinf(a);
                 const float x0 = m.x + cx * 0.3f, z0 = m.z + cz * 0.3f;
-                float len = 0.0f;
-                while (len < kWitchDartRange)
-                {
-                    const Tile t = map.Get((int)floorf(x0 + cx * (len + 0.1f)), (int)floorf(z0 + cz * (len + 0.1f)));
-                    if (t == Tile::Wall || t == Tile::Block)
-                        break;
-                    len += 0.1f;
-                }
+                const float len = pathLength(x0, z0, cx, cz, kWitchDartRange);
                 const float xs[4] = { x0 - cz * half, x0 + cx * len - cz * half, x0 + cx * len + cz * half, x0 + cz * half };
                 const float zs[4] = { z0 + cx * half, z0 + cz * len + cx * half, z0 + cz * len - cx * half, z0 - cx * half };
                 outline(xs, zs, 4, k, true);
@@ -2294,10 +2383,39 @@ float Monsters::DrawY(const Monster& m) const
 void Monsters::Draw()
 {
     Camera* camera = Manager::GetGameObj<Camera>();
-    if (!camera || (m_List.empty() && m_Corpses.empty()))
+    if (!camera || (m_List.empty() && m_Corpses.empty() && m_WarnVerts.empty()))
         return;
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+
+    // The attack warnings first, flat on the floor: unlit, blended, depth-tested but not
+    // written, so the sprites drawn next (and walls, the player) cover them
+    if (!m_WarnVerts.empty() && m_WarnVB)
+    {
+        D3D11_MAPPED_SUBRESOURCE mapped;
+        if (SUCCEEDED(ctx->Map(m_WarnVB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+        {
+            memcpy(mapped.pData, m_WarnVerts.data(), sizeof(VERTEX_3D) * m_WarnVerts.size());
+            ctx->Unmap(m_WarnVB, 0);
+            ctx->IASetInputLayout(m_VertexLayout);
+            ctx->VSSetShader(m_VertexShader, NULL, 0);
+            ctx->PSSetShader(m_PixelShader, NULL, 0);
+            ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            UINT warnStride = sizeof(VERTEX_3D), warnOffset = 0;
+            ctx->IASetVertexBuffers(0, 1, &m_WarnVB, &warnStride, &warnOffset);
+            MATERIAL wm{};
+            wm.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+            wm.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+            wm.TextureEnable = FALSE;
+            Renderer::SetMaterial(wm);
+            Renderer::SetWorldMatrix(XMMatrixIdentity());
+            Renderer::SetATCEnable(false);  // plain alpha blending (the faint fill would be cut out)
+            Renderer::SetDepthEnable(false);
+            ctx->Draw((UINT)m_WarnVerts.size(), 0);
+            Renderer::SetDepthEnable(true);
+        }
+    }
+
     ctx->IASetInputLayout(m_LitLayout);         // sprites are lit (M7)
     ctx->VSSetShader(m_LitVS, NULL, 0);
     ctx->PSSetShader(m_LitPS, NULL, 0);
@@ -2463,8 +2581,8 @@ void Monsters::Draw()
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
     }
-    // HP bars over hurt monsters (Comic Noir): a white outline behind, a dark background, a
-    // bright red fill nudged toward the camera. Unlit, so they stay readable in the dark.
+    // HP bars over hurt monsters (Treasure Map): a brown outline behind, a tan background, a
+    // red fill nudged toward the camera. Unlit, so they stay readable in the dark.
     ctx->IASetInputLayout(m_VertexLayout);
     ctx->VSSetShader(m_VertexShader, NULL, 0);
     ctx->PSSetShader(m_PixelShader, NULL, 0);
@@ -2486,20 +2604,20 @@ void Monsters::Draw()
         const float f = std::max(0.0f, m.hp / m.maxHp);
         ctx->IASetVertexBuffers(0, 1, &m_BarVB, &stride, &offset);
 
-        // the outline: a slightly bigger white quad pushed a little away from the camera
-        material.Diffuse = XMFLOAT4(0.95f * m.fade, 0.95f * m.fade, 0.95f * m.fade, 1.0f);
+        // the outline: a slightly bigger brown quad pushed a little away from the camera
+        material.Diffuse = XMFLOAT4(0.42f * m.fade, 0.24f * m.fade, 0.09f * m.fade, 1.0f);
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w + border * 2.0f, h + border * 2.0f, 1.0f) *
             XMMatrixTranslation(0.0f, -border, 0.01f) * invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
 
-        material.Diffuse = XMFLOAT4(0.05f, 0.03f, 0.03f, 1.0f);
-        Renderer::SetMaterial(material);        // already dark: no fade needed
+        material.Diffuse = XMFLOAT4(0.85f * m.fade, 0.75f * m.fade, 0.53f * m.fade, 1.0f);    // tan
+        Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w, h, 1.0f) *
             invView * XMMatrixTranslation(bx, barY, bz));
         ctx->Draw(4, 0);
 
-        material.Diffuse = XMFLOAT4(1.0f * m.fade, 0.23f * m.fade, 0.23f * m.fade, 1.0f);   // the HUD's HP red
+        material.Diffuse = XMFLOAT4(0.69f * m.fade, 0.165f * m.fade, 0.10f * m.fade, 1.0f);  // the HUD's HP red
         Renderer::SetMaterial(material);
         Renderer::SetWorldMatrix(XMMatrixScaling(w * f, h, 1.0f) *
             XMMatrixTranslation(-(1.0f - f) * w * 0.5f, 0.0f, -0.01f) *

@@ -82,7 +82,7 @@ void ClassSelect::Update()
     snprintf(windowTitle, sizeof(windowTitle), "%s###classselect", Tr("Choose your class"));
     ImGui::Begin(windowTitle, nullptr,
         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
-    ComicNoir::WindowShadow();
+    UiTheme::WindowFrame();
 
     ImGui::PushFont(NULL, 20.0f);
     // The intro text wraps before the language button, which sits top right beside it
@@ -94,7 +94,7 @@ void ClassSelect::Update()
     const float textEndY = ImGui::GetCursorPosY();
     // Language button (also in Options): shows the language you would switch to
     ImGui::SetCursorPos(ImVec2(langX, introStart.y));
-    if (ImGui::Button(LanguageButtonLabel(), ImVec2(langW, 0.0f)))
+    if (UiTheme::Button(LanguageButtonLabel(), langW, 0.0f))
         ToggleLanguage();
     ImGui::SetCursorPosY(std::max(textEndY, ImGui::GetCursorPosY()));   // below the taller of the two
     ImGui::Spacing();
@@ -129,7 +129,7 @@ void ClassSelect::Update()
             ImGui::PushID(i);
 
             ImGui::PushFont(NULL, 28.0f);
-            ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", Tr(c.name));
+            ImGui::TextColored(UiTheme::Ink(ImVec4(0.88f, 0.66f, 0.23f, 1.0f)), "%s", Tr(c.name));
             ImGui::PopFont();
             if (padPoints)
                 ImGui::TextDisabled("%s", Tr(i != m_PadSel ? "left / right" :
@@ -154,16 +154,16 @@ void ClassSelect::Update()
             }
 
             ImGui::Spacing();
-            ImGui::TextColored(ImVec4(0.44f, 0.86f, 0.92f, 1.0f), Tr("Skill: %s"), Tr(c.skillName));
+            ImGui::TextColored(UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f)), Tr("Skill: %s"), Tr(c.skillName));
             ImGui::TextWrapped("%s", Tr(c.skillDescription));
-            ImGui::TextColored(ImVec4(0.44f, 0.86f, 0.92f, 1.0f), "%s", Tr("Trait"));
+            ImGui::TextColored(UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f)), "%s", Tr("Trait"));
             ImGui::TextWrapped("%s", Tr(c.trait));
 
             ImGui::Spacing();
             const bool marked = padPoints && i == m_PadSel;     // the controller's pick: a lit button
             if (marked)
                 ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (ImGui::Button(Tr("Choose"), ImVec2(-1.0f, 40.0f)))
+            if (UiTheme::Button(Tr("Choose"), -1.0f, 40.0f))
                 Choose(i);
             if (marked)
                 ImGui::PopStyleColor();

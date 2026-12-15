@@ -81,7 +81,7 @@ These were the problems found in the old code. Each phase fixes some of them.
 | Hurt clip | A short flinch, which never cancels your own swing | Player::TakeDamage | — |
 | Red vignette | The screen edges flash red | Juice | Juice > Hurt vignette |
 | Low-HP pulse | Below 30% HP the edges pulse red | Juice | Juice > Low-HP pulse |
-| Hurt arrow | A red arc around the player points at whatever hit you | Juice | Juice > Hurt arrow |
+| Hurt arrow | A red arc around the player points at whatever hit you. Off by default since Dec 2026 (removed from play); F1 can still turn it on | Juice | Juice > Hurt arrow |
 | Ghost HP bar | The lost part of the HP bar stays pale for 0.45 s, then drains, so you can see how much one hit took | Hud.cpp `HpBar` | — |
 
 ## P4: Character template

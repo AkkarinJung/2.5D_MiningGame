@@ -107,6 +107,10 @@ private:
     static const int kMaxFrames = 20;
     ID3D11Buffer* m_FrameVB[kMonsterTypeCount][kMaxFrames][2] = {};
     ID3D11Buffer* m_BarVB = nullptr;    // plain quad (-0.5..0.5, 0..1) for the HP bars
+    // The attack warnings on the floor: triangles built each update, drawn before the sprites
+    static const int kWarnMaxVerts = 16384;
+    std::vector<VERTEX_3D> m_WarnVerts;
+    ID3D11Buffer* m_WarnVB = nullptr;
     // The Gloamleaf Witch: her own texture (8 clips x 8 facings, up to 10 frames) and one dynamic
     // quad whose UVs are written before each draw
     ID3D11ShaderResourceView* m_WitchTex = nullptr;
@@ -150,7 +154,7 @@ private:
     void WitchAction(Monster& m, uint8_t action, float px, float pz);   // start a move
     void WitchCue(Monster& m, float px, float pz);                       // its hit / cast moment
     void UpdateStars(float dt);
-    void DrawWitchWarnings(const TileMap& map) const;   // red outlines where her move will hit
+    void BuildAttackWarnings(const TileMap& map);       // red outlines where attacks will hit (m_WarnVerts)
     // Bind the texture and quad for a sprite frame (the witch: her own texture and quad)
     void BindSprite(MonsterType type, int frame, bool mirror, uint8_t witchClip, uint8_t witchDir);
     float DrawY(const Monster& m) const;    // feet height: flyers hover and bob, slimes hop

@@ -1713,7 +1713,7 @@ bool Player::TakeDamage(int amount, float fromX, float fromZ, const char* source
         m_Velocity.z = dz / len * 5.0f;
     }
     m_HurtFlash = 0.15f;
-    Juice::HurtFrom(m_Position.x, m_Position.z, fromX, fromZ);  // red edge flash + arc toward the attacker
+    Juice::HurtFrom(m_Position.x, m_Position.z, fromX, fromZ);  // red edge flash (the arc toward the attacker is off)
     Input::Rumble(0.7f, 0.25f);                                 // the controller: a hard jolt when hit
 
     Camera* camera = Manager::GetGameObj<Camera>();

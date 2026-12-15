@@ -123,10 +123,10 @@ void Crafting::CardList()
     Cards* cards = Manager::GetGameObj<Cards>();
     if (!cards || cards->TotalOwned() <= 0)
     {
-        ImGui::TextColored(kDim, "%s", Tr("No cards yet. Defeat monsters to level up and pick one."));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("No cards yet. Defeat monsters to level up and pick one."));
         return;
     }
-    ImGui::TextColored(kDim, Tr("Cards owned: %d"), cards->TotalOwned());
+    ImGui::TextColored(UiTheme::Ink(kDim), Tr("Cards owned: %d"), cards->TotalOwned());
     ImGui::Separator();
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -140,10 +140,10 @@ void Crafting::CardList()
         const float* rc = kRarityColor[(int)c.rarity];
         const ImVec4 rarity(rc[0], rc[1], rc[2], 1.0f);
 
-        // The picture in a dark box with a rarity-coloured outline
+        // The picture in a dark leather box with a rarity-coloured outline
         const ImVec2 p0 = ImGui::GetCursorScreenPos();
         const ImVec2 p1(p0.x + icon, p0.y + icon);
-        draw->AddRectFilled(p0, p1, IM_COL32(26, 26, 34, 255), 4.0f);
+        draw->AddRectFilled(p0, p1, IM_COL32(74, 42, 16, 255), 4.0f);
         cards->DrawIcon(draw, c.id, p0.x + 4.0f, p0.y + 4.0f, p1.x - 4.0f, p1.y - 4.0f);
         draw->AddRect(p0, p1, ImGui::GetColorU32(rarity), 4.0f, 0, 2.0f);
         ImGui::Dummy(ImVec2(icon, icon));
@@ -151,16 +151,16 @@ void Crafting::CardList()
 
         // Name (rarity colour) x count, stack limit, then the effect
         ImGui::BeginGroup();
-        ImGui::TextColored(rarity, "%s", Tr(c.name));
+        ImGui::TextColored(UiTheme::Ink(rarity), "%s", Tr(c.name));
         if (owned > 1)
         {
             ImGui::SameLine();
-            ImGui::TextColored(kGold, "x%d", owned);
+            ImGui::TextColored(UiTheme::Ink(kGold), "x%d", owned);
         }
         if (c.maxStacks > 0)
         {
             ImGui::SameLine();
-            ImGui::TextColored(kDim, "%d / %d", owned, c.maxStacks);
+            ImGui::TextColored(UiTheme::Ink(kDim), "%d / %d", owned, c.maxStacks);
         }
         ImGui::TextWrapped("%s", Tr(c.description));
         ImGui::EndGroup();
@@ -173,11 +173,11 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
 {
     const Inventory& bag = player.GetBag();
     ImGui::PushID(id);
-    ImGui::TextColored(kGold, "%s", Tr(name));
+    ImGui::TextColored(UiTheme::Ink(kGold), "%s", Tr(name));
     // The explanation on its own line under the name (wraps in narrow windows)
     if (description && description[0])
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, kDim);
+        ImGui::PushStyleColor(ImGuiCol_Text, UiTheme::Ink(kDim));
         ImGui::TextWrapped("%s", Tr(description));
         ImGui::PopStyleColor();
     }
@@ -197,9 +197,9 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
             ImGui::Dummy(ImVec2(iconSize, iconSize));
             ImGui::SameLine(0.0f, 4.0f);
         }
-        ImGui::TextColored(MatColor(c.id), "%s", Tr(kMat[(int)c.id].name));
+        ImGui::TextColored(UiTheme::Ink(MatColor(c.id)), "%s", Tr(kMat[(int)c.id].name));
         ImGui::SameLine(0.0f, 4.0f);
-        ImGui::TextColored(have >= c.n || g_Settings.freeCrafting ? kOk : kShort, "%d/%d", have, c.n);
+        ImGui::TextColored(UiTheme::Ink(have >= c.n || g_Settings.freeCrafting ? kOk : kShort), "%d/%d", have, c.n);
     }
 
     // The button: Craft, or why not
@@ -211,7 +211,7 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
     if (avail > 120.0f)
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - 120.0f);     // right-aligned button
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = ImGui::Button(label, ImVec2(120.0f, 0.0f));
+    const bool pressed = UiTheme::Button(label, 120.0f, 0.0f);
     ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::Separator();
@@ -226,17 +226,17 @@ void Crafting::DrawMenu(Player& player)
     ImGui::SetNextWindowSize(size);
     ImGui::Begin("##craft", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
-    ComicNoir::WindowShadow();
+    UiTheme::WindowFrame();
     ImGui::PushFont(NULL, 18.0f);
 
     ImGui::PushFont(NULL, 26.0f);
-    ComicNoir::Title(Tr("Craft"));
+    UiTheme::Title(Tr("Craft"));
     ImGui::PopFont();
     ImGui::SameLine();
     if (m_MessageTimer > 0.0f)
-        ImGui::TextColored(kOk, "%s", m_Message);
+        ImGui::TextColored(UiTheme::Ink(kOk), "%s", m_Message);
     else
-        ImGui::TextColored(kDim, "%s", !Input::UsingPad() ? Tr("C or Esc to close") :
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", !Input::UsingPad() ? Tr("C or Esc to close") :
             Input::PlayStationStyle() ? Tr("\xE2\x97\x8B to close") : Tr("B to close"));
     ImGui::Separator();
 
@@ -244,7 +244,7 @@ void Crafting::DrawMenu(Player& player)
 
     // ---- left column: bag grid (4 per row) with a drop button, then equipped gear
     ImGui::BeginChild("##bag", ImVec2(250.0f, 0.0f), ImGuiChildFlags_Borders);
-    ImGui::TextColored(kDim, Tr("Bag %d / %d"), bag.UsedSlots(), bag.SlotCount());
+    ImGui::TextColored(UiTheme::Ink(kDim), Tr("Bag %d / %d"), bag.UsedSlots(), bag.SlotCount());
     for (int i = 0; i < bag.SlotCount(); i++)
     {
         if (i % 4 != 0)
@@ -252,16 +252,16 @@ void Crafting::DrawMenu(Player& player)
         const Inventory::Slot s = bag.GetSlot(i);
         ImGui::PushID(i);
         ImGui::BeginGroup();
-        // The slot box (same size as before): dark, white outline, the item's icon inside
+        // The slot box (same size as before): paper, brown outline, the item's icon inside
         const ImVec2 b0 = ImGui::GetCursorScreenPos();
         const ImVec2 b1(b0.x + 36.0f, b0.y + 22.0f);
         ImGui::Dummy(ImVec2(36.0f, 22.0f));
         ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(b0, b1, IM_COL32(26, 26, 34, 255), 3.0f);
+        draw->AddRectFilled(b0, b1, IM_COL32(242, 224, 180, 255), 3.0f);
         if (s.used && !Pickups::DrawIcon(draw, s.id, b0.x + 2.0f, b0.y + 2.0f, b1.x - 2.0f, b1.y - 2.0f))
             draw->AddRectFilled(ImVec2(b0.x + 3.0f, b0.y + 3.0f), ImVec2(b1.x - 3.0f, b1.y - 3.0f),
                 ImGui::GetColorU32(MatColor(s.id)), 2.0f);     // icons not loaded: the colour square
-        draw->AddRect(b0, b1, IM_COL32(255, 255, 255, 255), 3.0f, 0, 1.5f);
+        draw->AddRect(b0, b1, IM_COL32(106, 62, 24, 255), 3.0f, 0, 1.5f);
         if (s.used)
         {
             if (ImGui::IsItemHovered())
@@ -278,11 +278,11 @@ void Crafting::DrawMenu(Player& player)
     }
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::TextColored(kDim, "%s", Tr("Equipped"));
+    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Equipped"));
     ImGui::Text("%s", Tr(kClass[(int)player.GetClass()].name));
     {
         const WeaponDef& w = player.GetWeaponDef();
-        ImGui::TextColored(Rgb(kElem[(int)w.elem].color), "%s", Tr(w.name));
+        ImGui::TextColored(UiTheme::Ink(Rgb(kElem[(int)w.elem].color)), "%s", Tr(w.name));
     }
     ImGui::Text("%s", Tr(kPickTier[player.GetPickTier()].name));
     ImGui::Text("%s", Tr(kArmorTier[player.GetArmorTier()].name));
@@ -318,7 +318,7 @@ void Crafting::DrawMenu(Player& player)
         const bool tutorial = TutorialRun();
 
         // Gear: only the next tier of each slot, or Maxed
-        ImGui::TextColored(kDim, "%s", Tr("Gear"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Gear"));
         ImGui::Separator();
         if (!tutorial)
         {
@@ -395,7 +395,7 @@ void Crafting::DrawMenu(Player& player)
 
             // Items: go into the bag; refused when the bag has no room for the result
             ImGui::Spacing();
-            ImGui::TextColored(kDim, "%s", Tr("Items"));
+            ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Items"));
             ImGui::Separator();
             for (int i = 0; i < kItemRecipeCount; i++)
             {
@@ -413,7 +413,7 @@ void Crafting::DrawMenu(Player& player)
 
             // Upgrades: permanent for the run, each up to its maximum
             ImGui::Spacing();
-            ImGui::TextColored(kDim, "%s", Tr("Upgrades"));
+            ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Upgrades"));
             ImGui::Separator();
             for (int i = 0; i < kUpgradeCount; i++)
             {
@@ -443,7 +443,7 @@ void Crafting::DrawMenu(Player& player)
 void Crafting::WeaponRows(Player& player)
 {
     ImGui::Spacing();
-    ImGui::TextColored(kDim, "%s", Tr("Weapons"));
+    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Weapons"));
     ImGui::Separator();
     for (int i = 0; i < kWeaponCount; i++)
     {

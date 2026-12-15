@@ -1,9 +1,9 @@
 // Hud.cpp
-// Top-left panel: class, HP bar, potions, bag / floor, pickaxe, attack, mining, armor /
-// level + XP bar,
-// armor / skill cooldown bar / owned cards as coloured chips.
-// Bottom-left: the last 4 log lines, newest on top, older ones fading.
-// Bottom-right: key help.
+// Top-left panel (a parchment sheet, each piece on a paper tag): class, HP bar, potions / bag
+// (round parchment slots) / floor, pickaxe, weapon, attack, mining, armor / level, the thin
+// dashed XP trail, XP / skill cooldown bar / owned cards as tags.
+// Bottom-left: the last 4 log lines as paper notes, newest on top, older ones fading.
+// Bottom-right: key help on a parchment sheet.
 
 #include "main.h"
 #include "renderer.h"
@@ -31,24 +31,43 @@
 namespace
 {
     const ImVec4 kLamp(0.88f, 0.66f, 0.23f, 1.0f);
-    const ImVec4 kHpRed(1.0f, 0.23f, 0.23f, 1.0f);       // Comic Noir red
-    const ImVec4 kXpYellow(1.0f, 0.83f, 0.0f, 1.0f);     // Comic Noir yellow
+    const ImVec4 kHpRed(0.69f, 0.165f, 0.10f, 1.0f);     // Treasure Map red (UiTheme::kRed)
     const ImVec4 kXp(0.73f, 0.88f, 0.48f, 1.0f);
-    const ImVec4 kGem(0.44f, 0.86f, 0.92f, 1.0f);
+    const ImVec4 kGem(0.35f, 0.66f, 0.63f, 1.0f);        // the skill bar when ready: a sea-green ink
     const ImVec4 kDim(0.61f, 0.55f, 0.48f, 1.0f);
 
     const ImGuiWindowFlags kOverlay = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
         ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-    // Comic Noir: a hard shadow in the bar's own colour under each bar
-    void Bar(float fraction, const ImVec4& color, float width, const char* overlay,
-             unsigned int shadowRgb = ComicNoir::kBlue)
+    // Treasure Map: a paper ring and a brown border around each bar
+    void Bar(float fraction, const ImVec4& color, float width, const char* overlay)
     {
-        ComicNoir::ItemShadow(width, ImGui::GetFrameHeight(), shadowRgb);
+        fraction = std::max(0.0f, std::min(1.0f, fraction));
+        UiTheme::ItemFrame(width, ImGui::GetFrameHeight());
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
-        ImGui::ProgressBar(std::max(0.0f, std::min(1.0f, fraction)), ImVec2(width, 0.0f), overlay);
-        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.847f, 0.745f, 0.533f, 1.0f));     // tan, UiTheme::kTan
+        ImGui::ProgressBar(fraction, ImVec2(width, 0.0f), overlay);
+        ImGui::PopStyleColor(2);
+    }
+
+    // The XP trail: a thin tan strip with a brown line around it, the progress as red dashes
+    // (6 px dash, 4 px gap), like a route drawn on the map. h: the line it sits on, so it is
+    // centred on the tags beside it.
+    void XpTrail(float fraction, float width, float lineH)
+    {
+        fraction = std::max(0.0f, std::min(1.0f, fraction));
+        const float s = UiScale(), h = 7.0f * s, dash = 6.0f * s, gap = 4.0f * s;
+        const ImVec2 c = ImGui::GetCursorScreenPos();
+        const ImVec2 p0(c.x, c.y + (lineH - h) * 0.5f), p1(c.x + width, p0.y + h);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(p0, p1, IM_COL32(216, 190, 136, 255));
+        const float x0 = p0.x + 2.0f * s, end = x0 + (width - 4.0f * s) * fraction;
+        for (float x = x0; x < end; x += dash + gap)
+            draw->AddRectFilled(ImVec2(x, p0.y + 1.5f * s), ImVec2(std::min(x + dash, end), p1.y - 1.5f * s),
+                ImGui::ColorConvertFloat4ToU32(kHpRed));
+        draw->AddRect(p0, p1, IM_COL32(106, 62, 24, 255), 0.0f, 0, 1.0f);
+        ImGui::Dummy(ImVec2(width, lineH));
     }
 
     // P3 ghost HP bar: the HP just lost stays as a pale segment, holds for a moment, then
@@ -77,7 +96,7 @@ namespace
         }
         g_LastHp = fraction;
 
-        Bar(fraction, kHpRed, width, "", ComicNoir::kRed);
+        Bar(fraction, kHpRed, width, "");
         const ImVec2 p0 = ImGui::GetItemRectMin(), p1 = ImGui::GetItemRectMax();
         ImDrawList* draw = ImGui::GetWindowDrawList();
         if (g_GhostHp > fraction)
@@ -91,8 +110,8 @@ namespace
         // the text on top (drawn here so the ghost never covers it)
         const ImVec2 ts = ImGui::CalcTextSize(overlay);
         const ImVec2 tp((p0.x + p1.x - ts.x) * 0.5f, (p0.y + p1.y - ts.y) * 0.5f);
-        draw->AddText(ImVec2(tp.x + 1.0f, tp.y + 1.0f), IM_COL32(0, 0, 0, 200), overlay);
-        draw->AddText(tp, ImGui::GetColorU32(ImGuiCol_Text), overlay);
+        draw->AddText(ImVec2(tp.x + 1.0f, tp.y + 1.0f), IM_COL32(58, 32, 16, 220), overlay);   // ink shadow
+        draw->AddText(tp, IM_COL32(255, 244, 220, 255), overlay);                               // cream, on the red
     }
 
     // ---- the boss intro's WARNING banner, from the VFX pattern pack (Kenney, CC0): the diagonal
@@ -287,25 +306,28 @@ void Hud::Update()
 
     const ClassDef& cls = kClass[(int)player->GetClass()];
 
-    // ---- top-left status panel
-    const float panelW = 470.0f * UiScale();                    // C9 UI scale
+    // ---- top-left status panel: a parchment sheet, each piece on a paper tag; the second item
+    // of each row starts at x 90 so the rows line up
+    const float s = UiScale();
+    const float panelW = 470.0f * s;                        // C9 UI scale
+    const float col2 = 90.0f;                               // the second column
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
     ImGui::SetNextWindowSize(ImVec2(panelW, 0.0f));         // 0 height = fit the contents
-    ImGui::SetNextWindowBgAlpha(0.6f);
     ImGui::Begin("##hud_status", nullptr, kOverlay);
-    ComicNoir::WindowShadow();
+    UiTheme::WindowFrame(0.93f);        // nearly solid, so the ink reads over the cave
     ImGui::PushFont(NULL, 18.0f);
+    char text[64];
 
     // Row 1: class, HP, potions
-    ComicNoir::Title(Tr(cls.name));
-    ImGui::SameLine(90.0f);
-    char text[64];
+    UiTheme::Tag(Tr(cls.name), UiTheme::kDeepRed);
+    ImGui::SameLine(col2);
     snprintf(text, sizeof(text), Tr("HP %d / %d"), std::max(0, player->GetHp()), player->GetMaxHp());
     HpBar((float)player->GetHp() / player->GetMaxHp(), 230.0f, text);    // P3: with the ghost of lost HP
     ImGui::SameLine();
-    ImGui::Text(Tr("Potion x%d"), player->GetPotions());
+    snprintf(text, sizeof(text), Tr("Potion x%d"), player->GetPotions());
+    UiTheme::Tag(text);
 
-    // Bag strip (C1): one box per slot, material colour + count
+    // Bag strip (C1): round parchment slots with the item's icon and count, wrapped to the panel
     {
         const Inventory& bag = player->GetBag();
         const float box = 26.0f, gap = 4.0f;
@@ -319,42 +341,46 @@ void Hud::Update()
                 if (ImGui::GetContentRegionAvail().x < box)
                     ImGui::NewLine();
             }
-            const ImVec2 p0 = ImGui::GetCursorScreenPos();
+            const ImVec2 p0 = UiTheme::Slot(box);
             const ImVec2 p1(p0.x + box, p0.y + box);
-            ImGui::Dummy(ImVec2(box, box));
-            const Inventory::Slot& s = bag.GetSlot(i);
-            // Comic Noir: a blue hard shadow, a dark box, a white outline
-            draw->AddRectFilled(ImVec2(p0.x + 3.0f, p0.y + 3.0f), ImVec2(p1.x + 3.0f, p1.y + 3.0f), IM_COL32(58, 176, 255, 255), 3.0f);
-            draw->AddRectFilled(p0, p1, IM_COL32(26, 26, 34, 255), 3.0f);
-            if (s.used)
+            const Inventory::Slot& it = bag.GetSlot(i);
+            if (!it.used)
+                continue;
+            // The item's own icon (its floor sprite); a colour square if the icons aren't loaded
+            if (!Pickups::DrawIcon(draw, it.id, p0.x + 3, p0.y + 3, p1.x - 3, p1.y - 7))
             {
-                // The item's own icon (its floor sprite); a colour square if the icons aren't loaded
-                if (!Pickups::DrawIcon(draw, s.id, p0.x + 3, p0.y + 3, p1.x - 3, p1.y - 7))
-                {
-                    const uint32_t c = kMat[(int)s.id].color;
-                    draw->AddRectFilled(ImVec2(p0.x + 4, p0.y + 4), ImVec2(p1.x - 4, p1.y - 9),
-                        IM_COL32((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255), 2.0f);
-                }
-                char n[8];
-                snprintf(n, sizeof(n), "%d", s.n);
-                const ImVec2 ts = ImGui::CalcTextSize(n);
-                draw->AddText(ImVec2(p1.x - ts.x - 2, p1.y - ts.y), IM_COL32(240, 232, 220, 255), n);
+                const uint32_t c = kMat[(int)it.id].color;
+                draw->AddRectFilled(ImVec2(p0.x + 6, p0.y + 6), ImVec2(p1.x - 6, p1.y - 8),
+                    IM_COL32((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, 255), 2.0f);
             }
-            draw->AddRect(p0, p1, IM_COL32(255, 255, 255, 255), 3.0f, 0, 2.0f);
+            char n[8];
+            snprintf(n, sizeof(n), "%d", it.n);
+            const ImVec2 ts = ImGui::CalcTextSize(n);
+            UiTheme::OutlinedText(draw, p1.x - ts.x - 1, p1.y - ts.y + 1, ImGui::GetFontSize(), UiTheme::kInk, n);
         }
         ImGui::PopFont();
     }
 
-    // Row 2: floor, pickaxe (C2), stats
+    // Row 2: floor, pickaxe (C2), weapon (C5), stats; wrapped to the panel width
+    auto tagWrap = [](const char* t, const ImVec4& col, bool first)
+    {
+        if (!first)
+        {
+            ImGui::SameLine(0.0f, 4.0f);
+            if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(t).x + 8.0f * UiScale())
+                ImGui::NewLine();
+        }
+        UiTheme::Tag(t, col);
+    };
+    const ImVec4 ink(0.227f, 0.125f, 0.063f, 1.0f);         // UiTheme::kInk
     if (map->IsTown())
-        ComicNoir::Title(TutorialRun() ? Tr("Tutorial") : Tr("Town"), 0xffffff);
+        UiTheme::Tag(TutorialRun() ? Tr("Tutorial") : Tr("Town"), UiTheme::kBrown);
     else
     {
-        char floorText[32];
-        snprintf(floorText, sizeof(floorText), Tr("Floor %d"), map->GetFloor());     // Japanese: B%dF
-        ComicNoir::Title(floorText, 0xffffff);
+        snprintf(text, sizeof(text), Tr("Floor %d"), map->GetFloor());     // Japanese: B%dF
+        UiTheme::Tag(text, UiTheme::kBrown);
     }
-    ImGui::SameLine(90.0f);
+    ImGui::SameLine(col2);
     {
         // The pickaxe name in its tier's colour (stone grey, then copper, silver, gold, crystal)
         const int tier = player->GetPickTier();
@@ -364,43 +390,38 @@ void Hud::Update()
             const OreDef& o = kOre[std::min(tier - 1, kOreCount - 1)];
             pickColor = ImVec4(o.r, o.g, o.b, 1.0f);
         }
-        ImGui::TextColored(pickColor, "%s", Tr(kPickTier[tier].name));
+        UiTheme::Tag(Tr(kPickTier[tier].name), UiTheme::Ink(pickColor));
     }
-    ImGui::SameLine();
     {
         // C5: the held weapon, "Name - Element" in the element colour
         const WeaponDef& w = player->GetWeaponDef();
         const uint32_t c = kElem[(int)w.elem].color;
         const ImVec4 col(((c >> 16) & 0xFF) / 255.0f, ((c >> 8) & 0xFF) / 255.0f, (c & 0xFF) / 255.0f, 1.0f);
+        char weapon[96];
         if (w.elem == Elem::None)
-            ImGui::TextColored(col, "%s", Tr(w.name));
+            snprintf(weapon, sizeof(weapon), "%s", Tr(w.name));
         else
-            ImGui::TextColored(col, "%s \xC2\xB7 %s", Tr(w.name), Tr(kElem[(int)w.elem].name));
+            snprintf(weapon, sizeof(weapon), "%s \xC2\xB7 %s", Tr(w.name), Tr(kElem[(int)w.elem].name));
+        tagWrap(weapon, UiTheme::Ink(col), false);
     }
-    ImGui::SameLine();
-    ImGui::TextColored(kDim, "%s", Tr("Atk"));
-    ImGui::SameLine();
-    ImGui::Text("%.0f", player->GetAttack());
-    ImGui::SameLine();
-    ImGui::TextColored(kDim, "%s", Tr("Mine"));
-    ImGui::SameLine();
-    ImGui::Text("%.0f", player->GetMinePower());
-    ImGui::SameLine();
-    ImGui::TextColored(kDim, "%s", Tr("Armor"));
-    ImGui::SameLine();
-    ImGui::Text("%d", player->GetArmor());
+    snprintf(text, sizeof(text), "%s %.0f", Tr("Atk"), player->GetAttack());
+    tagWrap(text, ink, false);
+    snprintf(text, sizeof(text), "%s %.0f", Tr("Mine"), player->GetMinePower());
+    tagWrap(text, ink, false);
+    snprintf(text, sizeof(text), "%s %d", Tr("Armor"), player->GetArmor());
+    tagWrap(text, ink, false);
 
-
-    // Row 2b (C4): combat level + XP bar
+    // Row 2b (C4): combat level, the dashed XP trail, the XP numbers
     {
         const int lvNeed = XpToNextLevel(player->GetLevel());
-        ImGui::TextColored(kDim, "%s", Tr("Level"));
-        ImGui::SameLine(90.0f);
-        ImGui::TextColored(kLamp, "%d", player->GetLevel());
+        snprintf(text, sizeof(text), "%s %d", Tr("Level"), player->GetLevel());
+        UiTheme::Tag(text, UiTheme::kDeepRed);
+        const float lineH = ImGui::GetItemRectSize().y;
+        ImGui::SameLine(col2);
+        XpTrail((float)player->GetXp() / lvNeed, 230.0f, lineH);
         ImGui::SameLine();
-        char xpText[32];
-        snprintf(xpText, sizeof(xpText), "%d / %d XP", player->GetXp(), lvNeed);
-        Bar((float)player->GetXp() / lvNeed, kXpYellow, -1.0f, xpText, ComicNoir::kYellow);
+        snprintf(text, sizeof(text), "%d / %d XP", player->GetXp(), lvNeed);
+        UiTheme::Tag(text);
     }
 
     // Row 3: skill cooldown
@@ -411,7 +432,7 @@ void Hud::Update()
         snprintf(text, sizeof(text), Tr("%s  ready"), Tr(cls.skillName));
     Bar(1.0f - left / player->GetSkillCooldown(), left > 0.0f ? kDim : kGem, -1.0f, text);
 
-    // Row 4+: owned cards as chips, wrapped to the panel width
+    // Row 4+: owned cards as tags in their rarity colour, wrapped to the panel width
     if (cards && cards->TotalOwned() > 0)
     {
         ImGui::PushFont(NULL, 15.0f);
@@ -426,32 +447,27 @@ void Hud::Update()
                 snprintf(chip, sizeof(chip), "%s x%d", Tr(kCard[i].name), owned);
             else
                 snprintf(chip, sizeof(chip), "%s", Tr(kCard[i].name));
-
-            const float w = ImGui::CalcTextSize(chip).x;
-            if (!first)
-            {
-                ImGui::SameLine(0.0f, 12.0f);
-                if (ImGui::GetContentRegionAvail().x < w)
-                    ImGui::NewLine();           // wrap to the next row
-            }
             const float* rc = kRarityColor[(int)kCard[i].rarity];
-            ImGui::TextColored(ImVec4(rc[0], rc[1], rc[2], 1.0f), "%s", chip);
+            tagWrap(chip, UiTheme::Ink(ImVec4(rc[0], rc[1], rc[2], 1.0f)), first);
             first = false;
         }
         ImGui::PopFont();
     }
     else
-        ImGui::TextColored(kDim, "%s", Tr("No cards yet. Defeat monsters to level up and pick one."));
+    {
+        ImGui::PushFont(NULL, 15.0f);
+        UiTheme::Tag(Tr("No cards yet. Defeat monsters to level up and pick one."), UiTheme::Ink(kDim));
+        ImGui::PopFont();
+    }
 
     ImGui::PopFont();
     ImGui::End();
 
-    // ---- bottom-left message log: 4 lines, newest on top, older ones fade
+    // ---- bottom-left message log: 4 paper notes, newest on top, older ones fade
     ImGui::SetNextWindowPos(ImVec2(10.0f, SCREEN_HEIGHT - 10.0f), 0, ImVec2(0.0f, 1.0f));
-    ImGui::SetNextWindowBgAlpha(0.35f);
-    ImGui::Begin("##hud_log", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
-    ComicNoir::WindowShadow();
+    ImGui::Begin("##hud_log", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
     ImGui::PushFont(NULL, 17.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f * s, 4.0f * s));
     int shown = 0;
     for (int i = 0; i < DebugUI::LogCount() && shown < 4; i++)
     {
@@ -459,11 +475,12 @@ void Hud::Update()
         if (strncmp(line, "[debug]", 7) == 0)
             continue;                           // debug-panel actions stay out of the game log
         const float alpha = std::max(0.25f, 1.0f - 0.22f * shown);
-        ImGui::TextColored(ImVec4(0.92f, 0.87f, 0.81f, alpha), "%s", line);
+        UiTheme::Note(line, alpha);
         shown++;
     }
     if (shown == 0)
-        ImGui::TextColored(kDim, "%s", Tr("Mine ore for materials. Defeat monsters to level up."));
+        UiTheme::Note(Tr("Mine ore for materials. Defeat monsters to level up."), 0.8f);
+    ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::End();
 
@@ -484,8 +501,7 @@ void Hud::Update()
             const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, label);
             const ImVec2 pos(sx - ts.x * 0.5f, sy - ts.y * 0.5f);
             ImDrawList* draw = ImGui::GetBackgroundDrawList();
-            draw->AddText(ImGui::GetFont(), size, ImVec2(pos.x + 1.5f, pos.y + 1.5f), IM_COL32(0, 0, 0, 180), label);
-            draw->AddText(ImGui::GetFont(), size, pos, IM_COL32(240, 200, 120, 255), label);
+            UiTheme::OutlinedText(draw, pos.x, pos.y, size, UiTheme::kDeepRed, label);     // map ink on a cream outline
         }
     }
 
@@ -495,7 +511,6 @@ void Hud::Update()
     if (Monsters* monsters = Manager::GetGameObj<Monsters>())
         if (const Monster* boss = monsters->GetBoss())
         {
-            const float s = UiScale();
             const float h = 16.0f * s;
             const float w = std::min(480.0f * s, SCREEN_WIDTH * 0.4f);
             const float x0 = (SCREEN_WIDTH - w) * 0.5f;
@@ -506,18 +521,22 @@ void Hud::Update()
             const float nameSize = 22.0f * s;
             const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nameSize, FLT_MAX, 0.0f, name);
             const ImVec2 np(x0 + (w - ns.x) * 0.5f, y0 - ns.y - 4.0f * s);
-            draw->AddText(ImGui::GetFont(), nameSize, ImVec2(np.x + 2.0f, np.y + 2.0f), IM_COL32(0, 0, 0, 200), name);
-            draw->AddText(ImGui::GetFont(), nameSize, np, IM_COL32(240, 200, 120, 255), name);
-            draw->AddRectFilled(ImVec2(x0 - 3.0f * s, y0 - 3.0f * s), ImVec2(x0 + w + 3.0f * s, y0 + h + 3.0f * s),
-                IM_COL32(240, 240, 240, 255));                                  // white outline
-            draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + w, y0 + h), IM_COL32(13, 8, 8, 255));
+            UiTheme::OutlinedText(draw, np.x, np.y, nameSize, UiTheme::kDeepRed, name);
+            // Treasure Map: a paper ring, a brown border, a tan bar with the red fill
+            draw->AddRectFilled(ImVec2(x0 - 5.0f * s, y0 - 5.0f * s), ImVec2(x0 + w + 5.0f * s, y0 + h + 5.0f * s),
+                IM_COL32(232, 210, 160, 255), 2.0f * s);
+            draw->AddRectFilled(ImVec2(x0 - 2.0f * s, y0 - 2.0f * s), ImVec2(x0 + w + 2.0f * s, y0 + h + 2.0f * s),
+                IM_COL32(106, 62, 24, 255));
+            draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + w, y0 + h), IM_COL32(216, 190, 136, 255));
             draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x0 + w * f, y0 + h), ImGui::ColorConvertFloat4ToU32(kHpRed));
             char hp[32];
             snprintf(hp, sizeof(hp), "%d / %d", (int)ceilf(std::max(0.0f, boss->hp)), (int)boss->maxHp);
             const float hpSize = 14.0f * s;
             const ImVec2 hs = ImGui::GetFont()->CalcTextSizeA(hpSize, FLT_MAX, 0.0f, hp);
+            draw->AddText(ImGui::GetFont(), hpSize, ImVec2(x0 + (w - hs.x) * 0.5f + 1.0f, y0 + (h - hs.y) * 0.5f + 1.0f),
+                IM_COL32(58, 32, 16, 220), hp);
             draw->AddText(ImGui::GetFont(), hpSize, ImVec2(x0 + (w - hs.x) * 0.5f, y0 + (h - hs.y) * 0.5f),
-                IM_COL32(255, 255, 255, 255), hp);
+                IM_COL32(255, 244, 220, 255), hp);
             DrawBossWarning(name);      // the intro banner, while it runs
         }
 
@@ -592,8 +611,7 @@ void Hud::Update()
         const float mapTop = 10.0f + 13.0f * s + (8.0f + 3.0f) * 2.0f + 6.0f;
         ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, mapTop), 0, ImVec2(1.0f, 0.0f));
         ImGui::SetNextWindowSize(size);
-        ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);
-        ComicNoir::WindowShadow();
+        ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);   // draws its own frame
         ImDrawList* draw = ImGui::GetWindowDrawList();
         const ImVec2 wp = ImGui::GetWindowPos();
         const float t = (float)ImGui::GetTime();
@@ -723,27 +741,26 @@ void Hud::Update()
 
     // ---- bottom-right key help
     ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, SCREEN_HEIGHT - 10.0f), 0, ImVec2(1.0f, 1.0f));
-    ImGui::SetNextWindowBgAlpha(0.35f);
     ImGui::Begin("##hud_keys", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
-    ComicNoir::WindowShadow();
+    UiTheme::WindowFrame(0.9f);         // the parchment sheet, a little see-through
     ImGui::PushFont(NULL, 15.0f);
     if (Input::UsingPad() && Input::PlayStationStyle())     // a DualSense: PlayStation symbols
     {
-        ImGui::TextColored(kDim, "%s", Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)"));
-        ImGui::TextColored(kDim, "%s", Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb"));
-        ImGui::TextColored(kDim, "%s", Tr("D-pad up potion   D-pad down torch   Create craft   Options options"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("D-pad up potion   D-pad down torch   Create craft   Options options"));
     }
     else if (Input::UsingPad())     // the last input came from the controller: its buttons
     {
-        ImGui::TextColored(kDim, "%s", Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
-        ImGui::TextColored(kDim, "%s", Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
-        ImGui::TextColored(kDim, "%s", Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
     }
     else
     {
-        ImGui::TextColored(kDim, "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
-        ImGui::TextColored(kDim, "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-        ImGui::TextColored(kDim, "%s", TutorialRun() ? Tr("Q potion   C craft   E bomb   F torch   Esc options   F1 debug") :
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
+        ImGui::TextColored(UiTheme::Ink(kDim), "%s", TutorialRun() ? Tr("Q potion   C craft   E bomb   F torch   Esc options   F1 debug") :
             Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
     }
     ImGui::PopFont();

@@ -42,7 +42,7 @@ namespace
         ImGui::SetNextWindowSize(ImVec2(width, height));
         const bool open = ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar);
-        ComicNoir::WindowShadow();
+        UiTheme::WindowFrame();
         ImGui::PushFont(NULL, 20.0f);
         return open;
     }
@@ -53,11 +53,11 @@ namespace
         ImGui::End();
     }
 
-    // Comic Noir: outlined, yellow (or the colour given, 0xRRGGBB)
-    void PromptTitle(const char* text, unsigned int rgb = ComicNoir::kYellow)
+    // Treasure Map: deep red with a cream outline (or the colour given, 0xRRGGBB)
+    void PromptTitle(const char* text, unsigned int rgb = UiTheme::kDeepRed)
     {
         ImGui::PushFont(NULL, 30.0f);
-        ComicNoir::Title(text, rgb);
+        UiTheme::Title(text, rgb);
         ImGui::PopFont();
         ImGui::Spacing();
     }
@@ -67,9 +67,9 @@ namespace
     {
         const float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
         int pressed = 0;
-        if (ImGui::Button(a, ImVec2(w, 44.0f))) pressed = 1;
+        if (UiTheme::Button(a, w, 44.0f)) pressed = 1;
         ImGui::SameLine();
-        if (ImGui::Button(b, ImVec2(w, 44.0f))) pressed = 2;
+        if (UiTheme::Button(b, w, 44.0f)) pressed = 2;
         return pressed;
     }
 }
@@ -333,11 +333,11 @@ void Prompts::DrawTutorialAsk()
         // Play is the default until the tutorial was finished once, then Skip (Enter / A picks it)
         const bool skipFirst = SaveData::Settings().tutorialDone;
         const float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-        const bool play = ImGui::Button(Tr("Play  [1]"), ImVec2(w, 44.0f));
+        const bool play = UiTheme::Button(Tr("Play  [1]"), w, 44.0f);
         if (!skipFirst)
             ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
-        const bool skip = ImGui::Button(Tr("Skip  [2]"), ImVec2(w, 44.0f));
+        const bool skip = UiTheme::Button(Tr("Skip  [2]"), w, 44.0f);
         if (skipFirst)
             ImGui::SetItemDefaultFocus();
         const bool enter = Input::GetKeyTrigger(VK_RETURN);    // the controller's A goes through ImGui instead
@@ -402,7 +402,7 @@ void Prompts::DrawTutorialControls()
     if (BeginPrompt("tutorial controls", 520.0f, 470.0f))
     {
         PromptTitle(Tr("Controls"));
-        ImGui::TextColored(ImVec4(0.80f, 0.74f, 0.62f, 1.0f), "%s",
+        ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s",
             !pad ? Tr("Keyboard & mouse") : ps ? Tr("PlayStation controller") : Tr("Xbox controller"));
         ImGui::Spacing();
         if (ImGui::BeginTable("controls", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
@@ -415,14 +415,14 @@ void Prompts::DrawTutorialControls()
                 ImGui::TableNextColumn();
                 ImGui::TextUnformatted(Tr(lines[i].action));
                 ImGui::TableNextColumn();
-                ImGui::TextColored(ImVec4(0.88f, 0.66f, 0.23f, 1.0f), "%s", Tr(lines[i].keys));
+                ImGui::TextColored(UiTheme::Ink(ImVec4(0.88f, 0.66f, 0.23f, 1.0f)), "%s", Tr(lines[i].keys));
             }
             ImGui::EndTable();
         }
-        ImGui::TextColored(ImVec4(0.70f, 0.66f, 0.58f, 1.0f), "%s", Tr("Change the device in Options > Input device."));
+        ImGui::TextColored(UiTheme::Ink(ImVec4(0.70f, 0.66f, 0.58f, 1.0f)), "%s", Tr("Change the device in Options > Input device."));
         ImGui::Spacing();
         const char* label = !pad ? Tr("Got it  [Enter]") : ps ? Tr("Got it  [\xC3\x97]") : Tr("Got it  [A]");
-        if (ImGui::Button(label, ImVec2(-1.0f, 40.0f)) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        if (UiTheme::Button(label, -1.0f, 40.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
         {
             m_TutStep = TutMove;
             m_State = State::None;
@@ -556,16 +556,15 @@ void Prompts::DrawTutorialPanel()
     const float width = 520.0f * ui;
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - width) * 0.5f, 12.0f * ui));
     ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.78f);
     if (ImGui::Begin("tutorial", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ComicNoir::WindowShadow();
+        UiTheme::WindowFrame(0.85f);        // a little see-through: the map shows under it
         ImGui::PushFont(NULL, 16.0f * ui);
         char head[64];
         snprintf(head, sizeof(head), Tr("Tutorial  %d / %d"), std::min(m_TutStep + 1, (int)TutStepCount), (int)TutStepCount);
-        ComicNoir::Title(head);
+        UiTheme::Title(head);
         ImGui::PopFont();
         ImGui::PushFont(NULL, 21.0f * ui);
         ImGui::PushTextWrapPos(width - 16.0f * ui);
@@ -573,9 +572,9 @@ void Prompts::DrawTutorialPanel()
         ImGui::PopTextWrapPos();
         ImGui::PopFont();
         ImGui::PushFont(NULL, 16.0f * ui);
-        ImGui::TextColored(ImVec4(0.80f, 0.74f, 0.62f, 1.0f), "%s", hint);
+        ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s", hint);
         if (m_TutNotYet > 0.0f)
-            ImGui::TextColored(ImVec4(0.92f, 0.42f, 0.36f, 1.0f), "%s", Tr("The gate opens once the steps above are done."));
+            ImGui::TextColored(UiTheme::Ink(ImVec4(0.92f, 0.42f, 0.36f, 1.0f)), "%s", Tr("The gate opens once the steps above are done."));
         ImGui::PopFont();
     }
     ImGui::End();
@@ -609,7 +608,7 @@ void Prompts::DrawTutorialDone()
         ImGui::Spacing();
         const char* label = !Input::UsingPad() ? Tr("Enter the dungeon  [Enter]") :
             Input::PlayStationStyle() ? Tr("Enter the dungeon  [\xC3\x97]") : Tr("Enter the dungeon  [A]");
-        if (ImGui::Button(label, ImVec2(-1.0f, 44.0f)) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        if (UiTheme::Button(label, -1.0f, 44.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
         {
             EndTutorial(true);
             Descend();              // the stairs' loading screen, then floor 1: a normal run from here
@@ -695,7 +694,7 @@ void Prompts::DrawRestart()
             EndPrompt();
             return;
         }
-        if (ImGui::Button(Tr("Keep playing  [Esc]"), ImVec2(-1.0f, 40.0f)) || Input::GetKeyTrigger(VK_ESCAPE) ||
+        if (UiTheme::Button(Tr("Keep playing  [Esc]"), -1.0f, 40.0f) || Input::GetKeyTrigger(VK_ESCAPE) ||
             Input::PadTrigger(Input::PadB))
             m_State = State::None;
     }
@@ -712,14 +711,14 @@ void Prompts::DrawDeath()
     {
         char title[64];
         snprintf(title, sizeof(title), Tr("Slain by the %s"), Tr(player->GetKilledBy()));
-        PromptTitle(title, ComicNoir::kRed);
+        PromptTitle(title, UiTheme::kRed);
 
         ImGui::Text(Tr("%s  -  floor %d  -  Level %d"), Tr(kClass[(int)player->GetClass()].name),
             map->GetFloor(), player->GetLevel());
         ImGui::Text(Tr("%d kills   %d blocks   %d cards"), player->GetKills(), player->GetBlocksBroken(),
             cards ? cards->TotalOwned() : 0);
         const SaveData::RecordsData& records = SaveData::Records();
-        ImGui::TextColored(ImVec4(0.44f, 0.86f, 0.92f, 1.0f), Tr("Deepest run: floor %d  (%s: floor %d)"),
+        ImGui::TextColored(UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f)), Tr("Deepest run: floor %d  (%s: floor %d)"),
             records.deepestFloor, Tr(kClass[(int)player->GetClass()].name),
             records.deepestByClass[(int)player->GetClass()]);
         ImGui::TextDisabled(Tr("Runs: %d"), records.runs);

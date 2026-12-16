@@ -143,6 +143,7 @@ void DebugUI::Init()
 
 void DebugUI::Uninit()
 {
+    UiTheme::ReleaseIcons();            // the button icons' textures, before ImGui goes
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();

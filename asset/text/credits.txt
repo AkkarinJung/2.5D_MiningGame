@@ -25,6 +25,8 @@ https://watsubara.itch.io/leaf-witch
 # Graphics
 Particle Pack, Pattern Pack by Kenney (CC0)
 https://kenney.nl
+Cozy Input Prompts by werter08
+https://werter08.itch.io/cozy-input-prompts
 
 # Music
 [source]

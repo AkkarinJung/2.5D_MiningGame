@@ -77,6 +77,34 @@ namespace UiTheme
     // it (deeper red while hovered) and deep red text (redText false: the caller's text colour).
     // size as ImGui::Button: (0, 0) fits the label, -1 fills the width.
     bool Button(const char* label, float w = 0.0f, float h = 0.0f, bool redText = true);
+
+    // Button icons from the Input_UI pack (asset\texture\Input_UI, its 32 and 64 px images): keys (A D E S W
+    // Enter Esc Space as they are, any other key as a blank key with its name written on), the
+    // mouse (the middle button: the plain mouse with its wheel lit), the generic face buttons with the one to press lit, the d-pad, the sticks and the plus.
+    // The shoulders (LB RB LT RT / L1 R1 L2 R2) and View / Menu (Create / Options) have no image
+    // and are drawn, in Xbox or PlayStation names (Input::PlayStationStyle); so is any icon whose
+    // image failed to load. A spec lists them, split by spaces:
+    //   [J] [Space] [Esc]  a key cap with that text      [arrows]  the arrow keys on one cap
+    //   mL mR mM  a mouse with that button lit           mouse     the mouse itself (aim)
+    //   pA pB pX pY  the face buttons (PlayStation: Cross, Circle, Square, Triangle)
+    //   pLB pRB pLT pRT  the shoulders (L1 R1 L2 R2)     pLS pRS   the sticks
+    //   pUp pDown pLeft pRight  the d-pad with that arm lit; pLR left and right; pDpad none
+    //   pView pMenu  (Create, Options)                   / + -     separators
+    //   {some text} or any other word: text, translated with Tr
+    // e.g. "[J] / [Space] / mL" or "pRT / pX". Hints in the game show the keyboard spec or the
+    // controller one by what the player last used (PickIcons, Hint).
+    float IconHeight();                             // the default height: the font size + 11 px
+    float IconsWidth(const char* spec, float h = 0.0f);
+    void  Icons(const char* spec, float h = 0.0f);  // as an ImGui item at the cursor
+    // On any draw list, top-left at (x, y), h high; text and separators in textRgb
+    void  DrawIcons(ImDrawList* draw, float x, float y, const char* spec, float h, unsigned int textRgb,
+                    float alpha = 1.0f);
+    const char* PickIcons(const char* keyboard, const char* pad);   // by Input::UsingPad
+    // A hint as one ImGui item: the icons for the device in use, then the text (dim)
+    void  Hint(const char* keyboard, const char* pad, const char* text);
+    // Button with the icons drawn after its label, inside it
+    bool  IconButton(const char* label, const char* spec, float w = 0.0f, float h = 0.0f);
+    void  ReleaseIcons();                           // the pack's textures (DebugUI::Uninit; loaded again on use)
 }
 // OptionsOpen() (GameState.h) is true while the menu is open: the game is paused.
 

@@ -20,7 +20,10 @@
 #include "MouseAim.h"
 #include "Prompts.h"
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -464,15 +467,652 @@ void OptionsMenu::Update()
 // "Options (Esc)" in the top-right corner
 void OptionsMenu::DrawButton()
 {
-    const float s = UiScale();
     ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, 10.0f), 0, ImVec2(1.0f, 0.0f));
     ImGui::Begin("##optionsbutton", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
         ImGuiWindowFlags_AlwaysAutoResize);
     UiTheme::WindowFrame(0.9f);         // a small parchment sheet, so the red text reads over the cave
-    if (UiTheme::Button(Tr("Options (Esc)"), 130.0f * s, 0.0f))
+    if (UiTheme::IconButton(Tr("Options"), UiTheme::PickIcons("[Esc]", "pMenu"), 0.0f, 0.0f))
         Open();
     ImGui::End();
+}
+
+// ---------------------------------------------------------------- button icons
+// Keys drawn as parchment key caps, mouse buttons as a small mouse, controller buttons in
+// Xbox or PlayStation style. A spec string lists them (see UiTheme::Icons in OptionsMenu.h).
+namespace
+{
+    enum IconKind : unsigned char { IKey, IArrows, IMouse, IFace, IShoulder, IStick, IDpad, ISmall, IText, ISep };
+    struct IconTok
+    {
+        IconKind kind = IText;
+        int arg = 0;
+        char text[48] = "";
+    };
+
+    ImU32 Rgba32(unsigned int rgb, float a)
+    {
+        return IM_COL32((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff, (int)(255.0f * std::min(1.0f, std::max(0.0f, a))));
+    }
+    const unsigned int kPadBody = 0x2e2a2a, kPadText = 0xf4ecdc, kPadRing = 0x706864, kPadDim = 0x807874;
+
+    // the next token of a spec; false at its end
+    bool NextIcon(const char*& s, IconTok& t)
+    {
+        while (*s == ' ')
+            s++;
+        if (!*s)
+            return false;
+        int n = 0;
+        auto put = [&](char c) { if (n < (int)sizeof(t.text) - 1) t.text[n++] = c; };
+        t.arg = 0;
+        if (*s == '[' || *s == '{')
+        {
+            const bool key = *s == '[';
+            const char close = key ? ']' : '}';
+            s++;
+            while (*s && *s != close)
+                put(*s++);
+            if (*s)
+                s++;
+            t.text[n] = 0;
+            t.kind = !key ? IText : strcmp(t.text, "arrows") == 0 ? IArrows : IKey;
+            return true;
+        }
+        while (*s && *s != ' ')
+            put(*s++);
+        t.text[n] = 0;
+        static const struct { const char* name; IconKind kind; int arg; } kNames[] =
+        {
+            { "/", ISep, 0 }, { "+", ISep, 0 }, { "-", ISep, 0 },
+            { "mL", IMouse, 0 }, { "mR", IMouse, 1 }, { "mM", IMouse, 2 }, { "mouse", IMouse, 3 },
+            { "pA", IFace, 0 }, { "pB", IFace, 1 }, { "pX", IFace, 2 }, { "pY", IFace, 3 },
+            { "pLB", IShoulder, 0 }, { "pRB", IShoulder, 1 }, { "pLT", IShoulder, 2 }, { "pRT", IShoulder, 3 },
+            { "pLS", IStick, 0 }, { "pRS", IStick, 1 },
+            { "pUp", IDpad, 0 }, { "pDown", IDpad, 1 }, { "pLeft", IDpad, 2 }, { "pRight", IDpad, 3 },
+            { "pDpad", IDpad, 4 }, { "pLR", IDpad, 5 },
+            { "pView", ISmall, 0 }, { "pMenu", ISmall, 1 },
+        };
+        for (const auto& k : kNames)
+            if (strcmp(t.text, k.name) == 0)
+            {
+                t.kind = k.kind;
+                t.arg = k.arg;
+                return true;
+            }
+        t.kind = IText;                 // any other word: text
+        return true;
+    }
+
+    const char* ShoulderName(int arg, bool ps)
+    {
+        static const char* xb[4] = { "LB", "RB", "LT", "RT" };
+        static const char* pl[4] = { "L1", "R1", "L2", "R2" };
+        return ps ? pl[arg & 3] : xb[arg & 3];
+    }
+    const char* SmallName(int arg, bool ps)
+    {
+        static const char* xb[2] = { "View", "Menu" };
+        static const char* pl[2] = { "Create", "Options" };
+        return ps ? pl[arg & 1] : xb[arg & 1];
+    }
+    // ---- the Input_UI pack (asset\texture\Input_UI, 64 px): keys, mouse and generic controller
+    // buttons as images. Loaded on first use; an icon whose image is missing is drawn instead.
+    enum PackTex { PKeyA, PKeyD, PKeyE, PKeyS, PKeyW, PKeyEnter, PKeyEsc, PKeySpace, PBlank, PBlankWide,
+                   PMouseLeft, PMouseRight, PMousePlain, PFaceDown, PFaceRight, PFaceLeft, PFaceUp,
+                   PDpad, PStick, PPlus, PackCount };
+    const wchar_t* const kPackPath[PackCount] =
+    {
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_a.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_d.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_e.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_s.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_w.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_enter.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_esc.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Keyboard\\inp_key_space.png",
+        L"asset\\texture\\Input_UI\\normal_notext\\64\\Keyboard\\inp_key_a.png",       // a blank key
+        L"asset\\texture\\Input_UI\\normal_notext\\64\\Keyboard\\inp_key_enter.png",   // a blank wide key
+        L"asset\\texture\\Input_UI\\normal\\64\\Mouse\\inp_mouse_left.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Mouse\\inp_mouse_right.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Mouse\\inp_mouse_plain.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_face_down.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_face_right.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_face_left.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_face_up.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_dpad.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Generic\\inp_gen_stick.png",
+        L"asset\\texture\\Input_UI\\normal\\64\\Flairs\\inp_flair_plus.png",
+    };
+    ID3D11ShaderResourceView* g_Pack[2][PackCount] = {};    // [0] the 32 px images, [1] the 64 px ones
+    bool g_PackTried = false;
+    const unsigned int kPackInk = 0x2f1e1e;     // the pack's letter colour, for letters drawn on blank keys
+
+    // A PNG as a texture. ImGui's sampler reads only the top mip level, so small icons use the
+    // pack's 32 px images and big ones its 64 px images (Pack), rather than mipmaps.
+    ID3D11ShaderResourceView* LoadPackImage(const wchar_t* path)
+    {
+        TexMetadata meta;
+        ScratchImage loaded, converted;
+        if (FAILED(LoadFromWICFile(path, WIC_FLAGS_IGNORE_SRGB, &meta, loaded)))
+            return nullptr;
+        const ScratchImage* src = &loaded;
+        if (meta.format != DXGI_FORMAT_R8G8B8A8_UNORM)
+        {
+            if (FAILED(Convert(*loaded.GetImage(0, 0, 0), DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT,
+                               TEX_THRESHOLD_DEFAULT, converted)))
+                return nullptr;
+            src = &converted;
+        }
+        ID3D11ShaderResourceView* srv = nullptr;
+        if (FAILED(CreateShaderResourceView(Renderer::GetDevice(), src->GetImages(), src->GetImageCount(),
+                                            src->GetMetadata(), &srv)))
+            return nullptr;
+        return srv;
+    }
+    // The image for an icon h pixels high: the 32 px one up to 40 px, else the 64 px one (either
+    // when the other is missing)
+    ID3D11ShaderResourceView* Pack(PackTex i, float h)
+    {
+        if (!g_PackTried)
+        {
+            g_PackTried = true;
+            for (int k = 0; k < PackCount; k++)
+            {
+                // (not named "small": the Windows headers #define small as char)
+                std::wstring path32 = kPackPath[k];
+                const size_t at = path32.find(L"\\64\\");
+                if (at != std::wstring::npos)
+                    path32.replace(at, 4, L"\\32\\");
+                g_Pack[0][k] = LoadPackImage(path32.c_str());
+                g_Pack[1][k] = LoadPackImage(kPackPath[k]);
+            }
+        }
+        const int want = h <= 40.0f ? 0 : 1;
+        return g_Pack[want][i] ? g_Pack[want][i] : g_Pack[1 - want][i];
+    }
+
+    float TextW(const char* text, float size)
+    {
+        return ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, text).x;
+    }
+    // the font size of an icon h high
+    float IconFont(float h) { return h * 0.68f; }
+
+    // The pack image for an icon, or nullptr (then it is drawn): wide = twice as wide as high;
+    // overlay = text to write on a blank key or a stick
+    ID3D11ShaderResourceView* PackImage(const IconTok& t, float h, bool& wide, const char*& overlay)
+    {
+        wide = false;
+        overlay = nullptr;
+        switch (t.kind)
+        {
+        case IKey:
+        {
+            static const struct { const char* name; PackTex tex; bool wide; } kKeys[] =
+            {
+                { "A", PKeyA, false }, { "D", PKeyD, false }, { "E", PKeyE, false }, { "S", PKeyS, false },
+                { "W", PKeyW, false }, { "Enter", PKeyEnter, true }, { "Esc", PKeyEsc, false }, { "Space", PKeySpace, true },
+            };
+            for (const auto& k : kKeys)
+                if (strcmp(t.text, k.name) == 0 && Pack(k.tex, h))
+                {
+                    wide = k.wide;
+                    return Pack(k.tex, h);
+                }
+            // any other key: a blank key with its name written on (wide when the name is long)
+            overlay = t.text;
+            wide = TextW(t.text, h * 0.42f) > h * 0.5f;
+            return Pack(wide ? PBlankWide : PBlank, h);
+        }
+        case IArrows:
+            wide = true;
+            return Pack(PBlankWide, h);
+        case IMouse:
+        {
+            // the pack has no middle-button mouse: the middle one is the plain mouse with its
+            // wheel lit (drawn over it in DrawIcon); its scroll icon reads as "scroll"
+            static const PackTex kMouse[4] = { PMouseLeft, PMouseRight, PMousePlain, PMousePlain };
+            return Pack(kMouse[t.arg & 3], h);
+        }
+        case IFace:
+        {
+            // the pack's generic buttons, the one to press lit: A / Cross bottom, B / Circle right,
+            // X / Square left, Y / Triangle top
+            static const PackTex kFace[4] = { PFaceDown, PFaceRight, PFaceLeft, PFaceUp };
+            return Pack(kFace[t.arg & 3], h);
+        }
+        case IStick:
+            overlay = t.arg == 0 ? "L" : "R";
+            return Pack(PStick, h);
+        case IDpad:
+            return Pack(PDpad, h);
+        case ISep:
+            return t.text[0] == '+' ? Pack(PPlus, h) : nullptr;
+        default:
+            return nullptr;
+        }
+    }
+
+    float IconWidth(const IconTok& t, bool ps, float h)
+    {
+        const float s = UiScale(), fs = IconFont(h);
+        bool wide;
+        const char* overlay;
+        if (PackImage(t, h, wide, overlay))
+            return t.kind == ISep ? h * 0.6f : t.kind == IMouse ? h * 0.75f : wide ? h * 2.0f : h;
+        switch (t.kind)
+        {
+        case IKey:      return std::max(h, TextW(t.text, fs) + 10.0f * s);
+        case IArrows:   return h * 1.5f;
+        case IMouse:    return h * 0.7f;
+        case IShoulder: return TextW(ShoulderName(t.arg, ps), fs * 0.75f) + 12.0f * s;
+        case ISmall:    return TextW(SmallName(t.arg, ps), fs * 0.7f) + 12.0f * s;
+        case IText:     return TextW(Tr(t.text), fs);
+        case ISep:      return TextW(t.text, fs);
+        default:        return h;   // face buttons, sticks, d-pad
+        }
+    }
+
+    // a small filled triangle pointing dir (0 up, 1 down, 2 left, 3 right) around c
+    void Arrow(ImDrawList* draw, ImVec2 c, float r, int dir, ImU32 col)
+    {
+        const float dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
+        const ImVec2 tip(c.x + dx[dir] * r, c.y + dy[dir] * r);
+        const ImVec2 a(c.x - dx[dir] * r * 0.6f - dy[dir] * r, c.y - dy[dir] * r * 0.6f + dx[dir] * r);
+        const ImVec2 b(c.x - dx[dir] * r * 0.6f + dy[dir] * r, c.y - dy[dir] * r * 0.6f - dx[dir] * r);
+        draw->AddTriangleFilled(tip, a, b, col);
+    }
+
+    // one icon with its top-left at p, h high; text and separators in textCol
+    void DrawIcon(ImDrawList* draw, const IconTok& t, bool ps, ImVec2 p, float h, ImU32 textCol, float alpha)
+    {
+        using namespace UiTheme;
+        const float s = UiScale(), w = IconWidth(t, ps, h), fs = IconFont(h);
+        const ImVec2 q(p.x + w, p.y + h), c(p.x + w * 0.5f, p.y + h * 0.5f);
+        ImFont* font = ImGui::GetFont();
+        auto col = [&](unsigned int rgb) { return Rgba32(rgb, alpha); };
+        auto centred = [&](const char* text, float size, ImU32 colour, ImVec2 at)
+        {
+            const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+            draw->AddText(font, size, ImVec2(at.x - ts.x * 0.5f, at.y - ts.y * 0.5f), colour, text);
+        };
+        // the pack's image, with the key's name, the stick's letter or the d-pad's direction on it
+        bool wide;
+        const char* overlay;
+        if (ID3D11ShaderResourceView* img = PackImage(t, h, wide, overlay))
+        {
+            const ImU32 tint = col(0xffffff);
+            if (t.kind == IMouse)       // the mouse image is narrow: centre the square on the icon
+            {
+                draw->AddImage((ImTextureID)(intptr_t)img, ImVec2(c.x - h * 0.5f, p.y), ImVec2(c.x + h * 0.5f, q.y),
+                               ImVec2(0, 0), ImVec2(1, 1), tint);
+                if (t.arg == 2)
+                {
+                    // the middle button: the wheel (x 30-34, y 13-24 of the 64 px image) in the
+                    // pack's orange, as the left and right icons light their button
+                    const float x0 = c.x + (29.5f / 64.0f - 0.5f) * h, x1 = c.x + (35.0f / 64.0f - 0.5f) * h;
+                    const float y0 = p.y + 12.5f / 64.0f * h, y1 = p.y + 25.0f / 64.0f * h;
+                    draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), col(0xc3612d), (x1 - x0) * 0.5f);
+                }
+            }
+            else if (t.kind == ISep)
+                draw->AddImage((ImTextureID)(intptr_t)img, ImVec2(c.x - h * 0.3f, c.y - h * 0.3f),
+                               ImVec2(c.x + h * 0.3f, c.y + h * 0.3f), ImVec2(0, 0), ImVec2(1, 1), tint);
+            else
+                draw->AddImage((ImTextureID)(intptr_t)img, p, q, ImVec2(0, 0), ImVec2(1, 1), tint);
+            const ImVec2 face(c.x, p.y + h * 0.45f);      // the middle of a key's top face
+            if (t.kind == IKey && overlay)
+            {
+                // as big and heavy as the pack's own letters: drawn twice, half a pixel apart
+                float size = h * 0.56f;
+                const float room = (wide ? h * 2.0f : h) * 0.66f;
+                const float tw = TextW(overlay, size);
+                if (tw > room)
+                    size *= room / tw;
+                const float o = std::max(0.5f, h / 52.0f);
+                centred(overlay, size, col(kPackInk), ImVec2(face.x - o * 0.5f, face.y));
+                centred(overlay, size, col(kPackInk), ImVec2(face.x + o * 0.5f, face.y));
+            }
+            else if (t.kind == IArrows)
+            {
+                const float a = h * 0.13f;
+                Arrow(draw, ImVec2(face.x, face.y - a * 1.2f), a * 0.8f, 0, col(kPackInk));
+                Arrow(draw, ImVec2(face.x, face.y + a * 1.2f), a * 0.8f, 1, col(kPackInk));
+                Arrow(draw, ImVec2(face.x - a * 2.6f, face.y), a * 0.8f, 2, col(kPackInk));
+                Arrow(draw, ImVec2(face.x + a * 2.6f, face.y), a * 0.8f, 3, col(kPackInk));
+            }
+            else if (t.kind == IStick && overlay)
+            {
+                const float o = std::max(0.5f, h / 52.0f);
+                centred(overlay, h * 0.42f, col(kPackInk), ImVec2(c.x - o * 0.5f, c.y));
+                centred(overlay, h * 0.42f, col(kPackInk), ImVec2(c.x + o * 0.5f, c.y));
+            }
+            else if (t.kind == IDpad && t.arg != 4)
+            {
+                // the direction to press: an orange arrow on that arm (pLR: left and right)
+                const float dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
+                for (int d = 0; d < 4; d++)
+                    if (d == t.arg || (t.arg == 5 && d >= 2))
+                        Arrow(draw, ImVec2(c.x + dx[d] * h * 0.31f, c.y + dy[d] * h * 0.31f), h * 0.15f, d, col(0xe0702a));
+            }
+            return;
+        }
+        switch (t.kind)
+        {
+        case IKey:
+        case IArrows:
+        {
+            // a key cap: a darker edge below the parchment face
+            const float r = 3.0f * s, edge = 2.0f * s;
+            draw->AddRectFilled(p, q, col(0xc8a868), r);
+            draw->AddRectFilled(p, ImVec2(q.x, q.y - edge), col(kParchment), r);
+            draw->AddRect(p, q, col(kBrown), r, 0, 1.0f * s);
+            const ImVec2 face(c.x, c.y - edge * 0.5f);
+            if (t.kind == IKey)
+                centred(t.text, fs, col(kInk), face);
+            else
+            {
+                const float a = h * 0.17f;
+                Arrow(draw, ImVec2(face.x, face.y - a * 1.1f), a * 0.75f, 0, col(kInk));
+                Arrow(draw, ImVec2(face.x, face.y + a * 1.1f), a * 0.75f, 1, col(kInk));
+                Arrow(draw, ImVec2(face.x - a * 2.2f, face.y), a * 0.75f, 2, col(kInk));
+                Arrow(draw, ImVec2(face.x + a * 2.2f, face.y), a * 0.75f, 3, col(kInk));
+            }
+            break;
+        }
+        case IMouse:
+        {
+            const float r = w * 0.48f, split = p.y + h * 0.45f;
+            draw->AddRectFilled(p, q, col(kParchment), r);
+            if (t.arg == 0)
+                draw->AddRectFilled(p, ImVec2(c.x, split), col(kRed), r, ImDrawFlags_RoundCornersTopLeft);
+            else if (t.arg == 1)
+                draw->AddRectFilled(ImVec2(c.x, p.y), ImVec2(q.x, split), col(kRed), r, ImDrawFlags_RoundCornersTopRight);
+            draw->AddRect(p, q, col(kBrown), r, 0, 1.0f * s);
+            draw->AddLine(ImVec2(p.x, split), ImVec2(q.x, split), col(kBrown), 1.0f * s);
+            draw->AddLine(ImVec2(c.x, p.y), ImVec2(c.x, split), col(kBrown), 1.0f * s);
+            // the wheel
+            const ImVec2 wa(c.x - w * 0.11f, p.y + h * 0.12f), wb(c.x + w * 0.11f, p.y + h * 0.33f);
+            draw->AddRectFilled(wa, wb, t.arg == 2 ? col(kRed) : col(kPaper), w * 0.1f);
+            draw->AddRect(wa, wb, col(kBrown), w * 0.1f, 0, 1.0f * s);
+            break;
+        }
+        case IFace:
+        {
+            const float r = h * 0.5f - 0.5f * s;
+            if (!ps)
+            {
+                // Xbox: a coloured button with its white letter
+                static const unsigned int colour[4] = { 0x3c9a3c, 0xc23a2a, 0x2e6cc4, 0xd2a21e };
+                static const char* letter[4] = { "A", "B", "X", "Y" };
+                draw->AddCircleFilled(c, r, col(colour[t.arg]));
+                centred(letter[t.arg], fs * 0.9f, col(kPadText), c);
+            }
+            else
+            {
+                // PlayStation: a dark button with the coloured shape
+                static const unsigned int colour[4] = { 0x7c9ce8, 0xe86a6a, 0xe08ac8, 0x4cc8a8 };
+                const ImU32 k = col(colour[t.arg]);
+                const float a = r * 0.45f, th = 1.6f * s;
+                draw->AddCircleFilled(c, r, col(kPadBody));
+                if (t.arg == 0)
+                {
+                    draw->AddLine(ImVec2(c.x - a, c.y - a), ImVec2(c.x + a, c.y + a), k, th);
+                    draw->AddLine(ImVec2(c.x - a, c.y + a), ImVec2(c.x + a, c.y - a), k, th);
+                }
+                else if (t.arg == 1)
+                    draw->AddCircle(c, a * 1.05f, k, 0, th);
+                else if (t.arg == 2)
+                    draw->AddRect(ImVec2(c.x - a * 0.9f, c.y - a * 0.9f), ImVec2(c.x + a * 0.9f, c.y + a * 0.9f), k, 0.0f, 0, th);
+                else
+                    draw->AddTriangle(ImVec2(c.x, c.y - a * 1.1f), ImVec2(c.x - a * 1.1f, c.y + a * 0.75f),
+                                      ImVec2(c.x + a * 1.1f, c.y + a * 0.75f), k, th);
+            }
+            break;
+        }
+        case IShoulder:
+            // bumpers flat, triggers rounded on top
+            // (inset a little, to sit with the pack's images, which have a margin)
+            if (t.arg < 2)
+                draw->AddRectFilled(ImVec2(p.x, p.y + h * 0.2f), ImVec2(q.x, q.y - h * 0.2f), col(kPadBody), 3.0f * s);
+            else
+                draw->AddRectFilled(ImVec2(p.x, p.y + h * 0.1f), ImVec2(q.x, q.y - h * 0.1f), col(kPadBody), h * 0.4f,
+                                    ImDrawFlags_RoundCornersTop);
+            centred(ShoulderName(t.arg, ps), fs * 0.75f, col(kPadText), c);
+            break;
+        case IStick:
+        {
+            const float r = h * 0.5f - 0.5f * s;
+            draw->AddCircleFilled(c, r, col(kPadBody));
+            draw->AddCircle(c, r * 0.68f, col(kPadRing), 0, 1.5f * s);
+            centred(t.arg == 0 ? "L" : "R", fs * 0.8f, col(kPadText), c);
+            break;
+        }
+        case IDpad:
+        {
+            const float a = h * 0.17f, l = h * 0.5f - 0.5f * s;
+            const float dx[4] = { 0, 0, -1, 1 }, dy[4] = { -1, 1, 0, 0 };
+            draw->AddRectFilled(ImVec2(c.x - a, c.y - l), ImVec2(c.x + a, c.y + l), col(kPadBody), 1.5f * s);
+            draw->AddRectFilled(ImVec2(c.x - l, c.y - a), ImVec2(c.x + l, c.y + a), col(kPadBody), 1.5f * s);
+            for (int d = 0; d < 4; d++)
+            {
+                // the direction to press: its arm lit orange (pLR: left and right)
+                const bool lit = d == t.arg || (t.arg == 5 && d >= 2);
+                if (lit)
+                {
+                    const ImVec2 e(c.x + dx[d] * l, c.y + dy[d] * l), m(c.x + dx[d] * a, c.y + dy[d] * a);
+                    const float ox = dx[d] == 0 ? a : 0.0f, oy = dy[d] == 0 ? a : 0.0f;
+                    draw->AddRectFilled(ImVec2(std::min(e.x, m.x) - ox, std::min(e.y, m.y) - oy),
+                                        ImVec2(std::max(e.x, m.x) + ox, std::max(e.y, m.y) + oy), col(0xf0a040), 1.5f * s);
+                }
+                Arrow(draw, ImVec2(c.x + dx[d] * l * 0.6f, c.y + dy[d] * l * 0.6f), a * 0.7f, d,
+                      lit ? col(kPadBody) : col(kPadDim));
+            }
+            break;
+        }
+        case ISmall:
+            draw->AddRectFilled(ImVec2(p.x, p.y + h * 0.2f), ImVec2(q.x, q.y - h * 0.2f), col(kPadBody), h * 0.3f);
+            centred(SmallName(t.arg, ps), fs * 0.7f, col(kPadText), c);
+            break;
+        case IText:
+        case ISep:
+        {
+            const char* text = t.kind == IText ? Tr(t.text) : t.text;
+            const float th = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, text).y;
+            draw->AddText(font, fs, ImVec2(p.x, c.y - th * 0.5f), textCol, text);
+            break;
+        }
+        }
+    }
+
+    float SpecWidth(const char* spec, bool ps, float h)
+    {
+        const float gap = 4.0f * UiScale();
+        float w = 0.0f;
+        IconTok t;
+        for (const char* s = spec; NextIcon(s, t); )
+            w += IconWidth(t, ps, h) + gap;
+        return std::max(0.0f, w - gap);
+    }
+    void DrawSpec(ImDrawList* draw, ImVec2 p, const char* spec, bool ps, float h, ImU32 textCol, float alpha)
+    {
+        const float gap = 4.0f * UiScale();
+        IconTok t;
+        for (const char* s = spec; NextIcon(s, t); )
+        {
+            DrawIcon(draw, t, ps, p, h, textCol, alpha);
+            p.x += IconWidth(t, ps, h) + gap;
+        }
+    }
+    // the spec as an ImGui item at the cursor
+    void SpecItem(const char* spec, bool ps, float h)
+    {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        DrawSpec(ImGui::GetWindowDrawList(), p, spec, ps, h, ImGui::GetColorU32(UiTheme::Ink(kDim)), 1.0f);
+        ImGui::Dummy(ImVec2(std::max(1.0f, SpecWidth(spec, ps, h)), h));
+    }
+}
+
+float UiTheme::IconHeight()
+{
+    return ImGui::GetFontSize() + 11.0f * UiScale();      // the pack's images have a small margin
+}
+
+float UiTheme::IconsWidth(const char* spec, float h)
+{
+    return SpecWidth(spec, Input::PlayStationStyle(), h > 0.0f ? h : IconHeight());
+}
+
+void UiTheme::Icons(const char* spec, float h)
+{
+    SpecItem(spec, Input::PlayStationStyle(), h > 0.0f ? h : IconHeight());
+}
+
+void UiTheme::DrawIcons(ImDrawList* draw, float x, float y, const char* spec, float h, unsigned int textRgb, float alpha)
+{
+    DrawSpec(draw, ImVec2(x, y), spec, Input::PlayStationStyle(), h, Rgba32(textRgb, alpha), alpha);
+}
+
+void UiTheme::ReleaseIcons()
+{
+    for (auto& size : g_Pack)
+        for (ID3D11ShaderResourceView*& srv : size)
+            if (srv)
+            {
+                srv->Release();
+                srv = nullptr;
+            }
+    g_PackTried = false;
+}
+
+const char* UiTheme::PickIcons(const char* keyboard, const char* pad)
+{
+    return Input::UsingPad() ? pad : keyboard;
+}
+
+void UiTheme::Hint(const char* keyboard, const char* pad, const char* text)
+{
+    const float h = IconHeight();
+    const char* spec = PickIcons(keyboard, pad);
+    ImGui::BeginGroup();
+    Icons(spec, h);
+    if (text && text[0])
+    {
+        ImGui::SameLine(0.0f, 6.0f * UiScale());
+        const float y = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(y + (h - ImGui::GetTextLineHeight()) * 0.5f);
+        ImGui::TextColored(Ink(kDim), "%s", text);
+    }
+    ImGui::EndGroup();
+}
+
+bool UiTheme::IconButton(const char* label, const char* spec, float w, float h)
+{
+    if (!spec || !spec[0])
+        return Button(label, w, h);     // nothing to show (e.g. no controller button for it)
+    const float s = UiScale();
+    const float ih = std::min(IconHeight(), h > 0.0f ? h - 8.0f * s : IconHeight());
+    const float iw = IconsWidth(spec, ih);
+    // room for the icons: spaces after the label (the label stays the button's id)
+    const float space = std::max(1.0f, ImGui::CalcTextSize(" ").x);
+    std::string text = label;
+    text.append((size_t)ceilf((iw + 10.0f * s) / space), ' ');
+    text += "##";
+    text += label;
+    const bool pressed = Button(text.c_str(), w, h);
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    // the text is centred: the icons go right after the label, in the room the spaces left
+    const float full = ImGui::CalcTextSize(text.c_str(), nullptr, true).x;
+    const float x = (a.x + b.x) * 0.5f - full * 0.5f + ImGui::CalcTextSize(label).x + 8.0f * s;
+    DrawSpec(ImGui::GetWindowDrawList(), ImVec2(x, (a.y + b.y - ih) * 0.5f), spec, Input::PlayStationStyle(), ih,
+             ImGui::GetColorU32(Ink(kDim)), 1.0f);
+    return pressed;
+}
+
+// ---------------------------------------------------------------- the Controls table
+// Every control as a row: the action, its keyboard and mouse icons and its controller buttons
+// (Xbox or PlayStation, switchable). Read only. The pad column follows kPadMap in input.cpp.
+namespace
+{
+    int g_PadStyle = -1;                // which controller symbols the table shows: -1 the one in use
+
+    struct ControlRow
+    {
+        const char* action;
+        const char* keyboard;           // nullptr: a group heading
+        const char* pad;
+    };
+    const ControlRow kControls[] =
+    {
+        { "Moving", nullptr, nullptr },
+        { "Move", "[W] [A] [S] [D]", "pLS" },
+        { "Aim", "mouse", "pRS" },
+        { "Combat", nullptr, nullptr },
+        { "Attack & mine (hold)", "[J] / [Space] / mL", "pRT / pX" },
+        { "Class skill", "[K] / [Shift] / mR", "pLT / pA" },
+        { "Weapon skill", "[Z] / mM", "pRB / pY" },
+        { "Bomb", "[E]", "pLB" },
+        { "Throw: hold to aim, let go", "[E] / [Z] / [K] {(Miner)}", "pLB / pRB / pLT + pRS" },
+        { "Items", nullptr, nullptr },
+        { "Potion", "[Q]", "pUp" },
+        { "Torch", "[F]", "pDown" },
+        { "Craft", "[C]", "pView" },
+        { "Game & menus", nullptr, nullptr },
+        { "Options", "[Esc]", "pMenu" },
+        { "Restart run", "[R]", "{Options menu}" },
+        { "Pick a card or class", "[1] - [4]", "pLR + pA" },
+        { "Menus: move, choose, back", "[arrows] [Enter] [Esc]", "pDpad pA pB" },
+    };
+}
+
+// The Controls tab's table, with the switch for the controller symbols above it
+static void DrawControlsTable()
+{
+    const float s = UiScale();
+    const bool ps = g_PadStyle < 0 ? Input::PlayStationStyle() : g_PadStyle == 1;
+    {
+        int style = ps ? 1 : 0;
+        const char* names[2] = { "Xbox", "PlayStation" };
+        if (Segments("padstyle", style, names, 2))
+            g_PadStyle = style;
+        ImGui::SameLine();
+        ImGui::TextUnformatted(Tr("Controller buttons"));
+    }
+
+    ImGui::PushFont(NULL, 15.0f);
+    const float h = UiTheme::IconHeight();
+    if (ImGui::BeginTable("##controls", 3, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp |
+                                            ImGuiTableFlags_PadOuterX))
+    {
+        ImGui::TableSetupColumn(Tr("Action"), ImGuiTableColumnFlags_WidthStretch, 1.15f);
+        ImGui::TableSetupColumn(Tr("Keyboard & mouse"), ImGuiTableColumnFlags_WidthStretch, 1.1f);
+        ImGui::TableSetupColumn(Tr("Controller"), ImGuiTableColumnFlags_WidthStretch, 1.0f);
+        ImGui::TableHeadersRow();
+        for (const ControlRow& row : kControls)
+        {
+            ImGui::TableNextRow(0, row.keyboard ? h : 0.0f);
+            ImGui::TableSetColumnIndex(0);
+            if (!row.keyboard)
+            {
+                // a group heading: deep red, a little space above
+                ImGui::Dummy(ImVec2(1.0f, 2.0f * s));
+                ImGui::TextColored(UiTheme::Ink(Rgb(UiTheme::kDeepRed)), "%s", Tr(row.action));
+                continue;
+            }
+            const char* action = Tr(row.action);
+            const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(action);
+            ImGui::GetWindowDrawList()->AddText(ImVec2(p.x, p.y + (h - ts.y) * 0.5f), Rgb32(UiTheme::kInk), action);
+            ImGui::Dummy(ImVec2(ts.x, h));
+            ImGui::TableSetColumnIndex(1);
+            SpecItem(row.keyboard, ps, h);
+            ImGui::TableSetColumnIndex(2);
+            SpecItem(row.pad, ps, h);
+        }
+        ImGui::EndTable();
+    }
+    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("K and LT aim a throw only with the Miner's skill"));
+    ImGui::PopFont();
 }
 
 // ImGui is built during Update; GameObject::Draw (called while rendering) must never open a window
@@ -492,167 +1132,173 @@ void OptionsMenu::DrawMenu()
     UiTheme::Title(Tr("Options"));
     ImGui::PopFont();
     ImGui::SameLine();
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Esc to close"));
+    UiTheme::Hint("[Esc]", "pB", Tr("Close"));
     ImGui::Separator();
+
+    // two tabs: General (language, display, gameplay) and Controls (input, every control's icons)
+    int tab = 0;
+    if (ImGui::BeginTabBar("##optiontabs"))
+    {
+        if (ImGui::BeginTabItem(Tr("General")))
+        {
+            tab = 0;
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(Tr("Controls")))
+        {
+            tab = 1;
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     ImGui::PushItemWidth(-200.0f * s);
 
-    // ---- Language: its own section at the top; applies and saves on click
-    ImGui::SeparatorText(Tr("Language"));
+    if (tab == 0)
     {
-        int lang = CurrentLanguage() == Language::Japanese ? 1 : 0;
-        const char* names[2] = { "English", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" };   // "Nihongo" (Japanese) as UTF-8 bytes
-        if (Segments("lang", lang, names, 2))
-            SetLanguage(lang == 1 ? Language::Japanese : Language::English);   // also saves
-    }
-
-    // ---- Display
-    ImGui::SeparatorText(Tr("Display"));
-    if (StepSlider(Tr("Brightness"), o.brightness, 60, 160, 5))
-    {
-        ApplyOptions();
-        m_Dirty = true;
-    }
-    {
-        Screen::Settings& sc = Screen::GetSettings();
-        int mode = (int)sc.mode;
-        const char* modes[2] = { Tr("Windowed"), Tr("Borderless fullscreen") };
-        if (Segments("mode", mode, modes, 2))
+        // ---- Language: its own section at the top; applies and saves on click
+        ImGui::SeparatorText(Tr("Language"));
         {
-            sc.mode = (Screen::Mode)mode;
-            Screen::RequestApply();
-            SaveData::SaveSettings();
+            int lang = CurrentLanguage() == Language::Japanese ? 1 : 0;
+            const char* names[2] = { "English", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" };   // "Nihongo" (Japanese) as UTF-8 bytes
+            if (Segments("lang", lang, names, 2))
+                SetLanguage(lang == 1 ? Language::Japanese : Language::English);   // also saves
         }
-        ImGui::SameLine();
-        ImGui::TextUnformatted(Tr("Window mode"));
 
-        char preview[32];
-        snprintf(preview, sizeof(preview), "%d x %d", sc.width, sc.height);
-        ImGui::BeginDisabled(sc.mode == Screen::Mode::Borderless);
-        if (ImGui::BeginCombo(Tr("Resolution"), preview))
+        // ---- Display
+        ImGui::SeparatorText(Tr("Display"));
+        if (StepSlider(Tr("Brightness"), o.brightness, 60, 160, 5))
         {
-            const int count = Screen::ResolutionCount();
-            for (int i = 0; i < count; i++)
+            ApplyOptions();
+            m_Dirty = true;
+        }
+        {
+            Screen::Settings& sc = Screen::GetSettings();
+            int mode = (int)sc.mode;
+            const char* modes[2] = { Tr("Windowed"), Tr("Borderless fullscreen") };
+            if (Segments("mode", mode, modes, 2))
             {
-                int w, h;
-                Screen::GetResolution(i, w, h);
-                char item[32];
-                snprintf(item, sizeof(item), "%d x %d", w, h);
-                if (ImGui::Selectable(item, w == sc.width && h == sc.height))
-                {
-                    sc.width = w;
-                    sc.height = h;
-                    Screen::RequestApply();
-                    SaveData::SaveSettings();
-                }
+                sc.mode = (Screen::Mode)mode;
+                Screen::RequestApply();
+                SaveData::SaveSettings();
             }
-            ImGui::EndCombo();
-        }
-        ImGui::EndDisabled();
-    }
-    if (StepSlider(Tr("UI scale"), o.uiScale, 75, 200, 25))
-    {
-        ApplyOptions();
-        m_Dirty = true;
-    }
+            ImGui::SameLine();
+            ImGui::TextUnformatted(Tr("Window mode"));
 
-    // ---- Graphics
-    ImGui::SeparatorText(Tr("Graphics"));
-    {
-        const char* q[3] = { Tr("Low"), Tr("Medium"), Tr("High") };
-        if (Segments("quality", o.quality, q, 3))
+            char preview[32];
+            snprintf(preview, sizeof(preview), "%d x %d", sc.width, sc.height);
+            ImGui::BeginDisabled(sc.mode == Screen::Mode::Borderless);
+            if (ImGui::BeginCombo(Tr("Resolution"), preview))
+            {
+                const int count = Screen::ResolutionCount();
+                for (int i = 0; i < count; i++)
+                {
+                    int w, h;
+                    Screen::GetResolution(i, w, h);
+                    char item[32];
+                    snprintf(item, sizeof(item), "%d x %d", w, h);
+                    if (ImGui::Selectable(item, w == sc.width && h == sc.height))
+                    {
+                        sc.width = w;
+                        sc.height = h;
+                        Screen::RequestApply();
+                        SaveData::SaveSettings();
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::EndDisabled();
+        }
+        if (StepSlider(Tr("UI scale"), o.uiScale, 75, 200, 25))
+        {
+            ApplyOptions();
+            m_Dirty = true;
+        }
+
+        // ---- Graphics
+        ImGui::SeparatorText(Tr("Graphics"));
+        {
+            const char* q[3] = { Tr("Low"), Tr("Medium"), Tr("High") };
+            if (Segments("quality", o.quality, q, 3))
+            {
+                ApplyOptions();
+                SaveData::SaveSettings();
+            }
+            ImGui::SameLine();
+            ImGui::TextUnformatted(Tr("Render quality"));
+        }
+        if (ImGui::Checkbox(Tr("Shadows"), &o.shadows))
         {
             ApplyOptions();
             SaveData::SaveSettings();
         }
-        ImGui::SameLine();
-        ImGui::TextUnformatted(Tr("Render quality"));
-    }
-    if (ImGui::Checkbox(Tr("Shadows"), &o.shadows))
-    {
-        ApplyOptions();
-        SaveData::SaveSettings();
-    }
-    {
-        FrameRate::Settings& fr = FrameRate::GetSettings();
-        static const int kLimits[] = { 30, 60, 120, 144, 165, 240, 0 };
-        const char* names[7] = { "30", "60", "120", "144", "165", "240", Tr("Unlimited") };
-        int current = 6;
-        for (int i = 0; i < 7; i++)
-            if (kLimits[i] == fr.limit)
-                current = i;
-        if (ImGui::Combo(Tr("FPS limit"), &current, names, 7))
         {
-            fr.limit = kLimits[current];
+            FrameRate::Settings& fr = FrameRate::GetSettings();
+            static const int kLimits[] = { 30, 60, 120, 144, 165, 240, 0 };
+            const char* names[7] = { "30", "60", "120", "144", "165", "240", Tr("Unlimited") };
+            int current = 6;
+            for (int i = 0; i < 7; i++)
+                if (kLimits[i] == fr.limit)
+                    current = i;
+            if (ImGui::Combo(Tr("FPS limit"), &current, names, 7))
+            {
+                fr.limit = kLimits[current];
+                SaveData::SaveSettings();
+            }
+            if (ImGui::Checkbox(Tr("VSync"), &fr.vsync))
+                SaveData::SaveSettings();
+        }
+
+        // ---- Gameplay
+        ImGui::SeparatorText(Tr("Gameplay"));
+        const bool cam = StepSlider(Tr("Camera distance"), o.cameraDistance, 75, 135, 5);
+        const bool shake = StepSlider(Tr("Screen shake"), o.shake, 0, 100, 10);
+        if (cam || shake)
+        {
+            ApplyOptions();
+            m_Dirty = true;
+        }
+        const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
+        // the melee reach ring on the floor (VFX)
+        const char* rings[3] = { Tr("Off"), Tr("While attacking"), Tr("Always") };
+        int& ringMode = VFX::GetSettings().reachRing;
+        ringMode = std::min(std::max(ringMode, 0), 2);
+        const bool ring = ImGui::Combo(Tr("Attack range ring"), &ringMode, rings, 3);
+        if (numbers || ring)
+        {
+            ApplyOptions();
             SaveData::SaveSettings();
         }
-        if (ImGui::Checkbox(Tr("VSync"), &fr.vsync))
+    }
+    else
+    {
+        // ---- Controls: aiming, the input device and vibration, then every control with its icons
+        ImGui::SeparatorText(Tr("Input"));
+        const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
+        const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
+        // Auto (keyboard first, follows what you use), keyboard only, or one controller
+        const char* controls[Input::ControlModeCount] = { Tr("Auto (keyboard first)"), Tr("Keyboard & mouse"),
+                                                          Tr("Xbox controller"), Tr("PlayStation controller") };
+        const bool mode = ImGui::Combo(Tr("Input device"), &Input::ControlModeSetting(), controls, Input::ControlModeCount);
+        if (Input::ControlModeSetting() != Input::ControlKeyboard)
+        {
+            const char* name = Input::PadName();
+            if (name[0])
+                ImGui::TextColored(UiTheme::Ink(kDim), Tr("Controller found: %s"), Tr(name));
+            else
+                ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("No controller found"));
+        }
+        const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
+        if (rumble && Input::RumbleEnabled())
+            Input::Rumble(0.5f, 0.2f);              // a short buzz to show it is on
+        if (mouse || holdAim || rumble || mode)
+        {
+            ApplyOptions();
             SaveData::SaveSettings();
-    }
-
-    // ---- Gameplay
-    ImGui::SeparatorText(Tr("Gameplay"));
-    const bool cam = StepSlider(Tr("Camera distance"), o.cameraDistance, 75, 135, 5);
-    const bool shake = StepSlider(Tr("Screen shake"), o.shake, 0, 100, 10);
-    if (cam || shake)
-    {
-        ApplyOptions();
-        m_Dirty = true;
-    }
-    const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
-    // the melee reach ring on the floor (VFX)
-    const char* rings[3] = { Tr("Off"), Tr("While attacking"), Tr("Always") };
-    int& ringMode = VFX::GetSettings().reachRing;
-    ringMode = std::min(std::max(ringMode, 0), 2);
-    const bool ring = ImGui::Combo(Tr("Attack range ring"), &ringMode, rings, 3);
-    const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
-    const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
-    // Controls: Auto (keyboard first, follows what you use), keyboard only, or one controller
-    const char* controls[Input::ControlModeCount] = { Tr("Auto (keyboard first)"), Tr("Keyboard & mouse"),
-                                                      Tr("Xbox controller"), Tr("PlayStation controller") };
-    const bool mode = ImGui::Combo(Tr("Input device"), &Input::ControlModeSetting(), controls, Input::ControlModeCount);
-    if (Input::ControlModeSetting() != Input::ControlKeyboard)
-    {
-        const char* name = Input::PadName();
-        if (name[0])
-            ImGui::TextColored(UiTheme::Ink(kDim), Tr("Controller found: %s"), Tr(name));
-        else
-            ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("No controller found"));
-    }
-    const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
-    if (rumble && Input::RumbleEnabled())
-        Input::Rumble(0.5f, 0.2f);                  // a short buzz to show it is on
-    if (numbers || ring || mouse || holdAim || rumble || mode)
-    {
-        ApplyOptions();
-        SaveData::SaveSettings();
+        }
+        ImGui::SeparatorText(Tr("Controls"));
+        DrawControlsTable();
     }
     ImGui::PopItemWidth();
-
-    // ---- Controls (read only)
-    ImGui::SeparatorText(Tr("Controls"));
-    ImGui::PushFont(NULL, 15.0f);
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options"));
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Hold E, the Miner skill or Z to aim a throw, release to throw"));
-    if (Input::PadConnected())
-    {
-        ImGui::PopFont();
-        ImGui::SeparatorText(Tr("Controller"));
-        ImGui::PushFont(NULL, 15.0f);
-        const bool ps = Input::PlayStationStyle();
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", ps ? Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)")
-                                          : Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", ps ? Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb")
-                                          : Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", ps ? Tr("D-pad up potion   D-pad down torch   Create craft   Options options")
-                                          : Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", ps ? Tr("Hold L1, the Miner skill or R1, aim with the R stick, release to throw")
-                                          : Tr("Hold LB, the Miner skill or RB, aim with the R stick, release to throw"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", ps ? Tr("Menus: D-pad to move, \xC3\x97 to confirm, \xE2\x97\x8B to go back")
-                                          : Tr("Menus: D-pad to move, A to confirm, B to go back"));
-    }
-    ImGui::PopFont();
 
     // ---- Buttons
     ImGui::Spacing();
@@ -737,7 +1383,7 @@ void OptionsMenu::DrawCredits()
     UiTheme::Title(Tr("Credits"));
     ImGui::PopFont();
     ImGui::SameLine();
-    ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Esc to go back"));
+    UiTheme::Hint("[Esc]", "pB", Tr("Back"));
     ImGui::Separator();
 
     // the list scrolls; the Back button stays at the bottom

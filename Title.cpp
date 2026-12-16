@@ -389,9 +389,14 @@ void Title::DrawMenu(ImDrawList* draw, float block)
 	}
 
 	// how to pick
-	OutlinedText(draw, std::max(14.0f, size * 0.5f), W * 0.5f, m_ItemBottom[kMenuCount - 1] + size * 0.5f,
-		Rgba(0.85f, 0.82f, 0.75f, 0.7f * a), Rgba(0.05f, 0.03f, 0.02f, 0.7f * a), !Input::UsingPad() ? Tr("Up / Down to choose, Enter to confirm") :
-		Input::PlayStationStyle() ? Tr("D-pad to choose, \xC3\x97 to confirm") : Tr("D-pad to choose, A to confirm"));
+	{
+		// as key and button icons on a dark strip, centred under the menu
+		const char* spec = UiTheme::PickIcons("[arrows] {Choose}  [Enter] {Confirm}", "pDpad {Choose}  pA {Confirm}");
+		const float h = std::max(14.0f, size * 0.5f) / 0.68f, w = UiTheme::IconsWidth(spec, h);
+		const float x = W * 0.5f - w * 0.5f, y = m_ItemBottom[kMenuCount - 1] + size * 0.5f;
+		draw->AddRectFilled(ImVec2(x - 10.0f, y - 4.0f), ImVec2(x + w + 10.0f, y + h + 4.0f), Rgba(0.0f, 0.0f, 0.0f, 0.4f * a), 8.0f);
+		UiTheme::DrawIcons(draw, x, y, spec, h, 0xd9d1bf, 0.85f * a);
+	}
 }
 
 // What the mouse can do in the scene: a ring on the point a click would grab (filled while

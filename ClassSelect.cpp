@@ -207,9 +207,7 @@ void ClassSelect::Update()
         const bool marked = padPoints && i == m_PadSel;
         if (marked)
             ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-        const char* label = !marked ? Tr("Choose") :
-            Tr(Input::PlayStationStyle() ? "\xC3\x97 to choose" : "A to choose");
-        if (UiTheme::Button(label, -1.0f, 40.0f * s))
+        if (UiTheme::IconButton(Tr("Choose"), marked ? "pA" : "", -1.0f, 40.0f * s))
             Choose(i);
         if (marked)
             ImGui::PopStyleColor();

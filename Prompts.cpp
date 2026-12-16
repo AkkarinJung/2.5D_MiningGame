@@ -63,13 +63,14 @@ namespace
     }
 
     // Two buttons side by side; returns 1 or 2 when clicked, 0 otherwise.
-    int TwoButtons(const char* a, const char* b)
+    // aIcons / bIcons: each button's key icons (UiTheme::Icons spec), nullptr for none
+    int TwoButtons(const char* a, const char* b, const char* aIcons = nullptr, const char* bIcons = nullptr)
     {
         const float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
         int pressed = 0;
-        if (UiTheme::Button(a, w, 44.0f)) pressed = 1;
+        if (UiTheme::IconButton(a, aIcons ? aIcons : "", w, 44.0f)) pressed = 1;
         ImGui::SameLine();
-        if (UiTheme::Button(b, w, 44.0f)) pressed = 2;
+        if (UiTheme::IconButton(b, bIcons ? bIcons : "", w, 44.0f)) pressed = 2;
         return pressed;
     }
 }
@@ -333,11 +334,11 @@ void Prompts::DrawTutorialAsk()
         // Play is the default until the tutorial was finished once, then Skip (Enter / A picks it)
         const bool skipFirst = SaveData::Settings().tutorialDone;
         const float w = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-        const bool play = UiTheme::Button(Tr("Play  [1]"), w, 44.0f);
+        const bool play = UiTheme::IconButton(Tr("Play"), UiTheme::PickIcons("[1]", ""), w, 44.0f);
         if (!skipFirst)
             ImGui::SetItemDefaultFocus();
         ImGui::SameLine();
-        const bool skip = UiTheme::Button(Tr("Skip  [2]"), w, 44.0f);
+        const bool skip = UiTheme::IconButton(Tr("Skip"), UiTheme::PickIcons("[2]", ""), w, 44.0f);
         if (skipFirst)
             ImGui::SetItemDefaultFocus();
         const bool enter = Input::GetKeyTrigger(VK_RETURN);    // the controller's A goes through ImGui instead
@@ -355,74 +356,51 @@ void Prompts::DrawTutorialAsk()
 // Step 1: the controls for the device in use (keyboard and mouse, Xbox or PlayStation)
 void Prompts::DrawTutorialControls()
 {
-    struct Line { const char* action; const char* keys; };
-    static const Line kKeyboard[] =
+    // the action, then its icons on the keyboard and on the controller (see UiTheme::Icons)
+    struct Line { const char* action; const char* keyboard; const char* pad; };
+    static const Line kLines[] =
     {
-        { "Move", "W A S D" },
-        { "Aim", "Mouse" },
-        { "Attack & mine (hold)", "J / Space / Left click" },
-        { "Class skill", "K / Shift / Right click" },
-        { "Weapon skill", "Z / Middle click" },
-        { "Potion", "Q" },
-        { "Bomb", "E" },
-        { "Torch", "F" },
-        { "Craft", "C" },
-        { "Options", "Esc" },
-    };
-    static const Line kXbox[] =
-    {
-        { "Move", "Left stick" },
-        { "Aim", "Right stick" },
-        { "Attack & mine (hold)", "RT / X" },
-        { "Class skill", "LT / A" },
-        { "Weapon skill", "RB / Y" },
-        { "Potion", "D-pad up" },
-        { "Bomb", "LB" },
-        { "Torch", "D-pad down" },
-        { "Craft", "View" },
-        { "Options", "Menu" },
-    };
-    static const Line kPlayStation[] =
-    {
-        { "Move", "Left stick" },
-        { "Aim", "Right stick" },
-        { "Attack & mine (hold)", "R2 / \xE2\x96\xA1" },
-        { "Class skill", "L2 / \xC3\x97" },
-        { "Weapon skill", "R1 / \xE2\x96\xB3" },
-        { "Potion", "D-pad up" },
-        { "Bomb", "L1" },
-        { "Torch", "D-pad down" },
-        { "Craft", "Create" },
-        { "Options", "Options" },
+        { "Move", "[W] [A] [S] [D]", "pLS" },
+        { "Aim", "mouse", "pRS" },
+        { "Attack & mine (hold)", "[J] / [Space] / mL", "pRT / pX" },
+        { "Class skill", "[K] / [Shift] / mR", "pLT / pA" },
+        { "Weapon skill", "[Z] / mM", "pRB / pY" },
+        { "Potion", "[Q]", "pUp" },
+        { "Bomb", "[E]", "pLB" },
+        { "Torch", "[F]", "pDown" },
+        { "Craft", "[C]", "pView" },
+        { "Options", "[Esc]", "pMenu" },
     };
     const bool pad = Input::UsingPad(), ps = Input::PlayStationStyle();
-    const Line* lines = !pad ? kKeyboard : ps ? kPlayStation : kXbox;
-    const int count = 10;
 
-    if (BeginPrompt("tutorial controls", 520.0f, 470.0f))
+    if (BeginPrompt("tutorial controls", 520.0f, 500.0f))
     {
         PromptTitle(Tr("Controls"));
         ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s",
             !pad ? Tr("Keyboard & mouse") : ps ? Tr("PlayStation controller") : Tr("Xbox controller"));
         ImGui::Spacing();
+        ImGui::PushFont(NULL, 17.0f);       // a little smaller than the prompt, so the icons fit the window
         if (ImGui::BeginTable("controls", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
         {
             ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthStretch, 1.0f);
             ImGui::TableSetupColumn("keys", ImGuiTableColumnFlags_WidthStretch, 1.1f);
-            for (int i = 0; i < count; i++)
+            const float h = UiTheme::IconHeight();
+            for (const Line& line : kLines)
             {
-                ImGui::TableNextRow();
+                ImGui::TableNextRow(0, h);
                 ImGui::TableNextColumn();
-                ImGui::TextUnformatted(Tr(lines[i].action));
+                ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (h - ImGui::GetTextLineHeight()) * 0.5f);
+                ImGui::TextUnformatted(Tr(line.action));
                 ImGui::TableNextColumn();
-                ImGui::TextColored(UiTheme::Ink(ImVec4(0.88f, 0.66f, 0.23f, 1.0f)), "%s", Tr(lines[i].keys));
+                UiTheme::Icons(UiTheme::PickIcons(line.keyboard, line.pad), h);
             }
             ImGui::EndTable();
         }
-        ImGui::TextColored(UiTheme::Ink(ImVec4(0.70f, 0.66f, 0.58f, 1.0f)), "%s", Tr("Change the device in Options > Input device."));
+        ImGui::PopFont();
+        ImGui::TextColored(UiTheme::Ink(ImVec4(0.70f, 0.66f, 0.58f, 1.0f)), "%s", Tr("Change the device in Options > Controls."));
         ImGui::Spacing();
-        const char* label = !pad ? Tr("Got it  [Enter]") : ps ? Tr("Got it  [\xC3\x97]") : Tr("Got it  [A]");
-        if (UiTheme::Button(label, -1.0f, 40.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        if (UiTheme::IconButton(Tr("Got it"), UiTheme::PickIcons("[Enter]", "pA"), -1.0f, 40.0f) ||
+            Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
         {
             m_TutStep = TutMove;
             m_State = State::None;
@@ -479,26 +457,31 @@ void Prompts::DrawTutorialPanel()
     TileMap* map = Manager::GetGameObj<TileMap>();
     if (!player || !map)
         return;
-    const bool pad = Input::UsingPad(), ps = Input::PlayStationStyle();
     const int gel = std::min(2, player->GetBag().Count(MatId::Gel));
     const int copper = std::min(2, player->GetBag().Count(MatId::Copper));
 
     char goal[160] = "";
     const char* hint = "";
+    const char* hintKeys = nullptr;     // the hint's icons (UiTheme::Hint): keyboard, controller
+    const char* hintPad = nullptr;
     Vector3 target(0.0f, 0.0f, 0.0f);
     bool hasTarget = false;
     switch (m_TutStep)
     {
     case TutMove:
         snprintf(goal, sizeof(goal), "%s", Tr("Walk to the marker."));
-        hint = pad ? Tr("Left stick to move") : Tr("WASD to move");
+        hint = Tr("Move");
+        hintKeys = "[W] [A] [S] [D]";
+        hintPad = "pLS";
         target = TutorialMoveSpot(*map);
         hasTarget = true;
         break;
     case TutFight:
     {
         snprintf(goal, sizeof(goal), Tr("Defeat the slimes and pick up 2 Gel (%d/2)."), gel);
-        hint = !pad ? Tr("J, Space or left click to attack") : ps ? Tr("R2 or \xE2\x96\xA1 to attack") : Tr("RT or X to attack");
+        hint = Tr("Attack");
+        hintKeys = "[J] / [Space] / mL";
+        hintPad = "pRT / pX";
         // the nearest slime
         const Monsters* monsters = Manager::GetGameObj<Monsters>();
         const Vector3 p = player->GetPosition();
@@ -519,8 +502,9 @@ void Prompts::DrawTutorialPanel()
     case TutMine:
     {
         snprintf(goal, sizeof(goal), Tr("Mine the copper ore and pick up 2 Copper (%d/2)."), copper);
-        hint = !pad ? Tr("Stand next to the ore and hold J or left click") :
-            ps ? Tr("Stand next to the ore and hold R2 or \xE2\x96\xA1") : Tr("Stand next to the ore and hold RT or X");
+        hint = Tr("Hold next to the ore");
+        hintKeys = "[J] / mL";
+        hintPad = "pRT / pX";
         // the nearest ore block
         const Vector3 p = player->GetPosition();
         float best = FLT_MAX;
@@ -541,7 +525,9 @@ void Prompts::DrawTutorialPanel()
     }
     case TutCraft:
         snprintf(goal, sizeof(goal), "%s", Tr("Open crafting and make the Old Lantern."));
-        hint = !pad ? Tr("Press C to open crafting") : ps ? Tr("Press Create to open crafting") : Tr("Press View to open crafting");
+        hint = Tr("Open crafting");
+        hintKeys = "[C]";
+        hintPad = "pView";
         break;
     default:
         snprintf(goal, sizeof(goal), "%s", Tr("Walk into the dungeon gate to finish."));
@@ -572,7 +558,10 @@ void Prompts::DrawTutorialPanel()
         ImGui::PopTextWrapPos();
         ImGui::PopFont();
         ImGui::PushFont(NULL, 16.0f * ui);
-        ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s", hint);
+        if (hintKeys)
+            UiTheme::Hint(hintKeys, hintPad, hint);
+        else
+            ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s", hint);
         if (m_TutNotYet > 0.0f)
             ImGui::TextColored(UiTheme::Ink(ImVec4(0.92f, 0.42f, 0.36f, 1.0f)), "%s", Tr("The gate opens once the steps above are done."));
         ImGui::PopFont();
@@ -606,9 +595,7 @@ void Prompts::DrawTutorialDone()
         PromptTitle(Tr("Tutorial complete!"));
         ImGui::TextWrapped("%s", Tr("You know the basics: fight, mine and craft. The real dungeon is waiting."));
         ImGui::Spacing();
-        const char* label = !Input::UsingPad() ? Tr("Enter the dungeon  [Enter]") :
-            Input::PlayStationStyle() ? Tr("Enter the dungeon  [\xC3\x97]") : Tr("Enter the dungeon  [A]");
-        if (UiTheme::Button(label, -1.0f, 44.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
+        if (UiTheme::IconButton(Tr("Enter the dungeon"), UiTheme::PickIcons("[Enter]", "pA"), -1.0f, 44.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
         {
             EndTutorial(true);
             Descend();              // the stairs' loading screen, then floor 1: a normal run from here
@@ -631,7 +618,7 @@ void Prompts::DrawStairs()
             ImGui::TextWrapped("%s", Tr("Ready? Monsters wait inside."));
             ImGui::Spacing();
 
-            const int choice = TwoButtons(Tr("Stay in town  [1]"), Tr("Enter  [2]"));
+            const int choice = TwoButtons(Tr("Stay in town"), Tr("Enter"), UiTheme::PickIcons("[1]", "pB"), UiTheme::PickIcons("[2]", ""));
             if (choice == 1 || Input::GetKeyTrigger('1') || Input::PadTrigger(Input::PadB))     // B: stay
             {
                 m_State = State::None;
@@ -659,7 +646,7 @@ void Prompts::DrawStairs()
             ImGui::TextWrapped("%s", Tr("This floor is mined out. Monsters below hit harder."));
         ImGui::Spacing();
 
-        const int choice = TwoButtons(Tr("Stay and mine  [1]"), Tr("Descend  [2]"));
+        const int choice = TwoButtons(Tr("Stay and mine"), Tr("Descend"), UiTheme::PickIcons("[1]", "pB"), UiTheme::PickIcons("[2]", ""));
         if (choice == 1 || Input::GetKeyTrigger('1') || Input::PadTrigger(Input::PadB))       // B: stay
         {
             m_State = State::None;
@@ -694,7 +681,7 @@ void Prompts::DrawRestart()
             EndPrompt();
             return;
         }
-        if (UiTheme::Button(Tr("Keep playing  [Esc]"), -1.0f, 40.0f) || Input::GetKeyTrigger(VK_ESCAPE) ||
+        if (UiTheme::IconButton(Tr("Keep playing"), UiTheme::PickIcons("[Esc]", "pB"), -1.0f, 40.0f) || Input::GetKeyTrigger(VK_ESCAPE) ||
             Input::PadTrigger(Input::PadB))
             m_State = State::None;
     }

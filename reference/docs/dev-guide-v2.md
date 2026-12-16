@@ -48,7 +48,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | Crafting / CraftData.h | The craft menu (C): gear tiers, weapons, items, upgrades |
 | OreData.h | Ore grades, drops and colours |
 | Prompts | Stairs, gate, restart and death prompts |
-| HUD | ImGui HUD (status panel with stats and weapon as paper tags, bag slots, level and XP trail, skill bar; log notes, key help), class select, card pick |
+| HUD | ImGui HUD (status panel with stats and weapon as paper tags, bag slots, level and XP trail, skill bar; log notes), class select, card pick |
 | Lighting | Point lights (16 nearest, lamp in slot 0), flicker (off by default: it made the toon light bands blink), flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
 | Juice | Hit-stop, screen shake and kick, damage numbers (element colours, black outline; crits big and red), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
@@ -169,6 +169,8 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 **Player shading.** The player uses characterPS: toon lighting in 3 bands with a minimum light, a dark inverted-hull outline (skinnedOutlineVS) and, where walls hide it, a dithered see-through silhouette drawn with the stencil buffer (depth buffer D24S8). A class-coloured rim light exists but is off. Killed monsters crumble away with monsterDissolvePS. The rest of the game is toon shaded too: pointLitPS cuts the lamp, torch and moon light into 3 bands (the ambient stays smooth), and the 3D monsters use characterPS with the player's dark outline. A screen-space ink outline from the depth buffer (PostFX composite) draws dark lines around walls, ore blocks, decor, pickups, sprites and models in the game.
 
 ## Controls and F1 panel
+
+In the game, the Options -> Controls tab shows all of these as a table with key caps and controller buttons (Xbox or PlayStation symbols, switchable). Every key hint in the game (tutorial, prompts, crafting, card pick, class select, title) is drawn the same way, as icons for the keyboard or the controller, whichever you used last. The icons are the Input_UI pack in asset/texture/Input_UI (keys with no image of their own use its blank key with the name written on; the shoulder buttons and View/Menu are drawn, as the pack has none). To add a hint in code, call `UiTheme::Hint("[Q]", "pUp", Tr("Potion"))` or `UiTheme::IconButton`; the spec tokens are listed in OptionsMenu.h.
 
 | Key | Action |
 | --- | --- |

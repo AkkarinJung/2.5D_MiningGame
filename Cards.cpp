@@ -387,9 +387,17 @@ void Cards::Update()
         }
     }
 
-    CenterText(draw, 16.0f * ui, sw * 0.5f, cardTop + cardH + 24.0f * ui, sw * 0.9f, Col(0.80f, 0.72f, 0.60f, 1.0f),
-        !padPoints ? Tr("Click a card or press its number") :
-        Input::PlayStationStyle() ? Tr("Left / right to choose, \xC3\x97 to take it") : Tr("Left / right to choose, A to take it"), 1.0f);
+    {
+        // how to take a card, as key and button icons, centred under the cards
+        char keys[48];
+        snprintf(keys, sizeof(keys), "mL / [1] - [%d] {Take a card}", std::max(1, m_HandSize));
+        const char* spec = padPoints ? "pLR {Choose}  pA {Take}" : keys;
+        const float h = 24.0f * ui, w = UiTheme::IconsWidth(spec, h);
+        const float x = sw * 0.5f - w * 0.5f, y = cardTop + cardH + 20.0f * ui;
+        draw->AddRectFilled(ImVec2(x - 8.0f * ui, y - 3.0f * ui), ImVec2(x + w + 8.0f * ui, y + h + 3.0f * ui),
+                            IM_COL32(0, 0, 0, 90), 6.0f * ui);
+        UiTheme::DrawIcons(draw, x, y, spec, h, 0xccb899);
+    }
     ImGui::End();
 
     if (chosen >= 0)

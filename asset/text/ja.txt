@@ -112,7 +112,6 @@ Mining Lv%d! Choose a card	採掘Lv%d! カードを選べ
 You levelled up on %s. Better ore means rarer cards. Keep one.	%sでレベルが上がった。良い鉱石ほどレアなカードが出やすい。持っていけるのは1枚だけ。
 %s - %s only   [%d]	%s・%s専用   [%d]
 %s - %s only	%s・%s専用
-Click a card or press its number	カードをクリックするか番号キーを押す
 Owned x%d	所持 ×%d
 Take	これにする
 # --- prompts
@@ -120,13 +119,10 @@ Stairs to floor %d	B%dFへの階段
 %d blocks still unbroken here. That's mining XP you'd leave behind. Monsters below hit harder.	この階にはまだブロックが%d個残っている。降りれば、その経験値は手に入らない。下の階の敵はもっと強い。
 1 block still unbroken here. That's mining XP you'd leave behind. Monsters below hit harder.	この階にはまだブロックが1個残っている。降りれば、その経験値は手に入らない。下の階の敵はもっと強い。
 This floor is mined out. Monsters below hit harder.	この階は掘り尽くした。下の階の敵はもっと強い。
-Stay and mine  [1]	残って掘る  [1]
-Descend  [2]	降りる  [2]
 Restart this run?	リスタートしますか?
 Your run (%s, floor %d, Mining Lv%d, %d cards) will be lost.	いまの進行（%s・B%dF・採掘Lv%d・カード%d枚）は失われる。
 Same class	同じ職業で再挑戦
 New class	職業を選び直す
-Keep playing  [Esc]	続ける  [Esc]
 Slain by the %s	%sにやられた
 %s  -  floor %d  -  Mining Lv%d	%s・到達 B%dF・採掘Lv%d
 %d kills   %d blocks   %d cards	撃破 %d   採掘 %d個   カード %d枚
@@ -172,8 +168,6 @@ Town	町
 Dungeon	ダンジョン
 Dungeon entrance	ダンジョンの入口
 Ready? Monsters wait inside.	準備はいい？中ではモンスターが待っている。
-Stay in town  [1]	町に残る  [1]
-Enter  [2]	入る  [2]
 You step into the dungeon.	ダンジョンに足を踏み入れた。
 Bag full	カバンがいっぱい
 Stone	石
@@ -210,7 +204,6 @@ Pick a class and head down. Mine ore for materials, defeat monsters to level up 
 Craft	クラフト
 Crafted %s!	%sを作った!
 Crafted %s.	%sを作った。
-C or Esc to close	C / Escで閉じる
 Bag %d / %d	カバン %d / %d
 Equipped	装備中
 Gear	装備
@@ -322,13 +315,9 @@ Fire 5 bolts in a spread.	5発の矢を扇状に放つ。
 Leave a poison cloud ahead of you.	前方に毒の霧を残す。
 Dash and freeze every monster you pass.	突進し、通り抜けた敵をすべて凍らせる。
 # --- mouse controls
-WASD move   Mouse aim   J / Space / Left click attack & mine (hold)	WASD 移動   マウス 照準   J / Space / 左クリック 攻撃・採掘(長押し)
-K / Shift / Right click skill   Z / Middle click weapon skill	K / Shift / 右クリック スキル   Z / ホイールクリック 武器スキル
 Q potion   C craft   E bomb   F torch   R restart   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   F1 デバッグ
 # --- C9: options menu
-Options (Esc)	設定 (Esc)
 Options	設定
-Esc to close	Escで閉じる
 Language	言語
 Display	画面
 Brightness	明るさ
@@ -352,10 +341,8 @@ Screen shake	画面の揺れ
 Damage numbers	ダメージ表示
 Mouse aim	マウス照準
 Hold to aim throws	長押しで投てき照準
-Hold E, the Miner skill or Z to aim a throw, release to throw	E・マイナーのスキル・Z を長押しで狙い、離して投げる
 Controls	操作方法
 Q potion   C craft   E bomb   F torch   R restart   Esc options	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定
-Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   R リスタート   Esc 設定   F1 デバッグ
 Back to game	ゲームに戻る
 Restart run	やり直す
 Reset settings	設定をリセット
@@ -369,11 +356,9 @@ Descend. Fight. Claim the treasure.	深淵へ降り、戦い、財宝をつか�
 Press Enter	Enterキーを押してください
 Start	はじめる
 Exit	終了
-Up / Down to choose, Enter to confirm	↑↓で選択、Enterで決定
 Back	戻る
 Mouse: drag the banners, the lantern or the spider. Click the water.	マウス：旗・ランタン・クモをドラッグ、水面をクリック
 Credits	クレジット
-Esc to go back	Escで戻る
 3D Models	3Dモデル
 Animation	アニメーション
 Card Art	カードアート
@@ -387,14 +372,6 @@ Thank you for playing!	プレイしてくれてありがとう！
 Characters and weapons: Tripo	キャラクター・武器：Tripo
 Controller vibration	コントローラーの振動
 Controller	コントローラー
-L stick move   R stick aim   RT / X attack & mine (hold)	Lスティック 移動   Rスティック 照準   RT / X 攻撃・採掘(長押し)
-LT / A skill   RB / Y weapon skill   LB bomb	LT / A スキル   RB / Y 武器スキル   LB 爆弾
-D-pad up potion   D-pad down torch   View craft   Menu options	十字キー上 回復薬   十字キー下 たいまつ   ビュー クラフト   メニュー 設定
-Hold LB, the Miner skill or RB, aim with the R stick, release to throw	LB・マイナーのスキル・RB を長押しし、Rスティックで狙って離すと投げる
-Menus: D-pad to move, A to confirm, B to go back	メニュー: 十字キーで移動、Aで決定、Bで戻る
-D-pad to choose, A to confirm	十字キーで選択、Aで決定
-Left / right to choose, A to take it	左右で選んで、Aで決定
-A to choose	Aで決定
 left / right	左右で選択
 Auto (keyboard first)	自動（キーボード優先）
 Keyboard & mouse	キーボードとマウス
@@ -405,34 +382,13 @@ Controller found: %s	接続中のコントローラー: %s
 No controller found	コントローラーが見つかりません
 DualSense (USB)	DualSense（USB）
 DualSense (Bluetooth)	DualSense（Bluetooth）
-L stick move   R stick aim   R2 / □ attack & mine (hold)	Lスティック 移動   Rスティック 照準   R2 / □ 攻撃・採掘(長押し)
-L2 / × skill   R1 / △ weapon skill   L1 bomb	L2 / × スキル   R1 / △ 武器スキル   L1 爆弾
-D-pad up potion   D-pad down torch   Create craft   Options options	十字キー上 回復薬   十字キー下 たいまつ   クリエイト クラフト   オプション 設定
-Hold L1, the Miner skill or R1, aim with the R stick, release to throw	L1・マイナーのスキル・R1 を長押しし、Rスティックで狙って離すと投げる
-Menus: D-pad to move, × to confirm, ○ to go back	メニュー: 十字キーで移動、×で決定、○で戻る
-D-pad to choose, × to confirm	十字キーで選択、×で決定
-Left / right to choose, × to take it	左右で選んで、×で決定
-× to choose	×で決定
-B to close	Bで閉じる
-○ to close	○で閉じる
 Tutorial	チュートリアル
 You wake up at the start. Try again!	スタート地点で目を覚ました。もう一度挑戦しよう！
 Tutorial step done!	チュートリアルのステップ完了！
 Walk to the marker.	目印まで歩こう。
-Left stick to move	左スティックで移動
-WASD to move	WASDで移動
 Defeat the slimes and pick up 2 Gel (%d/2).	スライムを倒してジェルを2個拾おう (%d/2)。
-J, Space or left click to attack	J / スペース / 左クリックで攻撃
-R2 or □ to attack	R2 / □で攻撃
-RT or X to attack	RT / Xで攻撃
 Mine the copper ore and pick up 2 Copper (%d/2).	銅鉱石を掘って銅を2個拾おう (%d/2)。
-Stand next to the ore and hold J or left click	鉱石のとなりでJか左クリックを長押し
-Stand next to the ore and hold R2 or □	鉱石のとなりでR2か□を長押し
-Stand next to the ore and hold RT or X	鉱石のとなりでRTかXを長押し
 Open crafting and make the Old Lantern.	クラフトを開いて古いランタンを作ろう。
-Press C to open crafting	Cでクラフトを開く
-Press Create to open crafting	クリエイトボタンでクラフトを開く
-Press View to open crafting	ビューボタンでクラフトを開く
 Walk into the dungeon gate to finish.	ダンジョンの門に入ってクリアしよう。
 The gate is at the end of the stone path.	門は石の道の先にある。
 Tutorial  %d / %d	チュートリアル  %d / %d
@@ -441,36 +397,18 @@ Tutorial complete!	チュートリアルクリア！
 You know the basics: fight, mine and craft. The real dungeon is waiting.	戦う、掘る、作る。基本はばっちり。本当のダンジョンが待っている。
 Tutorial started.	チュートリアル開始。
 Learn the controls, fighting, mining and crafting here in the town before the dungeon?	ダンジョンに入る前に、この町で操作・戦い・採掘・クラフトを練習しますか？
-Play  [1]	遊ぶ  [1]
-Skip  [2]	スキップ  [2]
 Move	移動
 Aim	狙う
 Attack & mine (hold)	攻撃・採掘 (長押し)
 Class skill	クラススキル
 Weapon skill	武器スキル
-W A S D	W A S D
 Mouse	マウス
-J / Space / Left click	J / スペース / 左クリック
-K / Shift / Right click	K / Shift / 右クリック
-Z / Middle click	Z / ホイールクリック
-Left stick	左スティック
-Right stick	右スティック
-D-pad up	方向キー上
-D-pad down	方向キー下
 View	ビュー
 Menu	メニュー
 Create	クリエイト
-Change the device in Options > Input device.	デバイスはオプション > 入力デバイスで変更できます。
-Got it  [Enter]	OK  [Enter]
-Got it  [×]	OK  [×]
-Got it  [A]	OK  [A]
-Enter the dungeon  [Enter]	ダンジョンへ  [Enter]
-Enter the dungeon  [×]	ダンジョンへ  [×]
-Enter the dungeon  [A]	ダンジョンへ  [A]
 Skip tutorial	チュートリアルをスキップ
 Level and cards reset for the real run.	本番に向けてレベルとカードをリセットした。
 Tutorial skipped. Level and cards reset.	チュートリアルをスキップ。レベルとカードをリセットした。
-Q potion   C craft   E bomb   F torch   Esc options   F1 debug	Q 回復薬   C クラフト   E 爆弾   F たいまつ   Esc 設定   F1 デバッグ
 Attack range ring	攻撃範囲リング
 Off	オフ
 While attacking	攻撃中のみ
@@ -482,3 +420,31 @@ Cards owned: %d	所持カード: %d
 No lantern	ランタンなし
 A lantern for the dungeon. Every run starts with one.	ダンジョン用のランタン。どの冒険もこれから始まる。
 Crafted	作成済み
+Moving	移動
+Combat	戦闘
+Throw: hold to aim, let go	投げる: 長押しで狙い、離して投げる
+(Miner)	(鉱夫)
+Game & menus	ゲームとメニュー
+Options menu	設定メニュー
+Pick a card or class	カード・クラスを選ぶ
+Menus: move, choose, back	メニュー: 移動・決定・戻る
+Action	操作
+Controller buttons	コントローラーの表示
+K and LT aim a throw only with the Miner's skill	K と LT で狙って投げるのは鉱夫のスキルだけ
+Close	閉じる
+General	一般
+Input	入力
+Confirm	決定
+Got it	OK
+Enter the dungeon	ダンジョンへ
+Play	遊ぶ
+Skip	スキップ
+Keep playing	続ける
+Stay in town	町に残る
+Enter	入る
+Stay and mine	残って掘る
+Descend	降りる
+Open crafting	クラフトを開く
+Hold next to the ore	鉱石の隣で長押し
+Take a card	カードを取る
+Change the device in Options > Controls.	デバイスは設定 > 操作方法で変更できます。

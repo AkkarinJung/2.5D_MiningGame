@@ -3,7 +3,7 @@
 // (round parchment slots) / floor, pickaxe, weapon, attack, mining, armor / level, the thin
 // dashed XP trail, XP / skill cooldown bar / owned cards as tags.
 // Bottom-left: the last 4 log lines as paper notes, newest on top, older ones fading.
-// Bottom-right: key help on a parchment sheet.
+// (No key help on screen: the controls are in Options > Controls and the tutorial.)
 
 #include "main.h"
 #include "renderer.h"
@@ -507,7 +507,7 @@ void Hud::Update()
 
     // ---- the boss bar (floor 5): the witch's name and HP while she is awake, at the bottom centre
     // just above the weapon-skill button (14 + 44 px from the bottom), 40% of the screen wide (at
-    // most 480 px) so it stays clear of the message log (bottom left) and key help (bottom right).
+    // most 480 px) so it stays clear of the message log (bottom left).
     if (Monsters* monsters = Manager::GetGameObj<Monsters>())
         if (const Monster* boss = monsters->GetBoss())
         {
@@ -738,31 +738,4 @@ void Hud::Update()
         }
         ImGui::End();
     }
-
-    // ---- bottom-right key help
-    ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, SCREEN_HEIGHT - 10.0f), 0, ImVec2(1.0f, 1.0f));
-    ImGui::Begin("##hud_keys", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize);
-    UiTheme::WindowFrame(0.9f);         // the parchment sheet, a little see-through
-    ImGui::PushFont(NULL, 15.0f);
-    if (Input::UsingPad() && Input::PlayStationStyle())     // a DualSense: PlayStation symbols
-    {
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L stick move   R stick aim   R2 / \xE2\x96\xA1 attack & mine (hold)"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L2 / \xC3\x97 skill   R1 / \xE2\x96\xB3 weapon skill   L1 bomb"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("D-pad up potion   D-pad down torch   Create craft   Options options"));
-    }
-    else if (Input::UsingPad())     // the last input came from the controller: its buttons
-    {
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("L stick move   R stick aim   RT / X attack & mine (hold)"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("LT / A skill   RB / Y weapon skill   LB bomb"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("D-pad up potion   D-pad down torch   View craft   Menu options"));
-    }
-    else
-    {
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("WASD move   Mouse aim   J / Space / Left click attack & mine (hold)"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("K / Shift / Right click skill   Z / Middle click weapon skill"));
-        ImGui::TextColored(UiTheme::Ink(kDim), "%s", TutorialRun() ? Tr("Q potion   C craft   E bomb   F torch   Esc options   F1 debug") :
-            Tr("Q potion   C craft   E bomb   F torch   R restart   Esc options   F1 debug"));
-    }
-    ImGui::PopFont();
-    ImGui::End();
 }

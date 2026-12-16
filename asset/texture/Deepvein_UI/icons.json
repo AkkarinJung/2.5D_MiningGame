@@ -4,7 +4,10 @@
       "label": "Stone",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/stone.png",
+        "32": "png/32/materials/stone.png",
         "64": "png/64/materials/stone.png",
+        "128": "png/128/materials/stone.png",
         "256": "png/256/materials/stone.png"
       },
       "index": 0,
@@ -16,20 +19,38 @@
         0,
         0,
         0.0625,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          0,
+          0,
+          16,
+          16
+        ],
         "32": [
           0,
           0,
           32,
           32
         ],
+        "64": [
+          0,
+          0,
+          64,
+          64
+        ],
         "128": [
           0,
           0,
           128,
           128
+        ],
+        "256": [
+          0,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -37,7 +58,10 @@
       "label": "Copper",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/copper.png",
+        "32": "png/32/materials/copper.png",
         "64": "png/64/materials/copper.png",
+        "128": "png/128/materials/copper.png",
         "256": "png/256/materials/copper.png"
       },
       "index": 1,
@@ -49,20 +73,38 @@
         0.0625,
         0,
         0.125,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          16,
+          0,
+          16,
+          16
+        ],
         "32": [
           32,
           0,
           32,
           32
         ],
+        "64": [
+          64,
+          0,
+          64,
+          64
+        ],
         "128": [
           128,
           0,
           128,
           128
+        ],
+        "256": [
+          256,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -70,7 +112,10 @@
       "label": "Silver",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/silver.png",
+        "32": "png/32/materials/silver.png",
         "64": "png/64/materials/silver.png",
+        "128": "png/128/materials/silver.png",
         "256": "png/256/materials/silver.png"
       },
       "index": 2,
@@ -82,20 +127,38 @@
         0.125,
         0,
         0.1875,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          32,
+          0,
+          16,
+          16
+        ],
         "32": [
           64,
           0,
           32,
           32
         ],
+        "64": [
+          128,
+          0,
+          64,
+          64
+        ],
         "128": [
           256,
           0,
           128,
           128
+        ],
+        "256": [
+          512,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -103,7 +166,10 @@
       "label": "Gold",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/gold.png",
+        "32": "png/32/materials/gold.png",
         "64": "png/64/materials/gold.png",
+        "128": "png/128/materials/gold.png",
         "256": "png/256/materials/gold.png"
       },
       "index": 3,
@@ -115,20 +181,38 @@
         0.1875,
         0,
         0.25,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          48,
+          0,
+          16,
+          16
+        ],
         "32": [
           96,
           0,
           32,
           32
         ],
+        "64": [
+          192,
+          0,
+          64,
+          64
+        ],
         "128": [
           384,
           0,
           128,
           128
+        ],
+        "256": [
+          768,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -136,7 +220,10 @@
       "label": "Crystal",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/crystal.png",
+        "32": "png/32/materials/crystal.png",
         "64": "png/64/materials/crystal.png",
+        "128": "png/128/materials/crystal.png",
         "256": "png/256/materials/crystal.png"
       },
       "index": 4,
@@ -148,20 +235,38 @@
         0.25,
         0,
         0.3125,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          64,
+          0,
+          16,
+          16
+        ],
         "32": [
           128,
           0,
           32,
           32
         ],
+        "64": [
+          256,
+          0,
+          64,
+          64
+        ],
         "128": [
           512,
           0,
           128,
           128
+        ],
+        "256": [
+          1024,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -169,7 +274,10 @@
       "label": "Gel",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/gel.png",
+        "32": "png/32/materials/gel.png",
         "64": "png/64/materials/gel.png",
+        "128": "png/128/materials/gel.png",
         "256": "png/256/materials/gel.png"
       },
       "index": 5,
@@ -181,20 +289,38 @@
         0.3125,
         0,
         0.375,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          80,
+          0,
+          16,
+          16
+        ],
         "32": [
           160,
           0,
           32,
           32
         ],
+        "64": [
+          320,
+          0,
+          64,
+          64
+        ],
         "128": [
           640,
           0,
           128,
           128
+        ],
+        "256": [
+          1280,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -202,7 +328,10 @@
       "label": "Fang",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/fang.png",
+        "32": "png/32/materials/fang.png",
         "64": "png/64/materials/fang.png",
+        "128": "png/128/materials/fang.png",
         "256": "png/256/materials/fang.png"
       },
       "index": 6,
@@ -214,20 +343,38 @@
         0.375,
         0,
         0.4375,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          96,
+          0,
+          16,
+          16
+        ],
         "32": [
           192,
           0,
           32,
           32
         ],
+        "64": [
+          384,
+          0,
+          64,
+          64
+        ],
         "128": [
           768,
           0,
           128,
           128
+        ],
+        "256": [
+          1536,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -235,7 +382,10 @@
       "label": "Stone Core",
       "category": "materials",
       "files": {
+        "16": "png/16/materials/stone_core.png",
+        "32": "png/32/materials/stone_core.png",
         "64": "png/64/materials/stone_core.png",
+        "128": "png/128/materials/stone_core.png",
         "256": "png/256/materials/stone_core.png"
       },
       "index": 7,
@@ -247,20 +397,38 @@
         0.4375,
         0,
         0.5,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          112,
+          0,
+          16,
+          16
+        ],
         "32": [
           224,
           0,
           32,
           32
         ],
+        "64": [
+          448,
+          0,
+          64,
+          64
+        ],
         "128": [
           896,
           0,
           128,
           128
+        ],
+        "256": [
+          1792,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -268,7 +436,10 @@
       "label": "Potion",
       "category": "items",
       "files": {
+        "16": "png/16/items/potion.png",
+        "32": "png/32/items/potion.png",
         "64": "png/64/items/potion.png",
+        "128": "png/128/items/potion.png",
         "256": "png/256/items/potion.png"
       },
       "index": 8,
@@ -280,20 +451,38 @@
         0.5,
         0,
         0.5625,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          128,
+          0,
+          16,
+          16
+        ],
         "32": [
           256,
           0,
           32,
           32
         ],
+        "64": [
+          512,
+          0,
+          64,
+          64
+        ],
         "128": [
           1024,
           0,
           128,
           128
+        ],
+        "256": [
+          2048,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -301,7 +490,10 @@
       "label": "Bomb",
       "category": "items",
       "files": {
+        "16": "png/16/items/bomb.png",
+        "32": "png/32/items/bomb.png",
         "64": "png/64/items/bomb.png",
+        "128": "png/128/items/bomb.png",
         "256": "png/256/items/bomb.png"
       },
       "index": 9,
@@ -313,20 +505,38 @@
         0.5625,
         0,
         0.625,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          144,
+          0,
+          16,
+          16
+        ],
         "32": [
           288,
           0,
           32,
           32
         ],
+        "64": [
+          576,
+          0,
+          64,
+          64
+        ],
         "128": [
           1152,
           0,
           128,
           128
+        ],
+        "256": [
+          2304,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -334,7 +544,10 @@
       "label": "Torch",
       "category": "items",
       "files": {
+        "16": "png/16/items/torch.png",
+        "32": "png/32/items/torch.png",
         "64": "png/64/items/torch.png",
+        "128": "png/128/items/torch.png",
         "256": "png/256/items/torch.png"
       },
       "index": 10,
@@ -346,20 +559,38 @@
         0.625,
         0,
         0.6875,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          160,
+          0,
+          16,
+          16
+        ],
         "32": [
           320,
           0,
           32,
           32
         ],
+        "64": [
+          640,
+          0,
+          64,
+          64
+        ],
         "128": [
           1280,
           0,
           128,
           128
+        ],
+        "256": [
+          2560,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -367,7 +598,10 @@
       "label": "Bigger Bag",
       "category": "upgrades",
       "files": {
+        "16": "png/16/upgrades/bigger_bag.png",
+        "32": "png/32/upgrades/bigger_bag.png",
         "64": "png/64/upgrades/bigger_bag.png",
+        "128": "png/128/upgrades/bigger_bag.png",
         "256": "png/256/upgrades/bigger_bag.png"
       },
       "index": 11,
@@ -379,20 +613,38 @@
         0.6875,
         0,
         0.75,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          176,
+          0,
+          16,
+          16
+        ],
         "32": [
           352,
           0,
           32,
           32
         ],
+        "64": [
+          704,
+          0,
+          64,
+          64
+        ],
         "128": [
           1408,
           0,
           128,
           128
+        ],
+        "256": [
+          2816,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -400,7 +652,10 @@
       "label": "Heart Charm",
       "category": "upgrades",
       "files": {
+        "16": "png/16/upgrades/heart_charm.png",
+        "32": "png/32/upgrades/heart_charm.png",
         "64": "png/64/upgrades/heart_charm.png",
+        "128": "png/128/upgrades/heart_charm.png",
         "256": "png/256/upgrades/heart_charm.png"
       },
       "index": 12,
@@ -412,20 +667,38 @@
         0.75,
         0,
         0.8125,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          192,
+          0,
+          16,
+          16
+        ],
         "32": [
           384,
           0,
           32,
           32
         ],
+        "64": [
+          768,
+          0,
+          64,
+          64
+        ],
         "128": [
           1536,
           0,
           128,
           128
+        ],
+        "256": [
+          3072,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -433,7 +706,10 @@
       "label": "Swift Boots",
       "category": "upgrades",
       "files": {
+        "16": "png/16/upgrades/swift_boots.png",
+        "32": "png/32/upgrades/swift_boots.png",
         "64": "png/64/upgrades/swift_boots.png",
+        "128": "png/128/upgrades/swift_boots.png",
         "256": "png/256/upgrades/swift_boots.png"
       },
       "index": 13,
@@ -445,20 +721,38 @@
         0.8125,
         0,
         0.875,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          208,
+          0,
+          16,
+          16
+        ],
         "32": [
           416,
           0,
           32,
           32
         ],
+        "64": [
+          832,
+          0,
+          64,
+          64
+        ],
         "128": [
           1664,
           0,
           128,
           128
+        ],
+        "256": [
+          3328,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -466,7 +760,10 @@
       "label": "Cave Map",
       "category": "upgrades",
       "files": {
+        "16": "png/16/upgrades/cave_map.png",
+        "32": "png/32/upgrades/cave_map.png",
         "64": "png/64/upgrades/cave_map.png",
+        "128": "png/128/upgrades/cave_map.png",
         "256": "png/256/upgrades/cave_map.png"
       },
       "index": 14,
@@ -478,20 +775,38 @@
         0.875,
         0,
         0.9375,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          224,
+          0,
+          16,
+          16
+        ],
         "32": [
           448,
           0,
           32,
           32
         ],
+        "64": [
+          896,
+          0,
+          64,
+          64
+        ],
         "128": [
           1792,
           0,
           128,
           128
+        ],
+        "256": [
+          3584,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -499,7 +814,10 @@
       "label": "Health",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/health.png",
+        "32": "png/32/stats/health.png",
         "64": "png/64/stats/health.png",
+        "128": "png/128/stats/health.png",
         "256": "png/256/stats/health.png"
       },
       "index": 15,
@@ -511,20 +829,38 @@
         0.9375,
         0,
         1,
-        0.1
+        0.09090909090909091
       ],
       "rects": {
+        "16": [
+          240,
+          0,
+          16,
+          16
+        ],
         "32": [
           480,
           0,
           32,
           32
         ],
+        "64": [
+          960,
+          0,
+          64,
+          64
+        ],
         "128": [
           1920,
           0,
           128,
           128
+        ],
+        "256": [
+          3840,
+          0,
+          256,
+          256
         ]
       }
     },
@@ -532,7 +868,10 @@
       "label": "Starter Pick",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/starter_pick.png",
+        "32": "png/32/gear/starter_pick.png",
         "64": "png/64/gear/starter_pick.png",
+        "128": "png/128/gear/starter_pick.png",
         "256": "png/256/gear/starter_pick.png"
       },
       "index": 16,
@@ -542,22 +881,40 @@
       ],
       "uv": [
         0,
-        0.1,
+        0.09090909090909091,
         0.0625,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          0,
+          16,
+          16,
+          16
+        ],
         "32": [
           0,
           32,
           32,
           32
         ],
+        "64": [
+          0,
+          64,
+          64,
+          64
+        ],
         "128": [
           0,
           128,
           128,
           128
+        ],
+        "256": [
+          0,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -565,7 +922,10 @@
       "label": "Copper Pick",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/copper_pick.png",
+        "32": "png/32/gear/copper_pick.png",
         "64": "png/64/gear/copper_pick.png",
+        "128": "png/128/gear/copper_pick.png",
         "256": "png/256/gear/copper_pick.png"
       },
       "index": 17,
@@ -575,22 +935,40 @@
       ],
       "uv": [
         0.0625,
-        0.1,
+        0.09090909090909091,
         0.125,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          16,
+          16,
+          16,
+          16
+        ],
         "32": [
           32,
           32,
           32,
           32
         ],
+        "64": [
+          64,
+          64,
+          64,
+          64
+        ],
         "128": [
           128,
           128,
           128,
           128
+        ],
+        "256": [
+          256,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -598,7 +976,10 @@
       "label": "Silver Pick",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/silver_pick.png",
+        "32": "png/32/gear/silver_pick.png",
         "64": "png/64/gear/silver_pick.png",
+        "128": "png/128/gear/silver_pick.png",
         "256": "png/256/gear/silver_pick.png"
       },
       "index": 18,
@@ -608,22 +989,40 @@
       ],
       "uv": [
         0.125,
-        0.1,
+        0.09090909090909091,
         0.1875,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          32,
+          16,
+          16,
+          16
+        ],
         "32": [
           64,
           32,
           32,
           32
         ],
+        "64": [
+          128,
+          64,
+          64,
+          64
+        ],
         "128": [
           256,
           128,
           128,
           128
+        ],
+        "256": [
+          512,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -631,7 +1030,10 @@
       "label": "Gold Pick",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/gold_pick.png",
+        "32": "png/32/gear/gold_pick.png",
         "64": "png/64/gear/gold_pick.png",
+        "128": "png/128/gear/gold_pick.png",
         "256": "png/256/gear/gold_pick.png"
       },
       "index": 19,
@@ -641,22 +1043,40 @@
       ],
       "uv": [
         0.1875,
-        0.1,
+        0.09090909090909091,
         0.25,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          48,
+          16,
+          16,
+          16
+        ],
         "32": [
           96,
           32,
           32,
           32
         ],
+        "64": [
+          192,
+          64,
+          64,
+          64
+        ],
         "128": [
           384,
           128,
           128,
           128
+        ],
+        "256": [
+          768,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -664,7 +1084,10 @@
       "label": "Starter Armor",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/starter_armor.png",
+        "32": "png/32/gear/starter_armor.png",
         "64": "png/64/gear/starter_armor.png",
+        "128": "png/128/gear/starter_armor.png",
         "256": "png/256/gear/starter_armor.png"
       },
       "index": 20,
@@ -674,22 +1097,40 @@
       ],
       "uv": [
         0.25,
-        0.1,
+        0.09090909090909091,
         0.3125,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          64,
+          16,
+          16,
+          16
+        ],
         "32": [
           128,
           32,
           32,
           32
         ],
+        "64": [
+          256,
+          64,
+          64,
+          64
+        ],
         "128": [
           512,
           128,
           128,
           128
+        ],
+        "256": [
+          1024,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -697,7 +1138,10 @@
       "label": "Copper Mail",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/copper_mail.png",
+        "32": "png/32/gear/copper_mail.png",
         "64": "png/64/gear/copper_mail.png",
+        "128": "png/128/gear/copper_mail.png",
         "256": "png/256/gear/copper_mail.png"
       },
       "index": 21,
@@ -707,22 +1151,40 @@
       ],
       "uv": [
         0.3125,
-        0.1,
+        0.09090909090909091,
         0.375,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          80,
+          16,
+          16,
+          16
+        ],
         "32": [
           160,
           32,
           32,
           32
         ],
+        "64": [
+          320,
+          64,
+          64,
+          64
+        ],
         "128": [
           640,
           128,
           128,
           128
+        ],
+        "256": [
+          1280,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -730,7 +1192,10 @@
       "label": "Silver Mail",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/silver_mail.png",
+        "32": "png/32/gear/silver_mail.png",
         "64": "png/64/gear/silver_mail.png",
+        "128": "png/128/gear/silver_mail.png",
         "256": "png/256/gear/silver_mail.png"
       },
       "index": 22,
@@ -740,22 +1205,40 @@
       ],
       "uv": [
         0.375,
-        0.1,
+        0.09090909090909091,
         0.4375,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          96,
+          16,
+          16,
+          16
+        ],
         "32": [
           192,
           32,
           32,
           32
         ],
+        "64": [
+          384,
+          64,
+          64,
+          64
+        ],
         "128": [
           768,
           128,
           128,
           128
+        ],
+        "256": [
+          1536,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -763,7 +1246,10 @@
       "label": "Gold Mail",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/gold_mail.png",
+        "32": "png/32/gear/gold_mail.png",
         "64": "png/64/gear/gold_mail.png",
+        "128": "png/128/gear/gold_mail.png",
         "256": "png/256/gear/gold_mail.png"
       },
       "index": 23,
@@ -773,22 +1259,40 @@
       ],
       "uv": [
         0.4375,
-        0.1,
+        0.09090909090909091,
         0.5,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          112,
+          16,
+          16,
+          16
+        ],
         "32": [
           224,
           32,
           32,
           32
         ],
+        "64": [
+          448,
+          64,
+          64,
+          64
+        ],
         "128": [
           896,
           128,
           128,
           128
+        ],
+        "256": [
+          1792,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -796,7 +1300,10 @@
       "label": "Old Lantern",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/old_lantern.png",
+        "32": "png/32/gear/old_lantern.png",
         "64": "png/64/gear/old_lantern.png",
+        "128": "png/128/gear/old_lantern.png",
         "256": "png/256/gear/old_lantern.png"
       },
       "index": 24,
@@ -806,22 +1313,40 @@
       ],
       "uv": [
         0.5,
-        0.1,
+        0.09090909090909091,
         0.5625,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          128,
+          16,
+          16,
+          16
+        ],
         "32": [
           256,
           32,
           32,
           32
         ],
+        "64": [
+          512,
+          64,
+          64,
+          64
+        ],
         "128": [
           1024,
           128,
           128,
           128
+        ],
+        "256": [
+          2048,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -829,7 +1354,10 @@
       "label": "Copper Lantern",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/copper_lantern.png",
+        "32": "png/32/gear/copper_lantern.png",
         "64": "png/64/gear/copper_lantern.png",
+        "128": "png/128/gear/copper_lantern.png",
         "256": "png/256/gear/copper_lantern.png"
       },
       "index": 25,
@@ -839,22 +1367,40 @@
       ],
       "uv": [
         0.5625,
-        0.1,
+        0.09090909090909091,
         0.625,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          144,
+          16,
+          16,
+          16
+        ],
         "32": [
           288,
           32,
           32,
           32
         ],
+        "64": [
+          576,
+          64,
+          64,
+          64
+        ],
         "128": [
           1152,
           128,
           128,
           128
+        ],
+        "256": [
+          2304,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -862,7 +1408,10 @@
       "label": "Gold Lantern",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/gold_lantern.png",
+        "32": "png/32/gear/gold_lantern.png",
         "64": "png/64/gear/gold_lantern.png",
+        "128": "png/128/gear/gold_lantern.png",
         "256": "png/256/gear/gold_lantern.png"
       },
       "index": 26,
@@ -872,22 +1421,40 @@
       ],
       "uv": [
         0.625,
-        0.1,
+        0.09090909090909091,
         0.6875,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          160,
+          16,
+          16,
+          16
+        ],
         "32": [
           320,
           32,
           32,
           32
         ],
+        "64": [
+          640,
+          64,
+          64,
+          64
+        ],
         "128": [
           1280,
           128,
           128,
           128
+        ],
+        "256": [
+          2560,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -895,7 +1462,10 @@
       "label": "Crystal Lantern",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/crystal_lantern.png",
+        "32": "png/32/gear/crystal_lantern.png",
         "64": "png/64/gear/crystal_lantern.png",
+        "128": "png/128/gear/crystal_lantern.png",
         "256": "png/256/gear/crystal_lantern.png"
       },
       "index": 27,
@@ -905,22 +1475,40 @@
       ],
       "uv": [
         0.6875,
-        0.1,
+        0.09090909090909091,
         0.75,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          176,
+          16,
+          16,
+          16
+        ],
         "32": [
           352,
           32,
           32,
           32
         ],
+        "64": [
+          704,
+          64,
+          64,
+          64
+        ],
         "128": [
           1408,
           128,
           128,
           128
+        ],
+        "256": [
+          2816,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -928,7 +1516,10 @@
       "label": "Crystal Drill",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/crystal_drill.png",
+        "32": "png/32/gear/crystal_drill.png",
         "64": "png/64/gear/crystal_drill.png",
+        "128": "png/128/gear/crystal_drill.png",
         "256": "png/256/gear/crystal_drill.png"
       },
       "index": 28,
@@ -938,22 +1529,40 @@
       ],
       "uv": [
         0.75,
-        0.1,
+        0.09090909090909091,
         0.8125,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          192,
+          16,
+          16,
+          16
+        ],
         "32": [
           384,
           32,
           32,
           32
         ],
+        "64": [
+          768,
+          64,
+          64,
+          64
+        ],
         "128": [
           1536,
           128,
           128,
           128
+        ],
+        "256": [
+          3072,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -961,7 +1570,10 @@
       "label": "Crystal Mail",
       "category": "gear",
       "files": {
+        "16": "png/16/gear/crystal_mail.png",
+        "32": "png/32/gear/crystal_mail.png",
         "64": "png/64/gear/crystal_mail.png",
+        "128": "png/128/gear/crystal_mail.png",
         "256": "png/256/gear/crystal_mail.png"
       },
       "index": 29,
@@ -971,22 +1583,40 @@
       ],
       "uv": [
         0.8125,
-        0.1,
+        0.09090909090909091,
         0.875,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          208,
+          16,
+          16,
+          16
+        ],
         "32": [
           416,
           32,
           32,
           32
         ],
+        "64": [
+          832,
+          64,
+          64,
+          64
+        ],
         "128": [
           1664,
           128,
           128,
           128
+        ],
+        "256": [
+          3328,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -994,7 +1624,10 @@
       "label": "Armor",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/armor.png",
+        "32": "png/32/stats/armor.png",
         "64": "png/64/stats/armor.png",
+        "128": "png/128/stats/armor.png",
         "256": "png/256/stats/armor.png"
       },
       "index": 30,
@@ -1004,22 +1637,40 @@
       ],
       "uv": [
         0.875,
-        0.1,
+        0.09090909090909091,
         0.9375,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          224,
+          16,
+          16,
+          16
+        ],
         "32": [
           448,
           32,
           32,
           32
         ],
+        "64": [
+          896,
+          64,
+          64,
+          64
+        ],
         "128": [
           1792,
           128,
           128,
           128
+        ],
+        "256": [
+          3584,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -1027,7 +1678,10 @@
       "label": "Craft",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/craft.png",
+        "32": "png/32/menu/craft.png",
         "64": "png/64/menu/craft.png",
+        "128": "png/128/menu/craft.png",
         "256": "png/256/menu/craft.png"
       },
       "index": 31,
@@ -1037,22 +1691,40 @@
       ],
       "uv": [
         0.9375,
-        0.1,
+        0.09090909090909091,
         1,
-        0.2
+        0.18181818181818182
       ],
       "rects": {
+        "16": [
+          240,
+          16,
+          16,
+          16
+        ],
         "32": [
           480,
           32,
           32,
           32
         ],
+        "64": [
+          960,
+          64,
+          64,
+          64
+        ],
         "128": [
           1920,
           128,
           128,
           128
+        ],
+        "256": [
+          3840,
+          256,
+          256,
+          256
         ]
       }
     },
@@ -1060,7 +1732,10 @@
       "label": "Warrior’s Sword",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/warriors_sword.png",
+        "32": "png/32/weapons/warriors_sword.png",
         "64": "png/64/weapons/warriors_sword.png",
+        "128": "png/128/weapons/warriors_sword.png",
         "256": "png/256/weapons/warriors_sword.png"
       },
       "index": 32,
@@ -1070,22 +1745,40 @@
       ],
       "uv": [
         0,
-        0.2,
+        0.18181818181818182,
         0.0625,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          0,
+          32,
+          16,
+          16
+        ],
         "32": [
           0,
           64,
           32,
           32
         ],
+        "64": [
+          0,
+          128,
+          64,
+          64
+        ],
         "128": [
           0,
           256,
           128,
           128
+        ],
+        "256": [
+          0,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1093,7 +1786,10 @@
       "label": "Miner’s Pickaxe",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/miners_pickaxe.png",
+        "32": "png/32/weapons/miners_pickaxe.png",
         "64": "png/64/weapons/miners_pickaxe.png",
+        "128": "png/128/weapons/miners_pickaxe.png",
         "256": "png/256/weapons/miners_pickaxe.png"
       },
       "index": 33,
@@ -1103,22 +1799,40 @@
       ],
       "uv": [
         0.0625,
-        0.2,
+        0.18181818181818182,
         0.125,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          16,
+          32,
+          16,
+          16
+        ],
         "32": [
           32,
           64,
           32,
           32
         ],
+        "64": [
+          64,
+          128,
+          64,
+          64
+        ],
         "128": [
           128,
           256,
           128,
           128
+        ],
+        "256": [
+          256,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1126,7 +1840,10 @@
       "label": "Mage’s Staff",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/mages_staff.png",
+        "32": "png/32/weapons/mages_staff.png",
         "64": "png/64/weapons/mages_staff.png",
+        "128": "png/128/weapons/mages_staff.png",
         "256": "png/256/weapons/mages_staff.png"
       },
       "index": 34,
@@ -1136,22 +1853,40 @@
       ],
       "uv": [
         0.125,
-        0.2,
+        0.18181818181818182,
         0.1875,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          32,
+          32,
+          16,
+          16
+        ],
         "32": [
           64,
           64,
           32,
           32
         ],
+        "64": [
+          128,
+          128,
+          64,
+          64
+        ],
         "128": [
           256,
           256,
           128,
           128
+        ],
+        "256": [
+          512,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1159,7 +1894,10 @@
       "label": "Rogue’s Daggers",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/rogues_daggers.png",
+        "32": "png/32/weapons/rogues_daggers.png",
         "64": "png/64/weapons/rogues_daggers.png",
+        "128": "png/128/weapons/rogues_daggers.png",
         "256": "png/256/weapons/rogues_daggers.png"
       },
       "index": 35,
@@ -1169,22 +1907,40 @@
       ],
       "uv": [
         0.1875,
-        0.2,
+        0.18181818181818182,
         0.25,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          48,
+          32,
+          16,
+          16
+        ],
         "32": [
           96,
           64,
           32,
           32
         ],
+        "64": [
+          192,
+          128,
+          64,
+          64
+        ],
         "128": [
           384,
           256,
           128,
           128
+        ],
+        "256": [
+          768,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1192,7 +1948,10 @@
       "label": "Ember Sword",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/ember_sword.png",
+        "32": "png/32/weapons/ember_sword.png",
         "64": "png/64/weapons/ember_sword.png",
+        "128": "png/128/weapons/ember_sword.png",
         "256": "png/256/weapons/ember_sword.png"
       },
       "index": 36,
@@ -1202,22 +1961,40 @@
       ],
       "uv": [
         0.25,
-        0.2,
+        0.18181818181818182,
         0.3125,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          64,
+          32,
+          16,
+          16
+        ],
         "32": [
           128,
           64,
           32,
           32
         ],
+        "64": [
+          256,
+          128,
+          64,
+          64
+        ],
         "128": [
           512,
           256,
           128,
           128
+        ],
+        "256": [
+          1024,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1225,7 +2002,10 @@
       "label": "Crystal Blade",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/crystal_blade.png",
+        "32": "png/32/weapons/crystal_blade.png",
         "64": "png/64/weapons/crystal_blade.png",
+        "128": "png/128/weapons/crystal_blade.png",
         "256": "png/256/weapons/crystal_blade.png"
       },
       "index": 37,
@@ -1235,22 +2015,40 @@
       ],
       "uv": [
         0.3125,
-        0.2,
+        0.18181818181818182,
         0.375,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          80,
+          32,
+          16,
+          16
+        ],
         "32": [
           160,
           64,
           32,
           32
         ],
+        "64": [
+          320,
+          128,
+          64,
+          64
+        ],
         "128": [
           640,
           256,
           128,
           128
+        ],
+        "256": [
+          1280,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1258,7 +2056,10 @@
       "label": "Quarry Axe",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/quarry_axe.png",
+        "32": "png/32/weapons/quarry_axe.png",
         "64": "png/64/weapons/quarry_axe.png",
+        "128": "png/128/weapons/quarry_axe.png",
         "256": "png/256/weapons/quarry_axe.png"
       },
       "index": 38,
@@ -1268,22 +2069,40 @@
       ],
       "uv": [
         0.375,
-        0.2,
+        0.18181818181818182,
         0.4375,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          96,
+          32,
+          16,
+          16
+        ],
         "32": [
           192,
           64,
           32,
           32
         ],
+        "64": [
+          384,
+          128,
+          64,
+          64
+        ],
         "128": [
           768,
           256,
           128,
           128
+        ],
+        "256": [
+          1536,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1291,7 +2110,10 @@
       "label": "Thunder Hammer",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/thunder_hammer.png",
+        "32": "png/32/weapons/thunder_hammer.png",
         "64": "png/64/weapons/thunder_hammer.png",
+        "128": "png/128/weapons/thunder_hammer.png",
         "256": "png/256/weapons/thunder_hammer.png"
       },
       "index": 39,
@@ -1301,22 +2123,40 @@
       ],
       "uv": [
         0.4375,
-        0.2,
+        0.18181818181818182,
         0.5,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          112,
+          32,
+          16,
+          16
+        ],
         "32": [
           224,
           64,
           32,
           32
         ],
+        "64": [
+          448,
+          128,
+          64,
+          64
+        ],
         "128": [
           896,
           256,
           128,
           128
+        ],
+        "256": [
+          1792,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1324,7 +2164,10 @@
       "label": "Barbed Spear",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/barbed_spear.png",
+        "32": "png/32/weapons/barbed_spear.png",
         "64": "png/64/weapons/barbed_spear.png",
+        "128": "png/128/weapons/barbed_spear.png",
         "256": "png/256/weapons/barbed_spear.png"
       },
       "index": 40,
@@ -1334,22 +2177,40 @@
       ],
       "uv": [
         0.5,
-        0.2,
+        0.18181818181818182,
         0.5625,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          128,
+          32,
+          16,
+          16
+        ],
         "32": [
           256,
           64,
           32,
           32
         ],
+        "64": [
+          512,
+          128,
+          64,
+          64
+        ],
         "128": [
           1024,
           256,
           128,
           128
+        ],
+        "256": [
+          2048,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1357,7 +2218,10 @@
       "label": "Rockbreaker Maul",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/rockbreaker_maul.png",
+        "32": "png/32/weapons/rockbreaker_maul.png",
         "64": "png/64/weapons/rockbreaker_maul.png",
+        "128": "png/128/weapons/rockbreaker_maul.png",
         "256": "png/256/weapons/rockbreaker_maul.png"
       },
       "index": 41,
@@ -1367,22 +2231,40 @@
       ],
       "uv": [
         0.5625,
-        0.2,
+        0.18181818181818182,
         0.625,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          144,
+          32,
+          16,
+          16
+        ],
         "32": [
           288,
           64,
           32,
           32
         ],
+        "64": [
+          576,
+          128,
+          64,
+          64
+        ],
         "128": [
           1152,
           256,
           128,
           128
+        ],
+        "256": [
+          2304,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1390,7 +2272,10 @@
       "label": "Fire Staff",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/fire_staff.png",
+        "32": "png/32/weapons/fire_staff.png",
         "64": "png/64/weapons/fire_staff.png",
+        "128": "png/128/weapons/fire_staff.png",
         "256": "png/256/weapons/fire_staff.png"
       },
       "index": 42,
@@ -1400,22 +2285,40 @@
       ],
       "uv": [
         0.625,
-        0.2,
+        0.18181818181818182,
         0.6875,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          160,
+          32,
+          16,
+          16
+        ],
         "32": [
           320,
           64,
           32,
           32
         ],
+        "64": [
+          640,
+          128,
+          64,
+          64
+        ],
         "128": [
           1280,
           256,
           128,
           128
+        ],
+        "256": [
+          2560,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1423,7 +2326,10 @@
       "label": "Frost Wand",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/frost_wand.png",
+        "32": "png/32/weapons/frost_wand.png",
         "64": "png/64/weapons/frost_wand.png",
+        "128": "png/128/weapons/frost_wand.png",
         "256": "png/256/weapons/frost_wand.png"
       },
       "index": 43,
@@ -1433,22 +2339,40 @@
       ],
       "uv": [
         0.6875,
-        0.2,
+        0.18181818181818182,
         0.75,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          176,
+          32,
+          16,
+          16
+        ],
         "32": [
           352,
           64,
           32,
           32
         ],
+        "64": [
+          704,
+          128,
+          64,
+          64
+        ],
         "128": [
           1408,
           256,
           128,
           128
+        ],
+        "256": [
+          2816,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1456,7 +2380,10 @@
       "label": "Spark Bow",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/spark_bow.png",
+        "32": "png/32/weapons/spark_bow.png",
         "64": "png/64/weapons/spark_bow.png",
+        "128": "png/128/weapons/spark_bow.png",
         "256": "png/256/weapons/spark_bow.png"
       },
       "index": 44,
@@ -1466,22 +2393,40 @@
       ],
       "uv": [
         0.75,
-        0.2,
+        0.18181818181818182,
         0.8125,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          192,
+          32,
+          16,
+          16
+        ],
         "32": [
           384,
           64,
           32,
           32
         ],
+        "64": [
+          768,
+          128,
+          64,
+          64
+        ],
         "128": [
           1536,
           256,
           128,
           128
+        ],
+        "256": [
+          3072,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1489,7 +2434,10 @@
       "label": "Venom Bow",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/venom_bow.png",
+        "32": "png/32/weapons/venom_bow.png",
         "64": "png/64/weapons/venom_bow.png",
+        "128": "png/128/weapons/venom_bow.png",
         "256": "png/256/weapons/venom_bow.png"
       },
       "index": 45,
@@ -1499,22 +2447,40 @@
       ],
       "uv": [
         0.8125,
-        0.2,
+        0.18181818181818182,
         0.875,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          208,
+          32,
+          16,
+          16
+        ],
         "32": [
           416,
           64,
           32,
           32
         ],
+        "64": [
+          832,
+          128,
+          64,
+          64
+        ],
         "128": [
           1664,
           256,
           128,
           128
+        ],
+        "256": [
+          3328,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1522,7 +2488,10 @@
       "label": "Frostfang Daggers",
       "category": "weapons",
       "files": {
+        "16": "png/16/weapons/frostfang_daggers.png",
+        "32": "png/32/weapons/frostfang_daggers.png",
         "64": "png/64/weapons/frostfang_daggers.png",
+        "128": "png/128/weapons/frostfang_daggers.png",
         "256": "png/256/weapons/frostfang_daggers.png"
       },
       "index": 46,
@@ -1532,22 +2501,40 @@
       ],
       "uv": [
         0.875,
-        0.2,
+        0.18181818181818182,
         0.9375,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          224,
+          32,
+          16,
+          16
+        ],
         "32": [
           448,
           64,
           32,
           32
         ],
+        "64": [
+          896,
+          128,
+          64,
+          64
+        ],
         "128": [
           1792,
           256,
           128,
           128
+        ],
+        "256": [
+          3584,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1555,7 +2542,10 @@
       "label": "Equipment",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/equipment.png",
+        "32": "png/32/menu/equipment.png",
         "64": "png/64/menu/equipment.png",
+        "128": "png/128/menu/equipment.png",
         "256": "png/256/menu/equipment.png"
       },
       "index": 47,
@@ -1565,22 +2555,40 @@
       ],
       "uv": [
         0.9375,
-        0.2,
+        0.18181818181818182,
         1,
-        0.3
+        0.2727272727272727
       ],
       "rects": {
+        "16": [
+          240,
+          32,
+          16,
+          16
+        ],
         "32": [
           480,
           64,
           32,
           32
         ],
+        "64": [
+          960,
+          128,
+          64,
+          64
+        ],
         "128": [
           1920,
           256,
           128,
           128
+        ],
+        "256": [
+          3840,
+          512,
+          256,
+          256
         ]
       }
     },
@@ -1588,7 +2596,10 @@
       "label": "Lunge",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/lunge.png",
+        "32": "png/32/weapon_skills/lunge.png",
         "64": "png/64/weapon_skills/lunge.png",
+        "128": "png/128/weapon_skills/lunge.png",
         "256": "png/256/weapon_skills/lunge.png"
       },
       "index": 48,
@@ -1598,22 +2609,40 @@
       ],
       "uv": [
         0,
-        0.3,
+        0.2727272727272727,
         0.0625,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          0,
+          48,
+          16,
+          16
+        ],
         "32": [
           0,
           96,
           32,
           32
         ],
+        "64": [
+          0,
+          192,
+          64,
+          64
+        ],
         "128": [
           0,
           384,
           128,
           128
+        ],
+        "256": [
+          0,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1621,7 +2650,10 @@
       "label": "Ground Slam",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/ground_slam.png",
+        "32": "png/32/weapon_skills/ground_slam.png",
         "64": "png/64/weapon_skills/ground_slam.png",
+        "128": "png/128/weapon_skills/ground_slam.png",
         "256": "png/256/weapon_skills/ground_slam.png"
       },
       "index": 49,
@@ -1631,22 +2663,40 @@
       ],
       "uv": [
         0.0625,
-        0.3,
+        0.2727272727272727,
         0.125,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          16,
+          48,
+          16,
+          16
+        ],
         "32": [
           32,
           96,
           32,
           32
         ],
+        "64": [
+          64,
+          192,
+          64,
+          64
+        ],
         "128": [
           128,
           384,
           128,
           128
+        ],
+        "256": [
+          256,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1654,7 +2704,10 @@
       "label": "Blink",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/blink.png",
+        "32": "png/32/weapon_skills/blink.png",
         "64": "png/64/weapon_skills/blink.png",
+        "128": "png/128/weapon_skills/blink.png",
         "256": "png/256/weapon_skills/blink.png"
       },
       "index": 50,
@@ -1664,22 +2717,40 @@
       ],
       "uv": [
         0.125,
-        0.3,
+        0.2727272727272727,
         0.1875,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          32,
+          48,
+          16,
+          16
+        ],
         "32": [
           64,
           96,
           32,
           32
         ],
+        "64": [
+          128,
+          192,
+          64,
+          64
+        ],
         "128": [
           256,
           384,
           128,
           128
+        ],
+        "256": [
+          512,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1687,7 +2758,10 @@
       "label": "Fan of Knives",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/fan_of_knives.png",
+        "32": "png/32/weapon_skills/fan_of_knives.png",
         "64": "png/64/weapon_skills/fan_of_knives.png",
+        "128": "png/128/weapon_skills/fan_of_knives.png",
         "256": "png/256/weapon_skills/fan_of_knives.png"
       },
       "index": 51,
@@ -1697,22 +2771,40 @@
       ],
       "uv": [
         0.1875,
-        0.3,
+        0.2727272727272727,
         0.25,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          48,
+          48,
+          16,
+          16
+        ],
         "32": [
           96,
           96,
           32,
           32
         ],
+        "64": [
+          192,
+          192,
+          64,
+          64
+        ],
         "128": [
           384,
           384,
           128,
           128
+        ],
+        "256": [
+          768,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1720,7 +2812,10 @@
       "label": "Flame Arc",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/flame_arc.png",
+        "32": "png/32/weapon_skills/flame_arc.png",
         "64": "png/64/weapon_skills/flame_arc.png",
+        "128": "png/128/weapon_skills/flame_arc.png",
         "256": "png/256/weapon_skills/flame_arc.png"
       },
       "index": 52,
@@ -1730,22 +2825,40 @@
       ],
       "uv": [
         0.25,
-        0.3,
+        0.2727272727272727,
         0.3125,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          64,
+          48,
+          16,
+          16
+        ],
         "32": [
           128,
           96,
           32,
           32
         ],
+        "64": [
+          256,
+          192,
+          64,
+          64
+        ],
         "128": [
           512,
           384,
           128,
           128
+        ],
+        "256": [
+          1024,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1753,7 +2866,10 @@
       "label": "Crystal Storm",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/crystal_storm.png",
+        "32": "png/32/weapon_skills/crystal_storm.png",
         "64": "png/64/weapon_skills/crystal_storm.png",
+        "128": "png/128/weapon_skills/crystal_storm.png",
         "256": "png/256/weapon_skills/crystal_storm.png"
       },
       "index": 53,
@@ -1763,22 +2879,40 @@
       ],
       "uv": [
         0.3125,
-        0.3,
+        0.2727272727272727,
         0.375,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          80,
+          48,
+          16,
+          16
+        ],
         "32": [
           160,
           96,
           32,
           32
         ],
+        "64": [
+          320,
+          192,
+          64,
+          64
+        ],
         "128": [
           640,
           384,
           128,
           128
+        ],
+        "256": [
+          1280,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1786,7 +2920,10 @@
       "label": "Earthsplitter",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/earthsplitter.png",
+        "32": "png/32/weapon_skills/earthsplitter.png",
         "64": "png/64/weapon_skills/earthsplitter.png",
+        "128": "png/128/weapon_skills/earthsplitter.png",
         "256": "png/256/weapon_skills/earthsplitter.png"
       },
       "index": 54,
@@ -1796,22 +2933,40 @@
       ],
       "uv": [
         0.375,
-        0.3,
+        0.2727272727272727,
         0.4375,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          96,
+          48,
+          16,
+          16
+        ],
         "32": [
           192,
           96,
           32,
           32
         ],
+        "64": [
+          384,
+          192,
+          64,
+          64
+        ],
         "128": [
           768,
           384,
           128,
           128
+        ],
+        "256": [
+          1536,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1819,7 +2974,10 @@
       "label": "Thunderclap",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/thunderclap.png",
+        "32": "png/32/weapon_skills/thunderclap.png",
         "64": "png/64/weapon_skills/thunderclap.png",
+        "128": "png/128/weapon_skills/thunderclap.png",
         "256": "png/256/weapon_skills/thunderclap.png"
       },
       "index": 55,
@@ -1829,22 +2987,40 @@
       ],
       "uv": [
         0.4375,
-        0.3,
+        0.2727272727272727,
         0.5,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          112,
+          48,
+          16,
+          16
+        ],
         "32": [
           224,
           96,
           32,
           32
         ],
+        "64": [
+          448,
+          192,
+          64,
+          64
+        ],
         "128": [
           896,
           384,
           128,
           128
+        ],
+        "256": [
+          1792,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1852,7 +3028,10 @@
       "label": "Javelin",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/javelin.png",
+        "32": "png/32/weapon_skills/javelin.png",
         "64": "png/64/weapon_skills/javelin.png",
+        "128": "png/128/weapon_skills/javelin.png",
         "256": "png/256/weapon_skills/javelin.png"
       },
       "index": 56,
@@ -1862,22 +3041,40 @@
       ],
       "uv": [
         0.5,
-        0.3,
+        0.2727272727272727,
         0.5625,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          128,
+          48,
+          16,
+          16
+        ],
         "32": [
           256,
           96,
           32,
           32
         ],
+        "64": [
+          512,
+          192,
+          64,
+          64
+        ],
         "128": [
           1024,
           384,
           128,
           128
+        ],
+        "256": [
+          2048,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1885,7 +3082,10 @@
       "label": "Quake",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/quake.png",
+        "32": "png/32/weapon_skills/quake.png",
         "64": "png/64/weapon_skills/quake.png",
+        "128": "png/128/weapon_skills/quake.png",
         "256": "png/256/weapon_skills/quake.png"
       },
       "index": 57,
@@ -1895,22 +3095,40 @@
       ],
       "uv": [
         0.5625,
-        0.3,
+        0.2727272727272727,
         0.625,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          144,
+          48,
+          16,
+          16
+        ],
         "32": [
           288,
           96,
           32,
           32
         ],
+        "64": [
+          576,
+          192,
+          64,
+          64
+        ],
         "128": [
           1152,
           384,
           128,
           128
+        ],
+        "256": [
+          2304,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1918,7 +3136,10 @@
       "label": "Meteor",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/meteor.png",
+        "32": "png/32/weapon_skills/meteor.png",
         "64": "png/64/weapon_skills/meteor.png",
+        "128": "png/128/weapon_skills/meteor.png",
         "256": "png/256/weapon_skills/meteor.png"
       },
       "index": 58,
@@ -1928,22 +3149,40 @@
       ],
       "uv": [
         0.625,
-        0.3,
+        0.2727272727272727,
         0.6875,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          160,
+          48,
+          16,
+          16
+        ],
         "32": [
           320,
           96,
           32,
           32
         ],
+        "64": [
+          640,
+          192,
+          64,
+          64
+        ],
         "128": [
           1280,
           384,
           128,
           128
+        ],
+        "256": [
+          2560,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1951,7 +3190,10 @@
       "label": "Ice Nova",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/ice_nova.png",
+        "32": "png/32/weapon_skills/ice_nova.png",
         "64": "png/64/weapon_skills/ice_nova.png",
+        "128": "png/128/weapon_skills/ice_nova.png",
         "256": "png/256/weapon_skills/ice_nova.png"
       },
       "index": 59,
@@ -1961,22 +3203,40 @@
       ],
       "uv": [
         0.6875,
-        0.3,
+        0.2727272727272727,
         0.75,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          176,
+          48,
+          16,
+          16
+        ],
         "32": [
           352,
           96,
           32,
           32
         ],
+        "64": [
+          704,
+          192,
+          64,
+          64
+        ],
         "128": [
           1408,
           384,
           128,
           128
+        ],
+        "256": [
+          2816,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -1984,7 +3244,10 @@
       "label": "Volley",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/volley.png",
+        "32": "png/32/weapon_skills/volley.png",
         "64": "png/64/weapon_skills/volley.png",
+        "128": "png/128/weapon_skills/volley.png",
         "256": "png/256/weapon_skills/volley.png"
       },
       "index": 60,
@@ -1994,22 +3257,40 @@
       ],
       "uv": [
         0.75,
-        0.3,
+        0.2727272727272727,
         0.8125,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          192,
+          48,
+          16,
+          16
+        ],
         "32": [
           384,
           96,
           32,
           32
         ],
+        "64": [
+          768,
+          192,
+          64,
+          64
+        ],
         "128": [
           1536,
           384,
           128,
           128
+        ],
+        "256": [
+          3072,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -2017,7 +3298,10 @@
       "label": "Toxic Cloud",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/toxic_cloud.png",
+        "32": "png/32/weapon_skills/toxic_cloud.png",
         "64": "png/64/weapon_skills/toxic_cloud.png",
+        "128": "png/128/weapon_skills/toxic_cloud.png",
         "256": "png/256/weapon_skills/toxic_cloud.png"
       },
       "index": 61,
@@ -2027,22 +3311,40 @@
       ],
       "uv": [
         0.8125,
-        0.3,
+        0.2727272727272727,
         0.875,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          208,
+          48,
+          16,
+          16
+        ],
         "32": [
           416,
           96,
           32,
           32
         ],
+        "64": [
+          832,
+          192,
+          64,
+          64
+        ],
         "128": [
           1664,
           384,
           128,
           128
+        ],
+        "256": [
+          3328,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -2050,7 +3352,10 @@
       "label": "Blizzard Step",
       "category": "weapon_skills",
       "files": {
+        "16": "png/16/weapon_skills/blizzard_step.png",
+        "32": "png/32/weapon_skills/blizzard_step.png",
         "64": "png/64/weapon_skills/blizzard_step.png",
+        "128": "png/128/weapon_skills/blizzard_step.png",
         "256": "png/256/weapon_skills/blizzard_step.png"
       },
       "index": 62,
@@ -2060,22 +3365,40 @@
       ],
       "uv": [
         0.875,
-        0.3,
+        0.2727272727272727,
         0.9375,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          224,
+          48,
+          16,
+          16
+        ],
         "32": [
           448,
           96,
           32,
           32
         ],
+        "64": [
+          896,
+          192,
+          64,
+          64
+        ],
         "128": [
           1792,
           384,
           128,
           128
+        ],
+        "256": [
+          3584,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -2083,7 +3406,10 @@
       "label": "Stun",
       "category": "status",
       "files": {
+        "16": "png/16/status/stun.png",
+        "32": "png/32/status/stun.png",
         "64": "png/64/status/stun.png",
+        "128": "png/128/status/stun.png",
         "256": "png/256/status/stun.png"
       },
       "index": 63,
@@ -2093,22 +3419,40 @@
       ],
       "uv": [
         0.9375,
-        0.3,
+        0.2727272727272727,
         1,
-        0.4
+        0.36363636363636365
       ],
       "rects": {
+        "16": [
+          240,
+          48,
+          16,
+          16
+        ],
         "32": [
           480,
           96,
           32,
           32
         ],
+        "64": [
+          960,
+          192,
+          64,
+          64
+        ],
         "128": [
           1920,
           384,
           128,
           128
+        ],
+        "256": [
+          3840,
+          768,
+          256,
+          256
         ]
       }
     },
@@ -2116,7 +3460,10 @@
       "label": "Whirlwind",
       "category": "class_skills",
       "files": {
+        "16": "png/16/class_skills/whirlwind.png",
+        "32": "png/32/class_skills/whirlwind.png",
         "64": "png/64/class_skills/whirlwind.png",
+        "128": "png/128/class_skills/whirlwind.png",
         "256": "png/256/class_skills/whirlwind.png"
       },
       "index": 64,
@@ -2126,22 +3473,40 @@
       ],
       "uv": [
         0,
-        0.4,
+        0.36363636363636365,
         0.0625,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          0,
+          64,
+          16,
+          16
+        ],
         "32": [
           0,
           128,
           32,
           32
         ],
+        "64": [
+          0,
+          256,
+          64,
+          64
+        ],
         "128": [
           0,
           512,
           128,
           128
+        ],
+        "256": [
+          0,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2149,7 +3514,10 @@
       "label": "Dynamite",
       "category": "class_skills",
       "files": {
+        "16": "png/16/class_skills/dynamite.png",
+        "32": "png/32/class_skills/dynamite.png",
         "64": "png/64/class_skills/dynamite.png",
+        "128": "png/128/class_skills/dynamite.png",
         "256": "png/256/class_skills/dynamite.png"
       },
       "index": 65,
@@ -2159,22 +3527,40 @@
       ],
       "uv": [
         0.0625,
-        0.4,
+        0.36363636363636365,
         0.125,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          16,
+          64,
+          16,
+          16
+        ],
         "32": [
           32,
           128,
           32,
           32
         ],
+        "64": [
+          64,
+          256,
+          64,
+          64
+        ],
         "128": [
           128,
           512,
           128,
           128
+        ],
+        "256": [
+          256,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2182,7 +3568,10 @@
       "label": "Frost Nova",
       "category": "class_skills",
       "files": {
+        "16": "png/16/class_skills/frost_nova.png",
+        "32": "png/32/class_skills/frost_nova.png",
         "64": "png/64/class_skills/frost_nova.png",
+        "128": "png/128/class_skills/frost_nova.png",
         "256": "png/256/class_skills/frost_nova.png"
       },
       "index": 66,
@@ -2192,22 +3581,40 @@
       ],
       "uv": [
         0.125,
-        0.4,
+        0.36363636363636365,
         0.1875,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          32,
+          64,
+          16,
+          16
+        ],
         "32": [
           64,
           128,
           32,
           32
         ],
+        "64": [
+          128,
+          256,
+          64,
+          64
+        ],
         "128": [
           256,
           512,
           128,
           128
+        ],
+        "256": [
+          512,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2215,7 +3622,10 @@
       "label": "Shadow Dash",
       "category": "class_skills",
       "files": {
+        "16": "png/16/class_skills/shadow_dash.png",
+        "32": "png/32/class_skills/shadow_dash.png",
         "64": "png/64/class_skills/shadow_dash.png",
+        "128": "png/128/class_skills/shadow_dash.png",
         "256": "png/256/class_skills/shadow_dash.png"
       },
       "index": 67,
@@ -2225,22 +3635,40 @@
       ],
       "uv": [
         0.1875,
-        0.4,
+        0.36363636363636365,
         0.25,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          48,
+          64,
+          16,
+          16
+        ],
         "32": [
           96,
           128,
           32,
           32
         ],
+        "64": [
+          192,
+          256,
+          64,
+          64
+        ],
         "128": [
           384,
           512,
           128,
           128
+        ],
+        "256": [
+          768,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2248,7 +3676,10 @@
       "label": "Warrior",
       "category": "classes",
       "files": {
+        "16": "png/16/classes/warrior.png",
+        "32": "png/32/classes/warrior.png",
         "64": "png/64/classes/warrior.png",
+        "128": "png/128/classes/warrior.png",
         "256": "png/256/classes/warrior.png"
       },
       "index": 68,
@@ -2258,22 +3689,40 @@
       ],
       "uv": [
         0.25,
-        0.4,
+        0.36363636363636365,
         0.3125,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          64,
+          64,
+          16,
+          16
+        ],
         "32": [
           128,
           128,
           32,
           32
         ],
+        "64": [
+          256,
+          256,
+          64,
+          64
+        ],
         "128": [
           512,
           512,
           128,
           128
+        ],
+        "256": [
+          1024,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2281,7 +3730,10 @@
       "label": "Miner",
       "category": "classes",
       "files": {
+        "16": "png/16/classes/miner.png",
+        "32": "png/32/classes/miner.png",
         "64": "png/64/classes/miner.png",
+        "128": "png/128/classes/miner.png",
         "256": "png/256/classes/miner.png"
       },
       "index": 69,
@@ -2291,22 +3743,40 @@
       ],
       "uv": [
         0.3125,
-        0.4,
+        0.36363636363636365,
         0.375,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          80,
+          64,
+          16,
+          16
+        ],
         "32": [
           160,
           128,
           32,
           32
         ],
+        "64": [
+          320,
+          256,
+          64,
+          64
+        ],
         "128": [
           640,
           512,
           128,
           128
+        ],
+        "256": [
+          1280,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2314,7 +3784,10 @@
       "label": "Mage",
       "category": "classes",
       "files": {
+        "16": "png/16/classes/mage.png",
+        "32": "png/32/classes/mage.png",
         "64": "png/64/classes/mage.png",
+        "128": "png/128/classes/mage.png",
         "256": "png/256/classes/mage.png"
       },
       "index": 70,
@@ -2324,22 +3797,40 @@
       ],
       "uv": [
         0.375,
-        0.4,
+        0.36363636363636365,
         0.4375,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          96,
+          64,
+          16,
+          16
+        ],
         "32": [
           192,
           128,
           32,
           32
         ],
+        "64": [
+          384,
+          256,
+          64,
+          64
+        ],
         "128": [
           768,
           512,
           128,
           128
+        ],
+        "256": [
+          1536,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2347,7 +3838,10 @@
       "label": "Rogue",
       "category": "classes",
       "files": {
+        "16": "png/16/classes/rogue.png",
+        "32": "png/32/classes/rogue.png",
         "64": "png/64/classes/rogue.png",
+        "128": "png/128/classes/rogue.png",
         "256": "png/256/classes/rogue.png"
       },
       "index": 71,
@@ -2357,22 +3851,40 @@
       ],
       "uv": [
         0.4375,
-        0.4,
+        0.36363636363636365,
         0.5,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          112,
+          64,
+          16,
+          16
+        ],
         "32": [
           224,
           128,
           32,
           32
         ],
+        "64": [
+          448,
+          256,
+          64,
+          64
+        ],
         "128": [
           896,
           512,
           128,
           128
+        ],
+        "256": [
+          1792,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2380,7 +3892,10 @@
       "label": "Fire",
       "category": "elements",
       "files": {
+        "16": "png/16/elements/fire.png",
+        "32": "png/32/elements/fire.png",
         "64": "png/64/elements/fire.png",
+        "128": "png/128/elements/fire.png",
         "256": "png/256/elements/fire.png"
       },
       "index": 72,
@@ -2390,22 +3905,40 @@
       ],
       "uv": [
         0.5,
-        0.4,
+        0.36363636363636365,
         0.5625,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          128,
+          64,
+          16,
+          16
+        ],
         "32": [
           256,
           128,
           32,
           32
         ],
+        "64": [
+          512,
+          256,
+          64,
+          64
+        ],
         "128": [
           1024,
           512,
           128,
           128
+        ],
+        "256": [
+          2048,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2413,7 +3946,10 @@
       "label": "Frost",
       "category": "elements",
       "files": {
+        "16": "png/16/elements/frost.png",
+        "32": "png/32/elements/frost.png",
         "64": "png/64/elements/frost.png",
+        "128": "png/128/elements/frost.png",
         "256": "png/256/elements/frost.png"
       },
       "index": 73,
@@ -2423,22 +3959,40 @@
       ],
       "uv": [
         0.5625,
-        0.4,
+        0.36363636363636365,
         0.625,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          144,
+          64,
+          16,
+          16
+        ],
         "32": [
           288,
           128,
           32,
           32
         ],
+        "64": [
+          576,
+          256,
+          64,
+          64
+        ],
         "128": [
           1152,
           512,
           128,
           128
+        ],
+        "256": [
+          2304,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2446,7 +4000,10 @@
       "label": "Shock",
       "category": "elements",
       "files": {
+        "16": "png/16/elements/shock.png",
+        "32": "png/32/elements/shock.png",
         "64": "png/64/elements/shock.png",
+        "128": "png/128/elements/shock.png",
         "256": "png/256/elements/shock.png"
       },
       "index": 74,
@@ -2456,22 +4013,40 @@
       ],
       "uv": [
         0.625,
-        0.4,
+        0.36363636363636365,
         0.6875,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          160,
+          64,
+          16,
+          16
+        ],
         "32": [
           320,
           128,
           32,
           32
         ],
+        "64": [
+          640,
+          256,
+          64,
+          64
+        ],
         "128": [
           1280,
           512,
           128,
           128
+        ],
+        "256": [
+          2560,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2479,7 +4054,10 @@
       "label": "Venom",
       "category": "elements",
       "files": {
+        "16": "png/16/elements/venom.png",
+        "32": "png/32/elements/venom.png",
         "64": "png/64/elements/venom.png",
+        "128": "png/128/elements/venom.png",
         "256": "png/256/elements/venom.png"
       },
       "index": 75,
@@ -2489,22 +4067,40 @@
       ],
       "uv": [
         0.6875,
-        0.4,
+        0.36363636363636365,
         0.75,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          176,
+          64,
+          16,
+          16
+        ],
         "32": [
           352,
           128,
           32,
           32
         ],
+        "64": [
+          704,
+          256,
+          64,
+          64
+        ],
         "128": [
           1408,
           512,
           128,
           128
+        ],
+        "256": [
+          2816,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2512,7 +4108,10 @@
       "label": "Earth",
       "category": "elements",
       "files": {
+        "16": "png/16/elements/earth.png",
+        "32": "png/32/elements/earth.png",
         "64": "png/64/elements/earth.png",
+        "128": "png/128/elements/earth.png",
         "256": "png/256/elements/earth.png"
       },
       "index": 76,
@@ -2522,22 +4121,40 @@
       ],
       "uv": [
         0.75,
-        0.4,
+        0.36363636363636365,
         0.8125,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          192,
+          64,
+          16,
+          16
+        ],
         "32": [
           384,
           128,
           32,
           32
         ],
+        "64": [
+          768,
+          256,
+          64,
+          64
+        ],
         "128": [
           1536,
           512,
           128,
           128
+        ],
+        "256": [
+          3072,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2545,7 +4162,10 @@
       "label": "Burn",
       "category": "status",
       "files": {
+        "16": "png/16/status/burn.png",
+        "32": "png/32/status/burn.png",
         "64": "png/64/status/burn.png",
+        "128": "png/128/status/burn.png",
         "256": "png/256/status/burn.png"
       },
       "index": 77,
@@ -2555,22 +4175,40 @@
       ],
       "uv": [
         0.8125,
-        0.4,
+        0.36363636363636365,
         0.875,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          208,
+          64,
+          16,
+          16
+        ],
         "32": [
           416,
           128,
           32,
           32
         ],
+        "64": [
+          832,
+          256,
+          64,
+          64
+        ],
         "128": [
           1664,
           512,
           128,
           128
+        ],
+        "256": [
+          3328,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2578,7 +4216,10 @@
       "label": "Frozen",
       "category": "status",
       "files": {
+        "16": "png/16/status/frozen.png",
+        "32": "png/32/status/frozen.png",
         "64": "png/64/status/frozen.png",
+        "128": "png/128/status/frozen.png",
         "256": "png/256/status/frozen.png"
       },
       "index": 78,
@@ -2588,22 +4229,40 @@
       ],
       "uv": [
         0.875,
-        0.4,
+        0.36363636363636365,
         0.9375,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          224,
+          64,
+          16,
+          16
+        ],
         "32": [
           448,
           128,
           32,
           32
         ],
+        "64": [
+          896,
+          256,
+          64,
+          64
+        ],
         "128": [
           1792,
           512,
           128,
           128
+        ],
+        "256": [
+          3584,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2611,7 +4270,10 @@
       "label": "Poison",
       "category": "status",
       "files": {
+        "16": "png/16/status/poison.png",
+        "32": "png/32/status/poison.png",
         "64": "png/64/status/poison.png",
+        "128": "png/128/status/poison.png",
         "256": "png/256/status/poison.png"
       },
       "index": 79,
@@ -2621,22 +4283,40 @@
       ],
       "uv": [
         0.9375,
-        0.4,
+        0.36363636363636365,
         1,
-        0.5
+        0.45454545454545453
       ],
       "rects": {
+        "16": [
+          240,
+          64,
+          16,
+          16
+        ],
         "32": [
           480,
           128,
           32,
           32
         ],
+        "64": [
+          960,
+          256,
+          64,
+          64
+        ],
         "128": [
           1920,
           512,
           128,
           128
+        ],
+        "256": [
+          3840,
+          1024,
+          256,
+          256
         ]
       }
     },
@@ -2644,7 +4324,10 @@
       "label": "Settings",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/settings.png",
+        "32": "png/32/menu/settings.png",
         "64": "png/64/menu/settings.png",
+        "128": "png/128/menu/settings.png",
         "256": "png/256/menu/settings.png"
       },
       "index": 80,
@@ -2654,22 +4337,40 @@
       ],
       "uv": [
         0,
-        0.5,
+        0.45454545454545453,
         0.0625,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          0,
+          80,
+          16,
+          16
+        ],
         "32": [
           0,
           160,
           32,
           32
         ],
+        "64": [
+          0,
+          320,
+          64,
+          64
+        ],
         "128": [
           0,
           640,
           128,
           128
+        ],
+        "256": [
+          0,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2677,7 +4378,10 @@
       "label": "Attack Power",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/attack_power.png",
+        "32": "png/32/stats/attack_power.png",
         "64": "png/64/stats/attack_power.png",
+        "128": "png/128/stats/attack_power.png",
         "256": "png/256/stats/attack_power.png"
       },
       "index": 81,
@@ -2687,22 +4391,40 @@
       ],
       "uv": [
         0.0625,
-        0.5,
+        0.45454545454545453,
         0.125,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          16,
+          80,
+          16,
+          16
+        ],
         "32": [
           32,
           160,
           32,
           32
         ],
+        "64": [
+          64,
+          320,
+          64,
+          64
+        ],
         "128": [
           128,
           640,
           128,
           128
+        ],
+        "256": [
+          256,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2710,7 +4432,10 @@
       "label": "Mining Power",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/mining_power.png",
+        "32": "png/32/stats/mining_power.png",
         "64": "png/64/stats/mining_power.png",
+        "128": "png/128/stats/mining_power.png",
         "256": "png/256/stats/mining_power.png"
       },
       "index": 82,
@@ -2720,22 +4445,40 @@
       ],
       "uv": [
         0.125,
-        0.5,
+        0.45454545454545453,
         0.1875,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          32,
+          80,
+          16,
+          16
+        ],
         "32": [
           64,
           160,
           32,
           32
         ],
+        "64": [
+          128,
+          320,
+          64,
+          64
+        ],
         "128": [
           256,
           640,
           128,
           128
+        ],
+        "256": [
+          512,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2743,7 +4486,10 @@
       "label": "Movement Speed",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/movement_speed.png",
+        "32": "png/32/stats/movement_speed.png",
         "64": "png/64/stats/movement_speed.png",
+        "128": "png/128/stats/movement_speed.png",
         "256": "png/256/stats/movement_speed.png"
       },
       "index": 83,
@@ -2753,22 +4499,40 @@
       ],
       "uv": [
         0.1875,
-        0.5,
+        0.45454545454545453,
         0.25,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          48,
+          80,
+          16,
+          16
+        ],
         "32": [
           96,
           160,
           32,
           32
         ],
+        "64": [
+          192,
+          320,
+          64,
+          64
+        ],
         "128": [
           384,
           640,
           128,
           128
+        ],
+        "256": [
+          768,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2776,7 +4540,10 @@
       "label": "Critical Hit",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/critical_hit.png",
+        "32": "png/32/stats/critical_hit.png",
         "64": "png/64/stats/critical_hit.png",
+        "128": "png/128/stats/critical_hit.png",
         "256": "png/256/stats/critical_hit.png"
       },
       "index": 84,
@@ -2786,22 +4553,40 @@
       ],
       "uv": [
         0.25,
-        0.5,
+        0.45454545454545453,
         0.3125,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          64,
+          80,
+          16,
+          16
+        ],
         "32": [
           128,
           160,
           32,
           32
         ],
+        "64": [
+          256,
+          320,
+          64,
+          64
+        ],
         "128": [
           512,
           640,
           128,
           128
+        ],
+        "256": [
+          1024,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2809,7 +4594,10 @@
       "label": "Attack Speed",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/attack_speed.png",
+        "32": "png/32/stats/attack_speed.png",
         "64": "png/64/stats/attack_speed.png",
+        "128": "png/128/stats/attack_speed.png",
         "256": "png/256/stats/attack_speed.png"
       },
       "index": 85,
@@ -2819,22 +4607,40 @@
       ],
       "uv": [
         0.3125,
-        0.5,
+        0.45454545454545453,
         0.375,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          80,
+          80,
+          16,
+          16
+        ],
         "32": [
           160,
           160,
           32,
           32
         ],
+        "64": [
+          320,
+          320,
+          64,
+          64
+        ],
         "128": [
           640,
           640,
           128,
           128
+        ],
+        "256": [
+          1280,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2842,7 +4648,10 @@
       "label": "Attack Range",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/attack_range.png",
+        "32": "png/32/stats/attack_range.png",
         "64": "png/64/stats/attack_range.png",
+        "128": "png/128/stats/attack_range.png",
         "256": "png/256/stats/attack_range.png"
       },
       "index": 86,
@@ -2852,22 +4661,40 @@
       ],
       "uv": [
         0.375,
-        0.5,
+        0.45454545454545453,
         0.4375,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          96,
+          80,
+          16,
+          16
+        ],
         "32": [
           192,
           160,
           32,
           32
         ],
+        "64": [
+          384,
+          320,
+          64,
+          64
+        ],
         "128": [
           768,
           640,
           128,
           128
+        ],
+        "256": [
+          1536,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2875,7 +4702,10 @@
       "label": "Cooldown",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/cooldown.png",
+        "32": "png/32/stats/cooldown.png",
         "64": "png/64/stats/cooldown.png",
+        "128": "png/128/stats/cooldown.png",
         "256": "png/256/stats/cooldown.png"
       },
       "index": 87,
@@ -2885,22 +4715,40 @@
       ],
       "uv": [
         0.4375,
+        0.45454545454545453,
         0.5,
-        0.5,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          112,
+          80,
+          16,
+          16
+        ],
         "32": [
           224,
           160,
           32,
           32
         ],
+        "64": [
+          448,
+          320,
+          64,
+          64
+        ],
         "128": [
           896,
           640,
           128,
           128
+        ],
+        "256": [
+          1792,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2908,7 +4756,10 @@
       "label": "Experience",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/experience.png",
+        "32": "png/32/stats/experience.png",
         "64": "png/64/stats/experience.png",
+        "128": "png/128/stats/experience.png",
         "256": "png/256/stats/experience.png"
       },
       "index": 88,
@@ -2918,22 +4769,40 @@
       ],
       "uv": [
         0.5,
-        0.5,
+        0.45454545454545453,
         0.5625,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          128,
+          80,
+          16,
+          16
+        ],
         "32": [
           256,
           160,
           32,
           32
         ],
+        "64": [
+          512,
+          320,
+          64,
+          64
+        ],
         "128": [
           1024,
           640,
           128,
           128
+        ],
+        "256": [
+          2048,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2941,7 +4810,10 @@
       "label": "Level Up",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/level_up.png",
+        "32": "png/32/stats/level_up.png",
         "64": "png/64/stats/level_up.png",
+        "128": "png/128/stats/level_up.png",
         "256": "png/256/stats/level_up.png"
       },
       "index": 89,
@@ -2951,22 +4823,40 @@
       ],
       "uv": [
         0.5625,
-        0.5,
+        0.45454545454545453,
         0.625,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          144,
+          80,
+          16,
+          16
+        ],
         "32": [
           288,
           160,
           32,
           32
         ],
+        "64": [
+          576,
+          320,
+          64,
+          64
+        ],
         "128": [
           1152,
           640,
           128,
           128
+        ],
+        "256": [
+          2304,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -2974,7 +4864,10 @@
       "label": "Dungeon Floor",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/floor.png",
+        "32": "png/32/stats/floor.png",
         "64": "png/64/stats/floor.png",
+        "128": "png/128/stats/floor.png",
         "256": "png/256/stats/floor.png"
       },
       "index": 90,
@@ -2984,22 +4877,40 @@
       ],
       "uv": [
         0.625,
-        0.5,
+        0.45454545454545453,
         0.6875,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          160,
+          80,
+          16,
+          16
+        ],
         "32": [
           320,
           160,
           32,
           32
         ],
+        "64": [
+          640,
+          320,
+          64,
+          64
+        ],
         "128": [
           1280,
           640,
           128,
           128
+        ],
+        "256": [
+          2560,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3007,7 +4918,10 @@
       "label": "Lamp Radius",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/lamp_radius.png",
+        "32": "png/32/stats/lamp_radius.png",
         "64": "png/64/stats/lamp_radius.png",
+        "128": "png/128/stats/lamp_radius.png",
         "256": "png/256/stats/lamp_radius.png"
       },
       "index": 91,
@@ -3017,22 +4931,40 @@
       ],
       "uv": [
         0.6875,
-        0.5,
+        0.45454545454545453,
         0.75,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          176,
+          80,
+          16,
+          16
+        ],
         "32": [
           352,
           160,
           32,
           32
         ],
+        "64": [
+          704,
+          320,
+          64,
+          64
+        ],
         "128": [
           1408,
           640,
           128,
           128
+        ],
+        "256": [
+          2816,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3040,7 +4972,10 @@
       "label": "Max Health",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/max_health.png",
+        "32": "png/32/stats/max_health.png",
         "64": "png/64/stats/max_health.png",
+        "128": "png/128/stats/max_health.png",
         "256": "png/256/stats/max_health.png"
       },
       "index": 92,
@@ -3050,22 +4985,40 @@
       ],
       "uv": [
         0.75,
-        0.5,
+        0.45454545454545453,
         0.8125,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          192,
+          80,
+          16,
+          16
+        ],
         "32": [
           384,
           160,
           32,
           32
         ],
+        "64": [
+          768,
+          320,
+          64,
+          64
+        ],
         "128": [
           1536,
           640,
           128,
           128
+        ],
+        "256": [
+          3072,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3073,7 +5026,10 @@
       "label": "Healing",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/healing.png",
+        "32": "png/32/stats/healing.png",
         "64": "png/64/stats/healing.png",
+        "128": "png/128/stats/healing.png",
         "256": "png/256/stats/healing.png"
       },
       "index": 93,
@@ -3083,22 +5039,40 @@
       ],
       "uv": [
         0.8125,
-        0.5,
+        0.45454545454545453,
         0.875,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          208,
+          80,
+          16,
+          16
+        ],
         "32": [
           416,
           160,
           32,
           32
         ],
+        "64": [
+          832,
+          320,
+          64,
+          64
+        ],
         "128": [
           1664,
           640,
           128,
           128
+        ],
+        "256": [
+          3328,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3106,7 +5080,10 @@
       "label": "Armor Up",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/armor_up.png",
+        "32": "png/32/stats/armor_up.png",
         "64": "png/64/stats/armor_up.png",
+        "128": "png/128/stats/armor_up.png",
         "256": "png/256/stats/armor_up.png"
       },
       "index": 94,
@@ -3116,22 +5093,40 @@
       ],
       "uv": [
         0.875,
-        0.5,
+        0.45454545454545453,
         0.9375,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          224,
+          80,
+          16,
+          16
+        ],
         "32": [
           448,
           160,
           32,
           32
         ],
+        "64": [
+          896,
+          320,
+          64,
+          64
+        ],
         "128": [
           1792,
           640,
           128,
           128
+        ],
+        "256": [
+          3584,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3139,7 +5134,10 @@
       "label": "Luck",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/luck.png",
+        "32": "png/32/stats/luck.png",
         "64": "png/64/stats/luck.png",
+        "128": "png/128/stats/luck.png",
         "256": "png/256/stats/luck.png"
       },
       "index": 95,
@@ -3149,22 +5147,40 @@
       ],
       "uv": [
         0.9375,
-        0.5,
+        0.45454545454545453,
         1,
-        0.6
+        0.5454545454545454
       ],
       "rects": {
+        "16": [
+          240,
+          80,
+          16,
+          16
+        ],
         "32": [
           480,
           160,
           32,
           32
         ],
+        "64": [
+          960,
+          320,
+          64,
+          64
+        ],
         "128": [
           1920,
           640,
           128,
           128
+        ],
+        "256": [
+          3840,
+          1280,
+          256,
+          256
         ]
       }
     },
@@ -3172,7 +5188,10 @@
       "label": "Language",
       "category": "options",
       "files": {
+        "16": "png/16/options/language.png",
+        "32": "png/32/options/language.png",
         "64": "png/64/options/language.png",
+        "128": "png/128/options/language.png",
         "256": "png/256/options/language.png"
       },
       "index": 96,
@@ -3182,22 +5201,40 @@
       ],
       "uv": [
         0,
-        0.6,
+        0.5454545454545454,
         0.0625,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          0,
+          96,
+          16,
+          16
+        ],
         "32": [
           0,
           192,
           32,
           32
         ],
+        "64": [
+          0,
+          384,
+          64,
+          64
+        ],
         "128": [
           0,
           768,
           128,
           128
+        ],
+        "256": [
+          0,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3205,7 +5242,10 @@
       "label": "Brightness",
       "category": "options",
       "files": {
+        "16": "png/16/options/brightness.png",
+        "32": "png/32/options/brightness.png",
         "64": "png/64/options/brightness.png",
+        "128": "png/128/options/brightness.png",
         "256": "png/256/options/brightness.png"
       },
       "index": 97,
@@ -3215,22 +5255,40 @@
       ],
       "uv": [
         0.0625,
-        0.6,
+        0.5454545454545454,
         0.125,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          16,
+          96,
+          16,
+          16
+        ],
         "32": [
           32,
           192,
           32,
           32
         ],
+        "64": [
+          64,
+          384,
+          64,
+          64
+        ],
         "128": [
           128,
           768,
           128,
           128
+        ],
+        "256": [
+          256,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3238,7 +5296,10 @@
       "label": "Render Quality",
       "category": "options",
       "files": {
+        "16": "png/16/options/render_quality.png",
+        "32": "png/32/options/render_quality.png",
         "64": "png/64/options/render_quality.png",
+        "128": "png/128/options/render_quality.png",
         "256": "png/256/options/render_quality.png"
       },
       "index": 98,
@@ -3248,22 +5309,40 @@
       ],
       "uv": [
         0.125,
-        0.6,
+        0.5454545454545454,
         0.1875,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          32,
+          96,
+          16,
+          16
+        ],
         "32": [
           64,
           192,
           32,
           32
         ],
+        "64": [
+          128,
+          384,
+          64,
+          64
+        ],
         "128": [
           256,
           768,
           128,
           128
+        ],
+        "256": [
+          512,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3271,7 +5350,10 @@
       "label": "Shadows",
       "category": "options",
       "files": {
+        "16": "png/16/options/shadows.png",
+        "32": "png/32/options/shadows.png",
         "64": "png/64/options/shadows.png",
+        "128": "png/128/options/shadows.png",
         "256": "png/256/options/shadows.png"
       },
       "index": 99,
@@ -3281,22 +5363,40 @@
       ],
       "uv": [
         0.1875,
-        0.6,
+        0.5454545454545454,
         0.25,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          48,
+          96,
+          16,
+          16
+        ],
         "32": [
           96,
           192,
           32,
           32
         ],
+        "64": [
+          192,
+          384,
+          64,
+          64
+        ],
         "128": [
           384,
           768,
           128,
           128
+        ],
+        "256": [
+          768,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3304,7 +5404,10 @@
       "label": "Camera Distance",
       "category": "options",
       "files": {
+        "16": "png/16/options/camera_distance.png",
+        "32": "png/32/options/camera_distance.png",
         "64": "png/64/options/camera_distance.png",
+        "128": "png/128/options/camera_distance.png",
         "256": "png/256/options/camera_distance.png"
       },
       "index": 100,
@@ -3314,22 +5417,40 @@
       ],
       "uv": [
         0.25,
-        0.6,
+        0.5454545454545454,
         0.3125,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          64,
+          96,
+          16,
+          16
+        ],
         "32": [
           128,
           192,
           32,
           32
         ],
+        "64": [
+          256,
+          384,
+          64,
+          64
+        ],
         "128": [
           512,
           768,
           128,
           128
+        ],
+        "256": [
+          1024,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3337,7 +5458,10 @@
       "label": "Screen Shake",
       "category": "options",
       "files": {
+        "16": "png/16/options/screen_shake.png",
+        "32": "png/32/options/screen_shake.png",
         "64": "png/64/options/screen_shake.png",
+        "128": "png/128/options/screen_shake.png",
         "256": "png/256/options/screen_shake.png"
       },
       "index": 101,
@@ -3347,22 +5471,40 @@
       ],
       "uv": [
         0.3125,
-        0.6,
+        0.5454545454545454,
         0.375,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          80,
+          96,
+          16,
+          16
+        ],
         "32": [
           160,
           192,
           32,
           32
         ],
+        "64": [
+          320,
+          384,
+          64,
+          64
+        ],
         "128": [
           640,
           768,
           128,
           128
+        ],
+        "256": [
+          1280,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3370,7 +5512,10 @@
       "label": "Damage Numbers",
       "category": "options",
       "files": {
+        "16": "png/16/options/damage_numbers.png",
+        "32": "png/32/options/damage_numbers.png",
         "64": "png/64/options/damage_numbers.png",
+        "128": "png/128/options/damage_numbers.png",
         "256": "png/256/options/damage_numbers.png"
       },
       "index": 102,
@@ -3380,22 +5525,40 @@
       ],
       "uv": [
         0.375,
-        0.6,
+        0.5454545454545454,
         0.4375,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          96,
+          96,
+          16,
+          16
+        ],
         "32": [
           192,
           192,
           32,
           32
         ],
+        "64": [
+          384,
+          384,
+          64,
+          64
+        ],
         "128": [
           768,
           768,
           128,
           128
+        ],
+        "256": [
+          1536,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3403,7 +5566,10 @@
       "label": "Window Mode",
       "category": "options",
       "files": {
+        "16": "png/16/options/window_mode.png",
+        "32": "png/32/options/window_mode.png",
         "64": "png/64/options/window_mode.png",
+        "128": "png/128/options/window_mode.png",
         "256": "png/256/options/window_mode.png"
       },
       "index": 103,
@@ -3413,22 +5579,40 @@
       ],
       "uv": [
         0.4375,
-        0.6,
+        0.5454545454545454,
         0.5,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          112,
+          96,
+          16,
+          16
+        ],
         "32": [
           224,
           192,
           32,
           32
         ],
+        "64": [
+          448,
+          384,
+          64,
+          64
+        ],
         "128": [
           896,
           768,
           128,
           128
+        ],
+        "256": [
+          1792,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3436,7 +5620,10 @@
       "label": "Resolution",
       "category": "options",
       "files": {
+        "16": "png/16/options/resolution.png",
+        "32": "png/32/options/resolution.png",
         "64": "png/64/options/resolution.png",
+        "128": "png/128/options/resolution.png",
         "256": "png/256/options/resolution.png"
       },
       "index": 104,
@@ -3446,22 +5633,40 @@
       ],
       "uv": [
         0.5,
-        0.6,
+        0.5454545454545454,
         0.5625,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          128,
+          96,
+          16,
+          16
+        ],
         "32": [
           256,
           192,
           32,
           32
         ],
+        "64": [
+          512,
+          384,
+          64,
+          64
+        ],
         "128": [
           1024,
           768,
           128,
           128
+        ],
+        "256": [
+          2048,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3469,7 +5674,10 @@
       "label": "FPS Limit",
       "category": "options",
       "files": {
+        "16": "png/16/options/fps_limit.png",
+        "32": "png/32/options/fps_limit.png",
         "64": "png/64/options/fps_limit.png",
+        "128": "png/128/options/fps_limit.png",
         "256": "png/256/options/fps_limit.png"
       },
       "index": 105,
@@ -3479,22 +5687,40 @@
       ],
       "uv": [
         0.5625,
-        0.6,
+        0.5454545454545454,
         0.625,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          144,
+          96,
+          16,
+          16
+        ],
         "32": [
           288,
           192,
           32,
           32
         ],
+        "64": [
+          576,
+          384,
+          64,
+          64
+        ],
         "128": [
           1152,
           768,
           128,
           128
+        ],
+        "256": [
+          2304,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3502,7 +5728,10 @@
       "label": "VSync",
       "category": "options",
       "files": {
+        "16": "png/16/options/vsync.png",
+        "32": "png/32/options/vsync.png",
         "64": "png/64/options/vsync.png",
+        "128": "png/128/options/vsync.png",
         "256": "png/256/options/vsync.png"
       },
       "index": 106,
@@ -3512,22 +5741,40 @@
       ],
       "uv": [
         0.625,
-        0.6,
+        0.5454545454545454,
         0.6875,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          160,
+          96,
+          16,
+          16
+        ],
         "32": [
           320,
           192,
           32,
           32
         ],
+        "64": [
+          640,
+          384,
+          64,
+          64
+        ],
         "128": [
           1280,
           768,
           128,
           128
+        ],
+        "256": [
+          2560,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3535,7 +5782,10 @@
       "label": "UI Scale",
       "category": "options",
       "files": {
+        "16": "png/16/options/ui_scale.png",
+        "32": "png/32/options/ui_scale.png",
         "64": "png/64/options/ui_scale.png",
+        "128": "png/128/options/ui_scale.png",
         "256": "png/256/options/ui_scale.png"
       },
       "index": 107,
@@ -3545,22 +5795,40 @@
       ],
       "uv": [
         0.6875,
-        0.6,
+        0.5454545454545454,
         0.75,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          176,
+          96,
+          16,
+          16
+        ],
         "32": [
           352,
           192,
           32,
           32
         ],
+        "64": [
+          704,
+          384,
+          64,
+          64
+        ],
         "128": [
           1408,
           768,
           128,
           128
+        ],
+        "256": [
+          2816,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3568,7 +5836,10 @@
       "label": "Mouse Aim",
       "category": "options",
       "files": {
+        "16": "png/16/options/mouse_aim.png",
+        "32": "png/32/options/mouse_aim.png",
         "64": "png/64/options/mouse_aim.png",
+        "128": "png/128/options/mouse_aim.png",
         "256": "png/256/options/mouse_aim.png"
       },
       "index": 108,
@@ -3578,22 +5849,40 @@
       ],
       "uv": [
         0.75,
-        0.6,
+        0.5454545454545454,
         0.8125,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          192,
+          96,
+          16,
+          16
+        ],
         "32": [
           384,
           192,
           32,
           32
         ],
+        "64": [
+          768,
+          384,
+          64,
+          64
+        ],
         "128": [
           1536,
           768,
           128,
           128
+        ],
+        "256": [
+          3072,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3601,7 +5890,10 @@
       "label": "Hold To Aim",
       "category": "options",
       "files": {
+        "16": "png/16/options/hold_to_aim.png",
+        "32": "png/32/options/hold_to_aim.png",
         "64": "png/64/options/hold_to_aim.png",
+        "128": "png/128/options/hold_to_aim.png",
         "256": "png/256/options/hold_to_aim.png"
       },
       "index": 109,
@@ -3611,22 +5903,40 @@
       ],
       "uv": [
         0.8125,
-        0.6,
+        0.5454545454545454,
         0.875,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          208,
+          96,
+          16,
+          16
+        ],
         "32": [
           416,
           192,
           32,
           32
         ],
+        "64": [
+          832,
+          384,
+          64,
+          64
+        ],
         "128": [
           1664,
           768,
           128,
           128
+        ],
+        "256": [
+          3328,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3634,7 +5944,10 @@
       "label": "Input Device",
       "category": "options",
       "files": {
+        "16": "png/16/options/input_device.png",
+        "32": "png/32/options/input_device.png",
         "64": "png/64/options/input_device.png",
+        "128": "png/128/options/input_device.png",
         "256": "png/256/options/input_device.png"
       },
       "index": 110,
@@ -3644,22 +5957,40 @@
       ],
       "uv": [
         0.875,
-        0.6,
+        0.5454545454545454,
         0.9375,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          224,
+          96,
+          16,
+          16
+        ],
         "32": [
           448,
           192,
           32,
           32
         ],
+        "64": [
+          896,
+          384,
+          64,
+          64
+        ],
         "128": [
           1792,
           768,
           128,
           128
+        ],
+        "256": [
+          3584,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3667,7 +5998,10 @@
       "label": "Vibration",
       "category": "options",
       "files": {
+        "16": "png/16/options/vibration.png",
+        "32": "png/32/options/vibration.png",
         "64": "png/64/options/vibration.png",
+        "128": "png/128/options/vibration.png",
         "256": "png/256/options/vibration.png"
       },
       "index": 111,
@@ -3677,22 +6011,40 @@
       ],
       "uv": [
         0.9375,
-        0.6,
+        0.5454545454545454,
         1,
-        0.7
+        0.6363636363636364
       ],
       "rects": {
+        "16": [
+          240,
+          96,
+          16,
+          16
+        ],
         "32": [
           480,
           192,
           32,
           32
         ],
+        "64": [
+          960,
+          384,
+          64,
+          64
+        ],
         "128": [
           1920,
           768,
           128,
           128
+        ],
+        "256": [
+          3840,
+          1536,
+          256,
+          256
         ]
       }
     },
@@ -3700,7 +6052,10 @@
       "label": "Potion Pouch",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/potion_pouch.png",
+        "32": "png/32/cards/potion_pouch.png",
         "64": "png/64/cards/potion_pouch.png",
+        "128": "png/128/cards/potion_pouch.png",
         "256": "png/256/cards/potion_pouch.png"
       },
       "index": 112,
@@ -3710,22 +6065,40 @@
       ],
       "uv": [
         0,
-        0.7,
+        0.6363636363636364,
         0.0625,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          0,
+          112,
+          16,
+          16
+        ],
         "32": [
           0,
           224,
           32,
           32
         ],
+        "64": [
+          0,
+          448,
+          64,
+          64
+        ],
         "128": [
           0,
           896,
           128,
           128
+        ],
+        "256": [
+          0,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3733,7 +6106,10 @@
       "label": "Iron Skin",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/iron_skin.png",
+        "32": "png/32/cards/iron_skin.png",
         "64": "png/64/cards/iron_skin.png",
+        "128": "png/128/cards/iron_skin.png",
         "256": "png/256/cards/iron_skin.png"
       },
       "index": 113,
@@ -3743,22 +6119,40 @@
       ],
       "uv": [
         0.0625,
-        0.7,
+        0.6363636363636364,
         0.125,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          16,
+          112,
+          16,
+          16
+        ],
         "32": [
           32,
           224,
           32,
           32
         ],
+        "64": [
+          64,
+          448,
+          64,
+          64
+        ],
         "128": [
           128,
           896,
           128,
           128
+        ],
+        "256": [
+          256,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3766,7 +6160,10 @@
       "label": "Big Bomb",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/big_bomb.png",
+        "32": "png/32/cards/big_bomb.png",
         "64": "png/64/cards/big_bomb.png",
+        "128": "png/128/cards/big_bomb.png",
         "256": "png/256/cards/big_bomb.png"
       },
       "index": 114,
@@ -3776,22 +6173,40 @@
       ],
       "uv": [
         0.125,
-        0.7,
+        0.6363636363636364,
         0.1875,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          32,
+          112,
+          16,
+          16
+        ],
         "32": [
           64,
           224,
           32,
           32
         ],
+        "64": [
+          128,
+          448,
+          64,
+          64
+        ],
         "128": [
           256,
           896,
           128,
           128
+        ],
+        "256": [
+          512,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3799,7 +6214,10 @@
       "label": "Prospector",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/prospector.png",
+        "32": "png/32/cards/prospector.png",
         "64": "png/64/cards/prospector.png",
+        "128": "png/128/cards/prospector.png",
         "256": "png/256/cards/prospector.png"
       },
       "index": 115,
@@ -3809,22 +6227,40 @@
       ],
       "uv": [
         0.1875,
-        0.7,
+        0.6363636363636364,
         0.25,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          48,
+          112,
+          16,
+          16
+        ],
         "32": [
           96,
           224,
           32,
           32
         ],
+        "64": [
+          192,
+          448,
+          64,
+          64
+        ],
         "128": [
           384,
           896,
           128,
           128
+        ],
+        "256": [
+          768,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3832,7 +6268,10 @@
       "label": "Sword Wave",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/sword_wave.png",
+        "32": "png/32/cards/sword_wave.png",
         "64": "png/64/cards/sword_wave.png",
+        "128": "png/128/cards/sword_wave.png",
         "256": "png/256/cards/sword_wave.png"
       },
       "index": 116,
@@ -3842,22 +6281,40 @@
       ],
       "uv": [
         0.25,
-        0.7,
+        0.6363636363636364,
         0.3125,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          64,
+          112,
+          16,
+          16
+        ],
         "32": [
           128,
           224,
           32,
           32
         ],
+        "64": [
+          256,
+          448,
+          64,
+          64
+        ],
         "128": [
           512,
           896,
           128,
           128
+        ],
+        "256": [
+          1024,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3865,7 +6322,10 @@
       "label": "Chain Blast",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/chain_blast.png",
+        "32": "png/32/cards/chain_blast.png",
         "64": "png/64/cards/chain_blast.png",
+        "128": "png/128/cards/chain_blast.png",
         "256": "png/256/cards/chain_blast.png"
       },
       "index": 117,
@@ -3875,22 +6335,40 @@
       ],
       "uv": [
         0.3125,
-        0.7,
+        0.6363636363636364,
         0.375,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          80,
+          112,
+          16,
+          16
+        ],
         "32": [
           160,
           224,
           32,
           32
         ],
+        "64": [
+          320,
+          448,
+          64,
+          64
+        ],
         "128": [
           640,
           896,
           128,
           128
+        ],
+        "256": [
+          1280,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3898,7 +6376,10 @@
       "label": "Split Bolt",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/split_bolt.png",
+        "32": "png/32/cards/split_bolt.png",
         "64": "png/64/cards/split_bolt.png",
+        "128": "png/128/cards/split_bolt.png",
         "256": "png/256/cards/split_bolt.png"
       },
       "index": 118,
@@ -3908,22 +6389,40 @@
       ],
       "uv": [
         0.375,
-        0.7,
+        0.6363636363636364,
         0.4375,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          96,
+          112,
+          16,
+          16
+        ],
         "32": [
           192,
           224,
           32,
           32
         ],
+        "64": [
+          384,
+          448,
+          64,
+          64
+        ],
         "128": [
           768,
           896,
           128,
           128
+        ],
+        "256": [
+          1536,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3931,7 +6430,10 @@
       "label": "Venom Blade",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/venom_blade.png",
+        "32": "png/32/cards/venom_blade.png",
         "64": "png/64/cards/venom_blade.png",
+        "128": "png/128/cards/venom_blade.png",
         "256": "png/256/cards/venom_blade.png"
       },
       "index": 119,
@@ -3941,22 +6443,40 @@
       ],
       "uv": [
         0.4375,
-        0.7,
+        0.6363636363636364,
         0.5,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          112,
+          112,
+          16,
+          16
+        ],
         "32": [
           224,
           224,
           32,
           32
         ],
+        "64": [
+          448,
+          448,
+          64,
+          64
+        ],
         "128": [
           896,
           896,
           128,
           128
+        ],
+        "256": [
+          1792,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3964,7 +6484,10 @@
       "label": "Broad Blade",
       "category": "cards",
       "files": {
+        "16": "png/16/cards/broad_blade.png",
+        "32": "png/32/cards/broad_blade.png",
         "64": "png/64/cards/broad_blade.png",
+        "128": "png/128/cards/broad_blade.png",
         "256": "png/256/cards/broad_blade.png"
       },
       "index": 120,
@@ -3974,22 +6497,40 @@
       ],
       "uv": [
         0.5,
-        0.7,
+        0.6363636363636364,
         0.5625,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          128,
+          112,
+          16,
+          16
+        ],
         "32": [
           256,
           224,
           32,
           32
         ],
+        "64": [
+          512,
+          448,
+          64,
+          64
+        ],
         "128": [
           1024,
           896,
           128,
           128
+        ],
+        "256": [
+          2048,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -3997,7 +6538,10 @@
       "label": "Life Steal",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/life_steal.png",
+        "32": "png/32/stats/life_steal.png",
         "64": "png/64/stats/life_steal.png",
+        "128": "png/128/stats/life_steal.png",
         "256": "png/256/stats/life_steal.png"
       },
       "index": 121,
@@ -4007,22 +6551,40 @@
       ],
       "uv": [
         0.5625,
-        0.7,
+        0.6363636363636364,
         0.625,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          144,
+          112,
+          16,
+          16
+        ],
         "32": [
           288,
           224,
           32,
           32
         ],
+        "64": [
+          576,
+          448,
+          64,
+          64
+        ],
         "128": [
           1152,
           896,
           128,
           128
+        ],
+        "256": [
+          2304,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4030,7 +6592,10 @@
       "label": "Pierce",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/pierce.png",
+        "32": "png/32/stats/pierce.png",
         "64": "png/64/stats/pierce.png",
+        "128": "png/128/stats/pierce.png",
         "256": "png/256/stats/pierce.png"
       },
       "index": 122,
@@ -4040,22 +6605,40 @@
       ],
       "uv": [
         0.625,
-        0.7,
+        0.6363636363636364,
         0.6875,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          160,
+          112,
+          16,
+          16
+        ],
         "32": [
           320,
           224,
           32,
           32
         ],
+        "64": [
+          640,
+          448,
+          64,
+          64
+        ],
         "128": [
           1280,
           896,
           128,
           128
+        ],
+        "256": [
+          2560,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4063,7 +6646,10 @@
       "label": "Knockback",
       "category": "stats",
       "files": {
+        "16": "png/16/stats/knockback.png",
+        "32": "png/32/stats/knockback.png",
         "64": "png/64/stats/knockback.png",
+        "128": "png/128/stats/knockback.png",
         "256": "png/256/stats/knockback.png"
       },
       "index": 123,
@@ -4073,22 +6659,40 @@
       ],
       "uv": [
         0.6875,
-        0.7,
+        0.6363636363636364,
         0.75,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          176,
+          112,
+          16,
+          16
+        ],
         "32": [
           352,
           224,
           32,
           32
         ],
+        "64": [
+          704,
+          448,
+          64,
+          64
+        ],
         "128": [
           1408,
           896,
           128,
           128
+        ],
+        "256": [
+          2816,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4096,7 +6700,10 @@
       "label": "Chain Lightning",
       "category": "status",
       "files": {
+        "16": "png/16/status/chain_lightning.png",
+        "32": "png/32/status/chain_lightning.png",
         "64": "png/64/status/chain_lightning.png",
+        "128": "png/128/status/chain_lightning.png",
         "256": "png/256/status/chain_lightning.png"
       },
       "index": 124,
@@ -4106,22 +6713,40 @@
       ],
       "uv": [
         0.75,
-        0.7,
+        0.6363636363636364,
         0.8125,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          192,
+          112,
+          16,
+          16
+        ],
         "32": [
           384,
           224,
           32,
           32
         ],
+        "64": [
+          768,
+          448,
+          64,
+          64
+        ],
         "128": [
           1536,
           896,
           128,
           128
+        ],
+        "256": [
+          3072,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4129,7 +6754,10 @@
       "label": "Chill",
       "category": "status",
       "files": {
+        "16": "png/16/status/chill.png",
+        "32": "png/32/status/chill.png",
         "64": "png/64/status/chill.png",
+        "128": "png/128/status/chill.png",
         "256": "png/256/status/chill.png"
       },
       "index": 125,
@@ -4139,22 +6767,40 @@
       ],
       "uv": [
         0.8125,
-        0.7,
+        0.6363636363636364,
         0.875,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          208,
+          112,
+          16,
+          16
+        ],
         "32": [
           416,
           224,
           32,
           32
         ],
+        "64": [
+          832,
+          448,
+          64,
+          64
+        ],
         "128": [
           1664,
           896,
           128,
           128
+        ],
+        "256": [
+          3328,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4162,7 +6808,10 @@
       "label": "Shatter",
       "category": "status",
       "files": {
+        "16": "png/16/status/shatter.png",
+        "32": "png/32/status/shatter.png",
         "64": "png/64/status/shatter.png",
+        "128": "png/128/status/shatter.png",
         "256": "png/256/status/shatter.png"
       },
       "index": 126,
@@ -4172,22 +6821,40 @@
       ],
       "uv": [
         0.875,
-        0.7,
+        0.6363636363636364,
         0.9375,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          224,
+          112,
+          16,
+          16
+        ],
         "32": [
           448,
           224,
           32,
           32
         ],
+        "64": [
+          896,
+          448,
+          64,
+          64
+        ],
         "128": [
           1792,
           896,
           128,
           128
+        ],
+        "256": [
+          3584,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4195,7 +6862,10 @@
       "label": "Stagger",
       "category": "status",
       "files": {
+        "16": "png/16/status/stagger.png",
+        "32": "png/32/status/stagger.png",
         "64": "png/64/status/stagger.png",
+        "128": "png/128/status/stagger.png",
         "256": "png/256/status/stagger.png"
       },
       "index": 127,
@@ -4205,22 +6875,40 @@
       ],
       "uv": [
         0.9375,
-        0.7,
+        0.6363636363636364,
         1,
-        0.8
+        0.7272727272727273
       ],
       "rects": {
+        "16": [
+          240,
+          112,
+          16,
+          16
+        ],
         "32": [
           480,
           224,
           32,
           32
         ],
+        "64": [
+          960,
+          448,
+          64,
+          64
+        ],
         "128": [
           1920,
           896,
           128,
           128
+        ],
+        "256": [
+          3840,
+          1792,
+          256,
+          256
         ]
       }
     },
@@ -4228,7 +6916,10 @@
       "label": "Cards",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/cards.png",
+        "32": "png/32/menu/cards.png",
         "64": "png/64/menu/cards.png",
+        "128": "png/128/menu/cards.png",
         "256": "png/256/menu/cards.png"
       },
       "index": 128,
@@ -4238,22 +6929,40 @@
       ],
       "uv": [
         0,
-        0.8,
+        0.7272727272727273,
         0.0625,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          0,
+          128,
+          16,
+          16
+        ],
         "32": [
           0,
           256,
           32,
           32
         ],
+        "64": [
+          0,
+          512,
+          64,
+          64
+        ],
         "128": [
           0,
           1024,
           128,
           128
+        ],
+        "256": [
+          0,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4261,7 +6970,10 @@
       "label": "Quest Log",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/quest_log.png",
+        "32": "png/32/menu/quest_log.png",
         "64": "png/64/menu/quest_log.png",
+        "128": "png/128/menu/quest_log.png",
         "256": "png/256/menu/quest_log.png"
       },
       "index": 129,
@@ -4271,22 +6983,40 @@
       ],
       "uv": [
         0.0625,
-        0.8,
+        0.7272727272727273,
         0.125,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          16,
+          128,
+          16,
+          16
+        ],
         "32": [
           32,
           256,
           32,
           32
         ],
+        "64": [
+          64,
+          512,
+          64,
+          64
+        ],
         "128": [
           128,
           1024,
           128,
           128
+        ],
+        "256": [
+          256,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4294,7 +7024,10 @@
       "label": "Tutorial",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/tutorial.png",
+        "32": "png/32/menu/tutorial.png",
         "64": "png/64/menu/tutorial.png",
+        "128": "png/128/menu/tutorial.png",
         "256": "png/256/menu/tutorial.png"
       },
       "index": 130,
@@ -4304,22 +7037,40 @@
       ],
       "uv": [
         0.125,
-        0.8,
+        0.7272727272727273,
         0.1875,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          32,
+          128,
+          16,
+          16
+        ],
         "32": [
           64,
           256,
           32,
           32
         ],
+        "64": [
+          128,
+          512,
+          64,
+          64
+        ],
         "128": [
           256,
           1024,
           128,
           128
+        ],
+        "256": [
+          512,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4327,7 +7078,10 @@
       "label": "Compass",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/compass.png",
+        "32": "png/32/menu/compass.png",
         "64": "png/64/menu/compass.png",
+        "128": "png/128/menu/compass.png",
         "256": "png/256/menu/compass.png"
       },
       "index": 131,
@@ -4337,22 +7091,40 @@
       ],
       "uv": [
         0.1875,
-        0.8,
+        0.7272727272727273,
         0.25,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          48,
+          128,
+          16,
+          16
+        ],
         "32": [
           96,
           256,
           32,
           32
         ],
+        "64": [
+          192,
+          512,
+          64,
+          64
+        ],
         "128": [
           384,
           1024,
           128,
           128
+        ],
+        "256": [
+          768,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4360,7 +7132,10 @@
       "label": "Play",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/play.png",
+        "32": "png/32/menu/play.png",
         "64": "png/64/menu/play.png",
+        "128": "png/128/menu/play.png",
         "256": "png/256/menu/play.png"
       },
       "index": 132,
@@ -4370,22 +7145,40 @@
       ],
       "uv": [
         0.25,
-        0.8,
+        0.7272727272727273,
         0.3125,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          64,
+          128,
+          16,
+          16
+        ],
         "32": [
           128,
           256,
           32,
           32
         ],
+        "64": [
+          256,
+          512,
+          64,
+          64
+        ],
         "128": [
           512,
           1024,
           128,
           128
+        ],
+        "256": [
+          1024,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4393,7 +7186,10 @@
       "label": "Pause",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/pause.png",
+        "32": "png/32/menu/pause.png",
         "64": "png/64/menu/pause.png",
+        "128": "png/128/menu/pause.png",
         "256": "png/256/menu/pause.png"
       },
       "index": 133,
@@ -4403,22 +7199,40 @@
       ],
       "uv": [
         0.3125,
-        0.8,
+        0.7272727272727273,
         0.375,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          80,
+          128,
+          16,
+          16
+        ],
         "32": [
           160,
           256,
           32,
           32
         ],
+        "64": [
+          320,
+          512,
+          64,
+          64
+        ],
         "128": [
           640,
           1024,
           128,
           128
+        ],
+        "256": [
+          1280,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4426,7 +7240,10 @@
       "label": "Restart",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/restart.png",
+        "32": "png/32/menu/restart.png",
         "64": "png/64/menu/restart.png",
+        "128": "png/128/menu/restart.png",
         "256": "png/256/menu/restart.png"
       },
       "index": 134,
@@ -4436,22 +7253,40 @@
       ],
       "uv": [
         0.375,
-        0.8,
+        0.7272727272727273,
         0.4375,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          96,
+          128,
+          16,
+          16
+        ],
         "32": [
           192,
           256,
           32,
           32
         ],
+        "64": [
+          384,
+          512,
+          64,
+          64
+        ],
         "128": [
           768,
           1024,
           128,
           128
+        ],
+        "256": [
+          1536,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4459,7 +7294,10 @@
       "label": "Exit",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/exit.png",
+        "32": "png/32/menu/exit.png",
         "64": "png/64/menu/exit.png",
+        "128": "png/128/menu/exit.png",
         "256": "png/256/menu/exit.png"
       },
       "index": 135,
@@ -4469,22 +7307,40 @@
       ],
       "uv": [
         0.4375,
-        0.8,
+        0.7272727272727273,
         0.5,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          112,
+          128,
+          16,
+          16
+        ],
         "32": [
           224,
           256,
           32,
           32
         ],
+        "64": [
+          448,
+          512,
+          64,
+          64
+        ],
         "128": [
           896,
           1024,
           128,
           128
+        ],
+        "256": [
+          1792,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4492,7 +7348,10 @@
       "label": "Confirm",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/confirm.png",
+        "32": "png/32/menu/confirm.png",
         "64": "png/64/menu/confirm.png",
+        "128": "png/128/menu/confirm.png",
         "256": "png/256/menu/confirm.png"
       },
       "index": 136,
@@ -4502,22 +7361,40 @@
       ],
       "uv": [
         0.5,
-        0.8,
+        0.7272727272727273,
         0.5625,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          128,
+          128,
+          16,
+          16
+        ],
         "32": [
           256,
           256,
           32,
           32
         ],
+        "64": [
+          512,
+          512,
+          64,
+          64
+        ],
         "128": [
           1024,
           1024,
           128,
           128
+        ],
+        "256": [
+          2048,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4525,7 +7402,10 @@
       "label": "Close",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/close.png",
+        "32": "png/32/menu/close.png",
         "64": "png/64/menu/close.png",
+        "128": "png/128/menu/close.png",
         "256": "png/256/menu/close.png"
       },
       "index": 137,
@@ -4535,22 +7415,40 @@
       ],
       "uv": [
         0.5625,
-        0.8,
+        0.7272727272727273,
         0.625,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          144,
+          128,
+          16,
+          16
+        ],
         "32": [
           288,
           256,
           32,
           32
         ],
+        "64": [
+          576,
+          512,
+          64,
+          64
+        ],
         "128": [
           1152,
           1024,
           128,
           128
+        ],
+        "256": [
+          2304,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4558,7 +7456,10 @@
       "label": "Locked",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/locked.png",
+        "32": "png/32/menu/locked.png",
         "64": "png/64/menu/locked.png",
+        "128": "png/128/menu/locked.png",
         "256": "png/256/menu/locked.png"
       },
       "index": 138,
@@ -4568,22 +7469,40 @@
       ],
       "uv": [
         0.625,
-        0.8,
+        0.7272727272727273,
         0.6875,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          160,
+          128,
+          16,
+          16
+        ],
         "32": [
           320,
           256,
           32,
           32
         ],
+        "64": [
+          640,
+          512,
+          64,
+          64
+        ],
         "128": [
           1280,
           1024,
           128,
           128
+        ],
+        "256": [
+          2560,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4591,7 +7510,10 @@
       "label": "Unlocked",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/unlocked.png",
+        "32": "png/32/menu/unlocked.png",
         "64": "png/64/menu/unlocked.png",
+        "128": "png/128/menu/unlocked.png",
         "256": "png/256/menu/unlocked.png"
       },
       "index": 139,
@@ -4601,22 +7523,40 @@
       ],
       "uv": [
         0.6875,
-        0.8,
+        0.7272727272727273,
         0.75,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          176,
+          128,
+          16,
+          16
+        ],
         "32": [
           352,
           256,
           32,
           32
         ],
+        "64": [
+          704,
+          512,
+          64,
+          64
+        ],
         "128": [
           1408,
           1024,
           128,
           128
+        ],
+        "256": [
+          2816,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4624,7 +7564,10 @@
       "label": "Warning",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/warning.png",
+        "32": "png/32/markers/warning.png",
         "64": "png/64/markers/warning.png",
+        "128": "png/128/markers/warning.png",
         "256": "png/256/markers/warning.png"
       },
       "index": 140,
@@ -4634,22 +7577,40 @@
       ],
       "uv": [
         0.75,
-        0.8,
+        0.7272727272727273,
         0.8125,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          192,
+          128,
+          16,
+          16
+        ],
         "32": [
           384,
           256,
           32,
           32
         ],
+        "64": [
+          768,
+          512,
+          64,
+          64
+        ],
         "128": [
           1536,
           1024,
           128,
           128
+        ],
+        "256": [
+          3072,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4657,7 +7618,10 @@
       "label": "Death",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/death.png",
+        "32": "png/32/markers/death.png",
         "64": "png/64/markers/death.png",
+        "128": "png/128/markers/death.png",
         "256": "png/256/markers/death.png"
       },
       "index": 141,
@@ -4667,22 +7631,40 @@
       ],
       "uv": [
         0.8125,
-        0.8,
+        0.7272727272727273,
         0.875,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          208,
+          128,
+          16,
+          16
+        ],
         "32": [
           416,
           256,
           32,
           32
         ],
+        "64": [
+          832,
+          512,
+          64,
+          64
+        ],
         "128": [
           1664,
           1024,
           128,
           128
+        ],
+        "256": [
+          3328,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4690,7 +7672,10 @@
       "label": "Boss",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/boss.png",
+        "32": "png/32/markers/boss.png",
         "64": "png/64/markers/boss.png",
+        "128": "png/128/markers/boss.png",
         "256": "png/256/markers/boss.png"
       },
       "index": 142,
@@ -4700,22 +7685,40 @@
       ],
       "uv": [
         0.875,
-        0.8,
+        0.7272727272727273,
         0.9375,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          224,
+          128,
+          16,
+          16
+        ],
         "32": [
           448,
           256,
           32,
           32
         ],
+        "64": [
+          896,
+          512,
+          64,
+          64
+        ],
         "128": [
           1792,
           1024,
           128,
           128
+        ],
+        "256": [
+          3584,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4723,7 +7726,10 @@
       "label": "Descend",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/descend.png",
+        "32": "png/32/markers/descend.png",
         "64": "png/64/markers/descend.png",
+        "128": "png/128/markers/descend.png",
         "256": "png/256/markers/descend.png"
       },
       "index": 143,
@@ -4733,22 +7739,40 @@
       ],
       "uv": [
         0.9375,
-        0.8,
+        0.7272727272727273,
         1,
-        0.9
+        0.8181818181818182
       ],
       "rects": {
+        "16": [
+          240,
+          128,
+          16,
+          16
+        ],
         "32": [
           480,
           256,
           32,
           32
         ],
+        "64": [
+          960,
+          512,
+          64,
+          64
+        ],
         "128": [
           1920,
           1024,
           128,
           128
+        ],
+        "256": [
+          3840,
+          2048,
+          256,
+          256
         ]
       }
     },
@@ -4756,7 +7780,10 @@
       "label": "Pointer",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/pointer.png",
+        "32": "png/32/cursors/pointer.png",
         "64": "png/64/cursors/pointer.png",
+        "128": "png/128/cursors/pointer.png",
         "256": "png/256/cursors/pointer.png"
       },
       "index": 144,
@@ -4766,22 +7793,40 @@
       ],
       "uv": [
         0,
-        0.9,
+        0.8181818181818182,
         0.0625,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          0,
+          144,
+          16,
+          16
+        ],
         "32": [
           0,
           288,
           32,
           32
         ],
+        "64": [
+          0,
+          576,
+          64,
+          64
+        ],
         "128": [
           0,
           1152,
           128,
           128
+        ],
+        "256": [
+          0,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4793,7 +7838,10 @@
       "label": "Pointer Down",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/pointer_pressed.png",
+        "32": "png/32/cursors/pointer_pressed.png",
         "64": "png/64/cursors/pointer_pressed.png",
+        "128": "png/128/cursors/pointer_pressed.png",
         "256": "png/256/cursors/pointer_pressed.png"
       },
       "index": 145,
@@ -4803,22 +7851,40 @@
       ],
       "uv": [
         0.0625,
-        0.9,
+        0.8181818181818182,
         0.125,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          16,
+          144,
+          16,
+          16
+        ],
         "32": [
           32,
           288,
           32,
           32
         ],
+        "64": [
+          64,
+          576,
+          64,
+          64
+        ],
         "128": [
           128,
           1152,
           128,
           128
+        ],
+        "256": [
+          256,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4830,7 +7896,10 @@
       "label": "Crosshair",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/crosshair.png",
+        "32": "png/32/cursors/crosshair.png",
         "64": "png/64/cursors/crosshair.png",
+        "128": "png/128/cursors/crosshair.png",
         "256": "png/256/cursors/crosshair.png"
       },
       "index": 146,
@@ -4840,22 +7909,40 @@
       ],
       "uv": [
         0.125,
-        0.9,
+        0.8181818181818182,
         0.1875,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          32,
+          144,
+          16,
+          16
+        ],
         "32": [
           64,
           288,
           32,
           32
         ],
+        "64": [
+          128,
+          576,
+          64,
+          64
+        ],
         "128": [
           256,
           1152,
           128,
           128
+        ],
+        "256": [
+          512,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4867,7 +7954,10 @@
       "label": "Attack Reticle",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/crosshair_attack.png",
+        "32": "png/32/cursors/crosshair_attack.png",
         "64": "png/64/cursors/crosshair_attack.png",
+        "128": "png/128/cursors/crosshair_attack.png",
         "256": "png/256/cursors/crosshair_attack.png"
       },
       "index": 147,
@@ -4877,22 +7967,40 @@
       ],
       "uv": [
         0.1875,
-        0.9,
+        0.8181818181818182,
         0.25,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          48,
+          144,
+          16,
+          16
+        ],
         "32": [
           96,
           288,
           32,
           32
         ],
+        "64": [
+          192,
+          576,
+          64,
+          64
+        ],
         "128": [
           384,
           1152,
           128,
           128
+        ],
+        "256": [
+          768,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4904,7 +8012,10 @@
       "label": "Aim Ring",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/aim_ring.png",
+        "32": "png/32/cursors/aim_ring.png",
         "64": "png/64/cursors/aim_ring.png",
+        "128": "png/128/cursors/aim_ring.png",
         "256": "png/256/cursors/aim_ring.png"
       },
       "index": 148,
@@ -4914,22 +8025,40 @@
       ],
       "uv": [
         0.25,
-        0.9,
+        0.8181818181818182,
         0.3125,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          64,
+          144,
+          16,
+          16
+        ],
         "32": [
           128,
           288,
           32,
           32
         ],
+        "64": [
+          256,
+          576,
+          64,
+          64
+        ],
         "128": [
           512,
           1152,
           128,
           128
+        ],
+        "256": [
+          1024,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4941,7 +8070,10 @@
       "label": "Aim Flash",
       "category": "cursors",
       "files": {
+        "16": "png/16/cursors/aim_ring_attack.png",
+        "32": "png/32/cursors/aim_ring_attack.png",
         "64": "png/64/cursors/aim_ring_attack.png",
+        "128": "png/128/cursors/aim_ring_attack.png",
         "256": "png/256/cursors/aim_ring_attack.png"
       },
       "index": 149,
@@ -4951,22 +8083,40 @@
       ],
       "uv": [
         0.3125,
-        0.9,
+        0.8181818181818182,
         0.375,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          80,
+          144,
+          16,
+          16
+        ],
         "32": [
           160,
           288,
           32,
           32
         ],
+        "64": [
+          320,
+          576,
+          64,
+          64
+        ],
         "128": [
           640,
           1152,
           128,
           128
+        ],
+        "256": [
+          1280,
+          2304,
+          256,
+          256
         ]
       },
       "hotspot256": [
@@ -4978,7 +8128,10 @@
       "label": "Back",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/back.png",
+        "32": "png/32/menu/back.png",
         "64": "png/64/menu/back.png",
+        "128": "png/128/menu/back.png",
         "256": "png/256/menu/back.png"
       },
       "index": 150,
@@ -4988,22 +8141,40 @@
       ],
       "uv": [
         0.375,
-        0.9,
+        0.8181818181818182,
         0.4375,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          96,
+          144,
+          16,
+          16
+        ],
         "32": [
           192,
           288,
           32,
           32
         ],
+        "64": [
+          384,
+          576,
+          64,
+          64
+        ],
         "128": [
           768,
           1152,
           128,
           128
+        ],
+        "256": [
+          1536,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5011,7 +8182,10 @@
       "label": "Drop",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/drop.png",
+        "32": "png/32/menu/drop.png",
         "64": "png/64/menu/drop.png",
+        "128": "png/128/menu/drop.png",
         "256": "png/256/menu/drop.png"
       },
       "index": 151,
@@ -5021,22 +8195,40 @@
       ],
       "uv": [
         0.4375,
-        0.9,
+        0.8181818181818182,
         0.5,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          112,
+          144,
+          16,
+          16
+        ],
         "32": [
           224,
           288,
           32,
           32
         ],
+        "64": [
+          448,
+          576,
+          64,
+          64
+        ],
         "128": [
           896,
           1152,
           128,
           128
+        ],
+        "256": [
+          1792,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5044,7 +8236,10 @@
       "label": "Interact",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/interact.png",
+        "32": "png/32/menu/interact.png",
         "64": "png/64/menu/interact.png",
+        "128": "png/128/menu/interact.png",
         "256": "png/256/menu/interact.png"
       },
       "index": 152,
@@ -5054,22 +8249,40 @@
       ],
       "uv": [
         0.5,
-        0.9,
+        0.8181818181818182,
         0.5625,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          128,
+          144,
+          16,
+          16
+        ],
         "32": [
           256,
           288,
           32,
           32
         ],
+        "64": [
+          512,
+          576,
+          64,
+          64
+        ],
         "128": [
           1024,
           1152,
           128,
           128
+        ],
+        "256": [
+          2048,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5077,7 +8290,10 @@
       "label": "Expand Bag",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/expand_bag.png",
+        "32": "png/32/menu/expand_bag.png",
         "64": "png/64/menu/expand_bag.png",
+        "128": "png/128/menu/expand_bag.png",
         "256": "png/256/menu/expand_bag.png"
       },
       "index": 153,
@@ -5087,22 +8303,40 @@
       ],
       "uv": [
         0.5625,
-        0.9,
+        0.8181818181818182,
         0.625,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          144,
+          144,
+          16,
+          16
+        ],
         "32": [
           288,
           288,
           32,
           32
         ],
+        "64": [
+          576,
+          576,
+          64,
+          64
+        ],
         "128": [
           1152,
           1152,
           128,
           128
+        ],
+        "256": [
+          2304,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5110,7 +8344,10 @@
       "label": "Upgrade",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/upgrade.png",
+        "32": "png/32/menu/upgrade.png",
         "64": "png/64/menu/upgrade.png",
+        "128": "png/128/menu/upgrade.png",
         "256": "png/256/menu/upgrade.png"
       },
       "index": 154,
@@ -5120,22 +8357,40 @@
       ],
       "uv": [
         0.625,
-        0.9,
+        0.8181818181818182,
         0.6875,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          160,
+          144,
+          16,
+          16
+        ],
         "32": [
           320,
           288,
           32,
           32
         ],
+        "64": [
+          640,
+          576,
+          64,
+          64
+        ],
         "128": [
           1280,
           1152,
           128,
           128
+        ],
+        "256": [
+          2560,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5143,7 +8398,10 @@
       "label": "Loot",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/loot.png",
+        "32": "png/32/markers/loot.png",
         "64": "png/64/markers/loot.png",
+        "128": "png/128/markers/loot.png",
         "256": "png/256/markers/loot.png"
       },
       "index": 155,
@@ -5153,22 +8411,40 @@
       ],
       "uv": [
         0.6875,
-        0.9,
+        0.8181818181818182,
         0.75,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          176,
+          144,
+          16,
+          16
+        ],
         "32": [
           352,
           288,
           32,
           32
         ],
+        "64": [
+          704,
+          576,
+          64,
+          64
+        ],
         "128": [
           1408,
           1152,
           128,
           128
+        ],
+        "256": [
+          2816,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5176,7 +8452,10 @@
       "label": "Key",
       "category": "markers",
       "files": {
+        "16": "png/16/markers/key.png",
+        "32": "png/32/markers/key.png",
         "64": "png/64/markers/key.png",
+        "128": "png/128/markers/key.png",
         "256": "png/256/markers/key.png"
       },
       "index": 156,
@@ -5186,22 +8465,40 @@
       ],
       "uv": [
         0.75,
-        0.9,
+        0.8181818181818182,
         0.8125,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          192,
+          144,
+          16,
+          16
+        ],
         "32": [
           384,
           288,
           32,
           32
         ],
+        "64": [
+          768,
+          576,
+          64,
+          64
+        ],
         "128": [
           1536,
           1152,
           128,
           128
+        ],
+        "256": [
+          3072,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5209,7 +8506,10 @@
       "label": "Journal",
       "category": "menu",
       "files": {
+        "16": "png/16/menu/journal.png",
+        "32": "png/32/menu/journal.png",
         "64": "png/64/menu/journal.png",
+        "128": "png/128/menu/journal.png",
         "256": "png/256/menu/journal.png"
       },
       "index": 157,
@@ -5219,22 +8519,40 @@
       ],
       "uv": [
         0.8125,
-        0.9,
+        0.8181818181818182,
         0.875,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          208,
+          144,
+          16,
+          16
+        ],
         "32": [
           416,
           288,
           32,
           32
         ],
+        "64": [
+          832,
+          576,
+          64,
+          64
+        ],
         "128": [
           1664,
           1152,
           128,
           128
+        ],
+        "256": [
+          3328,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5242,7 +8560,10 @@
       "label": "Keyboard",
       "category": "options",
       "files": {
+        "16": "png/16/options/keyboard.png",
+        "32": "png/32/options/keyboard.png",
         "64": "png/64/options/keyboard.png",
+        "128": "png/128/options/keyboard.png",
         "256": "png/256/options/keyboard.png"
       },
       "index": 158,
@@ -5252,22 +8573,40 @@
       ],
       "uv": [
         0.875,
-        0.9,
+        0.8181818181818182,
         0.9375,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          224,
+          144,
+          16,
+          16
+        ],
         "32": [
           448,
           288,
           32,
           32
         ],
+        "64": [
+          896,
+          576,
+          64,
+          64
+        ],
         "128": [
           1792,
           1152,
           128,
           128
+        ],
+        "256": [
+          3584,
+          2304,
+          256,
+          256
         ]
       }
     },
@@ -5275,7 +8614,10 @@
       "label": "Movement",
       "category": "options",
       "files": {
+        "16": "png/16/options/movement.png",
+        "32": "png/32/options/movement.png",
         "64": "png/64/options/movement.png",
+        "128": "png/128/options/movement.png",
         "256": "png/256/options/movement.png"
       },
       "index": 159,
@@ -5285,46 +8627,952 @@
       ],
       "uv": [
         0.9375,
-        0.9,
+        0.8181818181818182,
         1,
-        1
+        0.9090909090909091
       ],
       "rects": {
+        "16": [
+          240,
+          144,
+          16,
+          16
+        ],
         "32": [
           480,
           288,
           32,
           32
         ],
+        "64": [
+          960,
+          576,
+          64,
+          64
+        ],
         "128": [
           1920,
           1152,
           128,
           128
+        ],
+        "256": [
+          3840,
+          2304,
+          256,
+          256
         ]
       }
+    },
+    "focus": {
+      "label": "Focus",
+      "category": "cards",
+      "index": 160,
+      "grid": [
+        0,
+        10
+      ],
+      "files": {
+        "16": "png/16/cards/focus.png",
+        "32": "png/32/cards/focus.png",
+        "64": "png/64/cards/focus.png",
+        "128": "png/128/cards/focus.png",
+        "256": "png/256/cards/focus.png"
+      },
+      "rects": {
+        "16": [
+          0,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          0,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          0,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          0,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          0,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0,
+        0.9090909090909091,
+        0.0625,
+        1
+      ]
+    },
+    "leech": {
+      "label": "Leech",
+      "category": "cards",
+      "index": 161,
+      "grid": [
+        1,
+        10
+      ],
+      "files": {
+        "16": "png/16/cards/leech.png",
+        "32": "png/32/cards/leech.png",
+        "64": "png/64/cards/leech.png",
+        "128": "png/128/cards/leech.png",
+        "256": "png/256/cards/leech.png"
+      },
+      "rects": {
+        "16": [
+          16,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          32,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          64,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          128,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          256,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.0625,
+        0.9090909090909091,
+        0.125,
+        1
+      ]
+    },
+    "motherlode": {
+      "label": "Motherlode",
+      "category": "cards",
+      "index": 162,
+      "grid": [
+        2,
+        10
+      ],
+      "files": {
+        "16": "png/16/cards/motherlode.png",
+        "32": "png/32/cards/motherlode.png",
+        "64": "png/64/cards/motherlode.png",
+        "128": "png/128/cards/motherlode.png",
+        "256": "png/256/cards/motherlode.png"
+      },
+      "rects": {
+        "16": [
+          32,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          64,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          128,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          256,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          512,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.125,
+        0.9090909090909091,
+        0.1875,
+        1
+      ]
+    },
+    "combo": {
+      "label": "Combo",
+      "category": "effects",
+      "index": 163,
+      "grid": [
+        3,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/combo.png",
+        "32": "png/32/effects/combo.png",
+        "64": "png/64/effects/combo.png",
+        "128": "png/128/effects/combo.png",
+        "256": "png/256/effects/combo.png"
+      },
+      "rects": {
+        "16": [
+          48,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          96,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          192,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          384,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          768,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.1875,
+        0.9090909090909091,
+        0.25,
+        1
+      ]
+    },
+    "dodge": {
+      "label": "Dodge",
+      "category": "effects",
+      "index": 164,
+      "grid": [
+        4,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/dodge.png",
+        "32": "png/32/effects/dodge.png",
+        "64": "png/64/effects/dodge.png",
+        "128": "png/128/effects/dodge.png",
+        "256": "png/256/effects/dodge.png"
+      },
+      "rects": {
+        "16": [
+          64,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          128,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          256,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          512,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          1024,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.25,
+        0.9090909090909091,
+        0.3125,
+        1
+      ]
+    },
+    "regeneration": {
+      "label": "Regeneration",
+      "category": "effects",
+      "index": 165,
+      "grid": [
+        5,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/regeneration.png",
+        "32": "png/32/effects/regeneration.png",
+        "64": "png/64/effects/regeneration.png",
+        "128": "png/128/effects/regeneration.png",
+        "256": "png/256/effects/regeneration.png"
+      },
+      "rects": {
+        "16": [
+          80,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          160,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          320,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          640,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          1280,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.3125,
+        0.9090909090909091,
+        0.375,
+        1
+      ]
+    },
+    "magnet": {
+      "label": "Magnet",
+      "category": "effects",
+      "index": 166,
+      "grid": [
+        6,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/magnet.png",
+        "32": "png/32/effects/magnet.png",
+        "64": "png/64/effects/magnet.png",
+        "128": "png/128/effects/magnet.png",
+        "256": "png/256/effects/magnet.png"
+      },
+      "rects": {
+        "16": [
+          96,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          192,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          384,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          768,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          1536,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.375,
+        0.9090909090909091,
+        0.4375,
+        1
+      ]
+    },
+    "guard": {
+      "label": "Guard",
+      "category": "effects",
+      "index": 167,
+      "grid": [
+        7,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/guard.png",
+        "32": "png/32/effects/guard.png",
+        "64": "png/64/effects/guard.png",
+        "128": "png/128/effects/guard.png",
+        "256": "png/256/effects/guard.png"
+      },
+      "rects": {
+        "16": [
+          112,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          224,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          448,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          896,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          1792,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.4375,
+        0.9090909090909091,
+        0.5,
+        1
+      ]
+    },
+    "strength": {
+      "label": "Strength",
+      "category": "effects",
+      "index": 168,
+      "grid": [
+        8,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/strength.png",
+        "32": "png/32/effects/strength.png",
+        "64": "png/64/effects/strength.png",
+        "128": "png/128/effects/strength.png",
+        "256": "png/256/effects/strength.png"
+      },
+      "rects": {
+        "16": [
+          128,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          256,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          512,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1024,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          2048,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.5,
+        0.9090909090909091,
+        0.5625,
+        1
+      ]
+    },
+    "potion_reserve": {
+      "label": "Potion Reserve",
+      "category": "effects",
+      "index": 169,
+      "grid": [
+        9,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/potion_reserve.png",
+        "32": "png/32/effects/potion_reserve.png",
+        "64": "png/64/effects/potion_reserve.png",
+        "128": "png/128/effects/potion_reserve.png",
+        "256": "png/256/effects/potion_reserve.png"
+      },
+      "rects": {
+        "16": [
+          144,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          288,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          576,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1152,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          2304,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.5625,
+        0.9090909090909091,
+        0.625,
+        1
+      ]
+    },
+    "reach": {
+      "label": "Reach",
+      "category": "effects",
+      "index": 170,
+      "grid": [
+        10,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/reach.png",
+        "32": "png/32/effects/reach.png",
+        "64": "png/64/effects/reach.png",
+        "128": "png/128/effects/reach.png",
+        "256": "png/256/effects/reach.png"
+      },
+      "rects": {
+        "16": [
+          160,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          320,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          640,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1280,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          2560,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.625,
+        0.9090909090909091,
+        0.6875,
+        1
+      ]
+    },
+    "blast_radius": {
+      "label": "Blast Radius",
+      "category": "effects",
+      "index": 171,
+      "grid": [
+        11,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/blast_radius.png",
+        "32": "png/32/effects/blast_radius.png",
+        "64": "png/64/effects/blast_radius.png",
+        "128": "png/128/effects/blast_radius.png",
+        "256": "png/256/effects/blast_radius.png"
+      },
+      "rects": {
+        "16": [
+          176,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          352,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          704,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1408,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          2816,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.6875,
+        0.9090909090909091,
+        0.75,
+        1
+      ]
+    },
+    "treasure": {
+      "label": "Treasure",
+      "category": "effects",
+      "index": 172,
+      "grid": [
+        12,
+        10
+      ],
+      "files": {
+        "16": "png/16/effects/treasure.png",
+        "32": "png/32/effects/treasure.png",
+        "64": "png/64/effects/treasure.png",
+        "128": "png/128/effects/treasure.png",
+        "256": "png/256/effects/treasure.png"
+      },
+      "rects": {
+        "16": [
+          192,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          384,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          768,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1536,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          3072,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.75,
+        0.9090909090909091,
+        0.8125,
+        1
+      ]
+    },
+    "tier_1": {
+      "label": "Tier 1",
+      "category": "rarity",
+      "index": 173,
+      "grid": [
+        13,
+        10
+      ],
+      "files": {
+        "16": "png/16/rarity/tier_1.png",
+        "32": "png/32/rarity/tier_1.png",
+        "64": "png/64/rarity/tier_1.png",
+        "128": "png/128/rarity/tier_1.png",
+        "256": "png/256/rarity/tier_1.png"
+      },
+      "rects": {
+        "16": [
+          208,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          416,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          832,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1664,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          3328,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.8125,
+        0.9090909090909091,
+        0.875,
+        1
+      ]
+    },
+    "tier_2": {
+      "label": "Tier 2",
+      "category": "rarity",
+      "index": 174,
+      "grid": [
+        14,
+        10
+      ],
+      "files": {
+        "16": "png/16/rarity/tier_2.png",
+        "32": "png/32/rarity/tier_2.png",
+        "64": "png/64/rarity/tier_2.png",
+        "128": "png/128/rarity/tier_2.png",
+        "256": "png/256/rarity/tier_2.png"
+      },
+      "rects": {
+        "16": [
+          224,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          448,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          896,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1792,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          3584,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.875,
+        0.9090909090909091,
+        0.9375,
+        1
+      ]
+    },
+    "tier_3": {
+      "label": "Tier 3",
+      "category": "rarity",
+      "index": 175,
+      "grid": [
+        15,
+        10
+      ],
+      "files": {
+        "16": "png/16/rarity/tier_3.png",
+        "32": "png/32/rarity/tier_3.png",
+        "64": "png/64/rarity/tier_3.png",
+        "128": "png/128/rarity/tier_3.png",
+        "256": "png/256/rarity/tier_3.png"
+      },
+      "rects": {
+        "16": [
+          240,
+          160,
+          16,
+          16
+        ],
+        "32": [
+          480,
+          320,
+          32,
+          32
+        ],
+        "64": [
+          960,
+          640,
+          64,
+          64
+        ],
+        "128": [
+          1920,
+          1280,
+          128,
+          128
+        ],
+        "256": [
+          3840,
+          2560,
+          256,
+          256
+        ]
+      },
+      "uv": [
+        0.9375,
+        0.9090909090909091,
+        1,
+        1
+      ]
     }
   },
   "atlases": [
     {
-      "cell": 128,
-      "width": 2048,
-      "height": 1280,
+      "cell": 16,
+      "width": 256,
+      "height": 176,
       "columns": 16,
-      "rows": 10,
-      "file": "atlas/ui_128.png"
+      "rows": 11,
+      "file": "atlas/ui_16.png"
     },
     {
       "cell": 32,
       "width": 512,
-      "height": 320,
+      "height": 352,
       "columns": 16,
-      "rows": 10,
+      "rows": 11,
       "file": "atlas/ui_32.png"
+    },
+    {
+      "cell": 64,
+      "width": 1024,
+      "height": 704,
+      "columns": 16,
+      "rows": 11,
+      "file": "atlas/ui_64.png"
+    },
+    {
+      "cell": 128,
+      "width": 2048,
+      "height": 1408,
+      "columns": 16,
+      "rows": 11,
+      "file": "atlas/ui_128.png"
+    },
+    {
+      "cell": 256,
+      "width": 4096,
+      "height": 2816,
+      "columns": 16,
+      "rows": 11,
+      "file": "atlas/ui_256.png"
     }
   ],
   "origin": "top-left",
   "alpha": "straight",
   "uv": "normalized [left, top, right, bottom]",
-  "count": 160
+  "count": 176
 }

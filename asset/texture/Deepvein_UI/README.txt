@@ -1,31 +1,45 @@
-DEEPVEIN   /   160 UI icons
+DEEPVEIN   /   176 UI ICONS
 
-Extract the ZIP before opening Browse.html. Use Ctrl+F to find a name.
-Switch between parchment and cave backgrounds or preview the icons at
-24, 40 and 64 pixels. The links under each icon open the individual files.
-Preview.png shows the atlas in row order.
+Extract the entire folder. Open Browse.html in a browser to search by
+name or ID, filter by category, and test each size against parchment,
+dark cave or checkerboard backgrounds. Choose a number below an icon to
+open its transparent PNG. Preview.png shows the full set in atlas order.
 
 Files
-  png/256 and png/64   Transparent RGBA icons, grouped by category
-  atlas/ui_128.png     2048 x 1280, 16 columns by 10 rows
-  atlas/ui_32.png       512 x 320, 16 columns by 10 rows
-  icons.json            IDs, file paths, rectangles, UVs and cursor hotspots
-  icons.csv             The same atlas locations in a spreadsheet-friendly form
+  png/<size>/<category>/<id>.png   Individual icons in five sizes
+  atlas/ui_<size>.png              A sheet for each icon size
+  icons.json                       File paths, rectangles, UVs and hotspots
+  icons.csv                        IDs, paths, cell coordinates and UVs
 
-Drawing
-  Use straight alpha with SRC_ALPHA and INV_SRC_ALPHA for RGB.
-  Each cell includes a transparent inset. Keep the full square when drawing.
-  Rectangles use x, y, width, height from the top left. UVs are normalized.
-  Both atlases have the same layout. Use the 32 px atlas for compact HUDs.
-  For ImGui, pass the first two UV numbers as uv0 and the last two as uv1.
-  Cursor hotspots are in 256 px space. Multiply by display size / 256.
+Each sheet has 16 columns and 11 rows. The cell size includes the margin.
+  16 px        256 x 176
+  32 px        512 x 352
+  64 px       1024 x 704
+ 128 px       2048 x 1408
+ 256 px       4096 x 2816
+
+Rendering
+Coordinates start at the top left. Rectangles use x, y, width, height.
+UVs use normalized left, top, right, bottom. For ImGui, use the first pair
+as uv0 and the second pair as uv1. Draw the full square. Use straight
+alpha blending with SRC_ALPHA and INV_SRC_ALPHA for RGB. Choose the
+sheet closest to the intended display size. Use clamp addressing and
+avoid mipmaps that mix adjacent tiles. Cursor hotspots use a 256 px grid.
+Multiply both hotspot coordinates by the displayed icon size / 256.
+
+Updating from 160 icons
+The first 160 IDs, indices and grid positions are unchanged. Ground Slam has updated art in every size. The extra row changes
+the normalized vertical coordinates, so use the new metadata with these
+sheets. The same UVs work with all five new sheets.
 
 Coverage
-  The weapon and weapon skill folders follow the crafting guide's 15 rows.
-  The four class skills are in class_skills. Old Lantern is the base lamp.
-  Starter Pick and Starter Armor depict the tier-zero gear slots.
-  The cards folder covers the nine active card names found in the supplied
-  notes. Those notes mention 22 cards but do not list every card name.
-  Other generic effects can be assigned from stats and status.
-  The four original concepts are redrawn in the same style in row six.
-  This archive contains art assets only. No game files are changed.
+The package has 15 weapons, 15 corresponding skills, 4 classes, 4 class
+skills, 5 elements, 14 equipment tiers, and the 11 bag materials and
+items. It also includes controls, menus, stats, markers and cursor states.
+
+The notes identify 12 of the 22 level-up cards by name. See cards for
+those, including Focus, Leech and Motherlode. The 10 optional illustrations
+in effects are suggestions for the remaining slots. Their IDs describe
+the artwork. Assign them according to your own CardData.h entries.
+The three rarity badges are numbered from the lowest tier to the highest.
+

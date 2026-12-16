@@ -58,5 +58,14 @@ static const CardDef kCard[kCardCount] =
     { CardId::VenomBlade,  "Venom Blade",   "Attacks poison, dealing damage over 3 seconds.",         Rarity::Epic,   1, false, (int)PlayerClass::Rogue },
 };
 
+// Each card's icon in the Deepvein_UI pack (UiTheme::GameIcon), in CardId order: its own picture
+// where the pack has one, else the stat it raises
+static const char* const kCardIcon[kCardCount] =
+{
+    "attack_power", "max_health", "movement_speed", "attack_speed", "potion_pouch", "healing",
+    "iron_skin", "life_steal", "critical_hit", "armor_up", "broad_blade", "cooldown", "prospector", "big_bomb",
+    "luck", "quake", "death", "loot", "sword_wave", "chain_blast", "split_bolt", "venom_blade",
+};
+
 static const char* const kRarityName[3] = { "Common", "Rare", "Epic" };
 static const float kRarityColor[3][3] = { { 0.61f, 0.55f, 0.48f },{ 0.44f, 0.66f, 0.88f },{ 0.84f, 0.55f, 0.94f } };

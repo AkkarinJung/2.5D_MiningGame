@@ -307,10 +307,10 @@ void Hud::Update()
     const ClassDef& cls = kClass[(int)player->GetClass()];
 
     // ---- top-left status panel: a parchment sheet, each piece on a paper tag; the second item
-    // of each row starts at x 90 so the rows line up
+    // of each row starts at the same x (col2) so the rows line up
     const float s = UiScale();
-    const float panelW = 470.0f * s;                        // C9 UI scale
-    const float col2 = 90.0f;                               // the second column
+    const float panelW = 500.0f * s;                        // C9 UI scale
+    float col2 = 90.0f;                                     // the second column (widened below to fit)
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
     ImGui::SetNextWindowSize(ImVec2(panelW, 0.0f));         // 0 height = fit the contents
     ImGui::Begin("##hud_status", nullptr, kOverlay);
@@ -318,14 +318,29 @@ void Hud::Update()
     ImGui::PushFont(NULL, 18.0f);
     char text[64];
 
+    // The second column starts after the widest first-column tag (class, floor, level), icons included
+    {
+        float w = UiTheme::IconTagWidth(UiTheme::GameIconName(cls.name), Tr(cls.name));
+        if (map->IsTown())
+            w = std::max(w, UiTheme::IconTagWidth(TutorialRun() ? "tutorial" : "", TutorialRun() ? Tr("Tutorial") : Tr("Town")));
+        else
+        {
+            snprintf(text, sizeof(text), Tr("Floor %d"), map->GetFloor());
+            w = std::max(w, UiTheme::IconTagWidth("floor", text));
+        }
+        snprintf(text, sizeof(text), "%s %d", Tr("Level"), player->GetLevel());
+        w = std::max(w, UiTheme::IconTagWidth("level_up", text));
+        col2 = std::max(col2, ImGui::GetStyle().WindowPadding.x + w + 8.0f * s);
+    }
+
     // Row 1: class, HP, potions
-    UiTheme::Tag(Tr(cls.name), UiTheme::kDeepRed);
+    UiTheme::IconTag(UiTheme::GameIconName(cls.name), Tr(cls.name), UiTheme::kDeepRed);
     ImGui::SameLine(col2);
     snprintf(text, sizeof(text), Tr("HP %d / %d"), std::max(0, player->GetHp()), player->GetMaxHp());
     HpBar((float)player->GetHp() / player->GetMaxHp(), 230.0f, text);    // P3: with the ghost of lost HP
     ImGui::SameLine();
     snprintf(text, sizeof(text), Tr("Potion x%d"), player->GetPotions());
-    UiTheme::Tag(text);
+    UiTheme::IconTag("potion", text);
 
     // Bag strip (C1): round parchment slots with the item's icon and count, wrapped to the panel
     {
@@ -346,8 +361,9 @@ void Hud::Update()
             const Inventory::Slot& it = bag.GetSlot(i);
             if (!it.used)
                 continue;
-            // The item's own icon (its floor sprite); a colour square if the icons aren't loaded
-            if (!Pickups::DrawIcon(draw, it.id, p0.x + 3, p0.y + 3, p1.x - 3, p1.y - 7))
+            // The item's Deepvein icon, else its floor sprite, else a colour square
+            if (!UiTheme::GameIcon(draw, UiTheme::GameIconName(kMat[(int)it.id].name), p0.x + 1, p0.y + 1, p1.x - 1, p1.y - 1) &&
+                !Pickups::DrawIcon(draw, it.id, p0.x + 3, p0.y + 3, p1.x - 3, p1.y - 7))
             {
                 const uint32_t c = kMat[(int)it.id].color;
                 draw->AddRectFilled(ImVec2(p0.x + 6, p0.y + 6), ImVec2(p1.x - 6, p1.y - 8),
@@ -362,23 +378,24 @@ void Hud::Update()
     }
 
     // Row 2: floor, pickaxe (C2), weapon (C5), stats; wrapped to the panel width
-    auto tagWrap = [](const char* t, const ImVec4& col, bool first)
+    // (with a Deepvein icon before the text when icon names one)
+    auto tagWrap = [](const char* icon, const char* t, const ImVec4& col, bool first)
     {
         if (!first)
         {
             ImGui::SameLine(0.0f, 4.0f);
-            if (ImGui::GetContentRegionAvail().x < ImGui::CalcTextSize(t).x + 8.0f * UiScale())
+            if (ImGui::GetContentRegionAvail().x < UiTheme::IconTagWidth(icon, t))
                 ImGui::NewLine();
         }
-        UiTheme::Tag(t, col);
+        UiTheme::IconTag(icon, t, col);
     };
     const ImVec4 ink(0.227f, 0.125f, 0.063f, 1.0f);         // UiTheme::kInk
     if (map->IsTown())
-        UiTheme::Tag(TutorialRun() ? Tr("Tutorial") : Tr("Town"), UiTheme::kBrown);
+        UiTheme::IconTag(TutorialRun() ? "tutorial" : "", TutorialRun() ? Tr("Tutorial") : Tr("Town"), UiTheme::kBrown);
     else
     {
         snprintf(text, sizeof(text), Tr("Floor %d"), map->GetFloor());     // Japanese: B%dF
-        UiTheme::Tag(text, UiTheme::kBrown);
+        UiTheme::IconTag("floor", text, UiTheme::kBrown);
     }
     ImGui::SameLine(col2);
     {
@@ -390,7 +407,7 @@ void Hud::Update()
             const OreDef& o = kOre[std::min(tier - 1, kOreCount - 1)];
             pickColor = ImVec4(o.r, o.g, o.b, 1.0f);
         }
-        UiTheme::Tag(Tr(kPickTier[tier].name), UiTheme::Ink(pickColor));
+        UiTheme::IconTag(UiTheme::GameIconName(kPickTier[tier].name), Tr(kPickTier[tier].name), UiTheme::Ink(pickColor));
     }
     {
         // C5: the held weapon, "Name - Element" in the element colour
@@ -402,26 +419,26 @@ void Hud::Update()
             snprintf(weapon, sizeof(weapon), "%s", Tr(w.name));
         else
             snprintf(weapon, sizeof(weapon), "%s \xC2\xB7 %s", Tr(w.name), Tr(kElem[(int)w.elem].name));
-        tagWrap(weapon, UiTheme::Ink(col), false);
+        tagWrap(UiTheme::GameIconName(w.name), weapon, UiTheme::Ink(col), false);
     }
     snprintf(text, sizeof(text), "%s %.0f", Tr("Atk"), player->GetAttack());
-    tagWrap(text, ink, false);
+    tagWrap("attack_power", text, ink, false);
     snprintf(text, sizeof(text), "%s %.0f", Tr("Mine"), player->GetMinePower());
-    tagWrap(text, ink, false);
+    tagWrap("mining_power", text, ink, false);
     snprintf(text, sizeof(text), "%s %d", Tr("Armor"), player->GetArmor());
-    tagWrap(text, ink, false);
+    tagWrap("armor", text, ink, false);
 
     // Row 2b (C4): combat level, the dashed XP trail, the XP numbers
     {
         const int lvNeed = XpToNextLevel(player->GetLevel());
         snprintf(text, sizeof(text), "%s %d", Tr("Level"), player->GetLevel());
-        UiTheme::Tag(text, UiTheme::kDeepRed);
+        UiTheme::IconTag("level_up", text, UiTheme::kDeepRed);
         const float lineH = ImGui::GetItemRectSize().y;
         ImGui::SameLine(col2);
         XpTrail((float)player->GetXp() / lvNeed, 230.0f, lineH);
         ImGui::SameLine();
         snprintf(text, sizeof(text), "%d / %d XP", player->GetXp(), lvNeed);
-        UiTheme::Tag(text);
+        UiTheme::IconTag("experience", text);
     }
 
     // Row 3: skill cooldown
@@ -430,6 +447,7 @@ void Hud::Update()
         snprintf(text, sizeof(text), "%s  %.1fs", Tr(cls.skillName), left);
     else
         snprintf(text, sizeof(text), Tr("%s  ready"), Tr(cls.skillName));
+    UiTheme::GameIconText(UiTheme::GameIconName(cls.skillName), ImGui::GetFrameHeight());
     Bar(1.0f - left / player->GetSkillCooldown(), left > 0.0f ? kDim : kGem, -1.0f, text);
 
     // Row 4+: owned cards as tags in their rarity colour, wrapped to the panel width
@@ -448,7 +466,7 @@ void Hud::Update()
             else
                 snprintf(chip, sizeof(chip), "%s", Tr(kCard[i].name));
             const float* rc = kRarityColor[(int)kCard[i].rarity];
-            tagWrap(chip, UiTheme::Ink(ImVec4(rc[0], rc[1], rc[2], 1.0f)), first);
+            tagWrap(kCardIcon[i], chip, UiTheme::Ink(ImVec4(rc[0], rc[1], rc[2], 1.0f)), first);
             first = false;
         }
         ImGui::PopFont();

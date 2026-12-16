@@ -440,7 +440,8 @@ void WeaponSkills::UpdateEvents(Player& player, float dt)
 
 // ---------------------------------------------------------------- the button
 
-// Bottom centre: "Z  Skill name" with the cooldown as a fill behind the text. Clicking it casts.
+// Bottom centre: the skill's icon, then "Z  Skill name", with the cooldown as a fill behind the
+// text. Clicking it casts.
 void WeaponSkills::DrawButton(Player& player, bool& clicked)
 {
     const WeaponSkillDef& skill = kWeaponSkill[(int)player.GetWeapon()];
@@ -448,7 +449,7 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     const float left = GetTimer();
     const bool ready = left <= 0.0f || g_Settings.noCooldown;
 
-    const ImVec2 size(230.0f * UiScale(), 44.0f * UiScale());   // C9 UI scale
+    const ImVec2 size(270.0f * UiScale(), 44.0f * UiScale());   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 14.0f));
     ImGui::SetNextWindowSize(size);
     ImGui::SetNextWindowBgAlpha(0.0f);
@@ -480,6 +481,12 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     ImGui::PushStyleColor(ImGuiCol_Text, ready ? IM_COL32(58, 32, 16, 255) : IM_COL32(138, 106, 72, 255));
     ImGui::PushFont(NULL, 18.0f);
     clicked = UiTheme::Button(label, size.x, size.y, false);
+    {
+        // the skill's Deepvein icon at the left end (faded while it cools down)
+        const float ic = size.y - in * 2.0f - 2.0f * UiScale();
+        const float x = p0.x + in + 4.0f * UiScale(), y = p0.y + (size.y - ic) * 0.5f;
+        UiTheme::GameIcon(draw, UiTheme::GameIconName(skill.name), x, y, x + ic, y + ic, ready ? 1.0f : 0.55f);
+    }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Tr(skill.description));
     ImGui::PopFont();

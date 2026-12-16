@@ -335,6 +335,7 @@ void Title::DrawMenu(ImDrawList* draw, float block)
 {
 	const float W = (float)SCREEN_WIDTH, H = (float)SCREEN_HEIGHT;
 	const char* labels[kMenuCount] = { Tr("Start"), Tr("Options"), Tr("Exit") };
+	static const char* const kIcons[kMenuCount] = { "play", "settings", "exit" };
 	const float size = std::max(22.0f, block * 1.9f);
 	const float gap = size * 1.45f;
 	const float firstY = H * 0.68f;
@@ -343,7 +344,7 @@ void Title::DrawMenu(ImDrawList* draw, float block)
 	float widest = 0.0f;
 	for (int k = 0; k < kMenuCount; k++)
 		widest = std::max(widest, font->CalcTextSizeA(size * 1.15f, FLT_MAX, 0.0f, labels[k]).x);
-	m_ItemHalfWidth = widest * 0.5f + size * 1.4f;
+	m_ItemHalfWidth = widest * 0.5f + size * 2.4f;		// room for the icon and the gems
 	for (int k = 0; k < kMenuCount; k++)
 	{
 		m_ItemTop[k] = firstY + gap * k - size * 0.2f;
@@ -368,13 +369,18 @@ void Title::DrawMenu(ImDrawList* draw, float block)
 		const float pulse = 0.5f + 0.5f * sinf(clock * (picked ? 18.0f : 4.0f));
 		const float s = on ? size * 1.15f : size;
 		const float y = firstY + gap * k + (size - s) * 0.5f;
+		const float half = font->CalcTextSizeA(s, FLT_MAX, 0.0f, labels[k]).x * 0.5f;
+		{
+			// the item's Deepvein icon left of the word
+			const float ic = s * 1.25f, cx = W * 0.5f - half - s * 0.75f, cy = y + s * 0.55f;
+			UiTheme::GameIcon(draw, kIcons[k], cx - ic * 0.5f, cy - ic * 0.5f, cx + ic * 0.5f, cy + ic * 0.5f, on ? a : 0.85f * a);
+		}
 		if (on)
 		{
 			OutlinedText(draw, s, W * 0.5f, y, Rgba(1.0f, 0.82f + 0.15f * pulse, 0.3f + 0.3f * pulse, a), Rgba(0.2f, 0.08f, 0.02f, 0.95f * a), labels[k]);
-			// a gem either side, bobbing in toward the word
-			const float half = font->CalcTextSizeA(s, FLT_MAX, 0.0f, labels[k]).x * 0.5f;
+			// a gem either side (past the icon), bobbing in toward the word
 			const float cy = y + s * 0.55f, r = s * 0.22f;
-			const float off = half + s * 0.55f + s * 0.12f * pulse;
+			const float off = half + s * 1.65f + s * 0.12f * pulse;
 			for (int side = -1; side <= 1; side += 2)
 			{
 				const float cx = W * 0.5f + side * off;

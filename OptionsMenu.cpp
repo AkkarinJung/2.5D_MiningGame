@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "imgui/imgui.h"
+#include "imgui/imgui_impl_dx11.h"
 
 namespace
 {
@@ -265,6 +266,37 @@ void UiTheme::Tag(const char* text, const ImVec4& color)
     draw->AddRectFilled(p, ImVec2(p.x + ts.x + padX * 2.0f, p.y + ts.y + padY * 2.0f), Rgb32(kPaper), 2.0f * s);
     draw->AddText(ImVec2(p.x + padX, p.y + padY), ImGui::GetColorU32(color), text);
     ImGui::Dummy(ImVec2(ts.x + padX * 2.0f, ts.y + padY * 2.0f));
+}
+
+void UiTheme::IconTag(const char* icon, const char* text, unsigned int rgb)
+{
+    IconTag(icon, text, Rgb(rgb));
+}
+
+void UiTheme::IconTag(const char* icon, const char* text, const ImVec4& color)
+{
+    if (!HasGameIcon(icon))
+    {
+        Tag(text, color);
+        return;
+    }
+    const float s = UiScale(), padX = 4.0f * s, padY = 1.0f * s;
+    const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(text);
+    const float side = ts.y + padY * 2.0f, gap = 3.0f * s;      // the icon fills the tag's height
+    const ImVec2 q(p.x + padX + side + gap + ts.x + padX, p.y + side);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(p, q, Rgb32(kPaper), 2.0f * s);
+    GameIcon(draw, icon, p.x + padX * 0.5f, p.y, p.x + padX * 0.5f + side, p.y + side);
+    draw->AddText(ImVec2(p.x + padX + side + gap, p.y + padY), ImGui::GetColorU32(color), text);
+    ImGui::Dummy(ImVec2(q.x - p.x, q.y - p.y));
+}
+
+float UiTheme::IconTagWidth(const char* icon, const char* text)
+{
+    const float s = UiScale(), ts = ImGui::CalcTextSize(text).x;
+    if (!HasGameIcon(icon))
+        return ts + 8.0f * s;
+    return ts + 8.0f * s + ImGui::GetTextLineHeight() + 2.0f * s + 3.0f * s;
 }
 
 void UiTheme::Note(const char* text, float alpha)
@@ -974,8 +1006,178 @@ void UiTheme::DrawIcons(ImDrawList* draw, float x, float y, const char* spec, fl
     DrawSpec(draw, ImVec2(x, y), spec, Input::PlayStationStyle(), h, Rgba32(textRgb, alpha), alpha);
 }
 
+// ---------------------------------------------------------------- Deepvein_UI icons
+// asset\texture\Deepvein_UI\atlas\ui_128.png: 160 icons of 128 px, 16 across and 10 down, in the
+// order of its icons.csv (kGameIconId). Loaded once with mipmaps; drawn with a sampler that reads
+// them (ImGui's own reads only the top level), so a 20 px icon is as smooth as a 64 px one.
+namespace
+{
+    const int kGameIconCols = 16, kGameIconRows = 10;
+    const char* const kGameIconId[kGameIconCols * kGameIconRows] =
+    {
+        "stone", "copper", "silver", "gold", "crystal", "gel", "fang", "stone_core",
+        "potion", "bomb", "torch", "bigger_bag", "heart_charm", "swift_boots", "cave_map", "health",
+        "starter_pick", "copper_pick", "silver_pick", "gold_pick", "starter_armor", "copper_mail", "silver_mail", "gold_mail",
+        "old_lantern", "copper_lantern", "gold_lantern", "crystal_lantern", "crystal_drill", "crystal_mail", "armor", "craft",
+        "warriors_sword", "miners_pickaxe", "mages_staff", "rogues_daggers", "ember_sword", "crystal_blade", "quarry_axe", "thunder_hammer",
+        "barbed_spear", "rockbreaker_maul", "fire_staff", "frost_wand", "spark_bow", "venom_bow", "frostfang_daggers", "equipment",
+        "lunge", "ground_slam", "blink", "fan_of_knives", "flame_arc", "crystal_storm", "earthsplitter", "thunderclap",
+        "javelin", "quake", "meteor", "ice_nova", "volley", "toxic_cloud", "blizzard_step", "stun",
+        "whirlwind", "dynamite", "frost_nova", "shadow_dash", "warrior", "miner", "mage", "rogue",
+        "fire", "frost", "shock", "venom", "earth", "burn", "frozen", "poison",
+        "settings", "attack_power", "mining_power", "movement_speed", "critical_hit", "attack_speed", "attack_range", "cooldown",
+        "experience", "level_up", "floor", "lamp_radius", "max_health", "healing", "armor_up", "luck",
+        "language", "brightness", "render_quality", "shadows", "camera_distance", "screen_shake", "damage_numbers", "window_mode",
+        "resolution", "fps_limit", "vsync", "ui_scale", "mouse_aim", "hold_to_aim", "input_device", "vibration",
+        "potion_pouch", "iron_skin", "big_bomb", "prospector", "sword_wave", "chain_blast", "split_bolt", "venom_blade",
+        "broad_blade", "life_steal", "pierce", "knockback", "chain_lightning", "chill", "shatter", "stagger",
+        "cards", "quest_log", "tutorial", "compass", "play", "pause", "restart", "exit",
+        "confirm", "close", "locked", "unlocked", "warning", "death", "boss", "descend",
+        "pointer", "pointer_pressed", "crosshair", "crosshair_attack", "aim_ring", "aim_ring_attack", "back", "drop",
+        "interact", "expand_bag", "upgrade", "loot", "key", "journal", "keyboard", "movement",
+    };
+    ID3D11ShaderResourceView* g_GameIcons = nullptr;
+    ID3D11SamplerState* g_GameIconSampler = nullptr;
+    bool g_GameIconsTried = false;
+
+    bool LoadGameIcons()
+    {
+        if (g_GameIconsTried)
+            return g_GameIcons != nullptr;
+        g_GameIconsTried = true;
+        TexMetadata meta;
+        ScratchImage loaded, converted, mips;
+        if (FAILED(LoadFromWICFile(L"asset\\texture\\Deepvein_UI\\atlas\\ui_128.png", WIC_FLAGS_IGNORE_SRGB, &meta, loaded)))
+            return false;
+        const ScratchImage* src = &loaded;
+        if (meta.format != DXGI_FORMAT_R8G8B8A8_UNORM)
+        {
+            if (FAILED(Convert(*loaded.GetImage(0, 0, 0), DXGI_FORMAT_R8G8B8A8_UNORM, TEX_FILTER_DEFAULT,
+                               TEX_THRESHOLD_DEFAULT, converted)))
+                return false;
+            src = &converted;
+        }
+        // 2048 x 1280: the 128 px cells stay whole down to 4 px, so icons do not bleed into each other
+        if (SUCCEEDED(GenerateMipMaps(*src->GetImage(0, 0, 0), TEX_FILTER_BOX | TEX_FILTER_SEPARATE_ALPHA, 6, mips)))
+            src = &mips;
+        if (FAILED(CreateShaderResourceView(Renderer::GetDevice(), src->GetImages(), src->GetImageCount(),
+                                            src->GetMetadata(), &g_GameIcons)))
+        {
+            g_GameIcons = nullptr;
+            return false;
+        }
+        D3D11_SAMPLER_DESC sd = {};
+        sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+        sd.MaxLOD = D3D11_FLOAT32_MAX;
+        if (FAILED(Renderer::GetDevice()->CreateSamplerState(&sd, &g_GameIconSampler)))
+            g_GameIconSampler = nullptr;
+        return true;
+    }
+
+    // ImGui draw callback: the next images read the mip levels
+    void UseGameIconSampler(const ImDrawList*, const ImDrawCmd*)
+    {
+        ImGui_ImplDX11_RenderState* rs = (ImGui_ImplDX11_RenderState*)ImGui::GetPlatformIO().Renderer_RenderState;
+        if (rs && g_GameIconSampler)
+            rs->DeviceContext->PSSetSamplers(0, 1, &g_GameIconSampler);
+    }
+
+    int GameIconIndex(const char* id)
+    {
+        if (!id || !id[0])
+            return -1;
+        for (int i = 0; i < kGameIconCols * kGameIconRows; i++)
+            if (strcmp(kGameIconId[i], id) == 0)
+                return i;
+        return -1;
+    }
+}
+
+bool UiTheme::HasGameIcon(const char* id)
+{
+    return GameIconIndex(id) >= 0 && LoadGameIcons();
+}
+
+bool UiTheme::GameIcon(ImDrawList* draw, const char* id, float x0, float y0, float x1, float y1, float alpha)
+{
+    const int i = GameIconIndex(id);
+    if (!draw || i < 0 || !LoadGameIcons())
+        return false;
+    const float side = std::min(x1 - x0, y1 - y0);
+    if (side <= 0.0f)
+        return false;
+    const float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+    const ImVec2 p0(cx - side * 0.5f, cy - side * 0.5f), p1(cx + side * 0.5f, cy + side * 0.5f);
+    // the whole cell (its own transparent margin included, as the pack's README asks)
+    const ImVec2 uv0((float)(i % kGameIconCols) / kGameIconCols, (float)(i / kGameIconCols) / kGameIconRows);
+    const ImVec2 uv1(uv0.x + 1.0f / kGameIconCols, uv0.y + 1.0f / kGameIconRows);
+    const int a = (int)(std::max(0.0f, std::min(1.0f, alpha)) * 255.0f + 0.5f);
+    if (g_GameIconSampler)
+        draw->AddCallback(UseGameIconSampler, nullptr);
+    draw->AddImage((ImTextureID)(intptr_t)g_GameIcons, p0, p1, uv0, uv1, IM_COL32(255, 255, 255, a));
+    if (g_GameIconSampler)
+        draw->AddCallback(ImDrawCallback_ResetRenderState, nullptr);   // back to ImGui's own sampler
+    return true;
+}
+
+bool UiTheme::GameIconItem(const char* id, float size)
+{
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(size, size));
+    return GameIcon(ImGui::GetWindowDrawList(), id, p.x, p.y, p.x + size, p.y + size);
+}
+
+void UiTheme::GameIconText(const char* id, float size)
+{
+    if (!HasGameIcon(id))
+        return;
+    const float line = ImGui::GetTextLineHeight();
+    const float y = ImGui::GetCursorPosY();
+    GameIconItem(id, size);
+    ImGui::SameLine(0.0f, 4.0f * UiScale());
+    if (size > line)
+        ImGui::SetCursorPosY(y + (size - line) * 0.5f);   // the text centred on the icon
+}
+
+const char* UiTheme::GameIconName(const char* name)
+{
+    // a few names in a row may be in use at once (e.g. two in one ImGui call)
+    static char buf[4][48];
+    static int next = 0;
+    char* out = buf[next];
+    next = (next + 1) % 4;
+    size_t n = 0;
+    for (const char* c = name ? name : ""; *c && n + 1 < sizeof(buf[0]); c++)
+    {
+        if (*c >= 'A' && *c <= 'Z')
+            out[n++] = (char)(*c - 'A' + 'a');
+        else if ((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9'))
+            out[n++] = *c;
+        else if ((*c == ' ' || *c == '-') && n > 0 && out[n - 1] != '_')
+            out[n++] = '_';
+    }
+    out[n] = 0;
+    // the starting gear has its own names in the pack
+    if (strcmp(out, "stone_pick") == 0) return "starter_pick";
+    if (strcmp(out, "no_armor") == 0)   return "starter_armor";
+    return out;
+}
+
 void UiTheme::ReleaseIcons()
 {
+    if (g_GameIcons)
+    {
+        g_GameIcons->Release();
+        g_GameIcons = nullptr;
+    }
+    if (g_GameIconSampler)
+    {
+        g_GameIconSampler->Release();
+        g_GameIconSampler = nullptr;
+    }
+    g_GameIconsTried = false;
     for (auto& size : g_Pack)
         for (ID3D11ShaderResourceView*& srv : size)
             if (srv)
@@ -1036,6 +1238,15 @@ bool UiTheme::IconButton(const char* label, const char* spec, float w, float h)
 namespace
 {
     int g_PadStyle = -1;                // which controller symbols the table shows: -1 the one in use
+
+    // An option row's Deepvein icon, as high as the widget after it, on the same line
+    void RowIcon(const char* id)
+    {
+        if (!UiTheme::HasGameIcon(id))
+            return;
+        UiTheme::GameIconItem(id, ImGui::GetFrameHeight());
+        ImGui::SameLine(0.0f, 6.0f * UiScale());
+    }
 
     struct ControlRow
     {
@@ -1135,19 +1346,30 @@ void OptionsMenu::DrawMenu()
     UiTheme::Hint("[Esc]", "pB", Tr("Close"));
     ImGui::Separator();
 
-    // two tabs: General (language, display, gameplay) and Controls (input, every control's icons)
+    // two tabs: General (language, display, gameplay) and Controls (input, every control's icons),
+    // each with its Deepvein icon before the name
     int tab = 0;
     if (ImGui::BeginTabBar("##optiontabs"))
     {
-        if (ImGui::BeginTabItem(Tr("General")))
+        const char* tabIcon[2] = { "settings", "keyboard" };
+        const char* tabName[2] = { Tr("General"), Tr("Controls") };
+        const float ic = ImGui::GetTextLineHeight() + 2.0f * s;
+        for (int t = 0; t < 2; t++)
         {
-            tab = 0;
-            ImGui::EndTabItem();
-        }
-        if (ImGui::BeginTabItem(Tr("Controls")))
-        {
-            tab = 1;
-            ImGui::EndTabItem();
+            std::string label;
+            if (UiTheme::HasGameIcon(tabIcon[t]))
+                label.append((size_t)ceilf((ic + 4.0f * s) / std::max(1.0f, ImGui::CalcTextSize(" ").x)), ' ');
+            label += tabName[t];
+            label += t == 0 ? "###general" : "###controls";       // the same tab in either language
+            const bool open = ImGui::BeginTabItem(label.c_str());
+            const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+            const float x = a.x + ImGui::GetStyle().FramePadding.x, y = (a.y + b.y - ic) * 0.5f;
+            UiTheme::GameIcon(ImGui::GetWindowDrawList(), tabIcon[t], x, y, x + ic, y + ic);
+            if (open)
+            {
+                tab = t;
+                ImGui::EndTabItem();
+            }
         }
         ImGui::EndTabBar();
     }
@@ -1158,6 +1380,7 @@ void OptionsMenu::DrawMenu()
         // ---- Language: its own section at the top; applies and saves on click
         ImGui::SeparatorText(Tr("Language"));
         {
+            RowIcon("language");
             int lang = CurrentLanguage() == Language::Japanese ? 1 : 0;
             const char* names[2] = { "English", "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" };   // "Nihongo" (Japanese) as UTF-8 bytes
             if (Segments("lang", lang, names, 2))
@@ -1166,6 +1389,7 @@ void OptionsMenu::DrawMenu()
 
         // ---- Display
         ImGui::SeparatorText(Tr("Display"));
+        RowIcon("brightness");
         if (StepSlider(Tr("Brightness"), o.brightness, 60, 160, 5))
         {
             ApplyOptions();
@@ -1175,6 +1399,7 @@ void OptionsMenu::DrawMenu()
             Screen::Settings& sc = Screen::GetSettings();
             int mode = (int)sc.mode;
             const char* modes[2] = { Tr("Windowed"), Tr("Borderless fullscreen") };
+            RowIcon("window_mode");
             if (Segments("mode", mode, modes, 2))
             {
                 sc.mode = (Screen::Mode)mode;
@@ -1187,6 +1412,7 @@ void OptionsMenu::DrawMenu()
             char preview[32];
             snprintf(preview, sizeof(preview), "%d x %d", sc.width, sc.height);
             ImGui::BeginDisabled(sc.mode == Screen::Mode::Borderless);
+            RowIcon("resolution");
             if (ImGui::BeginCombo(Tr("Resolution"), preview))
             {
                 const int count = Screen::ResolutionCount();
@@ -1208,6 +1434,7 @@ void OptionsMenu::DrawMenu()
             }
             ImGui::EndDisabled();
         }
+        RowIcon("ui_scale");
         if (StepSlider(Tr("UI scale"), o.uiScale, 75, 200, 25))
         {
             ApplyOptions();
@@ -1218,6 +1445,7 @@ void OptionsMenu::DrawMenu()
         ImGui::SeparatorText(Tr("Graphics"));
         {
             const char* q[3] = { Tr("Low"), Tr("Medium"), Tr("High") };
+            RowIcon("render_quality");
             if (Segments("quality", o.quality, q, 3))
             {
                 ApplyOptions();
@@ -1226,6 +1454,7 @@ void OptionsMenu::DrawMenu()
             ImGui::SameLine();
             ImGui::TextUnformatted(Tr("Render quality"));
         }
+        RowIcon("shadows");
         if (ImGui::Checkbox(Tr("Shadows"), &o.shadows))
         {
             ApplyOptions();
@@ -1239,29 +1468,35 @@ void OptionsMenu::DrawMenu()
             for (int i = 0; i < 7; i++)
                 if (kLimits[i] == fr.limit)
                     current = i;
+            RowIcon("fps_limit");
             if (ImGui::Combo(Tr("FPS limit"), &current, names, 7))
             {
                 fr.limit = kLimits[current];
                 SaveData::SaveSettings();
             }
+            RowIcon("vsync");
             if (ImGui::Checkbox(Tr("VSync"), &fr.vsync))
                 SaveData::SaveSettings();
         }
 
         // ---- Gameplay
         ImGui::SeparatorText(Tr("Gameplay"));
+        RowIcon("camera_distance");
         const bool cam = StepSlider(Tr("Camera distance"), o.cameraDistance, 75, 135, 5);
+        RowIcon("screen_shake");
         const bool shake = StepSlider(Tr("Screen shake"), o.shake, 0, 100, 10);
         if (cam || shake)
         {
             ApplyOptions();
             m_Dirty = true;
         }
+        RowIcon("damage_numbers");
         const bool numbers = ImGui::Checkbox(Tr("Damage numbers"), &o.damageNumbers);
         // the melee reach ring on the floor (VFX)
         const char* rings[3] = { Tr("Off"), Tr("While attacking"), Tr("Always") };
         int& ringMode = VFX::GetSettings().reachRing;
         ringMode = std::min(std::max(ringMode, 0), 2);
+        RowIcon("attack_range");
         const bool ring = ImGui::Combo(Tr("Attack range ring"), &ringMode, rings, 3);
         if (numbers || ring)
         {
@@ -1273,11 +1508,14 @@ void OptionsMenu::DrawMenu()
     {
         // ---- Controls: aiming, the input device and vibration, then every control with its icons
         ImGui::SeparatorText(Tr("Input"));
+        RowIcon("mouse_aim");
         const bool mouse = ImGui::Checkbox(Tr("Mouse aim"), &MouseAim::GetSettings().enabled);
+        RowIcon("hold_to_aim");
         const bool holdAim = ImGui::Checkbox(Tr("Hold to aim throws"), &MouseAim::GetSettings().holdToAim);
         // Auto (keyboard first, follows what you use), keyboard only, or one controller
         const char* controls[Input::ControlModeCount] = { Tr("Auto (keyboard first)"), Tr("Keyboard & mouse"),
                                                           Tr("Xbox controller"), Tr("PlayStation controller") };
+        RowIcon("input_device");
         const bool mode = ImGui::Combo(Tr("Input device"), &Input::ControlModeSetting(), controls, Input::ControlModeCount);
         if (Input::ControlModeSetting() != Input::ControlKeyboard)
         {
@@ -1287,6 +1525,7 @@ void OptionsMenu::DrawMenu()
             else
                 ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("No controller found"));
         }
+        RowIcon("vibration");
         const bool rumble = ImGui::Checkbox(Tr("Controller vibration"), &Input::RumbleEnabled());
         if (rumble && Input::RumbleEnabled())
             Input::Rumble(0.5f, 0.2f);              // a short buzz to show it is on

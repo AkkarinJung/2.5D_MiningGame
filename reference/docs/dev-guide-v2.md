@@ -172,6 +172,8 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 
 In the game, the Options -> Controls tab shows all of these as a table with key caps and controller buttons (Xbox or PlayStation symbols, switchable). Every key hint in the game (tutorial, prompts, crafting, card pick, class select, title) is drawn the same way, as icons for the keyboard or the controller, whichever you used last. The icons are the Input_UI pack in asset/texture/Input_UI (keys with no image of their own use its blank key with the name written on; the shoulder buttons and View/Menu are drawn, as the pack has none). To add a hint in code, call `UiTheme::Hint("[Q]", "pUp", Tr("Potion"))` or `UiTheme::IconButton`; the spec tokens are listed in OptionsMenu.h.
 
+The other icons in the menus and the HUD (items, gear, weapons, skills, classes, cards, stats, options) come from the Deepvein_UI pack in asset/texture/Deepvein_UI, one atlas of 160 icons. Draw one with `UiTheme::GameIcon(draw, "copper", x0, y0, x1, y1)` (or `GameIconText` before a line of text, `IconTag` for a tag with an icon); the ids are the `id` column of its icons.csv, and `UiTheme::GameIconName("Ember Sword")` gives the id for a game name. A card's icon is in `kCardIcon` (CardData.h): change it there when you add a card.
+
 | Key | Action |
 | --- | --- |
 | W A S D | Move (the player faces the move direction) |

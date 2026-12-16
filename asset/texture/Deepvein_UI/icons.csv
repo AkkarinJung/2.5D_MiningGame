@@ -1,161 +1,177 @@
-﻿id,category,label,png256,png64,atlas128_x,atlas128_y,atlas128_w,atlas128_h,atlas32_x,atlas32_y,atlas32_w,atlas32_h,u0,v0,u1,v1
-stone,materials,Stone,png/256/materials/stone.png,png/64/materials/stone.png,0,0,128,128,0,0,32,32,0,0,0.0625,0.1
-copper,materials,Copper,png/256/materials/copper.png,png/64/materials/copper.png,128,0,128,128,32,0,32,32,0.0625,0,0.125,0.1
-silver,materials,Silver,png/256/materials/silver.png,png/64/materials/silver.png,256,0,128,128,64,0,32,32,0.125,0,0.1875,0.1
-gold,materials,Gold,png/256/materials/gold.png,png/64/materials/gold.png,384,0,128,128,96,0,32,32,0.1875,0,0.25,0.1
-crystal,materials,Crystal,png/256/materials/crystal.png,png/64/materials/crystal.png,512,0,128,128,128,0,32,32,0.25,0,0.3125,0.1
-gel,materials,Gel,png/256/materials/gel.png,png/64/materials/gel.png,640,0,128,128,160,0,32,32,0.3125,0,0.375,0.1
-fang,materials,Fang,png/256/materials/fang.png,png/64/materials/fang.png,768,0,128,128,192,0,32,32,0.375,0,0.4375,0.1
-stone_core,materials,Stone Core,png/256/materials/stone_core.png,png/64/materials/stone_core.png,896,0,128,128,224,0,32,32,0.4375,0,0.5,0.1
-potion,items,Potion,png/256/items/potion.png,png/64/items/potion.png,1024,0,128,128,256,0,32,32,0.5,0,0.5625,0.1
-bomb,items,Bomb,png/256/items/bomb.png,png/64/items/bomb.png,1152,0,128,128,288,0,32,32,0.5625,0,0.625,0.1
-torch,items,Torch,png/256/items/torch.png,png/64/items/torch.png,1280,0,128,128,320,0,32,32,0.625,0,0.6875,0.1
-bigger_bag,upgrades,Bigger Bag,png/256/upgrades/bigger_bag.png,png/64/upgrades/bigger_bag.png,1408,0,128,128,352,0,32,32,0.6875,0,0.75,0.1
-heart_charm,upgrades,Heart Charm,png/256/upgrades/heart_charm.png,png/64/upgrades/heart_charm.png,1536,0,128,128,384,0,32,32,0.75,0,0.8125,0.1
-swift_boots,upgrades,Swift Boots,png/256/upgrades/swift_boots.png,png/64/upgrades/swift_boots.png,1664,0,128,128,416,0,32,32,0.8125,0,0.875,0.1
-cave_map,upgrades,Cave Map,png/256/upgrades/cave_map.png,png/64/upgrades/cave_map.png,1792,0,128,128,448,0,32,32,0.875,0,0.9375,0.1
-health,stats,Health,png/256/stats/health.png,png/64/stats/health.png,1920,0,128,128,480,0,32,32,0.9375,0,1,0.1
-starter_pick,gear,Starter Pick,png/256/gear/starter_pick.png,png/64/gear/starter_pick.png,0,128,128,128,0,32,32,32,0,0.1,0.0625,0.2
-copper_pick,gear,Copper Pick,png/256/gear/copper_pick.png,png/64/gear/copper_pick.png,128,128,128,128,32,32,32,32,0.0625,0.1,0.125,0.2
-silver_pick,gear,Silver Pick,png/256/gear/silver_pick.png,png/64/gear/silver_pick.png,256,128,128,128,64,32,32,32,0.125,0.1,0.1875,0.2
-gold_pick,gear,Gold Pick,png/256/gear/gold_pick.png,png/64/gear/gold_pick.png,384,128,128,128,96,32,32,32,0.1875,0.1,0.25,0.2
-starter_armor,gear,Starter Armor,png/256/gear/starter_armor.png,png/64/gear/starter_armor.png,512,128,128,128,128,32,32,32,0.25,0.1,0.3125,0.2
-copper_mail,gear,Copper Mail,png/256/gear/copper_mail.png,png/64/gear/copper_mail.png,640,128,128,128,160,32,32,32,0.3125,0.1,0.375,0.2
-silver_mail,gear,Silver Mail,png/256/gear/silver_mail.png,png/64/gear/silver_mail.png,768,128,128,128,192,32,32,32,0.375,0.1,0.4375,0.2
-gold_mail,gear,Gold Mail,png/256/gear/gold_mail.png,png/64/gear/gold_mail.png,896,128,128,128,224,32,32,32,0.4375,0.1,0.5,0.2
-old_lantern,gear,Old Lantern,png/256/gear/old_lantern.png,png/64/gear/old_lantern.png,1024,128,128,128,256,32,32,32,0.5,0.1,0.5625,0.2
-copper_lantern,gear,Copper Lantern,png/256/gear/copper_lantern.png,png/64/gear/copper_lantern.png,1152,128,128,128,288,32,32,32,0.5625,0.1,0.625,0.2
-gold_lantern,gear,Gold Lantern,png/256/gear/gold_lantern.png,png/64/gear/gold_lantern.png,1280,128,128,128,320,32,32,32,0.625,0.1,0.6875,0.2
-crystal_lantern,gear,Crystal Lantern,png/256/gear/crystal_lantern.png,png/64/gear/crystal_lantern.png,1408,128,128,128,352,32,32,32,0.6875,0.1,0.75,0.2
-crystal_drill,gear,Crystal Drill,png/256/gear/crystal_drill.png,png/64/gear/crystal_drill.png,1536,128,128,128,384,32,32,32,0.75,0.1,0.8125,0.2
-crystal_mail,gear,Crystal Mail,png/256/gear/crystal_mail.png,png/64/gear/crystal_mail.png,1664,128,128,128,416,32,32,32,0.8125,0.1,0.875,0.2
-armor,stats,Armor,png/256/stats/armor.png,png/64/stats/armor.png,1792,128,128,128,448,32,32,32,0.875,0.1,0.9375,0.2
-craft,menu,Craft,png/256/menu/craft.png,png/64/menu/craft.png,1920,128,128,128,480,32,32,32,0.9375,0.1,1,0.2
-warriors_sword,weapons,Warrior’s Sword,png/256/weapons/warriors_sword.png,png/64/weapons/warriors_sword.png,0,256,128,128,0,64,32,32,0,0.2,0.0625,0.3
-miners_pickaxe,weapons,Miner’s Pickaxe,png/256/weapons/miners_pickaxe.png,png/64/weapons/miners_pickaxe.png,128,256,128,128,32,64,32,32,0.0625,0.2,0.125,0.3
-mages_staff,weapons,Mage’s Staff,png/256/weapons/mages_staff.png,png/64/weapons/mages_staff.png,256,256,128,128,64,64,32,32,0.125,0.2,0.1875,0.3
-rogues_daggers,weapons,Rogue’s Daggers,png/256/weapons/rogues_daggers.png,png/64/weapons/rogues_daggers.png,384,256,128,128,96,64,32,32,0.1875,0.2,0.25,0.3
-ember_sword,weapons,Ember Sword,png/256/weapons/ember_sword.png,png/64/weapons/ember_sword.png,512,256,128,128,128,64,32,32,0.25,0.2,0.3125,0.3
-crystal_blade,weapons,Crystal Blade,png/256/weapons/crystal_blade.png,png/64/weapons/crystal_blade.png,640,256,128,128,160,64,32,32,0.3125,0.2,0.375,0.3
-quarry_axe,weapons,Quarry Axe,png/256/weapons/quarry_axe.png,png/64/weapons/quarry_axe.png,768,256,128,128,192,64,32,32,0.375,0.2,0.4375,0.3
-thunder_hammer,weapons,Thunder Hammer,png/256/weapons/thunder_hammer.png,png/64/weapons/thunder_hammer.png,896,256,128,128,224,64,32,32,0.4375,0.2,0.5,0.3
-barbed_spear,weapons,Barbed Spear,png/256/weapons/barbed_spear.png,png/64/weapons/barbed_spear.png,1024,256,128,128,256,64,32,32,0.5,0.2,0.5625,0.3
-rockbreaker_maul,weapons,Rockbreaker Maul,png/256/weapons/rockbreaker_maul.png,png/64/weapons/rockbreaker_maul.png,1152,256,128,128,288,64,32,32,0.5625,0.2,0.625,0.3
-fire_staff,weapons,Fire Staff,png/256/weapons/fire_staff.png,png/64/weapons/fire_staff.png,1280,256,128,128,320,64,32,32,0.625,0.2,0.6875,0.3
-frost_wand,weapons,Frost Wand,png/256/weapons/frost_wand.png,png/64/weapons/frost_wand.png,1408,256,128,128,352,64,32,32,0.6875,0.2,0.75,0.3
-spark_bow,weapons,Spark Bow,png/256/weapons/spark_bow.png,png/64/weapons/spark_bow.png,1536,256,128,128,384,64,32,32,0.75,0.2,0.8125,0.3
-venom_bow,weapons,Venom Bow,png/256/weapons/venom_bow.png,png/64/weapons/venom_bow.png,1664,256,128,128,416,64,32,32,0.8125,0.2,0.875,0.3
-frostfang_daggers,weapons,Frostfang Daggers,png/256/weapons/frostfang_daggers.png,png/64/weapons/frostfang_daggers.png,1792,256,128,128,448,64,32,32,0.875,0.2,0.9375,0.3
-equipment,menu,Equipment,png/256/menu/equipment.png,png/64/menu/equipment.png,1920,256,128,128,480,64,32,32,0.9375,0.2,1,0.3
-lunge,weapon_skills,Lunge,png/256/weapon_skills/lunge.png,png/64/weapon_skills/lunge.png,0,384,128,128,0,96,32,32,0,0.3,0.0625,0.4
-ground_slam,weapon_skills,Ground Slam,png/256/weapon_skills/ground_slam.png,png/64/weapon_skills/ground_slam.png,128,384,128,128,32,96,32,32,0.0625,0.3,0.125,0.4
-blink,weapon_skills,Blink,png/256/weapon_skills/blink.png,png/64/weapon_skills/blink.png,256,384,128,128,64,96,32,32,0.125,0.3,0.1875,0.4
-fan_of_knives,weapon_skills,Fan of Knives,png/256/weapon_skills/fan_of_knives.png,png/64/weapon_skills/fan_of_knives.png,384,384,128,128,96,96,32,32,0.1875,0.3,0.25,0.4
-flame_arc,weapon_skills,Flame Arc,png/256/weapon_skills/flame_arc.png,png/64/weapon_skills/flame_arc.png,512,384,128,128,128,96,32,32,0.25,0.3,0.3125,0.4
-crystal_storm,weapon_skills,Crystal Storm,png/256/weapon_skills/crystal_storm.png,png/64/weapon_skills/crystal_storm.png,640,384,128,128,160,96,32,32,0.3125,0.3,0.375,0.4
-earthsplitter,weapon_skills,Earthsplitter,png/256/weapon_skills/earthsplitter.png,png/64/weapon_skills/earthsplitter.png,768,384,128,128,192,96,32,32,0.375,0.3,0.4375,0.4
-thunderclap,weapon_skills,Thunderclap,png/256/weapon_skills/thunderclap.png,png/64/weapon_skills/thunderclap.png,896,384,128,128,224,96,32,32,0.4375,0.3,0.5,0.4
-javelin,weapon_skills,Javelin,png/256/weapon_skills/javelin.png,png/64/weapon_skills/javelin.png,1024,384,128,128,256,96,32,32,0.5,0.3,0.5625,0.4
-quake,weapon_skills,Quake,png/256/weapon_skills/quake.png,png/64/weapon_skills/quake.png,1152,384,128,128,288,96,32,32,0.5625,0.3,0.625,0.4
-meteor,weapon_skills,Meteor,png/256/weapon_skills/meteor.png,png/64/weapon_skills/meteor.png,1280,384,128,128,320,96,32,32,0.625,0.3,0.6875,0.4
-ice_nova,weapon_skills,Ice Nova,png/256/weapon_skills/ice_nova.png,png/64/weapon_skills/ice_nova.png,1408,384,128,128,352,96,32,32,0.6875,0.3,0.75,0.4
-volley,weapon_skills,Volley,png/256/weapon_skills/volley.png,png/64/weapon_skills/volley.png,1536,384,128,128,384,96,32,32,0.75,0.3,0.8125,0.4
-toxic_cloud,weapon_skills,Toxic Cloud,png/256/weapon_skills/toxic_cloud.png,png/64/weapon_skills/toxic_cloud.png,1664,384,128,128,416,96,32,32,0.8125,0.3,0.875,0.4
-blizzard_step,weapon_skills,Blizzard Step,png/256/weapon_skills/blizzard_step.png,png/64/weapon_skills/blizzard_step.png,1792,384,128,128,448,96,32,32,0.875,0.3,0.9375,0.4
-stun,status,Stun,png/256/status/stun.png,png/64/status/stun.png,1920,384,128,128,480,96,32,32,0.9375,0.3,1,0.4
-whirlwind,class_skills,Whirlwind,png/256/class_skills/whirlwind.png,png/64/class_skills/whirlwind.png,0,512,128,128,0,128,32,32,0,0.4,0.0625,0.5
-dynamite,class_skills,Dynamite,png/256/class_skills/dynamite.png,png/64/class_skills/dynamite.png,128,512,128,128,32,128,32,32,0.0625,0.4,0.125,0.5
-frost_nova,class_skills,Frost Nova,png/256/class_skills/frost_nova.png,png/64/class_skills/frost_nova.png,256,512,128,128,64,128,32,32,0.125,0.4,0.1875,0.5
-shadow_dash,class_skills,Shadow Dash,png/256/class_skills/shadow_dash.png,png/64/class_skills/shadow_dash.png,384,512,128,128,96,128,32,32,0.1875,0.4,0.25,0.5
-warrior,classes,Warrior,png/256/classes/warrior.png,png/64/classes/warrior.png,512,512,128,128,128,128,32,32,0.25,0.4,0.3125,0.5
-miner,classes,Miner,png/256/classes/miner.png,png/64/classes/miner.png,640,512,128,128,160,128,32,32,0.3125,0.4,0.375,0.5
-mage,classes,Mage,png/256/classes/mage.png,png/64/classes/mage.png,768,512,128,128,192,128,32,32,0.375,0.4,0.4375,0.5
-rogue,classes,Rogue,png/256/classes/rogue.png,png/64/classes/rogue.png,896,512,128,128,224,128,32,32,0.4375,0.4,0.5,0.5
-fire,elements,Fire,png/256/elements/fire.png,png/64/elements/fire.png,1024,512,128,128,256,128,32,32,0.5,0.4,0.5625,0.5
-frost,elements,Frost,png/256/elements/frost.png,png/64/elements/frost.png,1152,512,128,128,288,128,32,32,0.5625,0.4,0.625,0.5
-shock,elements,Shock,png/256/elements/shock.png,png/64/elements/shock.png,1280,512,128,128,320,128,32,32,0.625,0.4,0.6875,0.5
-venom,elements,Venom,png/256/elements/venom.png,png/64/elements/venom.png,1408,512,128,128,352,128,32,32,0.6875,0.4,0.75,0.5
-earth,elements,Earth,png/256/elements/earth.png,png/64/elements/earth.png,1536,512,128,128,384,128,32,32,0.75,0.4,0.8125,0.5
-burn,status,Burn,png/256/status/burn.png,png/64/status/burn.png,1664,512,128,128,416,128,32,32,0.8125,0.4,0.875,0.5
-frozen,status,Frozen,png/256/status/frozen.png,png/64/status/frozen.png,1792,512,128,128,448,128,32,32,0.875,0.4,0.9375,0.5
-poison,status,Poison,png/256/status/poison.png,png/64/status/poison.png,1920,512,128,128,480,128,32,32,0.9375,0.4,1,0.5
-settings,menu,Settings,png/256/menu/settings.png,png/64/menu/settings.png,0,640,128,128,0,160,32,32,0,0.5,0.0625,0.6
-attack_power,stats,Attack Power,png/256/stats/attack_power.png,png/64/stats/attack_power.png,128,640,128,128,32,160,32,32,0.0625,0.5,0.125,0.6
-mining_power,stats,Mining Power,png/256/stats/mining_power.png,png/64/stats/mining_power.png,256,640,128,128,64,160,32,32,0.125,0.5,0.1875,0.6
-movement_speed,stats,Movement Speed,png/256/stats/movement_speed.png,png/64/stats/movement_speed.png,384,640,128,128,96,160,32,32,0.1875,0.5,0.25,0.6
-critical_hit,stats,Critical Hit,png/256/stats/critical_hit.png,png/64/stats/critical_hit.png,512,640,128,128,128,160,32,32,0.25,0.5,0.3125,0.6
-attack_speed,stats,Attack Speed,png/256/stats/attack_speed.png,png/64/stats/attack_speed.png,640,640,128,128,160,160,32,32,0.3125,0.5,0.375,0.6
-attack_range,stats,Attack Range,png/256/stats/attack_range.png,png/64/stats/attack_range.png,768,640,128,128,192,160,32,32,0.375,0.5,0.4375,0.6
-cooldown,stats,Cooldown,png/256/stats/cooldown.png,png/64/stats/cooldown.png,896,640,128,128,224,160,32,32,0.4375,0.5,0.5,0.6
-experience,stats,Experience,png/256/stats/experience.png,png/64/stats/experience.png,1024,640,128,128,256,160,32,32,0.5,0.5,0.5625,0.6
-level_up,stats,Level Up,png/256/stats/level_up.png,png/64/stats/level_up.png,1152,640,128,128,288,160,32,32,0.5625,0.5,0.625,0.6
-floor,stats,Dungeon Floor,png/256/stats/floor.png,png/64/stats/floor.png,1280,640,128,128,320,160,32,32,0.625,0.5,0.6875,0.6
-lamp_radius,stats,Lamp Radius,png/256/stats/lamp_radius.png,png/64/stats/lamp_radius.png,1408,640,128,128,352,160,32,32,0.6875,0.5,0.75,0.6
-max_health,stats,Max Health,png/256/stats/max_health.png,png/64/stats/max_health.png,1536,640,128,128,384,160,32,32,0.75,0.5,0.8125,0.6
-healing,stats,Healing,png/256/stats/healing.png,png/64/stats/healing.png,1664,640,128,128,416,160,32,32,0.8125,0.5,0.875,0.6
-armor_up,stats,Armor Up,png/256/stats/armor_up.png,png/64/stats/armor_up.png,1792,640,128,128,448,160,32,32,0.875,0.5,0.9375,0.6
-luck,stats,Luck,png/256/stats/luck.png,png/64/stats/luck.png,1920,640,128,128,480,160,32,32,0.9375,0.5,1,0.6
-language,options,Language,png/256/options/language.png,png/64/options/language.png,0,768,128,128,0,192,32,32,0,0.6,0.0625,0.7
-brightness,options,Brightness,png/256/options/brightness.png,png/64/options/brightness.png,128,768,128,128,32,192,32,32,0.0625,0.6,0.125,0.7
-render_quality,options,Render Quality,png/256/options/render_quality.png,png/64/options/render_quality.png,256,768,128,128,64,192,32,32,0.125,0.6,0.1875,0.7
-shadows,options,Shadows,png/256/options/shadows.png,png/64/options/shadows.png,384,768,128,128,96,192,32,32,0.1875,0.6,0.25,0.7
-camera_distance,options,Camera Distance,png/256/options/camera_distance.png,png/64/options/camera_distance.png,512,768,128,128,128,192,32,32,0.25,0.6,0.3125,0.7
-screen_shake,options,Screen Shake,png/256/options/screen_shake.png,png/64/options/screen_shake.png,640,768,128,128,160,192,32,32,0.3125,0.6,0.375,0.7
-damage_numbers,options,Damage Numbers,png/256/options/damage_numbers.png,png/64/options/damage_numbers.png,768,768,128,128,192,192,32,32,0.375,0.6,0.4375,0.7
-window_mode,options,Window Mode,png/256/options/window_mode.png,png/64/options/window_mode.png,896,768,128,128,224,192,32,32,0.4375,0.6,0.5,0.7
-resolution,options,Resolution,png/256/options/resolution.png,png/64/options/resolution.png,1024,768,128,128,256,192,32,32,0.5,0.6,0.5625,0.7
-fps_limit,options,FPS Limit,png/256/options/fps_limit.png,png/64/options/fps_limit.png,1152,768,128,128,288,192,32,32,0.5625,0.6,0.625,0.7
-vsync,options,VSync,png/256/options/vsync.png,png/64/options/vsync.png,1280,768,128,128,320,192,32,32,0.625,0.6,0.6875,0.7
-ui_scale,options,UI Scale,png/256/options/ui_scale.png,png/64/options/ui_scale.png,1408,768,128,128,352,192,32,32,0.6875,0.6,0.75,0.7
-mouse_aim,options,Mouse Aim,png/256/options/mouse_aim.png,png/64/options/mouse_aim.png,1536,768,128,128,384,192,32,32,0.75,0.6,0.8125,0.7
-hold_to_aim,options,Hold To Aim,png/256/options/hold_to_aim.png,png/64/options/hold_to_aim.png,1664,768,128,128,416,192,32,32,0.8125,0.6,0.875,0.7
-input_device,options,Input Device,png/256/options/input_device.png,png/64/options/input_device.png,1792,768,128,128,448,192,32,32,0.875,0.6,0.9375,0.7
-vibration,options,Vibration,png/256/options/vibration.png,png/64/options/vibration.png,1920,768,128,128,480,192,32,32,0.9375,0.6,1,0.7
-potion_pouch,cards,Potion Pouch,png/256/cards/potion_pouch.png,png/64/cards/potion_pouch.png,0,896,128,128,0,224,32,32,0,0.7,0.0625,0.8
-iron_skin,cards,Iron Skin,png/256/cards/iron_skin.png,png/64/cards/iron_skin.png,128,896,128,128,32,224,32,32,0.0625,0.7,0.125,0.8
-big_bomb,cards,Big Bomb,png/256/cards/big_bomb.png,png/64/cards/big_bomb.png,256,896,128,128,64,224,32,32,0.125,0.7,0.1875,0.8
-prospector,cards,Prospector,png/256/cards/prospector.png,png/64/cards/prospector.png,384,896,128,128,96,224,32,32,0.1875,0.7,0.25,0.8
-sword_wave,cards,Sword Wave,png/256/cards/sword_wave.png,png/64/cards/sword_wave.png,512,896,128,128,128,224,32,32,0.25,0.7,0.3125,0.8
-chain_blast,cards,Chain Blast,png/256/cards/chain_blast.png,png/64/cards/chain_blast.png,640,896,128,128,160,224,32,32,0.3125,0.7,0.375,0.8
-split_bolt,cards,Split Bolt,png/256/cards/split_bolt.png,png/64/cards/split_bolt.png,768,896,128,128,192,224,32,32,0.375,0.7,0.4375,0.8
-venom_blade,cards,Venom Blade,png/256/cards/venom_blade.png,png/64/cards/venom_blade.png,896,896,128,128,224,224,32,32,0.4375,0.7,0.5,0.8
-broad_blade,cards,Broad Blade,png/256/cards/broad_blade.png,png/64/cards/broad_blade.png,1024,896,128,128,256,224,32,32,0.5,0.7,0.5625,0.8
-life_steal,stats,Life Steal,png/256/stats/life_steal.png,png/64/stats/life_steal.png,1152,896,128,128,288,224,32,32,0.5625,0.7,0.625,0.8
-pierce,stats,Pierce,png/256/stats/pierce.png,png/64/stats/pierce.png,1280,896,128,128,320,224,32,32,0.625,0.7,0.6875,0.8
-knockback,stats,Knockback,png/256/stats/knockback.png,png/64/stats/knockback.png,1408,896,128,128,352,224,32,32,0.6875,0.7,0.75,0.8
-chain_lightning,status,Chain Lightning,png/256/status/chain_lightning.png,png/64/status/chain_lightning.png,1536,896,128,128,384,224,32,32,0.75,0.7,0.8125,0.8
-chill,status,Chill,png/256/status/chill.png,png/64/status/chill.png,1664,896,128,128,416,224,32,32,0.8125,0.7,0.875,0.8
-shatter,status,Shatter,png/256/status/shatter.png,png/64/status/shatter.png,1792,896,128,128,448,224,32,32,0.875,0.7,0.9375,0.8
-stagger,status,Stagger,png/256/status/stagger.png,png/64/status/stagger.png,1920,896,128,128,480,224,32,32,0.9375,0.7,1,0.8
-cards,menu,Cards,png/256/menu/cards.png,png/64/menu/cards.png,0,1024,128,128,0,256,32,32,0,0.8,0.0625,0.9
-quest_log,menu,Quest Log,png/256/menu/quest_log.png,png/64/menu/quest_log.png,128,1024,128,128,32,256,32,32,0.0625,0.8,0.125,0.9
-tutorial,menu,Tutorial,png/256/menu/tutorial.png,png/64/menu/tutorial.png,256,1024,128,128,64,256,32,32,0.125,0.8,0.1875,0.9
-compass,menu,Compass,png/256/menu/compass.png,png/64/menu/compass.png,384,1024,128,128,96,256,32,32,0.1875,0.8,0.25,0.9
-play,menu,Play,png/256/menu/play.png,png/64/menu/play.png,512,1024,128,128,128,256,32,32,0.25,0.8,0.3125,0.9
-pause,menu,Pause,png/256/menu/pause.png,png/64/menu/pause.png,640,1024,128,128,160,256,32,32,0.3125,0.8,0.375,0.9
-restart,menu,Restart,png/256/menu/restart.png,png/64/menu/restart.png,768,1024,128,128,192,256,32,32,0.375,0.8,0.4375,0.9
-exit,menu,Exit,png/256/menu/exit.png,png/64/menu/exit.png,896,1024,128,128,224,256,32,32,0.4375,0.8,0.5,0.9
-confirm,menu,Confirm,png/256/menu/confirm.png,png/64/menu/confirm.png,1024,1024,128,128,256,256,32,32,0.5,0.8,0.5625,0.9
-close,menu,Close,png/256/menu/close.png,png/64/menu/close.png,1152,1024,128,128,288,256,32,32,0.5625,0.8,0.625,0.9
-locked,menu,Locked,png/256/menu/locked.png,png/64/menu/locked.png,1280,1024,128,128,320,256,32,32,0.625,0.8,0.6875,0.9
-unlocked,menu,Unlocked,png/256/menu/unlocked.png,png/64/menu/unlocked.png,1408,1024,128,128,352,256,32,32,0.6875,0.8,0.75,0.9
-warning,markers,Warning,png/256/markers/warning.png,png/64/markers/warning.png,1536,1024,128,128,384,256,32,32,0.75,0.8,0.8125,0.9
-death,markers,Death,png/256/markers/death.png,png/64/markers/death.png,1664,1024,128,128,416,256,32,32,0.8125,0.8,0.875,0.9
-boss,markers,Boss,png/256/markers/boss.png,png/64/markers/boss.png,1792,1024,128,128,448,256,32,32,0.875,0.8,0.9375,0.9
-descend,markers,Descend,png/256/markers/descend.png,png/64/markers/descend.png,1920,1024,128,128,480,256,32,32,0.9375,0.8,1,0.9
-pointer,cursors,Pointer,png/256/cursors/pointer.png,png/64/cursors/pointer.png,0,1152,128,128,0,288,32,32,0,0.9,0.0625,1
-pointer_pressed,cursors,Pointer Down,png/256/cursors/pointer_pressed.png,png/64/cursors/pointer_pressed.png,128,1152,128,128,32,288,32,32,0.0625,0.9,0.125,1
-crosshair,cursors,Crosshair,png/256/cursors/crosshair.png,png/64/cursors/crosshair.png,256,1152,128,128,64,288,32,32,0.125,0.9,0.1875,1
-crosshair_attack,cursors,Attack Reticle,png/256/cursors/crosshair_attack.png,png/64/cursors/crosshair_attack.png,384,1152,128,128,96,288,32,32,0.1875,0.9,0.25,1
-aim_ring,cursors,Aim Ring,png/256/cursors/aim_ring.png,png/64/cursors/aim_ring.png,512,1152,128,128,128,288,32,32,0.25,0.9,0.3125,1
-aim_ring_attack,cursors,Aim Flash,png/256/cursors/aim_ring_attack.png,png/64/cursors/aim_ring_attack.png,640,1152,128,128,160,288,32,32,0.3125,0.9,0.375,1
-back,menu,Back,png/256/menu/back.png,png/64/menu/back.png,768,1152,128,128,192,288,32,32,0.375,0.9,0.4375,1
-drop,menu,Drop,png/256/menu/drop.png,png/64/menu/drop.png,896,1152,128,128,224,288,32,32,0.4375,0.9,0.5,1
-interact,menu,Interact,png/256/menu/interact.png,png/64/menu/interact.png,1024,1152,128,128,256,288,32,32,0.5,0.9,0.5625,1
-expand_bag,menu,Expand Bag,png/256/menu/expand_bag.png,png/64/menu/expand_bag.png,1152,1152,128,128,288,288,32,32,0.5625,0.9,0.625,1
-upgrade,menu,Upgrade,png/256/menu/upgrade.png,png/64/menu/upgrade.png,1280,1152,128,128,320,288,32,32,0.625,0.9,0.6875,1
-loot,markers,Loot,png/256/markers/loot.png,png/64/markers/loot.png,1408,1152,128,128,352,288,32,32,0.6875,0.9,0.75,1
-key,markers,Key,png/256/markers/key.png,png/64/markers/key.png,1536,1152,128,128,384,288,32,32,0.75,0.9,0.8125,1
-journal,menu,Journal,png/256/menu/journal.png,png/64/menu/journal.png,1664,1152,128,128,416,288,32,32,0.8125,0.9,0.875,1
-keyboard,options,Keyboard,png/256/options/keyboard.png,png/64/options/keyboard.png,1792,1152,128,128,448,288,32,32,0.875,0.9,0.9375,1
-movement,options,Movement,png/256/options/movement.png,png/64/options/movement.png,1920,1152,128,128,480,288,32,32,0.9375,0.9,1,1
+﻿id,category,label,png256,png64,atlas128_x,atlas128_y,atlas128_w,atlas128_h,atlas32_x,atlas32_y,atlas32_w,atlas32_h,u0,v0,u1,v1,png128,png32,png16,index,col,row,hotspot256_x,hotspot256_y
+stone,materials,Stone,png/256/materials/stone.png,png/64/materials/stone.png,0,0,128,128,0,0,32,32,0,0,0.0625,0.09090909090909091,png/128/materials/stone.png,png/32/materials/stone.png,png/16/materials/stone.png,0,0,0,,
+copper,materials,Copper,png/256/materials/copper.png,png/64/materials/copper.png,128,0,128,128,32,0,32,32,0.0625,0,0.125,0.09090909090909091,png/128/materials/copper.png,png/32/materials/copper.png,png/16/materials/copper.png,1,1,0,,
+silver,materials,Silver,png/256/materials/silver.png,png/64/materials/silver.png,256,0,128,128,64,0,32,32,0.125,0,0.1875,0.09090909090909091,png/128/materials/silver.png,png/32/materials/silver.png,png/16/materials/silver.png,2,2,0,,
+gold,materials,Gold,png/256/materials/gold.png,png/64/materials/gold.png,384,0,128,128,96,0,32,32,0.1875,0,0.25,0.09090909090909091,png/128/materials/gold.png,png/32/materials/gold.png,png/16/materials/gold.png,3,3,0,,
+crystal,materials,Crystal,png/256/materials/crystal.png,png/64/materials/crystal.png,512,0,128,128,128,0,32,32,0.25,0,0.3125,0.09090909090909091,png/128/materials/crystal.png,png/32/materials/crystal.png,png/16/materials/crystal.png,4,4,0,,
+gel,materials,Gel,png/256/materials/gel.png,png/64/materials/gel.png,640,0,128,128,160,0,32,32,0.3125,0,0.375,0.09090909090909091,png/128/materials/gel.png,png/32/materials/gel.png,png/16/materials/gel.png,5,5,0,,
+fang,materials,Fang,png/256/materials/fang.png,png/64/materials/fang.png,768,0,128,128,192,0,32,32,0.375,0,0.4375,0.09090909090909091,png/128/materials/fang.png,png/32/materials/fang.png,png/16/materials/fang.png,6,6,0,,
+stone_core,materials,Stone Core,png/256/materials/stone_core.png,png/64/materials/stone_core.png,896,0,128,128,224,0,32,32,0.4375,0,0.5,0.09090909090909091,png/128/materials/stone_core.png,png/32/materials/stone_core.png,png/16/materials/stone_core.png,7,7,0,,
+potion,items,Potion,png/256/items/potion.png,png/64/items/potion.png,1024,0,128,128,256,0,32,32,0.5,0,0.5625,0.09090909090909091,png/128/items/potion.png,png/32/items/potion.png,png/16/items/potion.png,8,8,0,,
+bomb,items,Bomb,png/256/items/bomb.png,png/64/items/bomb.png,1152,0,128,128,288,0,32,32,0.5625,0,0.625,0.09090909090909091,png/128/items/bomb.png,png/32/items/bomb.png,png/16/items/bomb.png,9,9,0,,
+torch,items,Torch,png/256/items/torch.png,png/64/items/torch.png,1280,0,128,128,320,0,32,32,0.625,0,0.6875,0.09090909090909091,png/128/items/torch.png,png/32/items/torch.png,png/16/items/torch.png,10,10,0,,
+bigger_bag,upgrades,Bigger Bag,png/256/upgrades/bigger_bag.png,png/64/upgrades/bigger_bag.png,1408,0,128,128,352,0,32,32,0.6875,0,0.75,0.09090909090909091,png/128/upgrades/bigger_bag.png,png/32/upgrades/bigger_bag.png,png/16/upgrades/bigger_bag.png,11,11,0,,
+heart_charm,upgrades,Heart Charm,png/256/upgrades/heart_charm.png,png/64/upgrades/heart_charm.png,1536,0,128,128,384,0,32,32,0.75,0,0.8125,0.09090909090909091,png/128/upgrades/heart_charm.png,png/32/upgrades/heart_charm.png,png/16/upgrades/heart_charm.png,12,12,0,,
+swift_boots,upgrades,Swift Boots,png/256/upgrades/swift_boots.png,png/64/upgrades/swift_boots.png,1664,0,128,128,416,0,32,32,0.8125,0,0.875,0.09090909090909091,png/128/upgrades/swift_boots.png,png/32/upgrades/swift_boots.png,png/16/upgrades/swift_boots.png,13,13,0,,
+cave_map,upgrades,Cave Map,png/256/upgrades/cave_map.png,png/64/upgrades/cave_map.png,1792,0,128,128,448,0,32,32,0.875,0,0.9375,0.09090909090909091,png/128/upgrades/cave_map.png,png/32/upgrades/cave_map.png,png/16/upgrades/cave_map.png,14,14,0,,
+health,stats,Health,png/256/stats/health.png,png/64/stats/health.png,1920,0,128,128,480,0,32,32,0.9375,0,1,0.09090909090909091,png/128/stats/health.png,png/32/stats/health.png,png/16/stats/health.png,15,15,0,,
+starter_pick,gear,Starter Pick,png/256/gear/starter_pick.png,png/64/gear/starter_pick.png,0,128,128,128,0,32,32,32,0,0.09090909090909091,0.0625,0.18181818181818182,png/128/gear/starter_pick.png,png/32/gear/starter_pick.png,png/16/gear/starter_pick.png,16,0,1,,
+copper_pick,gear,Copper Pick,png/256/gear/copper_pick.png,png/64/gear/copper_pick.png,128,128,128,128,32,32,32,32,0.0625,0.09090909090909091,0.125,0.18181818181818182,png/128/gear/copper_pick.png,png/32/gear/copper_pick.png,png/16/gear/copper_pick.png,17,1,1,,
+silver_pick,gear,Silver Pick,png/256/gear/silver_pick.png,png/64/gear/silver_pick.png,256,128,128,128,64,32,32,32,0.125,0.09090909090909091,0.1875,0.18181818181818182,png/128/gear/silver_pick.png,png/32/gear/silver_pick.png,png/16/gear/silver_pick.png,18,2,1,,
+gold_pick,gear,Gold Pick,png/256/gear/gold_pick.png,png/64/gear/gold_pick.png,384,128,128,128,96,32,32,32,0.1875,0.09090909090909091,0.25,0.18181818181818182,png/128/gear/gold_pick.png,png/32/gear/gold_pick.png,png/16/gear/gold_pick.png,19,3,1,,
+starter_armor,gear,Starter Armor,png/256/gear/starter_armor.png,png/64/gear/starter_armor.png,512,128,128,128,128,32,32,32,0.25,0.09090909090909091,0.3125,0.18181818181818182,png/128/gear/starter_armor.png,png/32/gear/starter_armor.png,png/16/gear/starter_armor.png,20,4,1,,
+copper_mail,gear,Copper Mail,png/256/gear/copper_mail.png,png/64/gear/copper_mail.png,640,128,128,128,160,32,32,32,0.3125,0.09090909090909091,0.375,0.18181818181818182,png/128/gear/copper_mail.png,png/32/gear/copper_mail.png,png/16/gear/copper_mail.png,21,5,1,,
+silver_mail,gear,Silver Mail,png/256/gear/silver_mail.png,png/64/gear/silver_mail.png,768,128,128,128,192,32,32,32,0.375,0.09090909090909091,0.4375,0.18181818181818182,png/128/gear/silver_mail.png,png/32/gear/silver_mail.png,png/16/gear/silver_mail.png,22,6,1,,
+gold_mail,gear,Gold Mail,png/256/gear/gold_mail.png,png/64/gear/gold_mail.png,896,128,128,128,224,32,32,32,0.4375,0.09090909090909091,0.5,0.18181818181818182,png/128/gear/gold_mail.png,png/32/gear/gold_mail.png,png/16/gear/gold_mail.png,23,7,1,,
+old_lantern,gear,Old Lantern,png/256/gear/old_lantern.png,png/64/gear/old_lantern.png,1024,128,128,128,256,32,32,32,0.5,0.09090909090909091,0.5625,0.18181818181818182,png/128/gear/old_lantern.png,png/32/gear/old_lantern.png,png/16/gear/old_lantern.png,24,8,1,,
+copper_lantern,gear,Copper Lantern,png/256/gear/copper_lantern.png,png/64/gear/copper_lantern.png,1152,128,128,128,288,32,32,32,0.5625,0.09090909090909091,0.625,0.18181818181818182,png/128/gear/copper_lantern.png,png/32/gear/copper_lantern.png,png/16/gear/copper_lantern.png,25,9,1,,
+gold_lantern,gear,Gold Lantern,png/256/gear/gold_lantern.png,png/64/gear/gold_lantern.png,1280,128,128,128,320,32,32,32,0.625,0.09090909090909091,0.6875,0.18181818181818182,png/128/gear/gold_lantern.png,png/32/gear/gold_lantern.png,png/16/gear/gold_lantern.png,26,10,1,,
+crystal_lantern,gear,Crystal Lantern,png/256/gear/crystal_lantern.png,png/64/gear/crystal_lantern.png,1408,128,128,128,352,32,32,32,0.6875,0.09090909090909091,0.75,0.18181818181818182,png/128/gear/crystal_lantern.png,png/32/gear/crystal_lantern.png,png/16/gear/crystal_lantern.png,27,11,1,,
+crystal_drill,gear,Crystal Drill,png/256/gear/crystal_drill.png,png/64/gear/crystal_drill.png,1536,128,128,128,384,32,32,32,0.75,0.09090909090909091,0.8125,0.18181818181818182,png/128/gear/crystal_drill.png,png/32/gear/crystal_drill.png,png/16/gear/crystal_drill.png,28,12,1,,
+crystal_mail,gear,Crystal Mail,png/256/gear/crystal_mail.png,png/64/gear/crystal_mail.png,1664,128,128,128,416,32,32,32,0.8125,0.09090909090909091,0.875,0.18181818181818182,png/128/gear/crystal_mail.png,png/32/gear/crystal_mail.png,png/16/gear/crystal_mail.png,29,13,1,,
+armor,stats,Armor,png/256/stats/armor.png,png/64/stats/armor.png,1792,128,128,128,448,32,32,32,0.875,0.09090909090909091,0.9375,0.18181818181818182,png/128/stats/armor.png,png/32/stats/armor.png,png/16/stats/armor.png,30,14,1,,
+craft,menu,Craft,png/256/menu/craft.png,png/64/menu/craft.png,1920,128,128,128,480,32,32,32,0.9375,0.09090909090909091,1,0.18181818181818182,png/128/menu/craft.png,png/32/menu/craft.png,png/16/menu/craft.png,31,15,1,,
+warriors_sword,weapons,Warrior’s Sword,png/256/weapons/warriors_sword.png,png/64/weapons/warriors_sword.png,0,256,128,128,0,64,32,32,0,0.18181818181818182,0.0625,0.2727272727272727,png/128/weapons/warriors_sword.png,png/32/weapons/warriors_sword.png,png/16/weapons/warriors_sword.png,32,0,2,,
+miners_pickaxe,weapons,Miner’s Pickaxe,png/256/weapons/miners_pickaxe.png,png/64/weapons/miners_pickaxe.png,128,256,128,128,32,64,32,32,0.0625,0.18181818181818182,0.125,0.2727272727272727,png/128/weapons/miners_pickaxe.png,png/32/weapons/miners_pickaxe.png,png/16/weapons/miners_pickaxe.png,33,1,2,,
+mages_staff,weapons,Mage’s Staff,png/256/weapons/mages_staff.png,png/64/weapons/mages_staff.png,256,256,128,128,64,64,32,32,0.125,0.18181818181818182,0.1875,0.2727272727272727,png/128/weapons/mages_staff.png,png/32/weapons/mages_staff.png,png/16/weapons/mages_staff.png,34,2,2,,
+rogues_daggers,weapons,Rogue’s Daggers,png/256/weapons/rogues_daggers.png,png/64/weapons/rogues_daggers.png,384,256,128,128,96,64,32,32,0.1875,0.18181818181818182,0.25,0.2727272727272727,png/128/weapons/rogues_daggers.png,png/32/weapons/rogues_daggers.png,png/16/weapons/rogues_daggers.png,35,3,2,,
+ember_sword,weapons,Ember Sword,png/256/weapons/ember_sword.png,png/64/weapons/ember_sword.png,512,256,128,128,128,64,32,32,0.25,0.18181818181818182,0.3125,0.2727272727272727,png/128/weapons/ember_sword.png,png/32/weapons/ember_sword.png,png/16/weapons/ember_sword.png,36,4,2,,
+crystal_blade,weapons,Crystal Blade,png/256/weapons/crystal_blade.png,png/64/weapons/crystal_blade.png,640,256,128,128,160,64,32,32,0.3125,0.18181818181818182,0.375,0.2727272727272727,png/128/weapons/crystal_blade.png,png/32/weapons/crystal_blade.png,png/16/weapons/crystal_blade.png,37,5,2,,
+quarry_axe,weapons,Quarry Axe,png/256/weapons/quarry_axe.png,png/64/weapons/quarry_axe.png,768,256,128,128,192,64,32,32,0.375,0.18181818181818182,0.4375,0.2727272727272727,png/128/weapons/quarry_axe.png,png/32/weapons/quarry_axe.png,png/16/weapons/quarry_axe.png,38,6,2,,
+thunder_hammer,weapons,Thunder Hammer,png/256/weapons/thunder_hammer.png,png/64/weapons/thunder_hammer.png,896,256,128,128,224,64,32,32,0.4375,0.18181818181818182,0.5,0.2727272727272727,png/128/weapons/thunder_hammer.png,png/32/weapons/thunder_hammer.png,png/16/weapons/thunder_hammer.png,39,7,2,,
+barbed_spear,weapons,Barbed Spear,png/256/weapons/barbed_spear.png,png/64/weapons/barbed_spear.png,1024,256,128,128,256,64,32,32,0.5,0.18181818181818182,0.5625,0.2727272727272727,png/128/weapons/barbed_spear.png,png/32/weapons/barbed_spear.png,png/16/weapons/barbed_spear.png,40,8,2,,
+rockbreaker_maul,weapons,Rockbreaker Maul,png/256/weapons/rockbreaker_maul.png,png/64/weapons/rockbreaker_maul.png,1152,256,128,128,288,64,32,32,0.5625,0.18181818181818182,0.625,0.2727272727272727,png/128/weapons/rockbreaker_maul.png,png/32/weapons/rockbreaker_maul.png,png/16/weapons/rockbreaker_maul.png,41,9,2,,
+fire_staff,weapons,Fire Staff,png/256/weapons/fire_staff.png,png/64/weapons/fire_staff.png,1280,256,128,128,320,64,32,32,0.625,0.18181818181818182,0.6875,0.2727272727272727,png/128/weapons/fire_staff.png,png/32/weapons/fire_staff.png,png/16/weapons/fire_staff.png,42,10,2,,
+frost_wand,weapons,Frost Wand,png/256/weapons/frost_wand.png,png/64/weapons/frost_wand.png,1408,256,128,128,352,64,32,32,0.6875,0.18181818181818182,0.75,0.2727272727272727,png/128/weapons/frost_wand.png,png/32/weapons/frost_wand.png,png/16/weapons/frost_wand.png,43,11,2,,
+spark_bow,weapons,Spark Bow,png/256/weapons/spark_bow.png,png/64/weapons/spark_bow.png,1536,256,128,128,384,64,32,32,0.75,0.18181818181818182,0.8125,0.2727272727272727,png/128/weapons/spark_bow.png,png/32/weapons/spark_bow.png,png/16/weapons/spark_bow.png,44,12,2,,
+venom_bow,weapons,Venom Bow,png/256/weapons/venom_bow.png,png/64/weapons/venom_bow.png,1664,256,128,128,416,64,32,32,0.8125,0.18181818181818182,0.875,0.2727272727272727,png/128/weapons/venom_bow.png,png/32/weapons/venom_bow.png,png/16/weapons/venom_bow.png,45,13,2,,
+frostfang_daggers,weapons,Frostfang Daggers,png/256/weapons/frostfang_daggers.png,png/64/weapons/frostfang_daggers.png,1792,256,128,128,448,64,32,32,0.875,0.18181818181818182,0.9375,0.2727272727272727,png/128/weapons/frostfang_daggers.png,png/32/weapons/frostfang_daggers.png,png/16/weapons/frostfang_daggers.png,46,14,2,,
+equipment,menu,Equipment,png/256/menu/equipment.png,png/64/menu/equipment.png,1920,256,128,128,480,64,32,32,0.9375,0.18181818181818182,1,0.2727272727272727,png/128/menu/equipment.png,png/32/menu/equipment.png,png/16/menu/equipment.png,47,15,2,,
+lunge,weapon_skills,Lunge,png/256/weapon_skills/lunge.png,png/64/weapon_skills/lunge.png,0,384,128,128,0,96,32,32,0,0.2727272727272727,0.0625,0.36363636363636365,png/128/weapon_skills/lunge.png,png/32/weapon_skills/lunge.png,png/16/weapon_skills/lunge.png,48,0,3,,
+ground_slam,weapon_skills,Ground Slam,png/256/weapon_skills/ground_slam.png,png/64/weapon_skills/ground_slam.png,128,384,128,128,32,96,32,32,0.0625,0.2727272727272727,0.125,0.36363636363636365,png/128/weapon_skills/ground_slam.png,png/32/weapon_skills/ground_slam.png,png/16/weapon_skills/ground_slam.png,49,1,3,,
+blink,weapon_skills,Blink,png/256/weapon_skills/blink.png,png/64/weapon_skills/blink.png,256,384,128,128,64,96,32,32,0.125,0.2727272727272727,0.1875,0.36363636363636365,png/128/weapon_skills/blink.png,png/32/weapon_skills/blink.png,png/16/weapon_skills/blink.png,50,2,3,,
+fan_of_knives,weapon_skills,Fan of Knives,png/256/weapon_skills/fan_of_knives.png,png/64/weapon_skills/fan_of_knives.png,384,384,128,128,96,96,32,32,0.1875,0.2727272727272727,0.25,0.36363636363636365,png/128/weapon_skills/fan_of_knives.png,png/32/weapon_skills/fan_of_knives.png,png/16/weapon_skills/fan_of_knives.png,51,3,3,,
+flame_arc,weapon_skills,Flame Arc,png/256/weapon_skills/flame_arc.png,png/64/weapon_skills/flame_arc.png,512,384,128,128,128,96,32,32,0.25,0.2727272727272727,0.3125,0.36363636363636365,png/128/weapon_skills/flame_arc.png,png/32/weapon_skills/flame_arc.png,png/16/weapon_skills/flame_arc.png,52,4,3,,
+crystal_storm,weapon_skills,Crystal Storm,png/256/weapon_skills/crystal_storm.png,png/64/weapon_skills/crystal_storm.png,640,384,128,128,160,96,32,32,0.3125,0.2727272727272727,0.375,0.36363636363636365,png/128/weapon_skills/crystal_storm.png,png/32/weapon_skills/crystal_storm.png,png/16/weapon_skills/crystal_storm.png,53,5,3,,
+earthsplitter,weapon_skills,Earthsplitter,png/256/weapon_skills/earthsplitter.png,png/64/weapon_skills/earthsplitter.png,768,384,128,128,192,96,32,32,0.375,0.2727272727272727,0.4375,0.36363636363636365,png/128/weapon_skills/earthsplitter.png,png/32/weapon_skills/earthsplitter.png,png/16/weapon_skills/earthsplitter.png,54,6,3,,
+thunderclap,weapon_skills,Thunderclap,png/256/weapon_skills/thunderclap.png,png/64/weapon_skills/thunderclap.png,896,384,128,128,224,96,32,32,0.4375,0.2727272727272727,0.5,0.36363636363636365,png/128/weapon_skills/thunderclap.png,png/32/weapon_skills/thunderclap.png,png/16/weapon_skills/thunderclap.png,55,7,3,,
+javelin,weapon_skills,Javelin,png/256/weapon_skills/javelin.png,png/64/weapon_skills/javelin.png,1024,384,128,128,256,96,32,32,0.5,0.2727272727272727,0.5625,0.36363636363636365,png/128/weapon_skills/javelin.png,png/32/weapon_skills/javelin.png,png/16/weapon_skills/javelin.png,56,8,3,,
+quake,weapon_skills,Quake,png/256/weapon_skills/quake.png,png/64/weapon_skills/quake.png,1152,384,128,128,288,96,32,32,0.5625,0.2727272727272727,0.625,0.36363636363636365,png/128/weapon_skills/quake.png,png/32/weapon_skills/quake.png,png/16/weapon_skills/quake.png,57,9,3,,
+meteor,weapon_skills,Meteor,png/256/weapon_skills/meteor.png,png/64/weapon_skills/meteor.png,1280,384,128,128,320,96,32,32,0.625,0.2727272727272727,0.6875,0.36363636363636365,png/128/weapon_skills/meteor.png,png/32/weapon_skills/meteor.png,png/16/weapon_skills/meteor.png,58,10,3,,
+ice_nova,weapon_skills,Ice Nova,png/256/weapon_skills/ice_nova.png,png/64/weapon_skills/ice_nova.png,1408,384,128,128,352,96,32,32,0.6875,0.2727272727272727,0.75,0.36363636363636365,png/128/weapon_skills/ice_nova.png,png/32/weapon_skills/ice_nova.png,png/16/weapon_skills/ice_nova.png,59,11,3,,
+volley,weapon_skills,Volley,png/256/weapon_skills/volley.png,png/64/weapon_skills/volley.png,1536,384,128,128,384,96,32,32,0.75,0.2727272727272727,0.8125,0.36363636363636365,png/128/weapon_skills/volley.png,png/32/weapon_skills/volley.png,png/16/weapon_skills/volley.png,60,12,3,,
+toxic_cloud,weapon_skills,Toxic Cloud,png/256/weapon_skills/toxic_cloud.png,png/64/weapon_skills/toxic_cloud.png,1664,384,128,128,416,96,32,32,0.8125,0.2727272727272727,0.875,0.36363636363636365,png/128/weapon_skills/toxic_cloud.png,png/32/weapon_skills/toxic_cloud.png,png/16/weapon_skills/toxic_cloud.png,61,13,3,,
+blizzard_step,weapon_skills,Blizzard Step,png/256/weapon_skills/blizzard_step.png,png/64/weapon_skills/blizzard_step.png,1792,384,128,128,448,96,32,32,0.875,0.2727272727272727,0.9375,0.36363636363636365,png/128/weapon_skills/blizzard_step.png,png/32/weapon_skills/blizzard_step.png,png/16/weapon_skills/blizzard_step.png,62,14,3,,
+stun,status,Stun,png/256/status/stun.png,png/64/status/stun.png,1920,384,128,128,480,96,32,32,0.9375,0.2727272727272727,1,0.36363636363636365,png/128/status/stun.png,png/32/status/stun.png,png/16/status/stun.png,63,15,3,,
+whirlwind,class_skills,Whirlwind,png/256/class_skills/whirlwind.png,png/64/class_skills/whirlwind.png,0,512,128,128,0,128,32,32,0,0.36363636363636365,0.0625,0.45454545454545453,png/128/class_skills/whirlwind.png,png/32/class_skills/whirlwind.png,png/16/class_skills/whirlwind.png,64,0,4,,
+dynamite,class_skills,Dynamite,png/256/class_skills/dynamite.png,png/64/class_skills/dynamite.png,128,512,128,128,32,128,32,32,0.0625,0.36363636363636365,0.125,0.45454545454545453,png/128/class_skills/dynamite.png,png/32/class_skills/dynamite.png,png/16/class_skills/dynamite.png,65,1,4,,
+frost_nova,class_skills,Frost Nova,png/256/class_skills/frost_nova.png,png/64/class_skills/frost_nova.png,256,512,128,128,64,128,32,32,0.125,0.36363636363636365,0.1875,0.45454545454545453,png/128/class_skills/frost_nova.png,png/32/class_skills/frost_nova.png,png/16/class_skills/frost_nova.png,66,2,4,,
+shadow_dash,class_skills,Shadow Dash,png/256/class_skills/shadow_dash.png,png/64/class_skills/shadow_dash.png,384,512,128,128,96,128,32,32,0.1875,0.36363636363636365,0.25,0.45454545454545453,png/128/class_skills/shadow_dash.png,png/32/class_skills/shadow_dash.png,png/16/class_skills/shadow_dash.png,67,3,4,,
+warrior,classes,Warrior,png/256/classes/warrior.png,png/64/classes/warrior.png,512,512,128,128,128,128,32,32,0.25,0.36363636363636365,0.3125,0.45454545454545453,png/128/classes/warrior.png,png/32/classes/warrior.png,png/16/classes/warrior.png,68,4,4,,
+miner,classes,Miner,png/256/classes/miner.png,png/64/classes/miner.png,640,512,128,128,160,128,32,32,0.3125,0.36363636363636365,0.375,0.45454545454545453,png/128/classes/miner.png,png/32/classes/miner.png,png/16/classes/miner.png,69,5,4,,
+mage,classes,Mage,png/256/classes/mage.png,png/64/classes/mage.png,768,512,128,128,192,128,32,32,0.375,0.36363636363636365,0.4375,0.45454545454545453,png/128/classes/mage.png,png/32/classes/mage.png,png/16/classes/mage.png,70,6,4,,
+rogue,classes,Rogue,png/256/classes/rogue.png,png/64/classes/rogue.png,896,512,128,128,224,128,32,32,0.4375,0.36363636363636365,0.5,0.45454545454545453,png/128/classes/rogue.png,png/32/classes/rogue.png,png/16/classes/rogue.png,71,7,4,,
+fire,elements,Fire,png/256/elements/fire.png,png/64/elements/fire.png,1024,512,128,128,256,128,32,32,0.5,0.36363636363636365,0.5625,0.45454545454545453,png/128/elements/fire.png,png/32/elements/fire.png,png/16/elements/fire.png,72,8,4,,
+frost,elements,Frost,png/256/elements/frost.png,png/64/elements/frost.png,1152,512,128,128,288,128,32,32,0.5625,0.36363636363636365,0.625,0.45454545454545453,png/128/elements/frost.png,png/32/elements/frost.png,png/16/elements/frost.png,73,9,4,,
+shock,elements,Shock,png/256/elements/shock.png,png/64/elements/shock.png,1280,512,128,128,320,128,32,32,0.625,0.36363636363636365,0.6875,0.45454545454545453,png/128/elements/shock.png,png/32/elements/shock.png,png/16/elements/shock.png,74,10,4,,
+venom,elements,Venom,png/256/elements/venom.png,png/64/elements/venom.png,1408,512,128,128,352,128,32,32,0.6875,0.36363636363636365,0.75,0.45454545454545453,png/128/elements/venom.png,png/32/elements/venom.png,png/16/elements/venom.png,75,11,4,,
+earth,elements,Earth,png/256/elements/earth.png,png/64/elements/earth.png,1536,512,128,128,384,128,32,32,0.75,0.36363636363636365,0.8125,0.45454545454545453,png/128/elements/earth.png,png/32/elements/earth.png,png/16/elements/earth.png,76,12,4,,
+burn,status,Burn,png/256/status/burn.png,png/64/status/burn.png,1664,512,128,128,416,128,32,32,0.8125,0.36363636363636365,0.875,0.45454545454545453,png/128/status/burn.png,png/32/status/burn.png,png/16/status/burn.png,77,13,4,,
+frozen,status,Frozen,png/256/status/frozen.png,png/64/status/frozen.png,1792,512,128,128,448,128,32,32,0.875,0.36363636363636365,0.9375,0.45454545454545453,png/128/status/frozen.png,png/32/status/frozen.png,png/16/status/frozen.png,78,14,4,,
+poison,status,Poison,png/256/status/poison.png,png/64/status/poison.png,1920,512,128,128,480,128,32,32,0.9375,0.36363636363636365,1,0.45454545454545453,png/128/status/poison.png,png/32/status/poison.png,png/16/status/poison.png,79,15,4,,
+settings,menu,Settings,png/256/menu/settings.png,png/64/menu/settings.png,0,640,128,128,0,160,32,32,0,0.45454545454545453,0.0625,0.5454545454545454,png/128/menu/settings.png,png/32/menu/settings.png,png/16/menu/settings.png,80,0,5,,
+attack_power,stats,Attack Power,png/256/stats/attack_power.png,png/64/stats/attack_power.png,128,640,128,128,32,160,32,32,0.0625,0.45454545454545453,0.125,0.5454545454545454,png/128/stats/attack_power.png,png/32/stats/attack_power.png,png/16/stats/attack_power.png,81,1,5,,
+mining_power,stats,Mining Power,png/256/stats/mining_power.png,png/64/stats/mining_power.png,256,640,128,128,64,160,32,32,0.125,0.45454545454545453,0.1875,0.5454545454545454,png/128/stats/mining_power.png,png/32/stats/mining_power.png,png/16/stats/mining_power.png,82,2,5,,
+movement_speed,stats,Movement Speed,png/256/stats/movement_speed.png,png/64/stats/movement_speed.png,384,640,128,128,96,160,32,32,0.1875,0.45454545454545453,0.25,0.5454545454545454,png/128/stats/movement_speed.png,png/32/stats/movement_speed.png,png/16/stats/movement_speed.png,83,3,5,,
+critical_hit,stats,Critical Hit,png/256/stats/critical_hit.png,png/64/stats/critical_hit.png,512,640,128,128,128,160,32,32,0.25,0.45454545454545453,0.3125,0.5454545454545454,png/128/stats/critical_hit.png,png/32/stats/critical_hit.png,png/16/stats/critical_hit.png,84,4,5,,
+attack_speed,stats,Attack Speed,png/256/stats/attack_speed.png,png/64/stats/attack_speed.png,640,640,128,128,160,160,32,32,0.3125,0.45454545454545453,0.375,0.5454545454545454,png/128/stats/attack_speed.png,png/32/stats/attack_speed.png,png/16/stats/attack_speed.png,85,5,5,,
+attack_range,stats,Attack Range,png/256/stats/attack_range.png,png/64/stats/attack_range.png,768,640,128,128,192,160,32,32,0.375,0.45454545454545453,0.4375,0.5454545454545454,png/128/stats/attack_range.png,png/32/stats/attack_range.png,png/16/stats/attack_range.png,86,6,5,,
+cooldown,stats,Cooldown,png/256/stats/cooldown.png,png/64/stats/cooldown.png,896,640,128,128,224,160,32,32,0.4375,0.45454545454545453,0.5,0.5454545454545454,png/128/stats/cooldown.png,png/32/stats/cooldown.png,png/16/stats/cooldown.png,87,7,5,,
+experience,stats,Experience,png/256/stats/experience.png,png/64/stats/experience.png,1024,640,128,128,256,160,32,32,0.5,0.45454545454545453,0.5625,0.5454545454545454,png/128/stats/experience.png,png/32/stats/experience.png,png/16/stats/experience.png,88,8,5,,
+level_up,stats,Level Up,png/256/stats/level_up.png,png/64/stats/level_up.png,1152,640,128,128,288,160,32,32,0.5625,0.45454545454545453,0.625,0.5454545454545454,png/128/stats/level_up.png,png/32/stats/level_up.png,png/16/stats/level_up.png,89,9,5,,
+floor,stats,Dungeon Floor,png/256/stats/floor.png,png/64/stats/floor.png,1280,640,128,128,320,160,32,32,0.625,0.45454545454545453,0.6875,0.5454545454545454,png/128/stats/floor.png,png/32/stats/floor.png,png/16/stats/floor.png,90,10,5,,
+lamp_radius,stats,Lamp Radius,png/256/stats/lamp_radius.png,png/64/stats/lamp_radius.png,1408,640,128,128,352,160,32,32,0.6875,0.45454545454545453,0.75,0.5454545454545454,png/128/stats/lamp_radius.png,png/32/stats/lamp_radius.png,png/16/stats/lamp_radius.png,91,11,5,,
+max_health,stats,Max Health,png/256/stats/max_health.png,png/64/stats/max_health.png,1536,640,128,128,384,160,32,32,0.75,0.45454545454545453,0.8125,0.5454545454545454,png/128/stats/max_health.png,png/32/stats/max_health.png,png/16/stats/max_health.png,92,12,5,,
+healing,stats,Healing,png/256/stats/healing.png,png/64/stats/healing.png,1664,640,128,128,416,160,32,32,0.8125,0.45454545454545453,0.875,0.5454545454545454,png/128/stats/healing.png,png/32/stats/healing.png,png/16/stats/healing.png,93,13,5,,
+armor_up,stats,Armor Up,png/256/stats/armor_up.png,png/64/stats/armor_up.png,1792,640,128,128,448,160,32,32,0.875,0.45454545454545453,0.9375,0.5454545454545454,png/128/stats/armor_up.png,png/32/stats/armor_up.png,png/16/stats/armor_up.png,94,14,5,,
+luck,stats,Luck,png/256/stats/luck.png,png/64/stats/luck.png,1920,640,128,128,480,160,32,32,0.9375,0.45454545454545453,1,0.5454545454545454,png/128/stats/luck.png,png/32/stats/luck.png,png/16/stats/luck.png,95,15,5,,
+language,options,Language,png/256/options/language.png,png/64/options/language.png,0,768,128,128,0,192,32,32,0,0.5454545454545454,0.0625,0.6363636363636364,png/128/options/language.png,png/32/options/language.png,png/16/options/language.png,96,0,6,,
+brightness,options,Brightness,png/256/options/brightness.png,png/64/options/brightness.png,128,768,128,128,32,192,32,32,0.0625,0.5454545454545454,0.125,0.6363636363636364,png/128/options/brightness.png,png/32/options/brightness.png,png/16/options/brightness.png,97,1,6,,
+render_quality,options,Render Quality,png/256/options/render_quality.png,png/64/options/render_quality.png,256,768,128,128,64,192,32,32,0.125,0.5454545454545454,0.1875,0.6363636363636364,png/128/options/render_quality.png,png/32/options/render_quality.png,png/16/options/render_quality.png,98,2,6,,
+shadows,options,Shadows,png/256/options/shadows.png,png/64/options/shadows.png,384,768,128,128,96,192,32,32,0.1875,0.5454545454545454,0.25,0.6363636363636364,png/128/options/shadows.png,png/32/options/shadows.png,png/16/options/shadows.png,99,3,6,,
+camera_distance,options,Camera Distance,png/256/options/camera_distance.png,png/64/options/camera_distance.png,512,768,128,128,128,192,32,32,0.25,0.5454545454545454,0.3125,0.6363636363636364,png/128/options/camera_distance.png,png/32/options/camera_distance.png,png/16/options/camera_distance.png,100,4,6,,
+screen_shake,options,Screen Shake,png/256/options/screen_shake.png,png/64/options/screen_shake.png,640,768,128,128,160,192,32,32,0.3125,0.5454545454545454,0.375,0.6363636363636364,png/128/options/screen_shake.png,png/32/options/screen_shake.png,png/16/options/screen_shake.png,101,5,6,,
+damage_numbers,options,Damage Numbers,png/256/options/damage_numbers.png,png/64/options/damage_numbers.png,768,768,128,128,192,192,32,32,0.375,0.5454545454545454,0.4375,0.6363636363636364,png/128/options/damage_numbers.png,png/32/options/damage_numbers.png,png/16/options/damage_numbers.png,102,6,6,,
+window_mode,options,Window Mode,png/256/options/window_mode.png,png/64/options/window_mode.png,896,768,128,128,224,192,32,32,0.4375,0.5454545454545454,0.5,0.6363636363636364,png/128/options/window_mode.png,png/32/options/window_mode.png,png/16/options/window_mode.png,103,7,6,,
+resolution,options,Resolution,png/256/options/resolution.png,png/64/options/resolution.png,1024,768,128,128,256,192,32,32,0.5,0.5454545454545454,0.5625,0.6363636363636364,png/128/options/resolution.png,png/32/options/resolution.png,png/16/options/resolution.png,104,8,6,,
+fps_limit,options,FPS Limit,png/256/options/fps_limit.png,png/64/options/fps_limit.png,1152,768,128,128,288,192,32,32,0.5625,0.5454545454545454,0.625,0.6363636363636364,png/128/options/fps_limit.png,png/32/options/fps_limit.png,png/16/options/fps_limit.png,105,9,6,,
+vsync,options,VSync,png/256/options/vsync.png,png/64/options/vsync.png,1280,768,128,128,320,192,32,32,0.625,0.5454545454545454,0.6875,0.6363636363636364,png/128/options/vsync.png,png/32/options/vsync.png,png/16/options/vsync.png,106,10,6,,
+ui_scale,options,UI Scale,png/256/options/ui_scale.png,png/64/options/ui_scale.png,1408,768,128,128,352,192,32,32,0.6875,0.5454545454545454,0.75,0.6363636363636364,png/128/options/ui_scale.png,png/32/options/ui_scale.png,png/16/options/ui_scale.png,107,11,6,,
+mouse_aim,options,Mouse Aim,png/256/options/mouse_aim.png,png/64/options/mouse_aim.png,1536,768,128,128,384,192,32,32,0.75,0.5454545454545454,0.8125,0.6363636363636364,png/128/options/mouse_aim.png,png/32/options/mouse_aim.png,png/16/options/mouse_aim.png,108,12,6,,
+hold_to_aim,options,Hold To Aim,png/256/options/hold_to_aim.png,png/64/options/hold_to_aim.png,1664,768,128,128,416,192,32,32,0.8125,0.5454545454545454,0.875,0.6363636363636364,png/128/options/hold_to_aim.png,png/32/options/hold_to_aim.png,png/16/options/hold_to_aim.png,109,13,6,,
+input_device,options,Input Device,png/256/options/input_device.png,png/64/options/input_device.png,1792,768,128,128,448,192,32,32,0.875,0.5454545454545454,0.9375,0.6363636363636364,png/128/options/input_device.png,png/32/options/input_device.png,png/16/options/input_device.png,110,14,6,,
+vibration,options,Vibration,png/256/options/vibration.png,png/64/options/vibration.png,1920,768,128,128,480,192,32,32,0.9375,0.5454545454545454,1,0.6363636363636364,png/128/options/vibration.png,png/32/options/vibration.png,png/16/options/vibration.png,111,15,6,,
+potion_pouch,cards,Potion Pouch,png/256/cards/potion_pouch.png,png/64/cards/potion_pouch.png,0,896,128,128,0,224,32,32,0,0.6363636363636364,0.0625,0.7272727272727273,png/128/cards/potion_pouch.png,png/32/cards/potion_pouch.png,png/16/cards/potion_pouch.png,112,0,7,,
+iron_skin,cards,Iron Skin,png/256/cards/iron_skin.png,png/64/cards/iron_skin.png,128,896,128,128,32,224,32,32,0.0625,0.6363636363636364,0.125,0.7272727272727273,png/128/cards/iron_skin.png,png/32/cards/iron_skin.png,png/16/cards/iron_skin.png,113,1,7,,
+big_bomb,cards,Big Bomb,png/256/cards/big_bomb.png,png/64/cards/big_bomb.png,256,896,128,128,64,224,32,32,0.125,0.6363636363636364,0.1875,0.7272727272727273,png/128/cards/big_bomb.png,png/32/cards/big_bomb.png,png/16/cards/big_bomb.png,114,2,7,,
+prospector,cards,Prospector,png/256/cards/prospector.png,png/64/cards/prospector.png,384,896,128,128,96,224,32,32,0.1875,0.6363636363636364,0.25,0.7272727272727273,png/128/cards/prospector.png,png/32/cards/prospector.png,png/16/cards/prospector.png,115,3,7,,
+sword_wave,cards,Sword Wave,png/256/cards/sword_wave.png,png/64/cards/sword_wave.png,512,896,128,128,128,224,32,32,0.25,0.6363636363636364,0.3125,0.7272727272727273,png/128/cards/sword_wave.png,png/32/cards/sword_wave.png,png/16/cards/sword_wave.png,116,4,7,,
+chain_blast,cards,Chain Blast,png/256/cards/chain_blast.png,png/64/cards/chain_blast.png,640,896,128,128,160,224,32,32,0.3125,0.6363636363636364,0.375,0.7272727272727273,png/128/cards/chain_blast.png,png/32/cards/chain_blast.png,png/16/cards/chain_blast.png,117,5,7,,
+split_bolt,cards,Split Bolt,png/256/cards/split_bolt.png,png/64/cards/split_bolt.png,768,896,128,128,192,224,32,32,0.375,0.6363636363636364,0.4375,0.7272727272727273,png/128/cards/split_bolt.png,png/32/cards/split_bolt.png,png/16/cards/split_bolt.png,118,6,7,,
+venom_blade,cards,Venom Blade,png/256/cards/venom_blade.png,png/64/cards/venom_blade.png,896,896,128,128,224,224,32,32,0.4375,0.6363636363636364,0.5,0.7272727272727273,png/128/cards/venom_blade.png,png/32/cards/venom_blade.png,png/16/cards/venom_blade.png,119,7,7,,
+broad_blade,cards,Broad Blade,png/256/cards/broad_blade.png,png/64/cards/broad_blade.png,1024,896,128,128,256,224,32,32,0.5,0.6363636363636364,0.5625,0.7272727272727273,png/128/cards/broad_blade.png,png/32/cards/broad_blade.png,png/16/cards/broad_blade.png,120,8,7,,
+life_steal,stats,Life Steal,png/256/stats/life_steal.png,png/64/stats/life_steal.png,1152,896,128,128,288,224,32,32,0.5625,0.6363636363636364,0.625,0.7272727272727273,png/128/stats/life_steal.png,png/32/stats/life_steal.png,png/16/stats/life_steal.png,121,9,7,,
+pierce,stats,Pierce,png/256/stats/pierce.png,png/64/stats/pierce.png,1280,896,128,128,320,224,32,32,0.625,0.6363636363636364,0.6875,0.7272727272727273,png/128/stats/pierce.png,png/32/stats/pierce.png,png/16/stats/pierce.png,122,10,7,,
+knockback,stats,Knockback,png/256/stats/knockback.png,png/64/stats/knockback.png,1408,896,128,128,352,224,32,32,0.6875,0.6363636363636364,0.75,0.7272727272727273,png/128/stats/knockback.png,png/32/stats/knockback.png,png/16/stats/knockback.png,123,11,7,,
+chain_lightning,status,Chain Lightning,png/256/status/chain_lightning.png,png/64/status/chain_lightning.png,1536,896,128,128,384,224,32,32,0.75,0.6363636363636364,0.8125,0.7272727272727273,png/128/status/chain_lightning.png,png/32/status/chain_lightning.png,png/16/status/chain_lightning.png,124,12,7,,
+chill,status,Chill,png/256/status/chill.png,png/64/status/chill.png,1664,896,128,128,416,224,32,32,0.8125,0.6363636363636364,0.875,0.7272727272727273,png/128/status/chill.png,png/32/status/chill.png,png/16/status/chill.png,125,13,7,,
+shatter,status,Shatter,png/256/status/shatter.png,png/64/status/shatter.png,1792,896,128,128,448,224,32,32,0.875,0.6363636363636364,0.9375,0.7272727272727273,png/128/status/shatter.png,png/32/status/shatter.png,png/16/status/shatter.png,126,14,7,,
+stagger,status,Stagger,png/256/status/stagger.png,png/64/status/stagger.png,1920,896,128,128,480,224,32,32,0.9375,0.6363636363636364,1,0.7272727272727273,png/128/status/stagger.png,png/32/status/stagger.png,png/16/status/stagger.png,127,15,7,,
+cards,menu,Cards,png/256/menu/cards.png,png/64/menu/cards.png,0,1024,128,128,0,256,32,32,0,0.7272727272727273,0.0625,0.8181818181818182,png/128/menu/cards.png,png/32/menu/cards.png,png/16/menu/cards.png,128,0,8,,
+quest_log,menu,Quest Log,png/256/menu/quest_log.png,png/64/menu/quest_log.png,128,1024,128,128,32,256,32,32,0.0625,0.7272727272727273,0.125,0.8181818181818182,png/128/menu/quest_log.png,png/32/menu/quest_log.png,png/16/menu/quest_log.png,129,1,8,,
+tutorial,menu,Tutorial,png/256/menu/tutorial.png,png/64/menu/tutorial.png,256,1024,128,128,64,256,32,32,0.125,0.7272727272727273,0.1875,0.8181818181818182,png/128/menu/tutorial.png,png/32/menu/tutorial.png,png/16/menu/tutorial.png,130,2,8,,
+compass,menu,Compass,png/256/menu/compass.png,png/64/menu/compass.png,384,1024,128,128,96,256,32,32,0.1875,0.7272727272727273,0.25,0.8181818181818182,png/128/menu/compass.png,png/32/menu/compass.png,png/16/menu/compass.png,131,3,8,,
+play,menu,Play,png/256/menu/play.png,png/64/menu/play.png,512,1024,128,128,128,256,32,32,0.25,0.7272727272727273,0.3125,0.8181818181818182,png/128/menu/play.png,png/32/menu/play.png,png/16/menu/play.png,132,4,8,,
+pause,menu,Pause,png/256/menu/pause.png,png/64/menu/pause.png,640,1024,128,128,160,256,32,32,0.3125,0.7272727272727273,0.375,0.8181818181818182,png/128/menu/pause.png,png/32/menu/pause.png,png/16/menu/pause.png,133,5,8,,
+restart,menu,Restart,png/256/menu/restart.png,png/64/menu/restart.png,768,1024,128,128,192,256,32,32,0.375,0.7272727272727273,0.4375,0.8181818181818182,png/128/menu/restart.png,png/32/menu/restart.png,png/16/menu/restart.png,134,6,8,,
+exit,menu,Exit,png/256/menu/exit.png,png/64/menu/exit.png,896,1024,128,128,224,256,32,32,0.4375,0.7272727272727273,0.5,0.8181818181818182,png/128/menu/exit.png,png/32/menu/exit.png,png/16/menu/exit.png,135,7,8,,
+confirm,menu,Confirm,png/256/menu/confirm.png,png/64/menu/confirm.png,1024,1024,128,128,256,256,32,32,0.5,0.7272727272727273,0.5625,0.8181818181818182,png/128/menu/confirm.png,png/32/menu/confirm.png,png/16/menu/confirm.png,136,8,8,,
+close,menu,Close,png/256/menu/close.png,png/64/menu/close.png,1152,1024,128,128,288,256,32,32,0.5625,0.7272727272727273,0.625,0.8181818181818182,png/128/menu/close.png,png/32/menu/close.png,png/16/menu/close.png,137,9,8,,
+locked,menu,Locked,png/256/menu/locked.png,png/64/menu/locked.png,1280,1024,128,128,320,256,32,32,0.625,0.7272727272727273,0.6875,0.8181818181818182,png/128/menu/locked.png,png/32/menu/locked.png,png/16/menu/locked.png,138,10,8,,
+unlocked,menu,Unlocked,png/256/menu/unlocked.png,png/64/menu/unlocked.png,1408,1024,128,128,352,256,32,32,0.6875,0.7272727272727273,0.75,0.8181818181818182,png/128/menu/unlocked.png,png/32/menu/unlocked.png,png/16/menu/unlocked.png,139,11,8,,
+warning,markers,Warning,png/256/markers/warning.png,png/64/markers/warning.png,1536,1024,128,128,384,256,32,32,0.75,0.7272727272727273,0.8125,0.8181818181818182,png/128/markers/warning.png,png/32/markers/warning.png,png/16/markers/warning.png,140,12,8,,
+death,markers,Death,png/256/markers/death.png,png/64/markers/death.png,1664,1024,128,128,416,256,32,32,0.8125,0.7272727272727273,0.875,0.8181818181818182,png/128/markers/death.png,png/32/markers/death.png,png/16/markers/death.png,141,13,8,,
+boss,markers,Boss,png/256/markers/boss.png,png/64/markers/boss.png,1792,1024,128,128,448,256,32,32,0.875,0.7272727272727273,0.9375,0.8181818181818182,png/128/markers/boss.png,png/32/markers/boss.png,png/16/markers/boss.png,142,14,8,,
+descend,markers,Descend,png/256/markers/descend.png,png/64/markers/descend.png,1920,1024,128,128,480,256,32,32,0.9375,0.7272727272727273,1,0.8181818181818182,png/128/markers/descend.png,png/32/markers/descend.png,png/16/markers/descend.png,143,15,8,,
+pointer,cursors,Pointer,png/256/cursors/pointer.png,png/64/cursors/pointer.png,0,1152,128,128,0,288,32,32,0,0.8181818181818182,0.0625,0.9090909090909091,png/128/cursors/pointer.png,png/32/cursors/pointer.png,png/16/cursors/pointer.png,144,0,9,29,21
+pointer_pressed,cursors,Pointer Down,png/256/cursors/pointer_pressed.png,png/64/cursors/pointer_pressed.png,128,1152,128,128,32,288,32,32,0.0625,0.8181818181818182,0.125,0.9090909090909091,png/128/cursors/pointer_pressed.png,png/32/cursors/pointer_pressed.png,png/16/cursors/pointer_pressed.png,145,1,9,32,18
+crosshair,cursors,Crosshair,png/256/cursors/crosshair.png,png/64/cursors/crosshair.png,256,1152,128,128,64,288,32,32,0.125,0.8181818181818182,0.1875,0.9090909090909091,png/128/cursors/crosshair.png,png/32/cursors/crosshair.png,png/16/cursors/crosshair.png,146,2,9,128,128
+crosshair_attack,cursors,Attack Reticle,png/256/cursors/crosshair_attack.png,png/64/cursors/crosshair_attack.png,384,1152,128,128,96,288,32,32,0.1875,0.8181818181818182,0.25,0.9090909090909091,png/128/cursors/crosshair_attack.png,png/32/cursors/crosshair_attack.png,png/16/cursors/crosshair_attack.png,147,3,9,128,128
+aim_ring,cursors,Aim Ring,png/256/cursors/aim_ring.png,png/64/cursors/aim_ring.png,512,1152,128,128,128,288,32,32,0.25,0.8181818181818182,0.3125,0.9090909090909091,png/128/cursors/aim_ring.png,png/32/cursors/aim_ring.png,png/16/cursors/aim_ring.png,148,4,9,128,128
+aim_ring_attack,cursors,Aim Flash,png/256/cursors/aim_ring_attack.png,png/64/cursors/aim_ring_attack.png,640,1152,128,128,160,288,32,32,0.3125,0.8181818181818182,0.375,0.9090909090909091,png/128/cursors/aim_ring_attack.png,png/32/cursors/aim_ring_attack.png,png/16/cursors/aim_ring_attack.png,149,5,9,128,128
+back,menu,Back,png/256/menu/back.png,png/64/menu/back.png,768,1152,128,128,192,288,32,32,0.375,0.8181818181818182,0.4375,0.9090909090909091,png/128/menu/back.png,png/32/menu/back.png,png/16/menu/back.png,150,6,9,,
+drop,menu,Drop,png/256/menu/drop.png,png/64/menu/drop.png,896,1152,128,128,224,288,32,32,0.4375,0.8181818181818182,0.5,0.9090909090909091,png/128/menu/drop.png,png/32/menu/drop.png,png/16/menu/drop.png,151,7,9,,
+interact,menu,Interact,png/256/menu/interact.png,png/64/menu/interact.png,1024,1152,128,128,256,288,32,32,0.5,0.8181818181818182,0.5625,0.9090909090909091,png/128/menu/interact.png,png/32/menu/interact.png,png/16/menu/interact.png,152,8,9,,
+expand_bag,menu,Expand Bag,png/256/menu/expand_bag.png,png/64/menu/expand_bag.png,1152,1152,128,128,288,288,32,32,0.5625,0.8181818181818182,0.625,0.9090909090909091,png/128/menu/expand_bag.png,png/32/menu/expand_bag.png,png/16/menu/expand_bag.png,153,9,9,,
+upgrade,menu,Upgrade,png/256/menu/upgrade.png,png/64/menu/upgrade.png,1280,1152,128,128,320,288,32,32,0.625,0.8181818181818182,0.6875,0.9090909090909091,png/128/menu/upgrade.png,png/32/menu/upgrade.png,png/16/menu/upgrade.png,154,10,9,,
+loot,markers,Loot,png/256/markers/loot.png,png/64/markers/loot.png,1408,1152,128,128,352,288,32,32,0.6875,0.8181818181818182,0.75,0.9090909090909091,png/128/markers/loot.png,png/32/markers/loot.png,png/16/markers/loot.png,155,11,9,,
+key,markers,Key,png/256/markers/key.png,png/64/markers/key.png,1536,1152,128,128,384,288,32,32,0.75,0.8181818181818182,0.8125,0.9090909090909091,png/128/markers/key.png,png/32/markers/key.png,png/16/markers/key.png,156,12,9,,
+journal,menu,Journal,png/256/menu/journal.png,png/64/menu/journal.png,1664,1152,128,128,416,288,32,32,0.8125,0.8181818181818182,0.875,0.9090909090909091,png/128/menu/journal.png,png/32/menu/journal.png,png/16/menu/journal.png,157,13,9,,
+keyboard,options,Keyboard,png/256/options/keyboard.png,png/64/options/keyboard.png,1792,1152,128,128,448,288,32,32,0.875,0.8181818181818182,0.9375,0.9090909090909091,png/128/options/keyboard.png,png/32/options/keyboard.png,png/16/options/keyboard.png,158,14,9,,
+movement,options,Movement,png/256/options/movement.png,png/64/options/movement.png,1920,1152,128,128,480,288,32,32,0.9375,0.8181818181818182,1,0.9090909090909091,png/128/options/movement.png,png/32/options/movement.png,png/16/options/movement.png,159,15,9,,
+focus,cards,Focus,png/256/cards/focus.png,png/64/cards/focus.png,0,1280,128,128,0,320,32,32,0,0.9090909090909091,0.0625,1,png/128/cards/focus.png,png/32/cards/focus.png,png/16/cards/focus.png,160,0,10,,
+leech,cards,Leech,png/256/cards/leech.png,png/64/cards/leech.png,128,1280,128,128,32,320,32,32,0.0625,0.9090909090909091,0.125,1,png/128/cards/leech.png,png/32/cards/leech.png,png/16/cards/leech.png,161,1,10,,
+motherlode,cards,Motherlode,png/256/cards/motherlode.png,png/64/cards/motherlode.png,256,1280,128,128,64,320,32,32,0.125,0.9090909090909091,0.1875,1,png/128/cards/motherlode.png,png/32/cards/motherlode.png,png/16/cards/motherlode.png,162,2,10,,
+combo,effects,Combo,png/256/effects/combo.png,png/64/effects/combo.png,384,1280,128,128,96,320,32,32,0.1875,0.9090909090909091,0.25,1,png/128/effects/combo.png,png/32/effects/combo.png,png/16/effects/combo.png,163,3,10,,
+dodge,effects,Dodge,png/256/effects/dodge.png,png/64/effects/dodge.png,512,1280,128,128,128,320,32,32,0.25,0.9090909090909091,0.3125,1,png/128/effects/dodge.png,png/32/effects/dodge.png,png/16/effects/dodge.png,164,4,10,,
+regeneration,effects,Regeneration,png/256/effects/regeneration.png,png/64/effects/regeneration.png,640,1280,128,128,160,320,32,32,0.3125,0.9090909090909091,0.375,1,png/128/effects/regeneration.png,png/32/effects/regeneration.png,png/16/effects/regeneration.png,165,5,10,,
+magnet,effects,Magnet,png/256/effects/magnet.png,png/64/effects/magnet.png,768,1280,128,128,192,320,32,32,0.375,0.9090909090909091,0.4375,1,png/128/effects/magnet.png,png/32/effects/magnet.png,png/16/effects/magnet.png,166,6,10,,
+guard,effects,Guard,png/256/effects/guard.png,png/64/effects/guard.png,896,1280,128,128,224,320,32,32,0.4375,0.9090909090909091,0.5,1,png/128/effects/guard.png,png/32/effects/guard.png,png/16/effects/guard.png,167,7,10,,
+strength,effects,Strength,png/256/effects/strength.png,png/64/effects/strength.png,1024,1280,128,128,256,320,32,32,0.5,0.9090909090909091,0.5625,1,png/128/effects/strength.png,png/32/effects/strength.png,png/16/effects/strength.png,168,8,10,,
+potion_reserve,effects,Potion Reserve,png/256/effects/potion_reserve.png,png/64/effects/potion_reserve.png,1152,1280,128,128,288,320,32,32,0.5625,0.9090909090909091,0.625,1,png/128/effects/potion_reserve.png,png/32/effects/potion_reserve.png,png/16/effects/potion_reserve.png,169,9,10,,
+reach,effects,Reach,png/256/effects/reach.png,png/64/effects/reach.png,1280,1280,128,128,320,320,32,32,0.625,0.9090909090909091,0.6875,1,png/128/effects/reach.png,png/32/effects/reach.png,png/16/effects/reach.png,170,10,10,,
+blast_radius,effects,Blast Radius,png/256/effects/blast_radius.png,png/64/effects/blast_radius.png,1408,1280,128,128,352,320,32,32,0.6875,0.9090909090909091,0.75,1,png/128/effects/blast_radius.png,png/32/effects/blast_radius.png,png/16/effects/blast_radius.png,171,11,10,,
+treasure,effects,Treasure,png/256/effects/treasure.png,png/64/effects/treasure.png,1536,1280,128,128,384,320,32,32,0.75,0.9090909090909091,0.8125,1,png/128/effects/treasure.png,png/32/effects/treasure.png,png/16/effects/treasure.png,172,12,10,,
+tier_1,rarity,Tier 1,png/256/rarity/tier_1.png,png/64/rarity/tier_1.png,1664,1280,128,128,416,320,32,32,0.8125,0.9090909090909091,0.875,1,png/128/rarity/tier_1.png,png/32/rarity/tier_1.png,png/16/rarity/tier_1.png,173,13,10,,
+tier_2,rarity,Tier 2,png/256/rarity/tier_2.png,png/64/rarity/tier_2.png,1792,1280,128,128,448,320,32,32,0.875,0.9090909090909091,0.9375,1,png/128/rarity/tier_2.png,png/32/rarity/tier_2.png,png/16/rarity/tier_2.png,174,14,10,,
+tier_3,rarity,Tier 3,png/256/rarity/tier_3.png,png/64/rarity/tier_3.png,1920,1280,128,128,480,320,32,32,0.9375,0.9090909090909091,1,1,png/128/rarity/tier_3.png,png/32/rarity/tier_3.png,png/16/rarity/tier_3.png,175,15,10,,

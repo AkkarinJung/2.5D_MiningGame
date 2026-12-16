@@ -169,10 +169,12 @@ void Crafting::CardList()
 }
 
 bool Crafting::Row(Player& player, const char* id, const char* name, const char* description,
-                   const Cost& cost, const char* blocked, const char* action)
+                   const Cost& cost, const char* blocked, const char* action, const char* icon)
 {
     const Inventory& bag = player.GetBag();
     ImGui::PushID(id);
+    if (icon)
+        UiTheme::GameIconText(icon, 30.0f);
     ImGui::TextColored(UiTheme::Ink(kGold), "%s", Tr(name));
     // The explanation on its own line under the name (wraps in narrow windows)
     if (description && description[0])
@@ -192,7 +194,9 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
         // The item's icon, then its name
         const float iconSize = ImGui::GetTextLineHeight();
         const ImVec2 ip = ImGui::GetCursorScreenPos();
-        if (Pickups::DrawIcon(ImGui::GetWindowDrawList(), c.id, ip.x, ip.y, ip.x + iconSize, ip.y + iconSize))
+        if (UiTheme::GameIcon(ImGui::GetWindowDrawList(), UiTheme::GameIconName(kMat[(int)c.id].name),
+                              ip.x - 2.0f, ip.y - 2.0f, ip.x + iconSize + 2.0f, ip.y + iconSize + 2.0f) ||
+            Pickups::DrawIcon(ImGui::GetWindowDrawList(), c.id, ip.x, ip.y, ip.x + iconSize, ip.y + iconSize))
         {
             ImGui::Dummy(ImVec2(iconSize, iconSize));
             ImGui::SameLine(0.0f, 4.0f);
@@ -257,7 +261,8 @@ void Crafting::DrawMenu(Player& player)
         ImGui::Dummy(ImVec2(36.0f, 22.0f));
         ImDrawList* draw = ImGui::GetWindowDrawList();
         draw->AddRectFilled(b0, b1, IM_COL32(242, 224, 180, 255), 3.0f);
-        if (s.used && !Pickups::DrawIcon(draw, s.id, b0.x + 2.0f, b0.y + 2.0f, b1.x - 2.0f, b1.y - 2.0f))
+        if (s.used && !UiTheme::GameIcon(draw, UiTheme::GameIconName(kMat[(int)s.id].name), b0.x, b0.y, b1.x, b1.y) &&
+            !Pickups::DrawIcon(draw, s.id, b0.x + 2.0f, b0.y + 2.0f, b1.x - 2.0f, b1.y - 2.0f))
             draw->AddRectFilled(ImVec2(b0.x + 3.0f, b0.y + 3.0f), ImVec2(b1.x - 3.0f, b1.y - 3.0f),
                 ImGui::GetColorU32(MatColor(s.id)), 2.0f);     // icons not loaded: the colour square
         draw->AddRect(b0, b1, IM_COL32(106, 62, 24, 255), 3.0f, 0, 1.5f);
@@ -278,14 +283,26 @@ void Crafting::DrawMenu(Player& player)
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::TextColored(UiTheme::Ink(kDim), "%s", Tr("Equipped"));
-    ImGui::Text("%s", Tr(kClass[(int)player.GetClass()].name));
     {
+        // each with its Deepvein icon before it
+        const float ic = 22.0f;
+        const char* cls = kClass[(int)player.GetClass()].name;
+        UiTheme::GameIconText(UiTheme::GameIconName(cls), ic);
+        ImGui::Text("%s", Tr(cls));
         const WeaponDef& w = player.GetWeaponDef();
+        UiTheme::GameIconText(UiTheme::GameIconName(w.name), ic);
         ImGui::TextColored(UiTheme::Ink(Rgb(kElem[(int)w.elem].color)), "%s", Tr(w.name));
+        const char* pick = kPickTier[player.GetPickTier()].name;
+        UiTheme::GameIconText(UiTheme::GameIconName(pick), ic);
+        ImGui::Text("%s", Tr(pick));
+        const char* armor = kArmorTier[player.GetArmorTier()].name;
+        UiTheme::GameIconText(UiTheme::GameIconName(armor), ic);
+        ImGui::Text("%s", Tr(armor));
+        const char* lamp = kLampTier[player.GetLampTier()].name;
+        if (player.HasLantern())
+            UiTheme::GameIconText(UiTheme::GameIconName(lamp), ic);
+        ImGui::Text("%s", player.HasLantern() ? Tr(lamp) : Tr("No lantern"));
     }
-    ImGui::Text("%s", Tr(kPickTier[player.GetPickTier()].name));
-    ImGui::Text("%s", Tr(kArmorTier[player.GetArmorTier()].name));
-    ImGui::Text("%s", player.HasLantern() ? Tr(kLampTier[player.GetLampTier()].name) : Tr("No lantern"));
     ImGui::EndChild();
 
     ImGui::SameLine();
@@ -330,7 +347,8 @@ void Crafting::DrawMenu(Player& player)
                     snprintf(desc, sizeof(desc), Tr("Mining +%.0f, mines %s"), next.value, Tr(kOre[t + 1].name));
                 else
                     snprintf(desc, sizeof(desc), Tr("Mining +%.0f"), next.value);
-                if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+                if (Row(player, "pick", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr,
+                        nullptr, UiTheme::GameIconName(next.name)))
                 {
                     Pay(player, next.cost);
                     player.SetPickTier(t + 1);
@@ -343,7 +361,8 @@ void Crafting::DrawMenu(Player& player)
                 const GearTier& next = kArmorTier[maxed ? t : t + 1];
                 char desc[96];
                 snprintf(desc, sizeof(desc), Tr("Armor %.0f, max HP +%d"), next.value, next.maxHp);
-                if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+                if (Row(player, "armor", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr,
+                        nullptr, UiTheme::GameIconName(next.name)))
                 {
                     Pay(player, next.cost);
                     player.SetArmorTier(t + 1);
@@ -358,7 +377,7 @@ void Crafting::DrawMenu(Player& player)
             const bool has = player.HasLantern();
             const Cost& cost = kLampTier[1].cost;
             if (Row(player, "lamp", kLampTier[0].name, "A lantern for the dungeon. Every run starts with one.",
-                    has ? kNoCost : cost, has ? Tr("Crafted") : nullptr))
+                    has ? kNoCost : cost, has ? Tr("Crafted") : nullptr, nullptr, UiTheme::GameIconName(kLampTier[0].name)))
             {
                 Pay(player, cost);
                 player.SetHasLantern(true);
@@ -380,7 +399,8 @@ void Crafting::DrawMenu(Player& player)
             };
             const float gain = nearLight(maxed ? t : t + 1) / std::max(nearLight(0), 1e-4f) - 1.0f;
             snprintf(desc, sizeof(desc), Tr("Lamp radius +%.0f, light +%d%%"), next.value, (int)(gain * 100.0f + 0.5f));
-            if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr))
+            if (Row(player, "lamp", next.name, desc, maxed ? kNoCost : next.cost, maxed ? Tr("Maxed") : nullptr,
+                    nullptr, UiTheme::GameIconName(next.name)))
             {
                 Pay(player, next.cost);
                 player.SetLampTier(t + 1);
@@ -402,7 +422,8 @@ void Crafting::DrawMenu(Player& player)
                 const int room = g_Settings.freeCrafting ? bag.Room(r.result) : bag.RoomAfterPay(r.cost, r.result);
                 char id[16];
                 snprintf(id, sizeof(id), "item%d", i);
-                if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr))
+                if (Row(player, id, kMat[(int)r.result].name, r.description, r.cost, room < 1 ? Tr("Bag full") : nullptr,
+                        nullptr, UiTheme::GameIconName(kMat[(int)r.result].name)))
                 {
                     Pay(player, r.cost);
                     bag.Add(r.result, 1);
@@ -422,7 +443,8 @@ void Crafting::DrawMenu(Player& player)
                 snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
                 char id[16];
                 snprintf(id, sizeof(id), "upg%d", i);
-                if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr))
+                if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr,
+                        nullptr, UiTheme::GameIconName(u.name)))
                 {
                     Pay(player, u.cost);
                     player.ApplyUpgrade((UpgradeId)i);
@@ -465,10 +487,10 @@ void Crafting::WeaponRows(Player& player)
         if (player.OwnsWeapon(id))
         {
             const bool held = player.GetWeapon() == id;
-            if (Row(player, rowId, w.name, desc, kNoCost, held ? Tr("Equipped") : nullptr, Tr("Equip")))
+            if (Row(player, rowId, w.name, desc, kNoCost, held ? Tr("Equipped") : nullptr, Tr("Equip"), UiTheme::GameIconName(w.name)))
                 player.EquipWeapon(id);
         }
-        else if (Row(player, rowId, w.name, desc, w.cost, nullptr))
+        else if (Row(player, rowId, w.name, desc, w.cost, nullptr, nullptr, UiTheme::GameIconName(w.name)))
         {
             Pay(player, w.cost);
             player.GiveWeapon(id);

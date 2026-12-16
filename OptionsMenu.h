@@ -57,6 +57,10 @@ namespace UiTheme
     // over the dark scene with no panel behind it
     void Tag(const char* text, const ImVec4& color);
     void Tag(const char* text, unsigned int rgb = kInk);
+    // A tag with a Deepvein_UI icon (GameIcon) before the text; a plain Tag when the icon is missing
+    void IconTag(const char* icon, const char* text, const ImVec4& color);
+    void IconTag(const char* icon, const char* text, unsigned int rgb = kInk);
+    float IconTagWidth(const char* icon, const char* text);
     // A paper note (the message log): a tag with a thin brown border; alpha fades the whole note
     void Note(const char* text, float alpha = 1.0f);
     // A round parchment slot of diameter d at the cursor, as an ImGui item: cream in the middle,
@@ -104,7 +108,17 @@ namespace UiTheme
     void  Hint(const char* keyboard, const char* pad, const char* text);
     // Button with the icons drawn after its label, inside it
     bool  IconButton(const char* label, const char* spec, float w = 0.0f, float h = 0.0f);
-    void  ReleaseIcons();                           // the pack's textures (DebugUI::Uninit; loaded again on use)
+    void  ReleaseIcons();                           // the packs' textures (DebugUI::Uninit; loaded again on use)
+
+    // Deepvein_UI icons (asset\texture\Deepvein_UI): id is one from its icons.csv, e.g. "copper",
+    // "attack_power", "settings". Drawn square and centred in the box. False (nothing drawn) when
+    // the id is unknown or the atlas failed to load, so callers can draw their old picture instead.
+    bool  GameIcon(ImDrawList* draw, const char* id, float x0, float y0, float x1, float y1, float alpha = 1.0f);
+    bool  HasGameIcon(const char* id);
+    bool  GameIconItem(const char* id, float size);     // as an ImGui item (an empty Dummy when missing)
+    void  GameIconText(const char* id, float size);     // before text on the same line (centred on it); nothing when missing
+    // A game name as an icon id: "Warrior's Sword" -> "warriors_sword", "Stone Pick" -> "starter_pick"
+    const char* GameIconName(const char* name);
 }
 // OptionsOpen() (GameState.h) is true while the menu is open: the game is paused.
 

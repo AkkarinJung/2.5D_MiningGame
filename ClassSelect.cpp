@@ -133,6 +133,7 @@ void ClassSelect::Update()
 
         ImGui::BeginGroup();
         ImGui::PushFont(NULL, 30.0f);
+        UiTheme::GameIconText(UiTheme::GameIconName(c.name), 38.0f * s);     // the class's Deepvein icon
         ImGui::TextColored(gold, "%s", Tr(c.name));
         ImGui::PopFont();
         if (!padPoints)
@@ -176,7 +177,7 @@ void ClassSelect::Update()
         ImGui::PopFont();
         ImGui::Spacing();
 
-        UiTheme::Tag(Tr(c.skillName), teal);
+        UiTheme::IconTag(UiTheme::GameIconName(c.skillName), Tr(c.skillName), teal);
         ImGui::SameLine();
         ImGui::PushFont(NULL, 16.0f);
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f * s);

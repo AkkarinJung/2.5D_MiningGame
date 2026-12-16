@@ -31,9 +31,10 @@ private:
     void DrawMenu(Player& player);         // the window (named so it never hides GameObject::Draw)
 
     // One recipe row: name, description, cost chips, a button. Returns true when pressed.
-    // action is the button text when the row is enabled (default "Craft").
+    // action is the button text when the row is enabled (default "Craft"); icon a Deepvein_UI
+    // icon id drawn before the name (UiTheme::GameIcon).
     bool Row(Player& player, const char* id, const char* name, const char* description,
-             const Cost& cost, const char* blocked, const char* action = nullptr);
+             const Cost& cost, const char* blocked, const char* action = nullptr, const char* icon = nullptr);
     void WeaponRows(Player& player);
     void CardList();                        // the Cards tab: every card you own
 

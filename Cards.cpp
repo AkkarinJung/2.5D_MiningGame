@@ -407,7 +407,8 @@ void Cards::Update()
 // One card at (x, y) top-left, frame pixels x scale, faded by alpha (the deal-out)
 void Cards::DrawIcon(ImDrawList* draw, CardId id, float x0, float y0, float x1, float y1) const
 {
-    if (draw)
+    // the card's Deepvein_UI icon (kCardIcon); the card's own picture if that is missing
+    if (draw && !UiTheme::GameIcon(draw, kCardIcon[(int)id], x0, y0, x1, y1))
         DrawImage(draw, m_Icon[IconFor(id)], ImVec2(x0, y0), ImVec2(x1, y1), 1.0f);
 }
 
@@ -429,7 +430,10 @@ void Cards::DrawCard(int slot, float x, float y, float scale, float alpha, bool 
     for (int k = 4; k >= 1; k--)
         draw->AddCircleFilled(P(90.0f, 86.0f), 16.0f * k * scale, Col(rc[0], rc[1], rc[2], 0.10f * alpha));
     const float iconHalf = (hovered ? 36.0f : 32.0f);
-    DrawImage(draw, m_Icon[IconFor(c.id)], P(90.0f - iconHalf, 86.0f - iconHalf), P(90.0f + iconHalf, 86.0f + iconHalf), alpha);
+    const float gameHalf = iconHalf * 1.3f;     // the Deepvein icon has a clear margin in its cell
+    const ImVec2 g0 = P(90.0f - gameHalf, 86.0f - gameHalf), g1 = P(90.0f + gameHalf, 86.0f + gameHalf);
+    if (!UiTheme::GameIcon(draw, kCardIcon[(int)c.id], g0.x, g0.y, g1.x, g1.y, alpha))
+        DrawImage(draw, m_Icon[IconFor(c.id)], P(90.0f - iconHalf, 86.0f - iconHalf), P(90.0f + iconHalf, 86.0f + iconHalf), alpha);
 
     // the frame over it; without the image, a plain box in the rarity colour
     if (m_Frame[r])

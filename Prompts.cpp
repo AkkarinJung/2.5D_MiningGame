@@ -53,10 +53,13 @@ namespace
         ImGui::End();
     }
 
-    // Treasure Map: deep red with a cream outline (or the colour given, 0xRRGGBB)
-    void PromptTitle(const char* text, unsigned int rgb = UiTheme::kDeepRed)
+    // Treasure Map: deep red with a cream outline (or the colour given, 0xRRGGBB); icon: a
+    // Deepvein_UI icon before it, as high as the text (the prompts' heights are fixed)
+    void PromptTitle(const char* text, unsigned int rgb = UiTheme::kDeepRed, const char* icon = nullptr)
     {
         ImGui::PushFont(NULL, 30.0f);
+        if (icon)
+            UiTheme::GameIconText(icon, ImGui::GetTextLineHeight());
         UiTheme::Title(text, rgb);
         ImGui::PopFont();
         ImGui::Spacing();
@@ -328,7 +331,7 @@ void Prompts::DrawTutorialAsk()
 {
     if (BeginPrompt("tutorial ask", 480.0f, 230.0f))
     {
-        PromptTitle(Tr("Tutorial"));
+        PromptTitle(Tr("Tutorial"), UiTheme::kDeepRed, "tutorial");
         ImGui::TextWrapped("%s", Tr("Learn the controls, fighting, mining and crafting here in the town before the dungeon?"));
         ImGui::Spacing();
         // Play is the default until the tutorial was finished once, then Skip (Enter / A picks it)
@@ -375,7 +378,7 @@ void Prompts::DrawTutorialControls()
 
     if (BeginPrompt("tutorial controls", 520.0f, 500.0f))
     {
-        PromptTitle(Tr("Controls"));
+        PromptTitle(Tr("Controls"), UiTheme::kDeepRed, "keyboard");
         ImGui::TextColored(UiTheme::Ink(ImVec4(0.80f, 0.74f, 0.62f, 1.0f)), "%s",
             !pad ? Tr("Keyboard & mouse") : ps ? Tr("PlayStation controller") : Tr("Xbox controller"));
         ImGui::Spacing();
@@ -592,7 +595,7 @@ void Prompts::DrawTutorialDone()
 {
     if (BeginPrompt("tutorial done", 480.0f, 210.0f))
     {
-        PromptTitle(Tr("Tutorial complete!"));
+        PromptTitle(Tr("Tutorial complete!"), UiTheme::kDeepRed, "confirm");
         ImGui::TextWrapped("%s", Tr("You know the basics: fight, mine and craft. The real dungeon is waiting."));
         ImGui::Spacing();
         if (UiTheme::IconButton(Tr("Enter the dungeon"), UiTheme::PickIcons("[Enter]", "pA"), -1.0f, 44.0f) || Input::GetKeyTrigger(VK_RETURN) || Input::PadTrigger(Input::PadA))
@@ -614,7 +617,7 @@ void Prompts::DrawStairs()
         // Floor 0 (C8): the dungeon gate
         if (BeginPrompt("gate", 460.0f, 200.0f))
         {
-            PromptTitle(Tr("Dungeon entrance"));
+            PromptTitle(Tr("Dungeon entrance"), UiTheme::kDeepRed, "descend");
             ImGui::TextWrapped("%s", Tr("Ready? Monsters wait inside."));
             ImGui::Spacing();
 
@@ -635,7 +638,7 @@ void Prompts::DrawStairs()
     {
         char title[48];
         snprintf(title, sizeof(title), Tr("Stairs to floor %d"), map->GetFloor() + 1);
-        PromptTitle(title);
+        PromptTitle(title, UiTheme::kDeepRed, "descend");
 
         const int left = map->GetBlocksLeft();
         if (left > 1)
@@ -666,7 +669,7 @@ void Prompts::DrawRestart()
 
     if (BeginPrompt("restart", 480.0f, 290.0f))
     {
-        PromptTitle(Tr("Restart this run?"));
+        PromptTitle(Tr("Restart this run?"), UiTheme::kDeepRed, "restart");
         const int cardCount = cards ? cards->TotalOwned() : 0;
         ImGui::TextWrapped(Tr("Your run (%s, floor %d, Level %d, %d kills, %d cards) will be lost."),
             Tr(kClass[(int)player->GetClass()].name), map->GetFloor(),
@@ -698,7 +701,7 @@ void Prompts::DrawDeath()
     {
         char title[64];
         snprintf(title, sizeof(title), Tr("Slain by the %s"), Tr(player->GetKilledBy()));
-        PromptTitle(title, UiTheme::kRed);
+        PromptTitle(title, UiTheme::kRed, "death");
 
         ImGui::Text(Tr("%s  -  floor %d  -  Level %d"), Tr(kClass[(int)player->GetClass()].name),
             map->GetFloor(), player->GetLevel());

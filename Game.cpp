@@ -31,7 +31,7 @@ void Game::LoadAssets()
 {
     Player::LoadAssets();               // the FBX imports and the model's textures: the slowest part
     VFX::PreloadTextures();             // the effect textures (decoded here, not after the fade)
-    Monsters::LoadAssets();             // the 3D bat model and its texture
+    Monsters::LoadAssets();             // the 3D monster models and their textures
     // The nature models (started on the title screen; does nothing if they are already loaded or
     // loading). Waiting here keeps the spinner up: otherwise Game::Init would wait for them on
     // the main thread after the fade, with nothing drawn (a black screen).

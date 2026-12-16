@@ -550,17 +550,27 @@ void DebugUI::EndFrame()
                 ImGui::Text("Count %d    awake %d    potions on floor %d",
                     monsters->Count(), monsters->AwakeCount(), loot ? loot->CountOf(MatId::Potion) : 0);
                 ImGui::Checkbox("Freeze AI", &monsters->Frozen());
-                if (monsters->HasBatModel())
+                // the 3D models: on / off, and each type's size and height
+                ImGui::Checkbox("3D models", &monsters->Use3D());       // off: every monster a sprite
+                if (monsters->Use3D())
                 {
-                    ImGui::Checkbox("3D bats", &monsters->Bat3D());     // off: the Gutter Bat sprite
-                    if (monsters->Bat3D())
+                    static int s_ModelType = (int)MonsterType::Slime;
+                    if (ImGui::BeginCombo("Model of", kMonster[s_ModelType].name))
                     {
-                        ImGui::SliderFloat("Bat wingspan", &monsters->BatSpan(), 0.3f, 1.6f, "%.2f tiles");
-                        ImGui::SliderFloat("Bat body height", &monsters->BatLift(), 0.0f, 0.8f, "%.2f");
+                        for (int t = 0; t < kMonsterTypeCount; t++)
+                            if (monsters->HasModel((MonsterType)t) && ImGui::Selectable(kMonster[t].name, t == s_ModelType))
+                                s_ModelType = t;
+                        ImGui::EndCombo();
                     }
+                    const MonsterType mt = (MonsterType)s_ModelType;
+                    if (monsters->HasModel(mt))
+                    {
+                        ImGui::SliderFloat("Model size", &monsters->ModelSize(mt), 0.2f, 3.0f, "%.2f tiles");
+                        ImGui::SliderFloat("Model height", &monsters->ModelLift(mt), -0.3f, 1.0f, "%.2f");
+                    }
+                    else
+                        ImGui::TextDisabled("%s: no model (sprite)", kMonster[s_ModelType].name);
                 }
-                else
-                    ImGui::TextDisabled("3D bats: model file not found (sprites)");
 
                 for (int t = 0; t < kMonsterTypeCount; t++)
                 {

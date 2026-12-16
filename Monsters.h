@@ -66,10 +66,10 @@ struct Monster
     bool  enraged = false;              // phase 2 (below half HP)
     float healCool = 0.0f;              // Wildflower mend cooldown
     float hurtT = 0.0f;                 // > 0: flinching (hurt clip)
-    // Bats drawn with the 3D model: which way the model faces (radians about y, 0 = +z) and the
-    // wing flap clock (seconds, faster while lunging, stopped while frozen)
+    // Monsters drawn with a 3D model: which way the model faces (radians about y, 0 = +z) and its
+    // animation clock (seconds, faster while moving or lunging, stopped while frozen)
     float yaw = 0.0f;
-    float flap = 0.0f;
+    float animT = 0.0f;
 
     BlendPos blend;                     // smooth drawing between updates
 };
@@ -86,7 +86,7 @@ struct MonsterCorpse
     float holdT;                        // seconds into the death clip
     uint8_t dir;                        // the witch's facing
     float t;                            // 0 -> 1 over Juice dissolveTime
-    float yaw, flap;                    // a 3D bat: its facing and flap clock when it died
+    float yaw, animT;                   // a 3D model: its facing and animation clock when it died
 };
 
 class Monsters : public GameObject
@@ -136,24 +136,30 @@ private:
     ID3D11ShaderResourceView* m_Atlas = nullptr;   // Lantern Depths art, one row per monster type
     ID3D11SamplerState* m_PointSampler = nullptr;
 
-    // Gloom Bat and Frost Bat as a 3D model (asset/Monster/3D/Gutter-Bat-Rounded.fbx) in place of
-    // the Gutter Bat sprite: one AnimationModel posed and drawn once per bat. Draw collects the
-    // bats (and dying bats) while it goes through the sprites, then draws them all together.
-    AnimationModel* m_BatModel = nullptr;     // null if the file is missing: bats stay sprites
-    bool  m_Bat3D = true;                     // F1 > Monsters > 3D bats
-    float m_BatSpan = 0.8f;                   // wingspan in tiles
-    float m_BatLift = 0.34f;                  // the body's middle above the bat's feet height (DrawY)
-    struct BatDraw
+    // 3D models (asset/Monster/3D, kModelDef in Monsters.cpp) in place of the sprites for the
+    // slimes, bats, goblin and brute: one AnimationModel per file (the two slimes share one, the
+    // two bats too), posed and drawn once per monster. Draw collects them (and dying ones) while
+    // it goes through the sprites, then draws them all together.
+    AnimationModel* m_Model[kMonsterTypeCount] = {};    // null: the type stays a sprite
+    std::vector<AnimationModel*> m_ModelOwned;          // each loaded file once
+    bool  m_Use3D = true;                               // F1 > Monsters > 3D models
+    float m_ModelSize[kMonsterTypeCount] = {};          // tiles (see kModelDef)
+    float m_ModelLift[kMonsterTypeCount] = {};          // tiles above the feet height (DrawY)
+    struct ModelDraw
     {
+        AnimationModel* model;
         XMFLOAT4X4 world;
-        XMFLOAT4   diffuse;                   // tint (fade, status colour, Frost Bat blue)
+        XMFLOAT4   diffuse;                   // tint (fade, status colour, recolour)
         XMFLOAT3   emission;                  // hit flash, attack warning, status glow
-        float      frame;                     // the flap clip, in 1/60 s frames
+        float      frame;                     // its clip, in 1/60 s frames
     };
-    std::vector<BatDraw> m_BatDraws;
-    bool UseBatModel(MonsterType type) const;
-    XMMATRIX BatWorld(float x, float y, float z, float yaw, float sx, float sy, float tilt, const XMMATRIX& invView) const;
-    void DrawBatModels(bool shadow);           // m_BatDraws; shadow: depth only
+    std::vector<ModelDraw> m_ModelDraws;
+    bool UseModel(MonsterType type) const;
+    XMMATRIX ModelWorld(MonsterType type, float x, float y, float z, float yaw, float sx, float sy, float tilt,
+                        const XMMATRIX& invView) const;
+    ModelDraw MakeModelDraw(MonsterType type, const XMMATRIX& world, const XMFLOAT4& diffuse,
+                            const XMFLOAT3& emission, float animT) const;
+    void DrawModels(bool shadow);             // m_ModelDraws; shadow: depth only
 
     void PopulateFloor(const TileMap& map);
     void BuildFlow(const TileMap& map, int playerTile);
@@ -232,12 +238,11 @@ public:
     int Count() const { return (int)m_List.size(); }
     int AwakeCount() const;
     bool& Frozen() { return m_Frozen; }
-    // F1 > Monsters: the 3D bat model
-    bool& Bat3D() { return m_Bat3D; }
-    float& BatSpan() { return m_BatSpan; }
-    float& BatLift() { return m_BatLift; }
-    bool HasBatModel() const { return m_BatModel != nullptr; }
-    static const char* const kBatModel;
-    static void LoadAssets();       // loading screen thread: import the bat model ahead of time
+    // F1 > Monsters: the 3D models
+    bool& Use3D() { return m_Use3D; }
+    float& ModelSize(MonsterType t) { return m_ModelSize[(int)t]; }
+    float& ModelLift(MonsterType t) { return m_ModelLift[(int)t]; }
+    bool HasModel(MonsterType t) const { return m_Model[(int)t] != nullptr; }
+    static void LoadAssets();       // loading screen thread: import the monster models ahead of time
 };
 

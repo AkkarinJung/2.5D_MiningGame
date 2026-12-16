@@ -343,66 +343,113 @@ namespace
 
 // ---------------------------------------------------------------- setup
 
-const char* const Monsters::kBatModel = "asset\\Monster\\3D\\Gutter-Bat-Rounded.fbx";
-
-// The bat model's own size (Blender centimetres): wing tip to wing tip, and the middle of its
-// height, so it can be scaled to m_BatSpan and centred on the bat's body
-static const float kBatModelSpan = 153.1f;
-static const float kBatModelMidY = 3.96f;
-// Frost Bat: the violet model tinted ice blue (its sprite is hue-shifted the same way)
-static const XMFLOAT3 kFrostBatTint(0.6f, 1.05f, 1.6f);
+// The 3D models, per monster type (asset/Monster/3D). size: tiles across the model's longest side
+// (extent: that side in the file's units, Blender centimetres); lift: tiles from the monster's
+// feet height (DrawY) to the model's origin (midY: model units, the point placed there). A
+// recoloured type shares its look-alike's file with a tint. rate: how much faster the clip plays
+// while it moves (the bat's flap and the others' walk), lunge: while it lunges or charges.
+struct MonsterModelDef
+{
+    const char* file;           // null: stays a sprite
+    float extent;
+    float midY;
+    float size;
+    float lift;
+    XMFLOAT3 tint;
+    float rate;
+    float lunge;
+};
+static const char* const kSlimeModel = "asset\\Monster\\3D\\Brine-Slime.fbx";
+static const char* const kBatModel = "asset\\Monster\\3D\\Gutter-Bat-Rounded.fbx";
+static const MonsterModelDef kModelDef[kMonsterTypeCount] =
+{
+    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.6f, 2.0f },          // Cave Slime: Brine Slime
+    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.8f },          // Gloom Bat: Gutter Bat (centred)
+    { "asset\\Monster\\3D\\Bellbone.fbx", 121.9f, 0.0f, 1.05f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.6f, 2.0f },   // Goblin
+    { "asset\\Monster\\3D\\Grout-Golem.fbx", 178.0f, 0.0f, 1.90f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.5f, 2.2f }, // Stone Brute
+    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(3.5f, 0.6f, 0.25f), 1.6f, 2.0f },          // Ember Slime: orange
+    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(0.6f, 1.05f, 1.6f), 1.0f, 1.8f },          // Frost Bat: ice blue
+    { nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.0f },                  // Chomp Bomb: sprite
+    { nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.0f },                  // Witch: sprite
+};
 
 void Monsters::LoadAssets()
 {
-    if (!std::ifstream(kBatModel).good())
-        return;
-    ModelCache::Preload(kBatModel, ModelCache::kModelFlags);
-    ModelCache::Preload(kBatModel, ModelCache::kAnimationFlags);
-    ModelCache::PreloadTextures(kBatModel);
+    for (int t = 0; t < kMonsterTypeCount; t++)
+    {
+        const char* file = kModelDef[t].file;
+        bool seen = false;
+        for (int u = 0; u < t; u++)
+            seen = seen || (kModelDef[u].file == file);
+        if (!file || seen || !std::ifstream(file).good())
+            continue;
+        ModelCache::Preload(file, ModelCache::kModelFlags);
+        ModelCache::Preload(file, ModelCache::kAnimationFlags);
+        ModelCache::PreloadTextures(file);
+    }
 }
 
-bool Monsters::UseBatModel(MonsterType type) const
+bool Monsters::UseModel(MonsterType type) const
 {
-    return m_Bat3D && m_BatModel && IsBatLike(type);
+    return m_Use3D && m_Model[(int)type];
 }
 
-// Feet height y (DrawY): the body's middle sits m_BatLift above it. sx, sy: the hit squash
-// (sx also for depth); tilt: the hit lean, about the camera's view direction like the sprites'.
-XMMATRIX Monsters::BatWorld(float x, float y, float z, float yaw, float sx, float sy, float tilt,
-                            const XMMATRIX& invView) const
+// Feet height y (DrawY): the model's origin (midY) sits ModelLift above it. sx, sy: the hit and
+// hop squash (sx also for depth); tilt: the hit lean, about the camera's view direction like the
+// sprites'.
+XMMATRIX Monsters::ModelWorld(MonsterType type, float x, float y, float z, float yaw, float sx, float sy,
+                              float tilt, const XMMATRIX& invView) const
 {
-    const float k = m_BatSpan / kBatModelSpan;
-    XMMATRIX w = XMMatrixTranslation(0.0f, -kBatModelMidY, 0.0f) *
+    const MonsterModelDef& def = kModelDef[(int)type];
+    const float k = m_ModelSize[(int)type] / def.extent;
+    XMMATRIX w = XMMatrixTranslation(0.0f, -def.midY, 0.0f) *
         XMMatrixScaling(k * sx, k * sy, k * sx) * XMMatrixRotationY(yaw);
     if (tilt != 0.0f)
         w *= XMMatrixRotationAxis(invView.r[2], tilt);
-    return w * XMMatrixTranslation(x, y + m_BatLift, z);
+    return w * XMMatrixTranslation(x, y + m_ModelLift[(int)type], z);
 }
 
-// Pose and draw each collected bat: the flap frame, its colour and glow, its matrix. The model
-// sets its own skinning shader and layout (GPU path); the lit layout and shaders are set first
-// for the CPU fallback. The caller puts its own state back afterwards.
-void Monsters::DrawBatModels(bool shadow)
+// diffuse: the sprite's colour (fade, status tint) times the type's recolour
+Monsters::ModelDraw Monsters::MakeModelDraw(MonsterType type, const XMMATRIX& world, const XMFLOAT4& diffuse,
+                                            const XMFLOAT3& emission, float animT) const
 {
-    if (!m_BatModel || m_BatDraws.empty())
+    const XMFLOAT3& tint = kModelDef[(int)type].tint;
+    ModelDraw d;
+    d.model = m_Model[(int)type];
+    XMStoreFloat4x4(&d.world, world);
+    d.diffuse = XMFLOAT4(diffuse.x * tint.x, diffuse.y * tint.y, diffuse.z * tint.z, 1.0f);
+    d.emission = emission;
+    d.frame = animT * 60.0f;
+    return d;
+}
+
+// Pose and draw each collected model: its clip frame, colour and glow, matrix. The model sets its
+// own skinning shader and layout (GPU path); the lit layout and shaders are set first for the CPU
+// fallback. The caller puts its own state back afterwards.
+void Monsters::DrawModels(bool shadow)
+{
+    if (m_ModelDraws.empty())
         return;
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     ctx->IASetInputLayout(m_LitLayout);
     ctx->VSSetShader(m_LitVS, NULL, 0);
     ctx->PSSetShader(shadow ? nullptr : m_LitPS, NULL, 0);
-    m_BatModel->SetUntextured(shadow);     // depth only: one draw call, no textures
-    for (const BatDraw& d : m_BatDraws)
+    for (const ModelDraw& d : m_ModelDraws)
     {
-        m_BatModel->SetTint(d.diffuse.x, d.diffuse.y, d.diffuse.z);
-        m_BatModel->SetEmission(d.emission.x, d.emission.y, d.emission.z);
-        m_BatModel->Update("fly", d.frame, "fly", d.frame, 0.0f);
+        d.model->SetUntextured(shadow);     // depth only: one draw call, no textures
+        d.model->SetTint(d.diffuse.x, d.diffuse.y, d.diffuse.z);
+        d.model->SetEmission(d.emission.x, d.emission.y, d.emission.z);
+        d.model->Update("idle", d.frame, "idle", d.frame, 0.0f);
         Renderer::SetWorldMatrix(XMLoadFloat4x4(&d.world));
-        m_BatModel->Draw();
+        d.model->Draw();
     }
-    m_BatModel->SetUntextured(false);
-    m_BatModel->SetTint(1.0f, 1.0f, 1.0f);
-    m_BatModel->SetEmission(0.0f, 0.0f, 0.0f);
-    m_BatDraws.clear();
+    for (AnimationModel* model : m_ModelOwned)
+    {
+        model->SetUntextured(false);
+        model->SetTint(1.0f, 1.0f, 1.0f);
+        model->SetEmission(0.0f, 0.0f, 0.0f);
+    }
+    m_ModelDraws.clear();
 }
 
 void Monsters::Init()
@@ -419,14 +466,24 @@ void Monsters::Init()
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
     Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
 
-    // The 3D bat (Gloom Bat, Frost Bat): its one clip, the wing flap, is in the same file. If the
-    // file is missing the bats stay sprites.
-    if (std::ifstream(kBatModel).good())
+    // The 3D models: each file once (its one clip is in the same file); a type whose file is
+    // missing stays a sprite
+    for (int t = 0; t < kMonsterTypeCount; t++)
     {
-        m_BatModel = new AnimationModel(this);  // not a component: Draw poses and draws it per bat
-        m_BatModel->Init();
-        m_BatModel->Load(kBatModel);
-        m_BatModel->LoadAnimation(kBatModel, "fly");
+        m_ModelSize[t] = kModelDef[t].size;
+        m_ModelLift[t] = kModelDef[t].lift;
+        const char* file = kModelDef[t].file;
+        for (int u = 0; u < t && file; u++)
+            if (kModelDef[u].file == file && m_Model[u])
+                m_Model[t] = m_Model[u];            // the same file: share the model
+        if (!file || m_Model[t] || !std::ifstream(file).good())
+            continue;
+        AnimationModel* model = new AnimationModel(this);  // not a component: Draw poses and draws it
+        model->Init();
+        model->Load(file);
+        model->LoadAnimation(file, "idle");
+        m_Model[t] = model;
+        m_ModelOwned.push_back(model);
     }
 
     // Monster art: load the sheets, then build an atlas with one row per monster type (8 frames
@@ -657,12 +714,14 @@ void Monsters::Uninit()
                 SafeRelease(vb);
     SafeRelease(m_BarVB);
     SafeRelease(m_WarnVB);
-    if (m_BatModel)
+    for (AnimationModel* model : m_ModelOwned)
     {
-        m_BatModel->Uninit();
-        delete m_BatModel;
-        m_BatModel = nullptr;
+        model->Uninit();
+        delete model;
     }
+    m_ModelOwned.clear();
+    for (AnimationModel*& model : m_Model)
+        model = nullptr;
     SafeRelease(m_WitchVB);
     SafeRelease(m_WitchTex);
     SafeRelease(m_VertexLayout);
@@ -1011,19 +1070,24 @@ void Monsters::Update()
     for (Monster& m : m_List)
     {
         UpdateOne(m, *map, p.x, p.z, dt);
-        if (IsBatLike(m.type) && m.frozen <= 0.0f)
+        if (m_Model[(int)m.type] && m.frozen <= 0.0f)
         {
-            // the 3D bat: flaps (faster while it lunges) and turns smoothly toward where it flies,
-            // or at the spot it locked on to while it winds up and lunges
-            m.flap += dt * (m.atk == AtkLunge ? 1.8f : 1.0f);
-            float target = m.yaw;
+            // a 3D model: its clip plays faster while it moves or lunges, and it turns smoothly
+            // toward where it goes, or at the spot it locked on to while it winds up and lunges
+            const MonsterModelDef& md = kModelDef[(int)m.type];
             const float speed2 = m.velX * m.velX + m.velZ * m.velZ;
-            if (m.atk == AtkWindUp || m.atk == AtkLunge)
+            const bool brute = m.type == MonsterType::Brute;
+            const bool lunging = brute ? m.state == BruteCharge : m.atk == AtkLunge;
+            m.animT += dt * (lunging ? md.lunge : speed2 > 0.04f ? md.rate : 1.0f);
+            float target = m.yaw;
+            if (brute && (m.state == BruteWindUp || m.state == BruteCharge))
+                target = XM_PIDIV2 - m.chargeAngle;         // chargeAngle: (cos, sin) on x, z
+            else if (!brute && (m.atk == AtkWindUp || m.atk == AtkLunge))
                 target = XM_PIDIV2 - m.atkAngle;            // atkAngle: (cos, sin) on x, z
             else if (speed2 > 0.04f)
                 target = atan2f(m.velX, m.velZ);
             else if (m.awake)
-                target = atan2f(p.x - m.x, p.z - m.z);       // hovering: look at the player
+                target = atan2f(p.x - m.x, p.z - m.z);       // standing still: look at the player
             float diff = fmodf(target - m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;     // -pi .. pi
             m.yaw += diff * std::min(1.0f, dt * 10.0f);
             m.yaw = fmodf(m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;    // keep it in -pi .. pi
@@ -1984,7 +2048,7 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         c.hold = m.type == MonsterType::Witch ? WitchClipTime(WDie, kWitchClip[WDie].frames) + 0.6f : 0.0f;
         c.t = 0.0f;
         c.yaw = m.yaw;
-        c.flap = m.flap + m.phase;
+        c.animT = m.animT + m.phase;
         if (m_Corpses.size() < 32)
             m_Corpses.push_back(c);
     }
@@ -2648,19 +2712,13 @@ void Monsters::Draw()
         Renderer::SetMaterial(material);
         if (!Culling::SphereVisible(bx, y + art.cell * 0.4f, bz, art.cell * 0.75f))
             continue;                   // frustum culling: off screen
-        if (UseBatModel(m.type))
+        if (UseModel(m.type))
         {
-            // the 3D bat: drawn after the sprites with the same colour, glow, squash and lean
-            BatDraw d;
-            XMStoreFloat4x4(&d.world, BatWorld(bx + shakeX, y, bz, m.yaw, squashX, squash * squashY, tilt, invView));
-            d.diffuse = material.Diffuse;
-            if (m.type == MonsterType::FrostBat)
-            {
-                d.diffuse.x *= kFrostBatTint.x; d.diffuse.y *= kFrostBatTint.y; d.diffuse.z *= kFrostBatTint.z;
-            }
-            d.emission = XMFLOAT3(material.Emission.x, material.Emission.y, material.Emission.z);
-            d.frame = (m.flap + m.phase) * 60.0f;
-            m_BatDraws.push_back(d);
+            // a 3D model: drawn after the sprites with the same colour, glow, squash and lean
+            m_ModelDraws.push_back(MakeModelDraw(m.type,
+                ModelWorld(m.type, bx + shakeX, y, bz, m.yaw, squashX, squash * squashY, tilt, invView),
+                material.Diffuse, XMFLOAT3(material.Emission.x, material.Emission.y, material.Emission.z),
+                m.animT + m.phase));
             continue;
         }
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * squashX, art.cell * squash * squashY, 1.0f) *
@@ -2681,25 +2739,18 @@ void Monsters::Draw()
             float r, g, b;
             const uint32_t goo = Lighten(GooColor(c.type));
             r = ((goo >> 16) & 0xFF) / 255.0f; g = ((goo >> 8) & 0xFF) / 255.0f; b = (goo & 0xFF) / 255.0f;
-            if (UseBatModel(c.type))
+            if (UseModel(c.type))
             {
-                // the 3D bat dies by shrinking away in a spin, white at first, then glowing
-                // in its goo colour, flapping fast
+                // a 3D model dies by shrinking away in a spin, white at first, then glowing in
+                // its goo colour, its clip running fast
                 const float t = c.t, grow = 1.0f - t;
-                BatDraw d;
-                XMStoreFloat4x4(&d.world, BatWorld(c.x, c.y + 0.12f * t, c.z, c.yaw + t * t * 9.0f,
-                    grow, grow, 0.0f, invView));
                 const float dim = c.fade * (1.0f - 0.5f * t);
-                d.diffuse = XMFLOAT4(dim, dim, dim, 1.0f);
-                if (c.type == MonsterType::FrostBat)
-                {
-                    d.diffuse.x *= kFrostBatTint.x; d.diffuse.y *= kFrostBatTint.y; d.diffuse.z *= kFrostBatTint.z;
-                }
                 const float flash = 0.8f * c.fade * std::max(0.0f, 1.0f - t * 4.0f);   // the kill flash
                 const float e = 1.6f * c.fade * t;                                     // goo glow
-                d.emission = XMFLOAT3(flash + r * e, flash + g * e, flash + b * e);
-                d.frame = (c.flap + t * 1.5f) * 60.0f;
-                m_BatDraws.push_back(d);
+                m_ModelDraws.push_back(MakeModelDraw(c.type,
+                    ModelWorld(c.type, c.x, c.y + 0.12f * t, c.z, c.yaw + t * t * 9.0f, grow, grow, 0.0f, invView),
+                    XMFLOAT4(dim, dim, dim, 1.0f), XMFLOAT3(flash + r * e, flash + g * e, flash + b * e),
+                    c.animT + t * 1.5f));
                 continue;
             }
             const float e = 2.5f * c.fade;          // edge glow, bright enough to bloom
@@ -2717,11 +2768,11 @@ void Monsters::Draw()
         }
         material.Specular = XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
     }
-    // the 3D bats (and dying bats), then the sprite state back for the HP bars
-    if (!m_BatDraws.empty())
+    // the 3D models (and dying ones), then the sprite state back for the HP bars
+    if (!m_ModelDraws.empty())
     {
         Renderer::SetATCEnable(false);
-        DrawBatModels(false);
+        DrawModels(false);
         Renderer::SetATCEnable(true);
         ctx->PSSetShaderResources(0, 1, &m_Atlas);
         ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
@@ -2808,12 +2859,11 @@ void Monsters::DrawShadow()
         const float y = DrawY(m);
         if (!Culling::SphereVisible(bx, y + art.cell * 0.4f, bz, art.cell * 0.75f))
             continue;                   // outside this shadow camera (moon box or lamp cube face)
-        if (UseBatModel(m.type))
+        if (UseModel(m.type))
         {
-            BatDraw d{};                // the 3D bat casts the model's shadow (drawn below)
-            XMStoreFloat4x4(&d.world, BatWorld(bx, y, bz, m.yaw, 1.0f, 1.0f, 0.0f, invView));
-            d.frame = (m.flap + m.phase) * 60.0f;
-            m_BatDraws.push_back(d);
+            // a 3D model casts its own shadow (drawn below)
+            m_ModelDraws.push_back(MakeModelDraw(m.type, ModelWorld(m.type, bx, y, bz, m.yaw, 1.0f, 1.0f, 0.0f, invView),
+                XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f), XMFLOAT3(0.0f, 0.0f, 0.0f), m.animT + m.phase));
             continue;
         }
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell, art.cell, 1.0f) *
@@ -2821,7 +2871,7 @@ void Monsters::DrawShadow()
         BindSprite(m.type, FrameFor(m), Mirror(m), m.clip, m.dir);
         ctx->Draw(4, 0);
     }
-    DrawBatModels(true);                // depth only
+    DrawModels(true);                   // depth only
 
     ctx->PSSetSamplers(0, 1, &oldSampler);
     if (oldSampler)

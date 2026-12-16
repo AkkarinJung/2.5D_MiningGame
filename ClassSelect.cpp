@@ -1,6 +1,7 @@
 // ClassSelect.cpp
-// Four class cards side by side: description, stat bars, skill and trait, with each class's hero
-// standing in 3D above its card (ClassShowcase). Point at a card or a hero and the hero turns to
+// Four class cards side by side, each its own parchment sheet: name, role, stat pips, skill and
+// trait in a few words (the full texts on hover), with each class's hero standing in 3D above its
+// card (ClassShowcase). Point at a card or a hero and the hero turns to
 // you and shows off; click a card's button or the hero, or press 1-4: the choice is stored in
 // SelectedClass(), the hero swings, and the game starts.
 
@@ -69,49 +70,44 @@ void ClassSelect::Update()
     if (padPoints && Input::PadTrigger(Input::PadA))
         Choose(m_PadSel);
 
-    // Largest value of each stat, so the bars compare the classes
+    // Largest value of each stat, so the pips compare the classes
     const float maxHp = 30.0f, maxAttack = 4.0f, maxMining = 5.0f, maxSpeed = 5.6f;
 
-    // The cards sit in the lower part of the screen; the heroes stand above them (ClassShowcase)
-    const ImVec2 size(std::min(1080.0f * UiScale(), SCREEN_WIDTH - 20.0f),
-                      std::min(470.0f * UiScale(), SCREEN_HEIGHT * 0.62f));   // C9 UI scale
-    const ImVec2 pos((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 12.0f);
-    ImGui::SetNextWindowPos(pos);
-    ImGui::SetNextWindowSize(size);
-    char windowTitle[96];
-    snprintf(windowTitle, sizeof(windowTitle), "%s###classselect", Tr("Choose your class"));
-    ImGui::Begin(windowTitle, nullptr,
-        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
-    UiTheme::WindowFrame();
+    // Four parchment cards side by side in the lower part of the screen; the heroes stand above
+    // them (ClassShowcase). Each card: name and key, a two-word role, the stats as five pips, the
+    // skill and trait as tags, the Choose button. Pointing at the card's text shows the full
+    // description, the numbers and the long skill and trait texts.
+    const float s = UiScale();          // C9 UI scale
+    const float gap = 18.0f * s;
+    const float cardW = std::min(240.0f * s, (SCREEN_WIDTH - 20.0f - 3.0f * gap) / kClassCount);
+    const float cardH = std::min(262.0f * s, SCREEN_HEIGHT * 0.55f);
+    const float spanW = kClassCount * cardW + (kClassCount - 1) * gap;
+    const float x0 = (SCREEN_WIDTH - spanW) * 0.5f, y0 = SCREEN_HEIGHT - cardH - 14.0f * s;
+    const ImGuiWindowFlags kCardFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings;
 
-    ImGui::PushFont(NULL, 20.0f);
-    // The intro text wraps before the language button, which sits top right beside it
-    const ImVec2 introStart = ImGui::GetCursorPos();
-    const float langW = 100.0f * UiScale(), langX = size.x - 120.0f * UiScale();
-    ImGui::PushTextWrapPos(langX - 10.0f * UiScale());
-    ImGui::TextWrapped("%s", Tr("Pick a class and head down. Mine ore for materials, defeat monsters to level up and collect cards, and see how deep you can go."));
-    ImGui::PopTextWrapPos();
-    const float textEndY = ImGui::GetCursorPosY();
-    // Language button (also in Options): shows the language you would switch to
-    ImGui::SetCursorPos(ImVec2(langX, introStart.y));
-    if (UiTheme::Button(LanguageButtonLabel(), langW, 0.0f))
+    // Language button (also in Options): a small sheet in the top-left corner (Options is top right)
+    ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
+    ImGui::Begin("##classlang", nullptr, kCardFlags | ImGuiWindowFlags_AlwaysAutoResize);
+    UiTheme::WindowFrame(0.9f);
+    ImGui::PushFont(NULL, 18.0f);
+    if (UiTheme::Button(LanguageButtonLabel(), 100.0f * s, 0.0f))
         ToggleLanguage();
-    ImGui::SetCursorPosY(std::max(textEndY, ImGui::GetCursorPosY()));   // below the taller of the two
-    ImGui::Spacing();
+    ImGui::PopFont();
+    ImGui::End();
 
-    // Which hero to show off: the card under the mouse, or the hero under it above the window
+    // Which hero to show off: the card under the mouse, or the hero above it
     int hover = -1;
     const ImVec2 mouse = ImGui::GetIO().MousePos;
-    const float colW = size.x / kClassCount;
-    if (mouse.x >= pos.x && mouse.x < pos.x + size.x && mouse.y >= 0.0f && mouse.y < pos.y + size.y)
-        hover = std::min(kClassCount - 1, (int)((mouse.x - pos.x) / colW));
+    if (mouse.x >= x0 && mouse.x < x0 + spanW && mouse.y >= 0.0f && mouse.y < y0 + cardH)
+        hover = std::min(kClassCount - 1, (int)((mouse.x - x0) / (cardW + gap)));
     if (padPoints)
         hover = m_PadSel;
     if (m_Showcase)
     {
-        m_Showcase->SetLayout(pos.x, size.x, pos.y);
+        m_Showcase->SetLayout(x0, spanW, y0);
         m_Showcase->SetHover(hover);
-        // a click on a hero (above the window, not on any ImGui window) chooses it
+        // a click on a hero (above the cards, not on any ImGui window) chooses it
         if (ImGui::IsMouseClicked(0) && !ImGui::GetIO().WantCaptureMouse)
         {
             const int hero = m_Showcase->HeroAt(mouse.x, mouse.y);
@@ -120,61 +116,107 @@ void ClassSelect::Update()
         }
     }
 
-    if (ImGui::BeginTable("classes", kClassCount, ImGuiTableFlags_BordersInnerV))
+    const ImVec4 gold = UiTheme::Ink(ImVec4(0.88f, 0.66f, 0.23f, 1.0f));
+    const ImVec4 teal = UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f));
+    const ImVec4 dim = UiTheme::Ink(ImVec4(0.61f, 0.55f, 0.48f, 1.0f));
+    for (int i = 0; i < kClassCount; i++)
     {
-        for (int i = 0; i < kClassCount; i++)
-        {
-            const ClassDef& c = kClass[i];
-            ImGui::TableNextColumn();
-            ImGui::PushID(i);
+        const ClassDef& c = kClass[i];
+        const bool lit = i == hover;    // the card pointed at rises a little and brightens
+        ImGui::SetNextWindowPos(ImVec2(x0 + i * (cardW + gap), y0 - (lit ? 8.0f * s : 0.0f)));
+        ImGui::SetNextWindowSize(ImVec2(cardW, cardH));
+        char id[24];
+        snprintf(id, sizeof(id), "##classcard%d", i);
+        ImGui::Begin(id, nullptr, kCardFlags);
+        UiTheme::WindowFrame(lit ? 1.0f : 0.9f);
+        ImGui::PushFont(NULL, 20.0f);
 
-            ImGui::PushFont(NULL, 28.0f);
-            ImGui::TextColored(UiTheme::Ink(ImVec4(0.88f, 0.66f, 0.23f, 1.0f)), "%s", Tr(c.name));
-            ImGui::PopFont();
-            if (padPoints)
-                ImGui::TextDisabled("%s", Tr(i != m_PadSel ? "left / right" :
-                    Input::PlayStationStyle() ? "\xC3\x97 to choose" : "A to choose"));
-            else
-                ImGui::TextDisabled(Tr("press %d"), i + 1);
+        ImGui::BeginGroup();
+        ImGui::PushFont(NULL, 30.0f);
+        ImGui::TextColored(gold, "%s", Tr(c.name));
+        ImGui::PopFont();
+        if (!padPoints)
+        {
+            char key[4];
+            snprintf(key, sizeof(key), "%d", i + 1);
+            ImGui::SameLine(cardW - 34.0f * s);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 7.0f * s);
+            UiTheme::Tag(key, UiTheme::kBrown);
+        }
+        ImGui::PushFont(NULL, 17.0f);
+        ImGui::TextColored(dim, "%s", Tr(c.role));
+        ImGui::PopFont();
+        ImGui::Spacing();
+
+        const struct { const char* label; float value, max; } stats[] =
+        {
+            { "HP",   (float)c.hp, maxHp },
+            { "ATK",  c.attack,    maxAttack },
+            { "MINE", c.mining,    maxMining },
+            { "SPD",  c.speed,     maxSpeed },
+        };
+        ImGui::PushFont(NULL, 16.0f);
+        for (const auto& st : stats)
+        {
+            ImGui::TextColored(dim, "%s", Tr(st.label));
+            ImGui::SameLine(62.0f * s);
+            // five pips: filled red up to the stat's share of the largest, tan after
+            const int on = std::max(1, std::min(5, (int)lroundf(st.value / st.max * 5.0f)));
+            ImDrawList* draw = ImGui::GetWindowDrawList();
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            const float h = ImGui::GetTextLineHeight(), q = 15.0f * s, g = 6.0f * s, y = p.y + (h - q) * 0.5f;
+            for (int k = 0; k < 5; k++)
+            {
+                const ImVec2 a(p.x + k * (q + g), y), b(a.x + q, y + q);
+                draw->AddRectFilled(a, b, k < on ? IM_COL32(176, 42, 26, 255) : IM_COL32(216, 190, 136, 255), 2.0f * s);
+                draw->AddRect(a, b, IM_COL32(106, 62, 24, 255), 2.0f * s);
+            }
+            ImGui::Dummy(ImVec2(5.0f * (q + g), h));
+        }
+        ImGui::PopFont();
+        ImGui::Spacing();
+
+        UiTheme::Tag(Tr(c.skillName), teal);
+        ImGui::SameLine();
+        ImGui::PushFont(NULL, 16.0f);
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f * s);
+        ImGui::TextColored(dim, "%s", Tr(c.skillShort));
+        ImGui::PopFont();
+        UiTheme::Tag(Tr(c.traitShort), UiTheme::kDeepRed);
+        ImGui::EndGroup();
+        if (ImGui::IsItemHovered())
+        {
+            // the full texts and the numbers
+            ImGui::BeginTooltip();
+            ImGui::PushTextWrapPos(320.0f * s);
             ImGui::TextWrapped("%s", Tr(c.description));
             ImGui::Spacing();
-
-            const struct { const char* label; float value, max; } stats[] =
-            {
-                { "HP",     (float)c.hp, maxHp },
-                { "Attack", c.attack,    maxAttack },
-                { "Mining", c.mining,    maxMining },
-                { "Speed",  c.speed,     maxSpeed },
-            };
-            for (const auto& s : stats)
-            {
-                char overlay[16];
-                snprintf(overlay, sizeof(overlay), "%s %g", Tr(s.label), s.value);
-                ImGui::ProgressBar(s.value / s.max, ImVec2(-1.0f, 0.0f), overlay);
-            }
-
+            ImGui::Text("%s %d   %s %g   %s %g   %s %g", Tr("HP"), c.hp, Tr("Attack"), c.attack,
+                Tr("Mining"), c.mining, Tr("Speed"), c.speed);
             ImGui::Spacing();
-            ImGui::TextColored(UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f)), Tr("Skill: %s"), Tr(c.skillName));
+            ImGui::TextColored(teal, Tr("Skill: %s"), Tr(c.skillName));
             ImGui::TextWrapped("%s", Tr(c.skillDescription));
-            ImGui::TextColored(UiTheme::Ink(ImVec4(0.44f, 0.86f, 0.92f, 1.0f)), "%s", Tr("Trait"));
+            ImGui::TextColored(teal, "%s", Tr("Trait"));
             ImGui::TextWrapped("%s", Tr(c.trait));
-
-            ImGui::Spacing();
-            const bool marked = padPoints && i == m_PadSel;     // the controller's pick: a lit button
-            if (marked)
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-            if (UiTheme::Button(Tr("Choose"), -1.0f, 40.0f))
-                Choose(i);
-            if (marked)
-                ImGui::PopStyleColor();
-
-            ImGui::PopID();
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
         }
-        ImGui::EndTable();
-    }
 
-    ImGui::PopFont();
-    ImGui::End();
+        // the Choose button at the bottom of the card; the controller's pick: lit, with its hint
+        ImGui::SetCursorPosY(cardH - 40.0f * s - ImGui::GetStyle().WindowPadding.y);
+        const bool marked = padPoints && i == m_PadSel;
+        if (marked)
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
+        const char* label = !marked ? Tr("Choose") :
+            Tr(Input::PlayStationStyle() ? "\xC3\x97 to choose" : "A to choose");
+        if (UiTheme::Button(label, -1.0f, 40.0f * s))
+            Choose(i);
+        if (marked)
+            ImGui::PopStyleColor();
+
+        ImGui::PopFont();
+        ImGui::End();
+    }
 }
 
 void ClassSelect::Draw()

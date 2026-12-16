@@ -13,7 +13,7 @@ What changed from the original starter guide:
 | Project base | New CMake project, single main.cpp | The existing GM31 school template (Manager / GameObject / Scene / Renderer), Visual Studio 2026 solution, toolset v145 |
 | Language | C++20 | C++14 (template default) |
 | Characters | Pixel-art billboards | Monsters are animated 32x32 billboards (Lantern Depths sheet), items 8x8; the player is a 3D Mixamo model (GPU skinning, toon shaded, held weapons) |
-| Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select, cards, prompts |
+| Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select (four parchment cards: role, stat pips, skill and trait tags, full texts on hover), cards, prompts |
 | Text | text\_ja.json / text\_en.json | Code is English; Japanese lines in asset\\text\\ja.txt (English, tab, Japanese) |
 | Save | nlohmann/json | Small hand-written JSON reader/writer, safe .tmp writes |
 | Map size, darkness | 48x34, LOS darkness | 48x34; real point lights, lamp radius 3, near-black ambient, fog of war |

@@ -23,6 +23,11 @@ struct ClassDef
     float crit;             // starting crit chance (0..1)
     int   cardChoices;      // cards offered per level-up
     int   extraOre;         // C2: extra pieces of metal from every ore block (Miner trait)
+    // the class select cards: a two-word role, a note on the skill, the trait in short (the full
+    // texts above show when the card is pointed at)
+    const char* role;
+    const char* skillShort;
+    const char* traitShort;
 };
 
 static const int kClassCount = (int)PlayerClass::Count;
@@ -32,22 +37,26 @@ static const ClassDef kClass[kClassCount] =
     { "Warrior", "Sweeps a wide arc with a sword. Tough enough to fight head-on.",
       30, 4.2f, 4.0f, 2.0f,
       "Whirlwind", "Spin and slash everything around you, blocks included.", 4.0f,
-      "Longer invincibility after a hit", 1.0f, 0.0f, 3, 0 },
+      "Longer invincibility after a hit", 1.0f, 0.0f, 3, 0,
+      "Tough fighter", "Spin attack", "Longer invincibility" },
 
     { "Miner", "A pickaxe pro. Blocks crumble in a couple of swings.",
       24, 4.0f, 3.0f, 5.0f,
       "Dynamite", "Throw a bomb that blasts monsters and blocks alike.", 5.0f,
-      "+1 ore from every block", 0.6f, 0.0f, 3, 1 },
+      "+1 ore from every block", 0.6f, 0.0f, 3, 1,
+      "Fast digger", "Throw a bomb", "+1 ore per block" },
 
     { "Mage", "Fires magic bolts from range. Fragile, but rarely in reach.",
       16, 4.2f, 4.0f, 2.0f,
       "Frost Nova", "Damage nearby monsters and freeze them to a crawl.", 6.0f,
-      "Ranged attacks", 0.6f, 0.0f, 3, 0 },
+      "Ranged attacks", 0.6f, 0.0f, 3, 0,
+      "Ranged caster", "Freeze nearby", "Attacks from range" },
 
     { "Rogue", "Rapid dagger strikes. Fast on foot and crits often.",
       18, 5.6f, 2.0f, 2.0f,
       "Shadow Dash", "Dash while invincible, cutting everything in your path.", 2.5f,
-      "+15% crit chance", 0.6f, 0.15f, 3, 0 },
+      "+15% crit chance", 0.6f, 0.15f, 3, 0,
+      "Quick striker", "Invincible dash", "+15% crit" },
 };
 
 // The class picked on the class select screen; read by Player::Init.

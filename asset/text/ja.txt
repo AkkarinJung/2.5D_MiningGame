@@ -92,6 +92,21 @@ Speed	速さ
 Skill: %s	技: %s
 Trait	特性
 Choose	選ぶ
+Tough fighter	タフな前衛
+Fast digger	掘削の達人
+Ranged caster	遠距離の魔法使い
+Quick striker	俊足のアタッカー
+Spin attack	回転斬り
+Throw a bomb	爆弾を投げる
+Freeze nearby	周囲を凍らせる
+Invincible dash	無敵ダッシュ
+Longer invincibility	無敵時間が長い
++1 ore per block	採掘で鉱石+1
+Attacks from range	遠距離攻撃
++15% crit	会心+15%
+ATK	攻撃
+MINE	採掘
+SPD	速さ
 # --- card pick
 Mining Lv%d! Choose a card	採掘Lv%d! カードを選べ
 You levelled up on %s. Better ore means rarer cards. Keep one.	%sでレベルが上がった。良い鉱石ほどレアなカードが出やすい。持っていけるのは1枚だけ。

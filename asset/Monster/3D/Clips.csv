@@ -1,0 +1,13 @@
+Character,Triangles,Bones,FPS,Idle seconds,Walk motion,Walk seconds,Attack motion,Attack seconds,Suggested contact frame (zero-based),Suggested contact seconds,Suggested ground speed (m/s at original scale)
+Bellbone,1584,12,24,2.0,March with toe roll,1,Bell swing,1.25,14,0.583333,0.757
+Grout-Golem,1596,9,24,2.0,Heavy alternating steps,1,Punch,1.25,14,0.583333,0.852
+Sporecap,1674,13,24,2.0,Waddle with lifted feet,1,Cap bash,1.25,14,0.583333,0.565
+Chomp,1554,16,24,2.0,Quick alternating steps,1,Forward bump,1.25,14,0.583333,0.693
+Chomp-Sprout,1566,16,24,2.0,Quick alternating steps,1,Forward bump,1.25,14,0.583333,0.693
+Lockjaw,1386,4,24,2.0,Chest hop,1,Leaping bite,1.25,14,0.583333,
+Brine-Slime,682,5,24,2.0,Bounce,1,Jump slam,1.25,14,0.583333,
+Rust-Beetle,1488,25,24,2.0,Alternating tripods,1,Mandible pinch,1.25,14,0.583333,0.374
+Tangle-Spider,1296,20,24,2.0,Eight-leg scuttle,1,Fang pounce,1.25,14,0.583333,0.497
+Ragbound,1348,10,24,2.0,Page flutter,1,Book snap,1.25,14,0.583333,
+Wick-Wisp,980,14,24,2.0,Float,1,Flame thrust,1.25,14,0.583333,
+Gutter-Bat,1472,10,48,0.5,Flight with tucked feet,1,Swoop,1.25,28,0.583333,

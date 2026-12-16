@@ -30,6 +30,7 @@
 #include "imgui/imgui.h"
 #include <cmath>
 #include <fstream>
+#include <string>
 #include <cstdio>
 #include <algorithm>
 #include <climits>
@@ -343,50 +344,141 @@ namespace
 
 // ---------------------------------------------------------------- setup
 
-// The 3D models, per monster type (asset/Monster/3D). size: tiles across the model's longest side
-// (extent: that side in the file's units, Blender centimetres); lift: tiles from the monster's
-// feet height (DrawY) to the model's origin (midY: model units, the point placed there). A
-// recoloured type shares its look-alike's file with a tint. rate: how much faster the clip plays
-// while it moves (the bat's flap and the others' walk), lunge: while it lunges or charges.
+// The 3D models, per monster type (asset/Monster/3D/Dungeon-Monsters-Animated/<name>/Separate:
+// <name>_Idle.fbx, _Walk.fbx, _Attack.fbx, each with the mesh and one clip). size: tiles across
+// the model's longest side (extent: that side in the file's units, Blender centimetres); lift:
+// tiles from the monster's feet height (DrawY) to the model's origin (midY: model units, the
+// point placed there). A recoloured type shares its look-alike's model with a tint.
 struct MonsterModelDef
 {
-    const char* file;           // null: stays a sprite
+    const char* name;           // null: stays a sprite
     float extent;
     float midY;
     float size;
     float lift;
     XMFLOAT3 tint;
-    float rate;
-    float lunge;
 };
-static const char* const kSlimeModel = "asset\\Monster\\3D\\Brine-Slime.fbx";
-static const char* const kBatModel = "asset\\Monster\\3D\\Gutter-Bat-Rounded.fbx";
+static const char* const kSlimeModel = "Brine-Slime";
+static const char* const kBatModel = "Gutter-Bat";
 static const MonsterModelDef kModelDef[kMonsterTypeCount] =
 {
-    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.6f, 2.0f },          // Cave Slime: Brine Slime
-    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.8f },          // Gloom Bat: Gutter Bat (centred)
-    { "asset\\Monster\\3D\\Bellbone.fbx", 121.9f, 0.0f, 1.05f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.6f, 2.0f },   // Goblin
-    { "asset\\Monster\\3D\\Grout-Golem.fbx", 178.0f, 0.0f, 1.90f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.5f, 2.2f }, // Stone Brute
-    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(3.5f, 0.6f, 0.25f), 1.6f, 2.0f },          // Ember Slime: orange
-    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(0.6f, 1.05f, 1.6f), 1.0f, 1.8f },          // Frost Bat: ice blue
-    { nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.0f },                  // Chomp Bomb: sprite
-    { nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f), 1.0f, 1.0f },                  // Witch: sprite
+    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },          // Cave Slime
+    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(1.0f, 1.0f, 1.0f) },          // Gloom Bat (centred: it flies)
+    { "Bellbone", 121.9f, 0.0f, 1.05f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },           // Goblin
+    { "Grout-Golem", 178.0f, 0.0f, 1.90f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },        // Stone Brute
+    { kSlimeModel, 121.2f, 0.0f, 0.85f, 0.0f, XMFLOAT3(3.5f, 0.6f, 0.25f) },         // Ember Slime: orange
+    { kBatModel, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(0.6f, 1.05f, 1.6f) },         // Frost Bat: ice blue
+    { "Chomp", 119.5f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },              // Chomp Bomb
+    { nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },                 // Witch: sprite
 };
+
+// The clips. Idle and walk loop; attack plays once (1.25 s) with its hit pose at 0.583 s, timed
+// to land when the lunge (the brute's charge, the Chomp Bomb's blast) starts.
+enum ModelClip : uint8_t { ClipIdleM, ClipWalkM, ClipAttackM, ModelClipCount };
+static const char* const kModelClipName[ModelClipCount] = { "idle", "walk", "attack" };
+static const char* const kModelClipFile[ModelClipCount] = { "Idle", "Walk", "Attack" };
+static const float kAttackClipLength = 1.25f;
+static const float kAttackClipContact = 0.583f;
+static const float kModelBlendTime = 0.15f;
+
+static std::string ModelClipPath(const char* name, int clip)
+{
+    return std::string("asset\\Monster\\3D\\Dungeon-Monsters-Animated\\") + name + "\\Separate\\" + name + "_" +
+        kModelClipFile[clip] + ".fbx";
+}
 
 void Monsters::LoadAssets()
 {
     for (int t = 0; t < kMonsterTypeCount; t++)
     {
-        const char* file = kModelDef[t].file;
+        const char* name = kModelDef[t].name;
         bool seen = false;
         for (int u = 0; u < t; u++)
-            seen = seen || (kModelDef[u].file == file);
-        if (!file || seen || !std::ifstream(file).good())
+            seen = seen || (kModelDef[u].name == name);
+        if (!name || seen)
             continue;
-        ModelCache::Preload(file, ModelCache::kModelFlags);
-        ModelCache::Preload(file, ModelCache::kAnimationFlags);
-        ModelCache::PreloadTextures(file);
+        for (int c = 0; c < ModelClipCount; c++)
+        {
+            const std::string file = ModelClipPath(name, c);
+            if (!std::ifstream(file).good())
+                continue;
+            if (c == ClipIdleM)
+            {
+                ModelCache::Preload(file.c_str(), ModelCache::kModelFlags);     // the mesh
+                ModelCache::PreloadTextures(file.c_str());
+            }
+            ModelCache::Preload(file.c_str(), ModelCache::kAnimationFlags);
+        }
     }
+}
+
+// A 3D model's clip and facing, each update (not while frozen: it holds its pose).
+// Clip: attack from the start of a wind-up (the brute's too, the Chomp Bomb's fuse), timed so its
+// hit pose lands as the wind-up ends, then played out at normal speed; else walk while it moves
+// (faster or slower with its speed), idle while it stands. A slime's walk (a bounce) restarts at
+// each hop, timed to last until the next one, and it idles only while asleep. Each change blends
+// over 0.15 s.
+// Facing: turns smoothly toward where it goes, at the spot it locked on to while it winds up and
+// lunges (the brute: its charge angle), or at the player while it stands still.
+void Monsters::UpdateModelAnim(Monster& m, float px, float pz, float dt)
+{
+    const float speed2 = m.velX * m.velX + m.velZ * m.velZ;
+    const bool brute = m.type == MonsterType::Brute;
+    const bool windUp = brute ? m.state == BruteWindUp : m.atk == AtkWindUp;
+    const bool attacking = windUp || (brute ? m.state == BruteCharge : m.atk == AtkLunge);
+    const float windUpTime = brute ? kBruteWindUp : kAttack[(int)m.type].windUp;
+
+    // a slime moves in hops: its walk clip (a bounce) plays the whole hop, from the jump, and
+    // restarts at each one; it only idles while asleep
+    const bool slime = IsSlimeLike(m.type);
+    uint8_t want = attacking ? ClipAttackM : (slime ? m.awake : speed2 > 0.04f) ? ClipWalkM : ClipIdleM;
+    if (m.mClip == ClipAttackM && want != ClipAttackM && m.mClipT < kAttackClipLength)
+        want = ClipAttackM;                     // let the strike finish
+    bool restart = windUp && !m.mWind;          // a new wind-up: the attack from its start
+    m.mWind = windUp;
+    if (slime && m.mHop > 0.0f)
+    {
+        if (want == ClipWalkM)
+        {
+            restart = true;
+            m.mRate = 1.0f / m.mHop;            // the walk clip is 1 s: one bounce in this hop's time
+        }
+        m.mHop = 0.0f;
+    }
+    if (want != m.mClip || restart)
+    {
+        m.mPrev = m.mClip;
+        m.mPrevT = m.mClipT;
+        m.mClip = want;
+        // loops start at the monster's own offset (a slime's bounce from the jump)
+        m.mClipT = want == ClipAttackM || (slime && want == ClipWalkM) ? 0.0f : m.phase;
+        m.mBlend = 0.0f;
+    }
+
+    float rate = 1.0f;
+    if (m.mClip == ClipAttackM && windUp)
+        rate = kAttackClipContact / std::max(0.05f, windUpTime);
+    else if (m.mClip == ClipWalkM)
+        rate = slime ? m.mRate :
+            std::max(0.6f, std::min(1.6f, sqrtf(speed2) / std::max(0.1f, kMonster[(int)m.type].speed)));
+    m.mClipT += dt * rate;
+    if (m.mClip == ClipAttackM && windUp)
+        m.mClipT = std::min(m.mClipT, kAttackClipContact);  // a long wind-up holds the pose before the hit
+    m.mPrevT += dt;
+    m.mBlend = std::min(1.0f, m.mBlend + dt / kModelBlendTime);
+
+    float target = m.yaw;
+    if (brute && (m.state == BruteWindUp || m.state == BruteCharge))
+        target = XM_PIDIV2 - m.chargeAngle;     // chargeAngle: (cos, sin) on x, z
+    else if (!brute && attacking)
+        target = XM_PIDIV2 - m.atkAngle;        // atkAngle: (cos, sin) on x, z
+    else if (speed2 > 0.04f)
+        target = atan2f(m.velX, m.velZ);
+    else if (m.awake)
+        target = atan2f(px - m.x, pz - m.z);
+    const float diff = fmodf(target - m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;     // -pi .. pi
+    m.yaw += diff * std::min(1.0f, dt * 10.0f);
+    m.yaw = fmodf(m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;                       // keep it in -pi .. pi
 }
 
 bool Monsters::UseModel(MonsterType type) const
@@ -411,7 +503,8 @@ XMMATRIX Monsters::ModelWorld(MonsterType type, float x, float y, float z, float
 
 // diffuse: the sprite's colour (fade, status tint) times the type's recolour
 Monsters::ModelDraw Monsters::MakeModelDraw(MonsterType type, const XMMATRIX& world, const XMFLOAT4& diffuse,
-                                            const XMFLOAT3& emission, float animT) const
+                                            const XMFLOAT3& emission, uint8_t prev, float prevT, uint8_t clip,
+                                            float clipT, float blend) const
 {
     const XMFLOAT3& tint = kModelDef[(int)type].tint;
     ModelDraw d;
@@ -419,7 +512,9 @@ Monsters::ModelDraw Monsters::MakeModelDraw(MonsterType type, const XMMATRIX& wo
     XMStoreFloat4x4(&d.world, world);
     d.diffuse = XMFLOAT4(diffuse.x * tint.x, diffuse.y * tint.y, diffuse.z * tint.z, 1.0f);
     d.emission = emission;
-    d.frame = animT * 60.0f;
+    d.prev = prev; d.prevT = prevT;
+    d.clip = clip; d.clipT = clipT;
+    d.blend = blend * blend * (3.0f - 2.0f * blend);    // smoothstep: eases in and out
     return d;
 }
 
@@ -439,7 +534,8 @@ void Monsters::DrawModels(bool shadow)
         d.model->SetUntextured(shadow);     // depth only: one draw call, no textures
         d.model->SetTint(d.diffuse.x, d.diffuse.y, d.diffuse.z);
         d.model->SetEmission(d.emission.x, d.emission.y, d.emission.z);
-        d.model->Update("idle", d.frame, "idle", d.frame, 0.0f);
+        // AnimationModel counts time in 1/60 s frames
+        d.model->Update(kModelClipName[d.prev], d.prevT * 60.0f, kModelClipName[d.clip], d.clipT * 60.0f, d.blend);
         Renderer::SetWorldMatrix(XMLoadFloat4x4(&d.world));
         d.model->Draw();
     }
@@ -466,22 +562,29 @@ void Monsters::Init()
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
     Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
 
-    // The 3D models: each file once (its one clip is in the same file); a type whose file is
-    // missing stays a sprite
+    // The 3D models: each once, the mesh from its idle file, the three clips from their files;
+    // a type with any file missing stays a sprite
     for (int t = 0; t < kMonsterTypeCount; t++)
     {
         m_ModelSize[t] = kModelDef[t].size;
         m_ModelLift[t] = kModelDef[t].lift;
-        const char* file = kModelDef[t].file;
-        for (int u = 0; u < t && file; u++)
-            if (kModelDef[u].file == file && m_Model[u])
-                m_Model[t] = m_Model[u];            // the same file: share the model
-        if (!file || m_Model[t] || !std::ifstream(file).good())
+        const char* name = kModelDef[t].name;
+        for (int u = 0; u < t && name; u++)
+            if (kModelDef[u].name == name && m_Model[u])
+                m_Model[t] = m_Model[u];            // the same model: share it
+        if (!name || m_Model[t])
+            continue;
+        bool found = true;
+        for (int c = 0; c < ModelClipCount; c++)
+            found = found && std::ifstream(ModelClipPath(name, c)).good();
+        if (!found)
             continue;
         AnimationModel* model = new AnimationModel(this);  // not a component: Draw poses and draws it
         model->Init();
-        model->Load(file);
-        model->LoadAnimation(file, "idle");
+        model->Load(ModelClipPath(name, ClipIdleM).c_str());
+        for (int c = 0; c < ModelClipCount; c++)
+            model->LoadAnimation(ModelClipPath(name, c).c_str(), kModelClipName[c]);
+        model->SetLoop(kModelClipName[ClipAttackM], false);     // plays once and holds its end pose
         m_Model[t] = model;
         m_ModelOwned.push_back(model);
     }
@@ -777,6 +880,7 @@ void Monsters::Spawn(MonsterType type, float x, float z)
     m.attack = def.attack + (f - 1) / 2;
     m.timer = std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng);
     m.phase = std::uniform_real_distribution<float>(0.0f, 9.0f)(m_Rng);
+    m.mClipT = m.phase;                 // 3D model: its idle starts at its own offset
     m_List.push_back(m);
 }
 
@@ -1071,27 +1175,7 @@ void Monsters::Update()
     {
         UpdateOne(m, *map, p.x, p.z, dt);
         if (m_Model[(int)m.type] && m.frozen <= 0.0f)
-        {
-            // a 3D model: its clip plays faster while it moves or lunges, and it turns smoothly
-            // toward where it goes, or at the spot it locked on to while it winds up and lunges
-            const MonsterModelDef& md = kModelDef[(int)m.type];
-            const float speed2 = m.velX * m.velX + m.velZ * m.velZ;
-            const bool brute = m.type == MonsterType::Brute;
-            const bool lunging = brute ? m.state == BruteCharge : m.atk == AtkLunge;
-            m.animT += dt * (lunging ? md.lunge : speed2 > 0.04f ? md.rate : 1.0f);
-            float target = m.yaw;
-            if (brute && (m.state == BruteWindUp || m.state == BruteCharge))
-                target = XM_PIDIV2 - m.chargeAngle;         // chargeAngle: (cos, sin) on x, z
-            else if (!brute && (m.atk == AtkWindUp || m.atk == AtkLunge))
-                target = XM_PIDIV2 - m.atkAngle;            // atkAngle: (cos, sin) on x, z
-            else if (speed2 > 0.04f)
-                target = atan2f(m.velX, m.velZ);
-            else if (m.awake)
-                target = atan2f(p.x - m.x, p.z - m.z);       // standing still: look at the player
-            float diff = fmodf(target - m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;     // -pi .. pi
-            m.yaw += diff * std::min(1.0f, dt * 10.0f);
-            m.yaw = fmodf(m.yaw + XM_PI * 3.0f, XM_2PI) - XM_PI;    // keep it in -pi .. pi
-        }
+            UpdateModelAnim(m, p.x, p.z, dt);
         // P5b: burning monsters shed embers
         if (m.burn > 0.0f && m.fade > 0.3f && std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < 0.15f)
             Juice::Embers(m.x, kMonster[(int)m.type].height * 0.5f, m.z, 0xff7a2a, 1, 0.5f);
@@ -1317,6 +1401,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
                 m.timer = std::uniform_real_distribution<float>(0.9f, 1.3f)(m_Rng);
                 m.velX = sx * 4.6f;
                 m.velZ = sz * 4.6f;
+                m.mHop = m.timer;               // the 3D slime: one bounce of its walk clip per hop
             }
             const float slow = powf(0.02f, dt);
             m.velX *= slow;
@@ -2048,7 +2133,8 @@ bool Monsters::Damage(Monster& m, float damage, float fromX, float fromZ, float 
         c.hold = m.type == MonsterType::Witch ? WitchClipTime(WDie, kWitchClip[WDie].frames) + 0.6f : 0.0f;
         c.t = 0.0f;
         c.yaw = m.yaw;
-        c.animT = m.animT + m.phase;
+        c.mClip = m.mClip;
+        c.mClipT = m.mClipT;
         if (m_Corpses.size() < 32)
             m_Corpses.push_back(c);
     }
@@ -2536,7 +2622,7 @@ float Monsters::DrawY(const Monster& m) const
     const float hover = kMonsterArt[(int)m.type].hover;
     if (hover > 0.0f)
         return hover + sinf(m_Time * 11.0f + m.phase) * 0.06f;
-    if (IsSlimeLike(m.type))
+    if (IsSlimeLike(m.type) && !UseModel(m.type))     // (the 3D slime's walk clip does its own bounce)
     {
         const float hop = std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f);
         return sinf(hop * XM_PI) * 0.18f;
@@ -2618,7 +2704,7 @@ void Monsters::Draw()
         const MonsterArt& art = kMonsterArt[(int)m.type];
         const float y = DrawY(m);
         float squash = 1.0f;
-        if (IsSlimeLike(m.type))
+        if (IsSlimeLike(m.type) && !UseModel(m.type))     // the sprite's hop squash (the model bounces itself)
             squash = 1.0f - std::min(1.0f, sqrtf(m.velX * m.velX + m.velZ * m.velZ) / 4.6f) * 0.15f;
 
         // Brute wind-up: shakes and flickers white as a warning
@@ -2718,7 +2804,7 @@ void Monsters::Draw()
             m_ModelDraws.push_back(MakeModelDraw(m.type,
                 ModelWorld(m.type, bx + shakeX, y, bz, m.yaw, squashX, squash * squashY, tilt, invView),
                 material.Diffuse, XMFLOAT3(material.Emission.x, material.Emission.y, material.Emission.z),
-                m.animT + m.phase));
+                m.mPrev, m.mPrevT, m.mClip, m.mClipT, m.mBlend));
             continue;
         }
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell * squashX, art.cell * squash * squashY, 1.0f) *
@@ -2750,7 +2836,7 @@ void Monsters::Draw()
                 m_ModelDraws.push_back(MakeModelDraw(c.type,
                     ModelWorld(c.type, c.x, c.y + 0.12f * t, c.z, c.yaw + t * t * 9.0f, grow, grow, 0.0f, invView),
                     XMFLOAT4(dim, dim, dim, 1.0f), XMFLOAT3(flash + r * e, flash + g * e, flash + b * e),
-                    c.animT + t * 1.5f));
+                    c.mClip, c.mClipT + t * 1.5f, c.mClip, c.mClipT + t * 1.5f, 1.0f));
                 continue;
             }
             const float e = 2.5f * c.fade;          // edge glow, bright enough to bloom
@@ -2863,7 +2949,8 @@ void Monsters::DrawShadow()
         {
             // a 3D model casts its own shadow (drawn below)
             m_ModelDraws.push_back(MakeModelDraw(m.type, ModelWorld(m.type, bx, y, bz, m.yaw, 1.0f, 1.0f, 0.0f, invView),
-                XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f), XMFLOAT3(0.0f, 0.0f, 0.0f), m.animT + m.phase));
+                XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f), XMFLOAT3(0.0f, 0.0f, 0.0f), m.mPrev, m.mPrevT, m.mClip, m.mClipT,
+                m.mBlend));
             continue;
         }
         Renderer::SetWorldMatrix(XMMatrixScaling(art.cell, art.cell, 1.0f) *

@@ -67,9 +67,16 @@ struct Monster
     float healCool = 0.0f;              // Wildflower mend cooldown
     float hurtT = 0.0f;                 // > 0: flinching (hurt clip)
     // Monsters drawn with a 3D model: which way the model faces (radians about y, 0 = +z) and its
-    // animation clock (seconds, faster while moving or lunging, stopped while frozen)
+    // clips (Monsters.cpp ModelClip: idle, walk, attack): the one playing, the one it blends from,
+    // their times in seconds (already speed-scaled) and the blend (0 -> 1 over 0.15 s)
     float yaw = 0.0f;
-    float animT = 0.0f;
+    uint8_t mClip = 0, mPrev = 0;
+    float mClipT = 0.0f, mPrevT = 0.0f;
+    float mBlend = 1.0f;
+    bool  mWind = false;                // was winding up last update (a new wind-up restarts the attack clip)
+    float mHop = 0.0f;                  // slime: > 0 = it just hopped, the seconds until its next hop
+                                        // (the walk clip, its bounce, restarts to fit that hop)
+    float mRate = 1.0f;                 // slime: how fast the walk clip plays (one bounce per hop)
 
     BlendPos blend;                     // smooth drawing between updates
 };
@@ -86,7 +93,9 @@ struct MonsterCorpse
     float holdT;                        // seconds into the death clip
     uint8_t dir;                        // the witch's facing
     float t;                            // 0 -> 1 over Juice dissolveTime
-    float yaw, animT;                   // a 3D model: its facing and animation clock when it died
+    float yaw;                          // a 3D model: its facing, clip and clip time when it died
+    uint8_t mClip;
+    float mClipT;
 };
 
 class Monsters : public GameObject
@@ -136,9 +145,10 @@ private:
     ID3D11ShaderResourceView* m_Atlas = nullptr;   // Lantern Depths art, one row per monster type
     ID3D11SamplerState* m_PointSampler = nullptr;
 
-    // 3D models (asset/Monster/3D, kModelDef in Monsters.cpp) in place of the sprites for the
-    // slimes, bats, goblin and brute: one AnimationModel per file (the two slimes share one, the
-    // two bats too), posed and drawn once per monster. Draw collects them (and dying ones) while
+    // 3D models (asset/Monster/3D/Dungeon-Monsters-Animated, kModelDef in Monsters.cpp) in place
+    // of the sprites for the slimes, bats, goblin, brute and Chomp Bomb: one AnimationModel per
+    // model with its idle, walk and attack clips (the two slimes share one, the two bats too),
+    // posed and drawn once per monster. Draw collects them (and dying ones) while
     // it goes through the sprites, then draws them all together.
     AnimationModel* m_Model[kMonsterTypeCount] = {};    // null: the type stays a sprite
     std::vector<AnimationModel*> m_ModelOwned;          // each loaded file once
@@ -151,14 +161,17 @@ private:
         XMFLOAT4X4 world;
         XMFLOAT4   diffuse;                   // tint (fade, status colour, recolour)
         XMFLOAT3   emission;                  // hit flash, attack warning, status glow
-        float      frame;                     // its clip, in 1/60 s frames
+        uint8_t    prev, clip;                // ModelClip: blending from prev to clip
+        float      prevT, clipT, blend;       // seconds, and 0..1
     };
     std::vector<ModelDraw> m_ModelDraws;
     bool UseModel(MonsterType type) const;
     XMMATRIX ModelWorld(MonsterType type, float x, float y, float z, float yaw, float sx, float sy, float tilt,
                         const XMMATRIX& invView) const;
     ModelDraw MakeModelDraw(MonsterType type, const XMMATRIX& world, const XMFLOAT4& diffuse,
-                            const XMFLOAT3& emission, float animT) const;
+                            const XMFLOAT3& emission, uint8_t prev, float prevT, uint8_t clip, float clipT,
+                            float blend) const;
+    void UpdateModelAnim(Monster& m, float px, float pz, float dt);    // clip choice and facing
     void DrawModels(bool shadow);             // m_ModelDraws; shadow: depth only
 
     void PopulateFloor(const TileMap& map);

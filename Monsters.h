@@ -145,7 +145,7 @@ private:
     ID3D11ShaderResourceView* m_Atlas = nullptr;   // Lantern Depths art, one row per monster type
     ID3D11SamplerState* m_PointSampler = nullptr;
 
-    // 3D models (asset/Monster/3D/Dungeon-Monsters-Animated, kModelDef in Monsters.cpp) in place
+    // 3D models (asset/Monster/3D, kModelDef in Monsters.cpp) in place
     // of the sprites for the slimes, bats, goblin, brute and Chomp Bomb: one AnimationModel per
     // model with its idle, walk and attack clips (the two slimes share one, the two bats too),
     // posed and drawn once per monster. Draw collects them (and dying ones) while
@@ -171,7 +171,7 @@ private:
     ModelDraw MakeModelDraw(MonsterType type, const XMMATRIX& world, const XMFLOAT4& diffuse,
                             const XMFLOAT3& emission, uint8_t prev, float prevT, uint8_t clip, float clipT,
                             float blend) const;
-    void UpdateModelAnim(Monster& m, float px, float pz, float dt);    // clip choice and facing
+    void UpdateModelAnim(Monster& m, float vx, float vz, float px, float pz, float dt);    // clip choice and facing
     void DrawModels(bool shadow);             // m_ModelDraws; shadow: depth only
 
     void PopulateFloor(const TileMap& map);

@@ -62,9 +62,9 @@ static const CardDef kCard[kCardCount] =
 // where the pack has one, else the stat it raises
 static const char* const kCardIcon[kCardCount] =
 {
-    "attack_power", "max_health", "movement_speed", "attack_speed", "potion_pouch", "healing",
-    "iron_skin", "life_steal", "critical_hit", "armor_up", "broad_blade", "cooldown", "prospector", "big_bomb",
-    "luck", "quake", "death", "loot", "sword_wave", "chain_blast", "split_bolt", "venom_blade",
+    "strength", "max_health", "movement_speed", "attack_speed", "potion_pouch", "regeneration",
+    "iron_skin", "leech", "critical_hit", "guard", "broad_blade", "focus", "prospector", "big_bomb",
+    "combo", "blast_radius", "death", "motherlode", "sword_wave", "chain_blast", "split_bolt", "venom_blade",
 };
 
 static const char* const kRarityName[3] = { "Common", "Rare", "Epic" };

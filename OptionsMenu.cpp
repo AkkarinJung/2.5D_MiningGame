@@ -1007,12 +1007,12 @@ void UiTheme::DrawIcons(ImDrawList* draw, float x, float y, const char* spec, fl
 }
 
 // ---------------------------------------------------------------- Deepvein_UI icons
-// asset\texture\Deepvein_UI\atlas\ui_128.png: 160 icons of 128 px, 16 across and 10 down, in the
+// asset\texture\Deepvein_UI\atlas\ui_128.png: 176 icons of 128 px, 16 across and 11 down, in the
 // order of its icons.csv (kGameIconId). Loaded once with mipmaps; drawn with a sampler that reads
 // them (ImGui's own reads only the top level), so a 20 px icon is as smooth as a 64 px one.
 namespace
 {
-    const int kGameIconCols = 16, kGameIconRows = 10;
+    const int kGameIconCols = 16, kGameIconRows = 11;
     const char* const kGameIconId[kGameIconCols * kGameIconRows] =
     {
         "stone", "copper", "silver", "gold", "crystal", "gel", "fang", "stone_core",
@@ -1035,6 +1035,8 @@ namespace
         "confirm", "close", "locked", "unlocked", "warning", "death", "boss", "descend",
         "pointer", "pointer_pressed", "crosshair", "crosshair_attack", "aim_ring", "aim_ring_attack", "back", "drop",
         "interact", "expand_bag", "upgrade", "loot", "key", "journal", "keyboard", "movement",
+        "focus", "leech", "motherlode", "combo", "dodge", "regeneration", "magnet", "guard",
+        "strength", "potion_reserve", "reach", "blast_radius", "treasure", "tier_1", "tier_2", "tier_3",
     };
     ID3D11ShaderResourceView* g_GameIcons = nullptr;
     ID3D11SamplerState* g_GameIconSampler = nullptr;
@@ -1057,7 +1059,7 @@ namespace
                 return false;
             src = &converted;
         }
-        // 2048 x 1280: the 128 px cells stay whole down to 4 px, so icons do not bleed into each other
+        // 2048 x 1408: the 128 px cells stay whole down to 4 px, so icons do not bleed into each other
         if (SUCCEEDED(GenerateMipMaps(*src->GetImage(0, 0, 0), TEX_FILTER_BOX | TEX_FILTER_SEPARATE_ALPHA, 6, mips)))
             src = &mips;
         if (FAILED(CreateShaderResourceView(Renderer::GetDevice(), src->GetImages(), src->GetImageCount(),

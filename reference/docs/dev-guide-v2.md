@@ -49,7 +49,7 @@ Art and UI work waits on the theme and mechanics decision, so nothing gets drawn
 | OreData.h | Ore grades, drops and colours |
 | Prompts | Stairs, gate, restart and death prompts |
 | HUD | ImGui HUD (status panel with stats and weapon as paper tags, bag slots, level and XP trail, skill bar; log notes, key help), class select, card pick |
-| Lighting | Point lights (16 nearest, lamp in slot 0), flicker, flashes, fog, town preset |
+| Lighting | Point lights (16 nearest, lamp in slot 0), flicker (off by default: it made the toon light bands blink), flashes, fog, town preset |
 | ShadowMap | Lamp cube shadows (6 faces) and the moon / sun shadow map |
 | Juice | Hit-stop, screen shake and kick, damage numbers (element colours, black outline; crits big and red), debris, sparks, slash arcs, soft embers and dust, lamp dust, hurt vignette and arrow, level-up burst; instanced drawing |
 | VFX | Textured effects: impacts, explosions, mining bursts, element hit sparks, the sword trail, aura and crescents (one ribbon shader, one particle pool, its own F1 page) |
@@ -142,7 +142,7 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 | --- | --- | --- |
 | Ambient | 0.025, 0.02, 0.035 | Near black |
 | Lamp radius | 3.0 tiles | Crafted lanterns add +1 to +3 |
-| Lamp intensity | 2.6 | With flicker |
+| Lamp intensity | 2.6 | Flicker off by default (F1) |
 | Distance fog | 11 to 21 | From the camera |
 | Fog of war | On | View radius = lamp radius + viewExtra (0) |
 | Seen brightness | 0.2 | Remembered tiles out of sight |
@@ -166,7 +166,7 @@ The cave should feel dark: the player's lamp is the main light, and anything out
 
 **Post-processing.** The 3D scene draws into a 16-bit float texture. PostFX adds bloom (a 6-level dual Kawase chain), tone mapping (soft or ACES), saturation, contrast, a vignette and a red/blue split when hurt, then FXAA, and puts the result on the screen. If a post shader is missing, the scene draws straight to the back buffer.
 
-**Player shading.** The player uses characterPS: toon lighting in 3 bands with a minimum light, a dark inverted-hull outline (skinnedOutlineVS) and, where walls hide it, a dithered see-through silhouette drawn with the stencil buffer (depth buffer D24S8). A class-coloured rim light exists but is off. Killed monsters crumble away with monsterDissolvePS.
+**Player shading.** The player uses characterPS: toon lighting in 3 bands with a minimum light, a dark inverted-hull outline (skinnedOutlineVS) and, where walls hide it, a dithered see-through silhouette drawn with the stencil buffer (depth buffer D24S8). A class-coloured rim light exists but is off. Killed monsters crumble away with monsterDissolvePS. The rest of the game is toon shaded too: pointLitPS cuts the lamp, torch and moon light into 3 bands (the ambient stays smooth), and the 3D monsters use characterPS with the player's dark outline. A screen-space ink outline from the depth buffer (PostFX composite) draws dark lines around walls, ore blocks, decor, pickups, sprites and models in the game.
 
 ## Controls and F1 panel
 
@@ -203,7 +203,7 @@ The F1 panel is for tuning while playing. Its sections:
 - **Juice:** every effect's switch and strength (impact, getting hit, ambient P5b, instancing and draw-call counter)
 - **Post FX:** HDR on / off, bloom, tone map, exposure, saturation, contrast, vignette, hurt colour split, FXAA
 - **Character:** held weapons and their grip tuning, leg layer, smooth turning, toon bands, rim, minimum light, outline, see player behind walls
-- **Lighting:** ambient, lamp, flicker, fog, fog of war, reveal map, test flash
+- **Lighting:** ambient, lamp, flicker, fog, toon world (bands, edge softness), fog of war, reveal map, test flash
 - **Shadows:** lamp shadows first; moon / sun in a sub-section
 - **Save:** status, open save folder, reset records
 - **Screen:** window mode, resolution (saved)

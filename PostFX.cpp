@@ -4,6 +4,7 @@
 #include "renderer.h"
 #include "PostFX.h"
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <vector>
@@ -27,6 +28,8 @@ namespace
         float bloom[4];
         float grade[4];
         float lens[4];
+        float outline[4];               // x = strength (0 = off), y = threshold, z = width (pixels)
+        float depth[4];                 // x = near, y = far, z = fade start, w = fade end
     };
 
     PostFX::Settings g_Settings;
@@ -148,6 +151,19 @@ namespace
 }
 
 PostFX::Settings& PostFX::GetSettings() { return g_Settings; }
+
+namespace
+{
+    float g_Near = 0.1f, g_Far = 100.0f;
+    bool  g_DepthSet = false;           // the game camera set the range this frame
+}
+
+void PostFX::SetDepthRange(float nearZ, float farZ)
+{
+    g_Near = nearZ;
+    g_Far = farZ;
+    g_DepthSet = true;
+}
 
 void PostFX::Init()
 {
@@ -321,6 +337,16 @@ void PostFX::Apply()
     c.lens[1] = s.chroma ? g_Pulse : 0.0f;
     c.lens[2] = (float)g_Width / (float)std::max(1, g_Height);
     c.lens[3] = (float)now;
+    ID3D11ShaderResourceView* depth = Renderer::GetDepthTexture();
+    const bool outline = s.outline && g_DepthSet && depth;
+    g_DepthSet = false;                 // the camera sets it again next frame
+    c.outline[0] = outline ? s.outlineStrength : 0.0f;
+    c.outline[1] = std::max(0.001f, s.outlineThreshold);
+    c.outline[2] = std::max(1.0f, roundf(s.outlineWidth * (float)g_Height / 720.0f));
+    c.depth[0] = g_Near;
+    c.depth[1] = g_Far;
+    c.depth[2] = s.outlineFadeStart;
+    c.depth[3] = std::max(s.outlineFadeStart + 0.1f, s.outlineFadeEnd);
 
     if (s.bloom)
     {
@@ -337,8 +363,13 @@ void PostFX::Apply()
             Pass(g_Bloom[i - 1], g_Bloom[i].srv, g_Bloom[i].width, g_Bloom[i].height, g_UpPS, c);
     }
 
-    // Composite onto the back buffer
+    // Composite onto the back buffer (t2: the depth buffer for the outline; the passes bind no
+    // depth target, so it can be read)
     ctx->OMSetBlendState(g_Opaque, zero, 0xffffffff);
+    ID3D11ShaderResourceView* savedT2 = nullptr;      // the lamp's shadow cube (pointLitPS t2)
+    ctx->PSGetShaderResources(2, 1, &savedT2);
+    ID3D11ShaderResourceView* depthIn = outline ? depth : nullptr;
+    ctx->PSSetShaderResources(2, 1, &depthIn);
     ID3D11ShaderResourceView* none[2] = { nullptr, nullptr };
     Target back;
     back.rtv = Renderer::GetBackBuffer();
@@ -353,6 +384,9 @@ void PostFX::Apply()
     else
         Pass(back, g_Scene.srv, g_Scene.width, g_Scene.height, g_CompositePS, c, g_Bloom[0].srv);
     ctx->PSSetShaderResources(0, 2, none);
+    ctx->PSSetShaderResources(2, 1, &savedT2);          // before the depth buffer is a target again
+    if (savedT2)
+        savedT2->Release();
 
     // Back to normal drawing on the back buffer (layer 4 and ImGui), with the depth buffer
     ID3D11RenderTargetView* rtv = Renderer::GetBackBuffer();

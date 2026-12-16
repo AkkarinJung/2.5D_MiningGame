@@ -15,12 +15,17 @@ namespace Lighting
         float ambient[3] = { 0.025f, 0.02f, 0.035f };  // almost black: only lights reveal the cave
         float lampRadius = 3.0f;
         float lampIntensity = 2.6f;
-        bool  flicker = true;                          // juice: on/off + strength
+        bool  flicker = false;                         // juice: on/off + strength (off: with the toon
+                                                       // light bands it made the rings blink)
         float flickerStrength = 1.0f;
         bool  fog = true;
         float fogStart = 11.0f;                        // distance from the camera
         float fogEnd = 21.0f;
         float brightness = 1.0f;                       // C9 Options: final colour multiplier (0.6..1.6)
+        // World toon (pointLitPS): lamp, torch and moon light in hard bands, the ambient smooth
+        bool  toon = true;
+        float toonBands = 3.0f;
+        float toonSoftness = 0.06f;                    // soft edge between bands (0..0.5)
 
         // Fog of war: unseen tiles are black, seen tiles stay dim, visible tiles are lit
         bool  fogOfWar = true;

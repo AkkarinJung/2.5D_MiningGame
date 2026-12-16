@@ -45,6 +45,7 @@ private:
 	static IDXGISwapChain*         m_SwapChain;
 	static ID3D11RenderTargetView* m_RenderTargetView;
 	static ID3D11DepthStencilView* m_DepthStencilView;
+	static ID3D11ShaderResourceView* m_DepthSRV;
 
 	static ID3D11Buffer*			m_WorldBuffer;
 	static ID3D11Buffer*			m_ViewBuffer;
@@ -91,6 +92,9 @@ public:
 	// P5 PostFX: the swap chain's back buffer and the shared depth buffer
 	static ID3D11RenderTargetView* GetBackBuffer() { return m_RenderTargetView; }
 	static ID3D11DepthStencilView* GetDepthView() { return m_DepthStencilView; }
+	// the same depth buffer as a texture (R24 depth), for PostFX's outline pass; never bound while it
+	// is the depth target
+	static ID3D11ShaderResourceView* GetDepthTexture() { return m_DepthSRV; }
 
 
 

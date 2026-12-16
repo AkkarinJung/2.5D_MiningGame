@@ -27,9 +27,11 @@
 #include "VFX.h"
 #include "animationModel.h"
 #include "ModelCache.h"
+#include "CharacterData.h"     // the player's toon settings (bands, softness), shared by the models
 #include "imgui/imgui.h"
 #include <cmath>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <cstdio>
 #include <algorithm>
@@ -578,9 +580,14 @@ void Monsters::DrawModels(bool shadow)
     if (m_ModelDraws.empty())
         return;
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    const bool toon = !shadow && m_ModelToon && m_ToonPS && m_CharBuffer;
+    const bool outline = !shadow && m_ModelOutline && m_OutlineVS && m_FlatPS && m_CullFront && m_CharBuffer;
+    if (toon || outline)
+        UploadToonBuffer();
+    ID3D11PixelShader* ps = shadow ? nullptr : (toon ? m_ToonPS : m_LitPS);
     ctx->IASetInputLayout(m_LitLayout);
     ctx->VSSetShader(m_LitVS, NULL, 0);
-    ctx->PSSetShader(shadow ? nullptr : m_LitPS, NULL, 0);
+    ctx->PSSetShader(ps, NULL, 0);
     for (const ModelDraw& d : m_ModelDraws)
     {
         d.model->SetUntextured(shadow);     // depth only: one draw call, no textures
@@ -590,6 +597,23 @@ void Monsters::DrawModels(bool shadow)
         d.model->Update(kModelClipName[d.prev], d.prevT * 60.0f, kModelClipName[d.clip], d.clipT * 60.0f, d.blend);
         Renderer::SetWorldMatrix(XMLoadFloat4x4(&d.world));
         d.model->Draw();
+        if (outline && d.model->UsesGpu())
+        {
+            // the outline: the model again, pushed out along its normals, front faces culled, flat dark
+            ID3D11RasterizerState* saved = nullptr;
+            ctx->RSGetState(&saved);
+            ctx->RSSetState(Renderer::Raster(m_CullFront));
+            ctx->PSSetShader(m_FlatPS, NULL, 0);
+            d.model->SetSkinShaderOverride(m_OutlineVS);
+            d.model->SetUntextured(true);   // flat colour: the whole model in one draw call
+            d.model->Draw();
+            d.model->SetUntextured(false);
+            d.model->SetSkinShaderOverride(nullptr);
+            ctx->RSSetState(saved);
+            if (saved)
+                saved->Release();
+            ctx->PSSetShader(ps, NULL, 0);
+        }
     }
     for (AnimationModel* model : m_ModelOwned)
     {
@@ -598,6 +622,27 @@ void Monsters::DrawModels(bool shadow)
         model->SetEmission(0.0f, 0.0f, 0.0f);
     }
     m_ModelDraws.clear();
+}
+
+// b9 for characterPS / skinnedOutlineVS / flatColorPS, as Player::UploadCharacterBuffer: no rim,
+// a low minimum light (the monsters stay in the dark, only visible), the player's toon bands, a
+// dark outline.
+void Monsters::UploadToonBuffer()
+{
+    const CharacterSettings& cs = GetCharacterSettings();
+    const float minLight = 0.06f;
+    const float data[20] =
+    {
+        0.0f, 0.0f, 0.0f, 3.0f,                                 // RimColor: none
+        minLight, minLight, minLight * 1.05f, 0.0f,             // CharLight
+        0.05f, 0.035f, 0.04f, 1.0f,                             // FlatColor: the outline, as the player's
+        m_OutlineWidth, 0.0f, 0.0f, 0.0f,                       // OutlineParams
+        cs.toonBands, cs.toonSoftness, m_ModelToon ? 1.0f : 0.0f, 0.0f,     // ToonParams
+    };
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    ctx->UpdateSubresource(m_CharBuffer, 0, nullptr, data, 0, 0);
+    ctx->PSSetConstantBuffers(9, 1, &m_CharBuffer);
+    ctx->VSSetConstantBuffers(9, 1, &m_CharBuffer);
 }
 
 void Monsters::Init()
@@ -613,6 +658,35 @@ void Monsters::Init()
     Renderer::CreatePixelShader(&m_LitPS, "shader\\pointLitPS.cso");
     Renderer::CreatePixelShader(&m_ShadowPS, "shader\\shadowAlphaPS.cso");          // shadow pass (M8)
     Renderer::CreatePixelShader(&m_DissolvePS, "shader\\monsterDissolvePS.cso");    // death dissolve (P5b)
+    {
+        // the models' toon look (each part skipped if its file is missing)
+        ID3D11Device* device = Renderer::GetDevice();
+        auto readShader = [](const char* path, std::vector<char>& code)
+        {
+            std::ifstream f(path, std::ios::binary);
+            if (!f)
+                return false;
+            code.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+            return !code.empty();
+        };
+        std::vector<char> code;
+        if (readShader("shader\\characterPS.cso", code))
+            device->CreatePixelShader(code.data(), code.size(), nullptr, &m_ToonPS);
+        if (readShader("shader\\flatColorPS.cso", code))
+            device->CreatePixelShader(code.data(), code.size(), nullptr, &m_FlatPS);
+        if (readShader("shader\\skinnedOutlineVS.cso", code))
+            device->CreateVertexShader(code.data(), code.size(), nullptr, &m_OutlineVS);
+        D3D11_BUFFER_DESC bd{};
+        bd.ByteWidth = sizeof(float) * 20;     // CharacterBuffer: 5 float4
+        bd.Usage = D3D11_USAGE_DEFAULT;
+        bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        device->CreateBuffer(&bd, nullptr, &m_CharBuffer);
+        D3D11_RASTERIZER_DESC rs{};
+        rs.FillMode = D3D11_FILL_SOLID;
+        rs.CullMode = D3D11_CULL_FRONT;
+        rs.DepthClipEnable = TRUE;
+        device->CreateRasterizerState(&rs, &m_CullFront);
+    }
 
     // The 3D models: each once, the mesh from its idle file, the three clips from their files;
     // a type with any file missing stays a sprite
@@ -886,6 +960,11 @@ void Monsters::Uninit()
     SafeRelease(m_LitVS);
     SafeRelease(m_LitPS);
     SafeRelease(m_DissolvePS);
+    SafeRelease(m_ToonPS);
+    SafeRelease(m_FlatPS);
+    SafeRelease(m_OutlineVS);
+    SafeRelease(m_CharBuffer);
+    SafeRelease(m_CullFront);
     SafeRelease(m_ShadowPS);
     SafeRelease(m_Atlas);
     SafeRelease(m_PointSampler);

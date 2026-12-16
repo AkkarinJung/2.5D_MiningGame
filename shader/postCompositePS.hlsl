@@ -23,6 +23,32 @@ float3 Aces(float3 x)
     return saturate((x * (2.51f * x + 0.03f)) / (x * (2.43f * x + 0.59f) + 0.14f));
 }
 
+// Toon outline from the depth buffer: a dark line on the near side of every place where the depth
+// jumps (the edges of walls, ore blocks, decor, sprites and models against what is behind them).
+// 1/z is linear across any flat surface on screen, and so is the stored depth, so its Laplacian
+// (the four neighbours minus four times the centre) is zero on floors and walls however steep,
+// and large only at a jump. Positive = this pixel is nearer than its surroundings: the line goes
+// on the near object. Scaled to a relative jump (x the distance), faded out far away.
+float OutlineAt(float2 uv)
+{
+    float result = 0.0f;
+    if (Outline.x > 0.0f)
+    {
+        const int2 p = int2(uv / Texel.xy);
+        const int w = (int)Outline.z;
+        const float d0 = g_Depth.Load(int3(p, 0));
+        const float sum = g_Depth.Load(int3(p + int2(w, 0), 0)) + g_Depth.Load(int3(p - int2(w, 0), 0)) +
+                          g_Depth.Load(int3(p + int2(0, w), 0)) + g_Depth.Load(int3(p - int2(0, w), 0));
+        const float n = DepthRange.x, f = DepthRange.y;
+        const float denom = max(f - d0 * (f - n), 1e-5f);
+        const float z = n * f / denom;                  // distance along the view
+        const float jump = max(sum - 4.0f * d0, 0.0f) * (f - n) / denom;
+        const float fade = 1.0f - smoothstep(DepthRange.z, DepthRange.w, z);
+        result = smoothstep(Outline.y, Outline.y * 2.0f, jump) * fade * Outline.x;
+    }
+    return result;
+}
+
 float3 SceneAt(float2 uv)
 {
     return g_Source.Sample(g_Linear, uv).rgb + g_Bloom.Sample(g_Linear, uv).rgb * Bloom.z;
@@ -53,6 +79,9 @@ float4 main(POST_PS_IN In) : SV_Target
     const float lum = dot(c, float3(0.299f, 0.587f, 0.114f));
     c = lerp(lum.xxx, c, Grade.z);                      // saturation
     c = saturate((c - 0.5f) * Grade.w + 0.5f);          // contrast around mid grey
+
+    // Toon outline: dark brown ink
+    c = lerp(c, float3(0.05f, 0.035f, 0.03f), OutlineAt(uv));
 
     // Vignette: corners darker, the middle untouched (round on any window shape)
     const float d = length(fromCenter * float2(Lens.z, 1.0f)) / length(float2(Lens.z, 1.0f) * 0.5f);

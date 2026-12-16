@@ -554,6 +554,12 @@ void DebugUI::EndFrame()
                 ImGui::Checkbox("3D models", &monsters->Use3D());       // off: every monster a sprite
                 if (monsters->Use3D())
                 {
+                    // the models' toon look (the bands are the player's: F1 > Character)
+                    ImGui::Checkbox("Toon##models", &monsters->ModelToon());
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Outline##models", &monsters->ModelOutline());
+                    if (monsters->ModelOutline())
+                        ImGui::SliderFloat("Outline width##models", &monsters->OutlineWidth(), 0.0f, 0.03f, "%.3f");
                     static int s_ModelType = (int)MonsterType::Slime;
                     if (ImGui::BeginCombo("Model of", kMonster[s_ModelType].name))
                     {
@@ -921,6 +927,16 @@ void DebugUI::EndFrame()
                 ImGui::SliderFloat("##chroma", &ps.chromaStrength, 0.0f, 3.0f, "%.2f");
                 if (ImGui::Button("Test pulse"))
                     PostFX::Pulse(6.0f);
+                // toon outline from the depth buffer (the game only, not title / class select)
+                ImGui::Checkbox("Outline (toon ink lines)", &ps.outline);
+                if (ps.outline)
+                {
+                    ImGui::SliderFloat("Line strength", &ps.outlineStrength, 0.0f, 1.0f, "%.2f");
+                    ImGui::SliderFloat("Line sensitivity", &ps.outlineThreshold, 0.002f, 0.1f, "%.3f (lower = more)");
+                    ImGui::SliderFloat("Line width", &ps.outlineWidth, 1.0f, 3.0f, "%.0f px at 720p");
+                    ImGui::SliderFloat("Line fade start", &ps.outlineFadeStart, 5.0f, 40.0f, "%.0f");
+                    ImGui::SliderFloat("Line fade end", &ps.outlineFadeEnd, 6.0f, 60.0f, "%.0f");
+                }
                 ImGui::Checkbox("FXAA anti-aliasing (P5b)", &ps.fxaa);
                 if (ps.fxaa && PostFX::Active() && !PostFX::FxaaReady())
                     ImGui::TextColored(ImVec4(1.0f, 0.5f, 0.4f, 1.0f), "fxaaPS.cso missing: rebuild");
@@ -1084,6 +1100,13 @@ void DebugUI::EndFrame()
                 ImGui::Checkbox("Fog", &ls.fog);
                 ImGui::SliderFloat("Fog start", &ls.fogStart, 0.0f, 30.0f, "%.1f");
                 ImGui::SliderFloat("Fog end", &ls.fogEnd, 1.0f, 40.0f, "%.1f");
+                // world toon: lamp, torch and moon light in hard bands (the ambient stays smooth)
+                ImGui::Checkbox("Toon world", &ls.toon);
+                if (ls.toon)
+                {
+                    ImGui::SliderFloat("Bands##world", &ls.toonBands, 1.0f, 8.0f, "%.0f");
+                    ImGui::SliderFloat("Edge softness##world", &ls.toonSoftness, 0.0f, 0.5f, "%.2f");
+                }
                 ImGui::Separator();
                 ImGui::Checkbox("Fog of war", &ls.fogOfWar);
                 ImGui::SliderFloat("View = lamp +", &ls.viewExtra, 0.0f, 6.0f, "%.1f tiles");

@@ -30,6 +30,14 @@ namespace PostFX
         bool  chroma = true;            // chromatic split pulse on hurt / explosions
         float chromaStrength = 1.0f;
         bool  fxaa = true;              // P5b: smooth jagged edges (last pass)
+        // Toon outline: dark ink lines where the depth jumps (walls, decor, sprites, models), drawn
+        // in the composite from the depth buffer. Only while the game camera says so (SetDepthRange).
+        bool  outline = true;
+        float outlineStrength = 0.8f;   // 0..1: how dark the line is
+        float outlineThreshold = 0.01f; // how big a depth jump draws a line (lower = more lines)
+        float outlineWidth = 1.0f;      // pixels at 720p (scales with the window height)
+        float outlineFadeStart = 16.0f; // distance from the camera where lines start to fade
+        float outlineFadeEnd = 28.0f;   // and are gone
     };
 
     void Init();                        // after Renderer::Init (loads the shaders)
@@ -41,6 +49,9 @@ namespace PostFX
     bool FxaaReady();                   // P5b: the FXAA shader and its texture exist
     ID3D11RenderTargetView* SceneTarget();      // where the 3D scene draws while Active
     void Apply();                       // scene -> back buffer (Manager::Draw, before layer 4)
+    // The game camera's near / far planes for this frame: the outline pass reads the depth buffer
+    // with them. Without a call this frame (title, class select) no outline is drawn.
+    void SetDepthRange(float nearZ, float farZ);
 
     // A chromatic split pulse: amount in pixels at the screen edge (about 4-8), fades in 0.25 s
     void Pulse(float amount);

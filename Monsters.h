@@ -155,6 +155,18 @@ private:
     AnimationModel* m_Model[kMonsterTypeCount] = {};    // null: the type stays a sprite
     std::vector<AnimationModel*> m_ModelOwned;          // each loaded file once
     bool  m_Use3D = true;                               // F1 > Monsters > 3D models
+    // Toon look for the models, like the player's: characterPS (light bands, a minimum light) and a
+    // dark inverted-hull outline (skinnedOutlineVS + flatColorPS, front faces culled). Each part is
+    // skipped if its shader is missing.
+    bool  m_ModelToon = true;
+    bool  m_ModelOutline = true;
+    float m_OutlineWidth = 0.007f;                      // world units (a tile is 1)
+    ID3D11PixelShader*  m_ToonPS = nullptr;             // characterPS
+    ID3D11PixelShader*  m_FlatPS = nullptr;             // flatColorPS
+    ID3D11VertexShader* m_OutlineVS = nullptr;          // skinnedOutlineVS
+    ID3D11Buffer*       m_CharBuffer = nullptr;         // b9 CharacterBuffer (character.hlsl)
+    ID3D11RasterizerState* m_CullFront = nullptr;
+    void UploadToonBuffer();
     float m_ModelSize[kMonsterTypeCount] = {};          // tiles (see kModelDef)
     float m_ModelLift[kMonsterTypeCount] = {};          // tiles above the feet height (DrawY)
     struct ModelDraw
@@ -257,6 +269,9 @@ public:
     bool& Frozen() { return m_Frozen; }
     // F1 > Monsters: the 3D models
     bool& Use3D() { return m_Use3D; }
+    bool& ModelToon() { return m_ModelToon; }
+    bool& ModelOutline() { return m_ModelOutline; }
+    float& OutlineWidth() { return m_OutlineWidth; }
     float& ModelSize(MonsterType t) { return m_ModelSize[(int)t]; }
     float& ModelLift(MonsterType t) { return m_ModelLift[(int)t]; }
     bool HasModel(MonsterType t) const { return m_Model[(int)t] != nullptr; }

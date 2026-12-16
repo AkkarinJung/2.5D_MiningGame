@@ -23,6 +23,7 @@ ID3D11DeviceContext*    Renderer::m_DeviceContext{};
 IDXGISwapChain*         Renderer::m_SwapChain{};
 ID3D11RenderTargetView* Renderer::m_RenderTargetView{};
 ID3D11DepthStencilView* Renderer::m_DepthStencilView{};
+ID3D11ShaderResourceView* Renderer::m_DepthSRV{};
 
 ID3D11Buffer*			Renderer::m_WorldBuffer{};
 ID3D11Buffer*			Renderer::m_ViewBuffer{};
@@ -334,6 +335,7 @@ void Renderer::Uninit()
 	m_DeviceContext->Flush();
 	PostFX::ReleaseTargets();
 	if (m_DepthStencilView) m_DepthStencilView->Release();
+	if (m_DepthSRV) { m_DepthSRV->Release(); m_DepthSRV = nullptr; }
 	m_RenderTargetView->Release();
 	m_SwapChain->Release();
 	m_DeviceContext->Release();
@@ -381,21 +383,28 @@ void Renderer::CreateTargets(int width, int height)
 	textureDesc.Height = (UINT)height;
 	textureDesc.MipLevels = 1;
 	textureDesc.ArraySize = 1;
-	textureDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;  // P5: + stencil (the player silhouette behind walls)
+	// P5: + stencil (the player silhouette behind walls). Typeless, so it can also be read as a texture
+	// (the screen-space outline in PostFX): D24S8 as the depth target, R24 depth as the texture.
+	textureDesc.Format = DXGI_FORMAT_R24G8_TYPELESS;
 	textureDesc.SampleDesc.Count = 1;
 	textureDesc.SampleDesc.Quality = 0;
 	textureDesc.Usage = D3D11_USAGE_DEFAULT;
-	textureDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+	textureDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
 	textureDesc.CPUAccessFlags = 0;
 	textureDesc.MiscFlags = 0;
 	m_Device->CreateTexture2D(&textureDesc, NULL, &depthStencile);
 
 	// デプスステンシルビュー作成
 	D3D11_DEPTH_STENCIL_VIEW_DESC depthStencilViewDesc{};
-	depthStencilViewDesc.Format = textureDesc.Format;
+	depthStencilViewDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	depthStencilViewDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
 	depthStencilViewDesc.Flags = 0;
 	m_Device->CreateDepthStencilView(depthStencile, &depthStencilViewDesc, &m_DepthStencilView);
+	D3D11_SHADER_RESOURCE_VIEW_DESC depthTextureDesc{};
+	depthTextureDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+	depthTextureDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+	depthTextureDesc.Texture2D.MipLevels = 1;
+	m_Device->CreateShaderResourceView(depthStencile, &depthTextureDesc, &m_DepthSRV);
 	depthStencile->Release();
 
 	m_DeviceContext->OMSetRenderTargets(1, &m_RenderTargetView, m_DepthStencilView);
@@ -421,6 +430,7 @@ void Renderer::Resize(int width, int height)
 	m_DeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
 	if (m_RenderTargetView) { m_RenderTargetView->Release(); m_RenderTargetView = nullptr; }
 	if (m_DepthStencilView) { m_DepthStencilView->Release(); m_DepthStencilView = nullptr; }
+	if (m_DepthSRV) { m_DepthSRV->Release(); m_DepthSRV = nullptr; }
 	m_DeviceContext->Flush();
 
 	HRESULT hr = m_SwapChain->ResizeBuffers(0, (UINT)width, (UINT)height, DXGI_FORMAT_UNKNOWN, g_SwapFlags);

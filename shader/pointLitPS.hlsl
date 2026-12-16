@@ -21,8 +21,9 @@ cbuffer PointLightBuffer : register(b6)
     float4 LightColor[MAX_LIGHTS]; // rgb = colour x intensity
     float4 AmbientCount; // rgb = ambient, w = number of lights
     float4 FogColorStart; // rgb = fog colour, w = fog start distance
-    float4 FogEndEnabled; // x = fog end distance, y = lighting on (1) / off (0), z = brightness (C9)
-    float4 FogOfWar; // x = on, y = 1 / map width, z = 1 / map height
+    float4 FogEndEnabled; // x = fog end distance, y = lighting on (1) / off (0), z = brightness (C9),
+                          // w = world toon light bands (0 = smooth lighting)
+    float4 FogOfWar; // x = on, y = 1 / map width, z = 1 / map height, w = world toon band edge softness
     float4 SeenTint; // rgb = tint for remembered tiles, w = strength
 }
 
@@ -188,7 +189,8 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
 
     const float shadow = ShadowFactor(P);
     const float lampShadow = LampShadow(P); // only light 0 (the lamp) uses it
-    float3 light = AmbientCount.rgb * lerp(MoonColorShadowAmbient.w, 1.0f, shadow);
+    const float3 ambientLight = AmbientCount.rgb * lerp(MoonColorShadowAmbient.w, 1.0f, shadow);
+    float3 light = ambientLight;
 
     // Moon (M8): directional light, blocked by the shadow map
     float moonNdl = saturate(dot(N, -MoonDirIntensity.xyz));
@@ -209,6 +211,23 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
         const float blocked = (i == 0) ? lampShadow : 1.0f; // light 0 is the lamp when lamp shadows are on
         light += LightColor[i].rgb * falloff * ndl * blocked;
     }
+
+#ifndef CHARACTER_SHADING
+    // World toon (everything but the player's own shader): the light from the lamp, torches and
+    // moon falls into FogEndEnabled.w hard bands (soft edges FogOfWar.w wide), like the player's
+    // toon shading. The ambient stays smooth, so dark corners and remembered tiles keep their dim
+    // light instead of dropping to black.
+    if (FogEndEnabled.w >= 1.0f)
+    {
+        const float3 direct = light - ambientLight;
+        const float lum = max(dot(direct, float3(0.299f, 0.587f, 0.114f)), 1e-4f);
+        const float bands = FogEndEnabled.w;
+        const float t = lum * bands;
+        const float w = clamp(FogOfWar.w, 0.001f, 0.5f);
+        const float banded = (floor(t) + smoothstep(0.5f - w, 0.5f + w, frac(t))) / bands;
+        light = ambientLight + direct * (banded / lum);
+    }
+#endif
 
     float3 glow = Material.Emission.rgb;
 #ifdef MONSTER_DISSOLVE

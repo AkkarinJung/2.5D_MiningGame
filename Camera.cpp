@@ -5,6 +5,7 @@
 #include "Player.h"
 #include "input.h"
 #include "GameState.h"
+#include "PostFX.h"
 #include <cmath>
 #include <algorithm>
 
@@ -128,6 +129,7 @@ void  Camera::Draw()
     m_projection = XMMatrixPerspectiveFovLH(XMConvertToRadians(40.0f),
         (float)SCREEN_WIDTH / SCREEN_HEIGHT, 0.1f, 100.0f);
     Renderer::SetProjectionMatrix(m_projection);
+    PostFX::SetDepthRange(0.1f, 100.0f);    // the toon outline reads the depth buffer with these
 
     // Look slightly ahead of the player so they sit a bit below screen centre
     Vector3 lookAt = m_Position + Vector3(0.0f, -10.2f, 6.6f) * (DistanceScale() * m_Zoom);

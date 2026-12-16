@@ -449,3 +449,11 @@ Hold next to the ore	鉱石の隣で長押し
 Take a card	カードを取る
 Change the device in Options > Controls.	デバイスは設定 > 操作方法で変更できます。
 Limited to %d%% at this window size	このウィンドウサイズでは %d%% までです
+Tip	ヒント
+Drink a potion when your HP runs low.	HPが減ったら回復薬を飲もう。
+Place a crafted torch to light up the floor.	クラフトしたたいまつを置くと、まわりが明るくなる。
+Mined ore crafts better gear.	掘った鉱石で、もっといい装備をクラフトしよう。
+A bomb blasts monsters and blocks alike.	爆弾は敵もブロックもまとめて吹き飛ばす。
+Level up on a tough monster for rarer cards.	強い敵でレベルアップすると、レアなカードが出やすい。
+The Miner gets +1 ore from every block.	鉱夫はどのブロックからも鉱石が+1。
+Craft the Cave Map to see the floor in the corner.	洞窟の地図をクラフトすると、画面の隅に階の地図が出る。

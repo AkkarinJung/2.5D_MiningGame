@@ -80,7 +80,12 @@
 
 		// Material: set once, then again only when a mesh's colour or texture use differs
 		MATERIAL material{};     // zeroed: the lit shader reads Emission (M7)
-		material.Diffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		// a part's colour times the tint (SetTint; 1, 1, 1 for the player)
+		auto tinted = [this](const XMFLOAT4& c)
+		{
+			return XMFLOAT4(c.x * m_Tint.x, c.y * m_Tint.y, c.z * m_Tint.z, c.w);
+		};
+		material.Diffuse = tinted(XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f));
 		material.Ambient = material.Diffuse;
 		material.TextureEnable = true;
 		material.Emission = m_Emission;     // w = 0: lit normally (1 would mean a camera-facing sprite)
@@ -94,7 +99,7 @@
 		if (atlas)
 		{
 			material.TextureEnable = true;
-			material.Diffuse = material.Ambient = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+			material.Diffuse = material.Ambient = tinted(XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f));
 			Renderer::SetMaterial(material);
 			ctx->PSSetShaderResources(0, 1, &m_AtlasSrv);
 			boundSrv = m_AtlasSrv;
@@ -120,12 +125,13 @@
 					}
 					textureEnable = d.srv != nullptr;
 				}
+				const XMFLOAT4 diffuse = tinted(d.diffuse);
 				if (textureEnable != (material.TextureEnable != 0) ||
-					memcmp(&d.diffuse, &material.Diffuse, sizeof(XMFLOAT4)) != 0)
+					memcmp(&diffuse, &material.Diffuse, sizeof(XMFLOAT4)) != 0)
 				{
 					material.TextureEnable = textureEnable;
-					material.Diffuse = d.diffuse;
-					material.Ambient = d.diffuse;
+					material.Diffuse = diffuse;
+					material.Ambient = diffuse;
 					Renderer::SetMaterial(material);
 				}
 			}

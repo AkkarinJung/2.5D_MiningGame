@@ -550,6 +550,17 @@ void DebugUI::EndFrame()
                 ImGui::Text("Count %d    awake %d    potions on floor %d",
                     monsters->Count(), monsters->AwakeCount(), loot ? loot->CountOf(MatId::Potion) : 0);
                 ImGui::Checkbox("Freeze AI", &monsters->Frozen());
+                if (monsters->HasBatModel())
+                {
+                    ImGui::Checkbox("3D bats", &monsters->Bat3D());     // off: the Gutter Bat sprite
+                    if (monsters->Bat3D())
+                    {
+                        ImGui::SliderFloat("Bat wingspan", &monsters->BatSpan(), 0.3f, 1.6f, "%.2f tiles");
+                        ImGui::SliderFloat("Bat body height", &monsters->BatLift(), 0.0f, 0.8f, "%.2f");
+                    }
+                }
+                else
+                    ImGui::TextDisabled("3D bats: model file not found (sprites)");
 
                 for (int t = 0; t < kMonsterTypeCount; t++)
                 {

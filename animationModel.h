@@ -162,6 +162,7 @@ private:
 	std::vector<MeshDetail> m_MeshDetail;
 	float m_DetailLevel = 1.0f;
 	XMFLOAT4 m_Emission{ 0.0f, 0.0f, 0.0f, 0.0f };   // glow added after lighting (hurt flash); w stays 0
+	XMFLOAT4 m_Tint{ 1.0f, 1.0f, 1.0f, 1.0f };       // see SetTint
 
 	// Draw cache (built once after Load): each mesh's texture and colour, so Draw does no Assimp
 	// material reads or texture-name lookups (they ran once per mesh per pass)
@@ -239,6 +240,9 @@ public:
 	void SetLoop(const char* Name, bool Loop) { if (Loop) m_NoLoop.erase(Name); else m_NoLoop.insert(Name); }
 	// Glow added on top of the lighting (pointLitPS Material.Emission): hurt flash, i-frame pulse
 	void SetEmission(float r, float g, float b) { m_Emission = XMFLOAT4(r, g, b, 0.0f); }
+	// Multiplies every part's colour (1, 1, 1 = as modelled), e.g. a recoloured monster or a fade
+	// toward black; the player never sets it
+	void SetTint(float r, float g, float b) { m_Tint = XMFLOAT4(r, g, b, 1.0f); }
 	// Passes whose pixel shader reads no texture or material (shadow depth, outline, flat
 	// silhouette, stencil marks): Draw skips them, and with the merged buffer draws in one call
 	void SetUntextured(bool untextured) { m_Untextured = untextured; }

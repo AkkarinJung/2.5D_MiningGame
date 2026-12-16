@@ -1,0 +1,5330 @@
+{
+  "icons": {
+    "stone": {
+      "label": "Stone",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/stone.png",
+        "256": "png/256/materials/stone.png"
+      },
+      "index": 0,
+      "grid": [
+        0,
+        0
+      ],
+      "uv": [
+        0,
+        0,
+        0.0625,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          0,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "copper": {
+      "label": "Copper",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/copper.png",
+        "256": "png/256/materials/copper.png"
+      },
+      "index": 1,
+      "grid": [
+        1,
+        0
+      ],
+      "uv": [
+        0.0625,
+        0,
+        0.125,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          32,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "silver": {
+      "label": "Silver",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/silver.png",
+        "256": "png/256/materials/silver.png"
+      },
+      "index": 2,
+      "grid": [
+        2,
+        0
+      ],
+      "uv": [
+        0.125,
+        0,
+        0.1875,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          64,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "gold": {
+      "label": "Gold",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/gold.png",
+        "256": "png/256/materials/gold.png"
+      },
+      "index": 3,
+      "grid": [
+        3,
+        0
+      ],
+      "uv": [
+        0.1875,
+        0,
+        0.25,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          96,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal": {
+      "label": "Crystal",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/crystal.png",
+        "256": "png/256/materials/crystal.png"
+      },
+      "index": 4,
+      "grid": [
+        4,
+        0
+      ],
+      "uv": [
+        0.25,
+        0,
+        0.3125,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          128,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "gel": {
+      "label": "Gel",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/gel.png",
+        "256": "png/256/materials/gel.png"
+      },
+      "index": 5,
+      "grid": [
+        5,
+        0
+      ],
+      "uv": [
+        0.3125,
+        0,
+        0.375,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          160,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "fang": {
+      "label": "Fang",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/fang.png",
+        "256": "png/256/materials/fang.png"
+      },
+      "index": 6,
+      "grid": [
+        6,
+        0
+      ],
+      "uv": [
+        0.375,
+        0,
+        0.4375,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          192,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "stone_core": {
+      "label": "Stone Core",
+      "category": "materials",
+      "files": {
+        "64": "png/64/materials/stone_core.png",
+        "256": "png/256/materials/stone_core.png"
+      },
+      "index": 7,
+      "grid": [
+        7,
+        0
+      ],
+      "uv": [
+        0.4375,
+        0,
+        0.5,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          224,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "potion": {
+      "label": "Potion",
+      "category": "items",
+      "files": {
+        "64": "png/64/items/potion.png",
+        "256": "png/256/items/potion.png"
+      },
+      "index": 8,
+      "grid": [
+        8,
+        0
+      ],
+      "uv": [
+        0.5,
+        0,
+        0.5625,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          256,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "bomb": {
+      "label": "Bomb",
+      "category": "items",
+      "files": {
+        "64": "png/64/items/bomb.png",
+        "256": "png/256/items/bomb.png"
+      },
+      "index": 9,
+      "grid": [
+        9,
+        0
+      ],
+      "uv": [
+        0.5625,
+        0,
+        0.625,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          288,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "torch": {
+      "label": "Torch",
+      "category": "items",
+      "files": {
+        "64": "png/64/items/torch.png",
+        "256": "png/256/items/torch.png"
+      },
+      "index": 10,
+      "grid": [
+        10,
+        0
+      ],
+      "uv": [
+        0.625,
+        0,
+        0.6875,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          320,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "bigger_bag": {
+      "label": "Bigger Bag",
+      "category": "upgrades",
+      "files": {
+        "64": "png/64/upgrades/bigger_bag.png",
+        "256": "png/256/upgrades/bigger_bag.png"
+      },
+      "index": 11,
+      "grid": [
+        11,
+        0
+      ],
+      "uv": [
+        0.6875,
+        0,
+        0.75,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          352,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "heart_charm": {
+      "label": "Heart Charm",
+      "category": "upgrades",
+      "files": {
+        "64": "png/64/upgrades/heart_charm.png",
+        "256": "png/256/upgrades/heart_charm.png"
+      },
+      "index": 12,
+      "grid": [
+        12,
+        0
+      ],
+      "uv": [
+        0.75,
+        0,
+        0.8125,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          384,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "swift_boots": {
+      "label": "Swift Boots",
+      "category": "upgrades",
+      "files": {
+        "64": "png/64/upgrades/swift_boots.png",
+        "256": "png/256/upgrades/swift_boots.png"
+      },
+      "index": 13,
+      "grid": [
+        13,
+        0
+      ],
+      "uv": [
+        0.8125,
+        0,
+        0.875,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          416,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "cave_map": {
+      "label": "Cave Map",
+      "category": "upgrades",
+      "files": {
+        "64": "png/64/upgrades/cave_map.png",
+        "256": "png/256/upgrades/cave_map.png"
+      },
+      "index": 14,
+      "grid": [
+        14,
+        0
+      ],
+      "uv": [
+        0.875,
+        0,
+        0.9375,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          448,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "health": {
+      "label": "Health",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/health.png",
+        "256": "png/256/stats/health.png"
+      },
+      "index": 15,
+      "grid": [
+        15,
+        0
+      ],
+      "uv": [
+        0.9375,
+        0,
+        1,
+        0.1
+      ],
+      "rects": {
+        "32": [
+          480,
+          0,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          0,
+          128,
+          128
+        ]
+      }
+    },
+    "starter_pick": {
+      "label": "Starter Pick",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/starter_pick.png",
+        "256": "png/256/gear/starter_pick.png"
+      },
+      "index": 16,
+      "grid": [
+        0,
+        1
+      ],
+      "uv": [
+        0,
+        0.1,
+        0.0625,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          0,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "copper_pick": {
+      "label": "Copper Pick",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/copper_pick.png",
+        "256": "png/256/gear/copper_pick.png"
+      },
+      "index": 17,
+      "grid": [
+        1,
+        1
+      ],
+      "uv": [
+        0.0625,
+        0.1,
+        0.125,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          32,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "silver_pick": {
+      "label": "Silver Pick",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/silver_pick.png",
+        "256": "png/256/gear/silver_pick.png"
+      },
+      "index": 18,
+      "grid": [
+        2,
+        1
+      ],
+      "uv": [
+        0.125,
+        0.1,
+        0.1875,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          64,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "gold_pick": {
+      "label": "Gold Pick",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/gold_pick.png",
+        "256": "png/256/gear/gold_pick.png"
+      },
+      "index": 19,
+      "grid": [
+        3,
+        1
+      ],
+      "uv": [
+        0.1875,
+        0.1,
+        0.25,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          96,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "starter_armor": {
+      "label": "Starter Armor",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/starter_armor.png",
+        "256": "png/256/gear/starter_armor.png"
+      },
+      "index": 20,
+      "grid": [
+        4,
+        1
+      ],
+      "uv": [
+        0.25,
+        0.1,
+        0.3125,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          128,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "copper_mail": {
+      "label": "Copper Mail",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/copper_mail.png",
+        "256": "png/256/gear/copper_mail.png"
+      },
+      "index": 21,
+      "grid": [
+        5,
+        1
+      ],
+      "uv": [
+        0.3125,
+        0.1,
+        0.375,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          160,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "silver_mail": {
+      "label": "Silver Mail",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/silver_mail.png",
+        "256": "png/256/gear/silver_mail.png"
+      },
+      "index": 22,
+      "grid": [
+        6,
+        1
+      ],
+      "uv": [
+        0.375,
+        0.1,
+        0.4375,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          192,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "gold_mail": {
+      "label": "Gold Mail",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/gold_mail.png",
+        "256": "png/256/gear/gold_mail.png"
+      },
+      "index": 23,
+      "grid": [
+        7,
+        1
+      ],
+      "uv": [
+        0.4375,
+        0.1,
+        0.5,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          224,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "old_lantern": {
+      "label": "Old Lantern",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/old_lantern.png",
+        "256": "png/256/gear/old_lantern.png"
+      },
+      "index": 24,
+      "grid": [
+        8,
+        1
+      ],
+      "uv": [
+        0.5,
+        0.1,
+        0.5625,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          256,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "copper_lantern": {
+      "label": "Copper Lantern",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/copper_lantern.png",
+        "256": "png/256/gear/copper_lantern.png"
+      },
+      "index": 25,
+      "grid": [
+        9,
+        1
+      ],
+      "uv": [
+        0.5625,
+        0.1,
+        0.625,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          288,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "gold_lantern": {
+      "label": "Gold Lantern",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/gold_lantern.png",
+        "256": "png/256/gear/gold_lantern.png"
+      },
+      "index": 26,
+      "grid": [
+        10,
+        1
+      ],
+      "uv": [
+        0.625,
+        0.1,
+        0.6875,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          320,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal_lantern": {
+      "label": "Crystal Lantern",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/crystal_lantern.png",
+        "256": "png/256/gear/crystal_lantern.png"
+      },
+      "index": 27,
+      "grid": [
+        11,
+        1
+      ],
+      "uv": [
+        0.6875,
+        0.1,
+        0.75,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          352,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal_drill": {
+      "label": "Crystal Drill",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/crystal_drill.png",
+        "256": "png/256/gear/crystal_drill.png"
+      },
+      "index": 28,
+      "grid": [
+        12,
+        1
+      ],
+      "uv": [
+        0.75,
+        0.1,
+        0.8125,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          384,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal_mail": {
+      "label": "Crystal Mail",
+      "category": "gear",
+      "files": {
+        "64": "png/64/gear/crystal_mail.png",
+        "256": "png/256/gear/crystal_mail.png"
+      },
+      "index": 29,
+      "grid": [
+        13,
+        1
+      ],
+      "uv": [
+        0.8125,
+        0.1,
+        0.875,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          416,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "armor": {
+      "label": "Armor",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/armor.png",
+        "256": "png/256/stats/armor.png"
+      },
+      "index": 30,
+      "grid": [
+        14,
+        1
+      ],
+      "uv": [
+        0.875,
+        0.1,
+        0.9375,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          448,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "craft": {
+      "label": "Craft",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/craft.png",
+        "256": "png/256/menu/craft.png"
+      },
+      "index": 31,
+      "grid": [
+        15,
+        1
+      ],
+      "uv": [
+        0.9375,
+        0.1,
+        1,
+        0.2
+      ],
+      "rects": {
+        "32": [
+          480,
+          32,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          128,
+          128,
+          128
+        ]
+      }
+    },
+    "warriors_sword": {
+      "label": "Warrior’s Sword",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/warriors_sword.png",
+        "256": "png/256/weapons/warriors_sword.png"
+      },
+      "index": 32,
+      "grid": [
+        0,
+        2
+      ],
+      "uv": [
+        0,
+        0.2,
+        0.0625,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          0,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "miners_pickaxe": {
+      "label": "Miner’s Pickaxe",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/miners_pickaxe.png",
+        "256": "png/256/weapons/miners_pickaxe.png"
+      },
+      "index": 33,
+      "grid": [
+        1,
+        2
+      ],
+      "uv": [
+        0.0625,
+        0.2,
+        0.125,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          32,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "mages_staff": {
+      "label": "Mage’s Staff",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/mages_staff.png",
+        "256": "png/256/weapons/mages_staff.png"
+      },
+      "index": 34,
+      "grid": [
+        2,
+        2
+      ],
+      "uv": [
+        0.125,
+        0.2,
+        0.1875,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          64,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "rogues_daggers": {
+      "label": "Rogue’s Daggers",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/rogues_daggers.png",
+        "256": "png/256/weapons/rogues_daggers.png"
+      },
+      "index": 35,
+      "grid": [
+        3,
+        2
+      ],
+      "uv": [
+        0.1875,
+        0.2,
+        0.25,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          96,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "ember_sword": {
+      "label": "Ember Sword",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/ember_sword.png",
+        "256": "png/256/weapons/ember_sword.png"
+      },
+      "index": 36,
+      "grid": [
+        4,
+        2
+      ],
+      "uv": [
+        0.25,
+        0.2,
+        0.3125,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          128,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal_blade": {
+      "label": "Crystal Blade",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/crystal_blade.png",
+        "256": "png/256/weapons/crystal_blade.png"
+      },
+      "index": 37,
+      "grid": [
+        5,
+        2
+      ],
+      "uv": [
+        0.3125,
+        0.2,
+        0.375,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          160,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "quarry_axe": {
+      "label": "Quarry Axe",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/quarry_axe.png",
+        "256": "png/256/weapons/quarry_axe.png"
+      },
+      "index": 38,
+      "grid": [
+        6,
+        2
+      ],
+      "uv": [
+        0.375,
+        0.2,
+        0.4375,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          192,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "thunder_hammer": {
+      "label": "Thunder Hammer",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/thunder_hammer.png",
+        "256": "png/256/weapons/thunder_hammer.png"
+      },
+      "index": 39,
+      "grid": [
+        7,
+        2
+      ],
+      "uv": [
+        0.4375,
+        0.2,
+        0.5,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          224,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "barbed_spear": {
+      "label": "Barbed Spear",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/barbed_spear.png",
+        "256": "png/256/weapons/barbed_spear.png"
+      },
+      "index": 40,
+      "grid": [
+        8,
+        2
+      ],
+      "uv": [
+        0.5,
+        0.2,
+        0.5625,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          256,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "rockbreaker_maul": {
+      "label": "Rockbreaker Maul",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/rockbreaker_maul.png",
+        "256": "png/256/weapons/rockbreaker_maul.png"
+      },
+      "index": 41,
+      "grid": [
+        9,
+        2
+      ],
+      "uv": [
+        0.5625,
+        0.2,
+        0.625,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          288,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "fire_staff": {
+      "label": "Fire Staff",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/fire_staff.png",
+        "256": "png/256/weapons/fire_staff.png"
+      },
+      "index": 42,
+      "grid": [
+        10,
+        2
+      ],
+      "uv": [
+        0.625,
+        0.2,
+        0.6875,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          320,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "frost_wand": {
+      "label": "Frost Wand",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/frost_wand.png",
+        "256": "png/256/weapons/frost_wand.png"
+      },
+      "index": 43,
+      "grid": [
+        11,
+        2
+      ],
+      "uv": [
+        0.6875,
+        0.2,
+        0.75,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          352,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "spark_bow": {
+      "label": "Spark Bow",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/spark_bow.png",
+        "256": "png/256/weapons/spark_bow.png"
+      },
+      "index": 44,
+      "grid": [
+        12,
+        2
+      ],
+      "uv": [
+        0.75,
+        0.2,
+        0.8125,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          384,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "venom_bow": {
+      "label": "Venom Bow",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/venom_bow.png",
+        "256": "png/256/weapons/venom_bow.png"
+      },
+      "index": 45,
+      "grid": [
+        13,
+        2
+      ],
+      "uv": [
+        0.8125,
+        0.2,
+        0.875,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          416,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "frostfang_daggers": {
+      "label": "Frostfang Daggers",
+      "category": "weapons",
+      "files": {
+        "64": "png/64/weapons/frostfang_daggers.png",
+        "256": "png/256/weapons/frostfang_daggers.png"
+      },
+      "index": 46,
+      "grid": [
+        14,
+        2
+      ],
+      "uv": [
+        0.875,
+        0.2,
+        0.9375,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          448,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "equipment": {
+      "label": "Equipment",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/equipment.png",
+        "256": "png/256/menu/equipment.png"
+      },
+      "index": 47,
+      "grid": [
+        15,
+        2
+      ],
+      "uv": [
+        0.9375,
+        0.2,
+        1,
+        0.3
+      ],
+      "rects": {
+        "32": [
+          480,
+          64,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          256,
+          128,
+          128
+        ]
+      }
+    },
+    "lunge": {
+      "label": "Lunge",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/lunge.png",
+        "256": "png/256/weapon_skills/lunge.png"
+      },
+      "index": 48,
+      "grid": [
+        0,
+        3
+      ],
+      "uv": [
+        0,
+        0.3,
+        0.0625,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          0,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "ground_slam": {
+      "label": "Ground Slam",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/ground_slam.png",
+        "256": "png/256/weapon_skills/ground_slam.png"
+      },
+      "index": 49,
+      "grid": [
+        1,
+        3
+      ],
+      "uv": [
+        0.0625,
+        0.3,
+        0.125,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          32,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "blink": {
+      "label": "Blink",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/blink.png",
+        "256": "png/256/weapon_skills/blink.png"
+      },
+      "index": 50,
+      "grid": [
+        2,
+        3
+      ],
+      "uv": [
+        0.125,
+        0.3,
+        0.1875,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          64,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "fan_of_knives": {
+      "label": "Fan of Knives",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/fan_of_knives.png",
+        "256": "png/256/weapon_skills/fan_of_knives.png"
+      },
+      "index": 51,
+      "grid": [
+        3,
+        3
+      ],
+      "uv": [
+        0.1875,
+        0.3,
+        0.25,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          96,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "flame_arc": {
+      "label": "Flame Arc",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/flame_arc.png",
+        "256": "png/256/weapon_skills/flame_arc.png"
+      },
+      "index": 52,
+      "grid": [
+        4,
+        3
+      ],
+      "uv": [
+        0.25,
+        0.3,
+        0.3125,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          128,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "crystal_storm": {
+      "label": "Crystal Storm",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/crystal_storm.png",
+        "256": "png/256/weapon_skills/crystal_storm.png"
+      },
+      "index": 53,
+      "grid": [
+        5,
+        3
+      ],
+      "uv": [
+        0.3125,
+        0.3,
+        0.375,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          160,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "earthsplitter": {
+      "label": "Earthsplitter",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/earthsplitter.png",
+        "256": "png/256/weapon_skills/earthsplitter.png"
+      },
+      "index": 54,
+      "grid": [
+        6,
+        3
+      ],
+      "uv": [
+        0.375,
+        0.3,
+        0.4375,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          192,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "thunderclap": {
+      "label": "Thunderclap",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/thunderclap.png",
+        "256": "png/256/weapon_skills/thunderclap.png"
+      },
+      "index": 55,
+      "grid": [
+        7,
+        3
+      ],
+      "uv": [
+        0.4375,
+        0.3,
+        0.5,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          224,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "javelin": {
+      "label": "Javelin",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/javelin.png",
+        "256": "png/256/weapon_skills/javelin.png"
+      },
+      "index": 56,
+      "grid": [
+        8,
+        3
+      ],
+      "uv": [
+        0.5,
+        0.3,
+        0.5625,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          256,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "quake": {
+      "label": "Quake",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/quake.png",
+        "256": "png/256/weapon_skills/quake.png"
+      },
+      "index": 57,
+      "grid": [
+        9,
+        3
+      ],
+      "uv": [
+        0.5625,
+        0.3,
+        0.625,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          288,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "meteor": {
+      "label": "Meteor",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/meteor.png",
+        "256": "png/256/weapon_skills/meteor.png"
+      },
+      "index": 58,
+      "grid": [
+        10,
+        3
+      ],
+      "uv": [
+        0.625,
+        0.3,
+        0.6875,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          320,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "ice_nova": {
+      "label": "Ice Nova",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/ice_nova.png",
+        "256": "png/256/weapon_skills/ice_nova.png"
+      },
+      "index": 59,
+      "grid": [
+        11,
+        3
+      ],
+      "uv": [
+        0.6875,
+        0.3,
+        0.75,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          352,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "volley": {
+      "label": "Volley",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/volley.png",
+        "256": "png/256/weapon_skills/volley.png"
+      },
+      "index": 60,
+      "grid": [
+        12,
+        3
+      ],
+      "uv": [
+        0.75,
+        0.3,
+        0.8125,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          384,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "toxic_cloud": {
+      "label": "Toxic Cloud",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/toxic_cloud.png",
+        "256": "png/256/weapon_skills/toxic_cloud.png"
+      },
+      "index": 61,
+      "grid": [
+        13,
+        3
+      ],
+      "uv": [
+        0.8125,
+        0.3,
+        0.875,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          416,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "blizzard_step": {
+      "label": "Blizzard Step",
+      "category": "weapon_skills",
+      "files": {
+        "64": "png/64/weapon_skills/blizzard_step.png",
+        "256": "png/256/weapon_skills/blizzard_step.png"
+      },
+      "index": 62,
+      "grid": [
+        14,
+        3
+      ],
+      "uv": [
+        0.875,
+        0.3,
+        0.9375,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          448,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "stun": {
+      "label": "Stun",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/stun.png",
+        "256": "png/256/status/stun.png"
+      },
+      "index": 63,
+      "grid": [
+        15,
+        3
+      ],
+      "uv": [
+        0.9375,
+        0.3,
+        1,
+        0.4
+      ],
+      "rects": {
+        "32": [
+          480,
+          96,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          384,
+          128,
+          128
+        ]
+      }
+    },
+    "whirlwind": {
+      "label": "Whirlwind",
+      "category": "class_skills",
+      "files": {
+        "64": "png/64/class_skills/whirlwind.png",
+        "256": "png/256/class_skills/whirlwind.png"
+      },
+      "index": 64,
+      "grid": [
+        0,
+        4
+      ],
+      "uv": [
+        0,
+        0.4,
+        0.0625,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          0,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "dynamite": {
+      "label": "Dynamite",
+      "category": "class_skills",
+      "files": {
+        "64": "png/64/class_skills/dynamite.png",
+        "256": "png/256/class_skills/dynamite.png"
+      },
+      "index": 65,
+      "grid": [
+        1,
+        4
+      ],
+      "uv": [
+        0.0625,
+        0.4,
+        0.125,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          32,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "frost_nova": {
+      "label": "Frost Nova",
+      "category": "class_skills",
+      "files": {
+        "64": "png/64/class_skills/frost_nova.png",
+        "256": "png/256/class_skills/frost_nova.png"
+      },
+      "index": 66,
+      "grid": [
+        2,
+        4
+      ],
+      "uv": [
+        0.125,
+        0.4,
+        0.1875,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          64,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "shadow_dash": {
+      "label": "Shadow Dash",
+      "category": "class_skills",
+      "files": {
+        "64": "png/64/class_skills/shadow_dash.png",
+        "256": "png/256/class_skills/shadow_dash.png"
+      },
+      "index": 67,
+      "grid": [
+        3,
+        4
+      ],
+      "uv": [
+        0.1875,
+        0.4,
+        0.25,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          96,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "warrior": {
+      "label": "Warrior",
+      "category": "classes",
+      "files": {
+        "64": "png/64/classes/warrior.png",
+        "256": "png/256/classes/warrior.png"
+      },
+      "index": 68,
+      "grid": [
+        4,
+        4
+      ],
+      "uv": [
+        0.25,
+        0.4,
+        0.3125,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          128,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "miner": {
+      "label": "Miner",
+      "category": "classes",
+      "files": {
+        "64": "png/64/classes/miner.png",
+        "256": "png/256/classes/miner.png"
+      },
+      "index": 69,
+      "grid": [
+        5,
+        4
+      ],
+      "uv": [
+        0.3125,
+        0.4,
+        0.375,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          160,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "mage": {
+      "label": "Mage",
+      "category": "classes",
+      "files": {
+        "64": "png/64/classes/mage.png",
+        "256": "png/256/classes/mage.png"
+      },
+      "index": 70,
+      "grid": [
+        6,
+        4
+      ],
+      "uv": [
+        0.375,
+        0.4,
+        0.4375,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          192,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "rogue": {
+      "label": "Rogue",
+      "category": "classes",
+      "files": {
+        "64": "png/64/classes/rogue.png",
+        "256": "png/256/classes/rogue.png"
+      },
+      "index": 71,
+      "grid": [
+        7,
+        4
+      ],
+      "uv": [
+        0.4375,
+        0.4,
+        0.5,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          224,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "fire": {
+      "label": "Fire",
+      "category": "elements",
+      "files": {
+        "64": "png/64/elements/fire.png",
+        "256": "png/256/elements/fire.png"
+      },
+      "index": 72,
+      "grid": [
+        8,
+        4
+      ],
+      "uv": [
+        0.5,
+        0.4,
+        0.5625,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          256,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "frost": {
+      "label": "Frost",
+      "category": "elements",
+      "files": {
+        "64": "png/64/elements/frost.png",
+        "256": "png/256/elements/frost.png"
+      },
+      "index": 73,
+      "grid": [
+        9,
+        4
+      ],
+      "uv": [
+        0.5625,
+        0.4,
+        0.625,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          288,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "shock": {
+      "label": "Shock",
+      "category": "elements",
+      "files": {
+        "64": "png/64/elements/shock.png",
+        "256": "png/256/elements/shock.png"
+      },
+      "index": 74,
+      "grid": [
+        10,
+        4
+      ],
+      "uv": [
+        0.625,
+        0.4,
+        0.6875,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          320,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "venom": {
+      "label": "Venom",
+      "category": "elements",
+      "files": {
+        "64": "png/64/elements/venom.png",
+        "256": "png/256/elements/venom.png"
+      },
+      "index": 75,
+      "grid": [
+        11,
+        4
+      ],
+      "uv": [
+        0.6875,
+        0.4,
+        0.75,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          352,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "earth": {
+      "label": "Earth",
+      "category": "elements",
+      "files": {
+        "64": "png/64/elements/earth.png",
+        "256": "png/256/elements/earth.png"
+      },
+      "index": 76,
+      "grid": [
+        12,
+        4
+      ],
+      "uv": [
+        0.75,
+        0.4,
+        0.8125,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          384,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "burn": {
+      "label": "Burn",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/burn.png",
+        "256": "png/256/status/burn.png"
+      },
+      "index": 77,
+      "grid": [
+        13,
+        4
+      ],
+      "uv": [
+        0.8125,
+        0.4,
+        0.875,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          416,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "frozen": {
+      "label": "Frozen",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/frozen.png",
+        "256": "png/256/status/frozen.png"
+      },
+      "index": 78,
+      "grid": [
+        14,
+        4
+      ],
+      "uv": [
+        0.875,
+        0.4,
+        0.9375,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          448,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "poison": {
+      "label": "Poison",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/poison.png",
+        "256": "png/256/status/poison.png"
+      },
+      "index": 79,
+      "grid": [
+        15,
+        4
+      ],
+      "uv": [
+        0.9375,
+        0.4,
+        1,
+        0.5
+      ],
+      "rects": {
+        "32": [
+          480,
+          128,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          512,
+          128,
+          128
+        ]
+      }
+    },
+    "settings": {
+      "label": "Settings",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/settings.png",
+        "256": "png/256/menu/settings.png"
+      },
+      "index": 80,
+      "grid": [
+        0,
+        5
+      ],
+      "uv": [
+        0,
+        0.5,
+        0.0625,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          0,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "attack_power": {
+      "label": "Attack Power",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/attack_power.png",
+        "256": "png/256/stats/attack_power.png"
+      },
+      "index": 81,
+      "grid": [
+        1,
+        5
+      ],
+      "uv": [
+        0.0625,
+        0.5,
+        0.125,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          32,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "mining_power": {
+      "label": "Mining Power",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/mining_power.png",
+        "256": "png/256/stats/mining_power.png"
+      },
+      "index": 82,
+      "grid": [
+        2,
+        5
+      ],
+      "uv": [
+        0.125,
+        0.5,
+        0.1875,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          64,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "movement_speed": {
+      "label": "Movement Speed",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/movement_speed.png",
+        "256": "png/256/stats/movement_speed.png"
+      },
+      "index": 83,
+      "grid": [
+        3,
+        5
+      ],
+      "uv": [
+        0.1875,
+        0.5,
+        0.25,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          96,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "critical_hit": {
+      "label": "Critical Hit",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/critical_hit.png",
+        "256": "png/256/stats/critical_hit.png"
+      },
+      "index": 84,
+      "grid": [
+        4,
+        5
+      ],
+      "uv": [
+        0.25,
+        0.5,
+        0.3125,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          128,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "attack_speed": {
+      "label": "Attack Speed",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/attack_speed.png",
+        "256": "png/256/stats/attack_speed.png"
+      },
+      "index": 85,
+      "grid": [
+        5,
+        5
+      ],
+      "uv": [
+        0.3125,
+        0.5,
+        0.375,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          160,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "attack_range": {
+      "label": "Attack Range",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/attack_range.png",
+        "256": "png/256/stats/attack_range.png"
+      },
+      "index": 86,
+      "grid": [
+        6,
+        5
+      ],
+      "uv": [
+        0.375,
+        0.5,
+        0.4375,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          192,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "cooldown": {
+      "label": "Cooldown",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/cooldown.png",
+        "256": "png/256/stats/cooldown.png"
+      },
+      "index": 87,
+      "grid": [
+        7,
+        5
+      ],
+      "uv": [
+        0.4375,
+        0.5,
+        0.5,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          224,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "experience": {
+      "label": "Experience",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/experience.png",
+        "256": "png/256/stats/experience.png"
+      },
+      "index": 88,
+      "grid": [
+        8,
+        5
+      ],
+      "uv": [
+        0.5,
+        0.5,
+        0.5625,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          256,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "level_up": {
+      "label": "Level Up",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/level_up.png",
+        "256": "png/256/stats/level_up.png"
+      },
+      "index": 89,
+      "grid": [
+        9,
+        5
+      ],
+      "uv": [
+        0.5625,
+        0.5,
+        0.625,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          288,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "floor": {
+      "label": "Dungeon Floor",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/floor.png",
+        "256": "png/256/stats/floor.png"
+      },
+      "index": 90,
+      "grid": [
+        10,
+        5
+      ],
+      "uv": [
+        0.625,
+        0.5,
+        0.6875,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          320,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "lamp_radius": {
+      "label": "Lamp Radius",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/lamp_radius.png",
+        "256": "png/256/stats/lamp_radius.png"
+      },
+      "index": 91,
+      "grid": [
+        11,
+        5
+      ],
+      "uv": [
+        0.6875,
+        0.5,
+        0.75,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          352,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "max_health": {
+      "label": "Max Health",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/max_health.png",
+        "256": "png/256/stats/max_health.png"
+      },
+      "index": 92,
+      "grid": [
+        12,
+        5
+      ],
+      "uv": [
+        0.75,
+        0.5,
+        0.8125,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          384,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "healing": {
+      "label": "Healing",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/healing.png",
+        "256": "png/256/stats/healing.png"
+      },
+      "index": 93,
+      "grid": [
+        13,
+        5
+      ],
+      "uv": [
+        0.8125,
+        0.5,
+        0.875,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          416,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "armor_up": {
+      "label": "Armor Up",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/armor_up.png",
+        "256": "png/256/stats/armor_up.png"
+      },
+      "index": 94,
+      "grid": [
+        14,
+        5
+      ],
+      "uv": [
+        0.875,
+        0.5,
+        0.9375,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          448,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "luck": {
+      "label": "Luck",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/luck.png",
+        "256": "png/256/stats/luck.png"
+      },
+      "index": 95,
+      "grid": [
+        15,
+        5
+      ],
+      "uv": [
+        0.9375,
+        0.5,
+        1,
+        0.6
+      ],
+      "rects": {
+        "32": [
+          480,
+          160,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          640,
+          128,
+          128
+        ]
+      }
+    },
+    "language": {
+      "label": "Language",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/language.png",
+        "256": "png/256/options/language.png"
+      },
+      "index": 96,
+      "grid": [
+        0,
+        6
+      ],
+      "uv": [
+        0,
+        0.6,
+        0.0625,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          0,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "brightness": {
+      "label": "Brightness",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/brightness.png",
+        "256": "png/256/options/brightness.png"
+      },
+      "index": 97,
+      "grid": [
+        1,
+        6
+      ],
+      "uv": [
+        0.0625,
+        0.6,
+        0.125,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          32,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "render_quality": {
+      "label": "Render Quality",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/render_quality.png",
+        "256": "png/256/options/render_quality.png"
+      },
+      "index": 98,
+      "grid": [
+        2,
+        6
+      ],
+      "uv": [
+        0.125,
+        0.6,
+        0.1875,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          64,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "shadows": {
+      "label": "Shadows",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/shadows.png",
+        "256": "png/256/options/shadows.png"
+      },
+      "index": 99,
+      "grid": [
+        3,
+        6
+      ],
+      "uv": [
+        0.1875,
+        0.6,
+        0.25,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          96,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "camera_distance": {
+      "label": "Camera Distance",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/camera_distance.png",
+        "256": "png/256/options/camera_distance.png"
+      },
+      "index": 100,
+      "grid": [
+        4,
+        6
+      ],
+      "uv": [
+        0.25,
+        0.6,
+        0.3125,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          128,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "screen_shake": {
+      "label": "Screen Shake",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/screen_shake.png",
+        "256": "png/256/options/screen_shake.png"
+      },
+      "index": 101,
+      "grid": [
+        5,
+        6
+      ],
+      "uv": [
+        0.3125,
+        0.6,
+        0.375,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          160,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "damage_numbers": {
+      "label": "Damage Numbers",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/damage_numbers.png",
+        "256": "png/256/options/damage_numbers.png"
+      },
+      "index": 102,
+      "grid": [
+        6,
+        6
+      ],
+      "uv": [
+        0.375,
+        0.6,
+        0.4375,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          192,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "window_mode": {
+      "label": "Window Mode",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/window_mode.png",
+        "256": "png/256/options/window_mode.png"
+      },
+      "index": 103,
+      "grid": [
+        7,
+        6
+      ],
+      "uv": [
+        0.4375,
+        0.6,
+        0.5,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          224,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "resolution": {
+      "label": "Resolution",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/resolution.png",
+        "256": "png/256/options/resolution.png"
+      },
+      "index": 104,
+      "grid": [
+        8,
+        6
+      ],
+      "uv": [
+        0.5,
+        0.6,
+        0.5625,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          256,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "fps_limit": {
+      "label": "FPS Limit",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/fps_limit.png",
+        "256": "png/256/options/fps_limit.png"
+      },
+      "index": 105,
+      "grid": [
+        9,
+        6
+      ],
+      "uv": [
+        0.5625,
+        0.6,
+        0.625,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          288,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "vsync": {
+      "label": "VSync",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/vsync.png",
+        "256": "png/256/options/vsync.png"
+      },
+      "index": 106,
+      "grid": [
+        10,
+        6
+      ],
+      "uv": [
+        0.625,
+        0.6,
+        0.6875,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          320,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "ui_scale": {
+      "label": "UI Scale",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/ui_scale.png",
+        "256": "png/256/options/ui_scale.png"
+      },
+      "index": 107,
+      "grid": [
+        11,
+        6
+      ],
+      "uv": [
+        0.6875,
+        0.6,
+        0.75,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          352,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "mouse_aim": {
+      "label": "Mouse Aim",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/mouse_aim.png",
+        "256": "png/256/options/mouse_aim.png"
+      },
+      "index": 108,
+      "grid": [
+        12,
+        6
+      ],
+      "uv": [
+        0.75,
+        0.6,
+        0.8125,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          384,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "hold_to_aim": {
+      "label": "Hold To Aim",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/hold_to_aim.png",
+        "256": "png/256/options/hold_to_aim.png"
+      },
+      "index": 109,
+      "grid": [
+        13,
+        6
+      ],
+      "uv": [
+        0.8125,
+        0.6,
+        0.875,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          416,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "input_device": {
+      "label": "Input Device",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/input_device.png",
+        "256": "png/256/options/input_device.png"
+      },
+      "index": 110,
+      "grid": [
+        14,
+        6
+      ],
+      "uv": [
+        0.875,
+        0.6,
+        0.9375,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          448,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "vibration": {
+      "label": "Vibration",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/vibration.png",
+        "256": "png/256/options/vibration.png"
+      },
+      "index": 111,
+      "grid": [
+        15,
+        6
+      ],
+      "uv": [
+        0.9375,
+        0.6,
+        1,
+        0.7
+      ],
+      "rects": {
+        "32": [
+          480,
+          192,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          768,
+          128,
+          128
+        ]
+      }
+    },
+    "potion_pouch": {
+      "label": "Potion Pouch",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/potion_pouch.png",
+        "256": "png/256/cards/potion_pouch.png"
+      },
+      "index": 112,
+      "grid": [
+        0,
+        7
+      ],
+      "uv": [
+        0,
+        0.7,
+        0.0625,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          0,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "iron_skin": {
+      "label": "Iron Skin",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/iron_skin.png",
+        "256": "png/256/cards/iron_skin.png"
+      },
+      "index": 113,
+      "grid": [
+        1,
+        7
+      ],
+      "uv": [
+        0.0625,
+        0.7,
+        0.125,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          32,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "big_bomb": {
+      "label": "Big Bomb",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/big_bomb.png",
+        "256": "png/256/cards/big_bomb.png"
+      },
+      "index": 114,
+      "grid": [
+        2,
+        7
+      ],
+      "uv": [
+        0.125,
+        0.7,
+        0.1875,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          64,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "prospector": {
+      "label": "Prospector",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/prospector.png",
+        "256": "png/256/cards/prospector.png"
+      },
+      "index": 115,
+      "grid": [
+        3,
+        7
+      ],
+      "uv": [
+        0.1875,
+        0.7,
+        0.25,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          96,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "sword_wave": {
+      "label": "Sword Wave",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/sword_wave.png",
+        "256": "png/256/cards/sword_wave.png"
+      },
+      "index": 116,
+      "grid": [
+        4,
+        7
+      ],
+      "uv": [
+        0.25,
+        0.7,
+        0.3125,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          128,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "chain_blast": {
+      "label": "Chain Blast",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/chain_blast.png",
+        "256": "png/256/cards/chain_blast.png"
+      },
+      "index": 117,
+      "grid": [
+        5,
+        7
+      ],
+      "uv": [
+        0.3125,
+        0.7,
+        0.375,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          160,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "split_bolt": {
+      "label": "Split Bolt",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/split_bolt.png",
+        "256": "png/256/cards/split_bolt.png"
+      },
+      "index": 118,
+      "grid": [
+        6,
+        7
+      ],
+      "uv": [
+        0.375,
+        0.7,
+        0.4375,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          192,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "venom_blade": {
+      "label": "Venom Blade",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/venom_blade.png",
+        "256": "png/256/cards/venom_blade.png"
+      },
+      "index": 119,
+      "grid": [
+        7,
+        7
+      ],
+      "uv": [
+        0.4375,
+        0.7,
+        0.5,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          224,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "broad_blade": {
+      "label": "Broad Blade",
+      "category": "cards",
+      "files": {
+        "64": "png/64/cards/broad_blade.png",
+        "256": "png/256/cards/broad_blade.png"
+      },
+      "index": 120,
+      "grid": [
+        8,
+        7
+      ],
+      "uv": [
+        0.5,
+        0.7,
+        0.5625,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          256,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "life_steal": {
+      "label": "Life Steal",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/life_steal.png",
+        "256": "png/256/stats/life_steal.png"
+      },
+      "index": 121,
+      "grid": [
+        9,
+        7
+      ],
+      "uv": [
+        0.5625,
+        0.7,
+        0.625,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          288,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "pierce": {
+      "label": "Pierce",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/pierce.png",
+        "256": "png/256/stats/pierce.png"
+      },
+      "index": 122,
+      "grid": [
+        10,
+        7
+      ],
+      "uv": [
+        0.625,
+        0.7,
+        0.6875,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          320,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "knockback": {
+      "label": "Knockback",
+      "category": "stats",
+      "files": {
+        "64": "png/64/stats/knockback.png",
+        "256": "png/256/stats/knockback.png"
+      },
+      "index": 123,
+      "grid": [
+        11,
+        7
+      ],
+      "uv": [
+        0.6875,
+        0.7,
+        0.75,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          352,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "chain_lightning": {
+      "label": "Chain Lightning",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/chain_lightning.png",
+        "256": "png/256/status/chain_lightning.png"
+      },
+      "index": 124,
+      "grid": [
+        12,
+        7
+      ],
+      "uv": [
+        0.75,
+        0.7,
+        0.8125,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          384,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "chill": {
+      "label": "Chill",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/chill.png",
+        "256": "png/256/status/chill.png"
+      },
+      "index": 125,
+      "grid": [
+        13,
+        7
+      ],
+      "uv": [
+        0.8125,
+        0.7,
+        0.875,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          416,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "shatter": {
+      "label": "Shatter",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/shatter.png",
+        "256": "png/256/status/shatter.png"
+      },
+      "index": 126,
+      "grid": [
+        14,
+        7
+      ],
+      "uv": [
+        0.875,
+        0.7,
+        0.9375,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          448,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "stagger": {
+      "label": "Stagger",
+      "category": "status",
+      "files": {
+        "64": "png/64/status/stagger.png",
+        "256": "png/256/status/stagger.png"
+      },
+      "index": 127,
+      "grid": [
+        15,
+        7
+      ],
+      "uv": [
+        0.9375,
+        0.7,
+        1,
+        0.8
+      ],
+      "rects": {
+        "32": [
+          480,
+          224,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          896,
+          128,
+          128
+        ]
+      }
+    },
+    "cards": {
+      "label": "Cards",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/cards.png",
+        "256": "png/256/menu/cards.png"
+      },
+      "index": 128,
+      "grid": [
+        0,
+        8
+      ],
+      "uv": [
+        0,
+        0.8,
+        0.0625,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          0,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "quest_log": {
+      "label": "Quest Log",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/quest_log.png",
+        "256": "png/256/menu/quest_log.png"
+      },
+      "index": 129,
+      "grid": [
+        1,
+        8
+      ],
+      "uv": [
+        0.0625,
+        0.8,
+        0.125,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          32,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "tutorial": {
+      "label": "Tutorial",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/tutorial.png",
+        "256": "png/256/menu/tutorial.png"
+      },
+      "index": 130,
+      "grid": [
+        2,
+        8
+      ],
+      "uv": [
+        0.125,
+        0.8,
+        0.1875,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          64,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "compass": {
+      "label": "Compass",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/compass.png",
+        "256": "png/256/menu/compass.png"
+      },
+      "index": 131,
+      "grid": [
+        3,
+        8
+      ],
+      "uv": [
+        0.1875,
+        0.8,
+        0.25,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          96,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "play": {
+      "label": "Play",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/play.png",
+        "256": "png/256/menu/play.png"
+      },
+      "index": 132,
+      "grid": [
+        4,
+        8
+      ],
+      "uv": [
+        0.25,
+        0.8,
+        0.3125,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          128,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "pause": {
+      "label": "Pause",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/pause.png",
+        "256": "png/256/menu/pause.png"
+      },
+      "index": 133,
+      "grid": [
+        5,
+        8
+      ],
+      "uv": [
+        0.3125,
+        0.8,
+        0.375,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          160,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "restart": {
+      "label": "Restart",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/restart.png",
+        "256": "png/256/menu/restart.png"
+      },
+      "index": 134,
+      "grid": [
+        6,
+        8
+      ],
+      "uv": [
+        0.375,
+        0.8,
+        0.4375,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          192,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "exit": {
+      "label": "Exit",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/exit.png",
+        "256": "png/256/menu/exit.png"
+      },
+      "index": 135,
+      "grid": [
+        7,
+        8
+      ],
+      "uv": [
+        0.4375,
+        0.8,
+        0.5,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          224,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "confirm": {
+      "label": "Confirm",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/confirm.png",
+        "256": "png/256/menu/confirm.png"
+      },
+      "index": 136,
+      "grid": [
+        8,
+        8
+      ],
+      "uv": [
+        0.5,
+        0.8,
+        0.5625,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          256,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "close": {
+      "label": "Close",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/close.png",
+        "256": "png/256/menu/close.png"
+      },
+      "index": 137,
+      "grid": [
+        9,
+        8
+      ],
+      "uv": [
+        0.5625,
+        0.8,
+        0.625,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          288,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "locked": {
+      "label": "Locked",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/locked.png",
+        "256": "png/256/menu/locked.png"
+      },
+      "index": 138,
+      "grid": [
+        10,
+        8
+      ],
+      "uv": [
+        0.625,
+        0.8,
+        0.6875,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          320,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "unlocked": {
+      "label": "Unlocked",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/unlocked.png",
+        "256": "png/256/menu/unlocked.png"
+      },
+      "index": 139,
+      "grid": [
+        11,
+        8
+      ],
+      "uv": [
+        0.6875,
+        0.8,
+        0.75,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          352,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "warning": {
+      "label": "Warning",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/warning.png",
+        "256": "png/256/markers/warning.png"
+      },
+      "index": 140,
+      "grid": [
+        12,
+        8
+      ],
+      "uv": [
+        0.75,
+        0.8,
+        0.8125,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          384,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "death": {
+      "label": "Death",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/death.png",
+        "256": "png/256/markers/death.png"
+      },
+      "index": 141,
+      "grid": [
+        13,
+        8
+      ],
+      "uv": [
+        0.8125,
+        0.8,
+        0.875,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          416,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "boss": {
+      "label": "Boss",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/boss.png",
+        "256": "png/256/markers/boss.png"
+      },
+      "index": 142,
+      "grid": [
+        14,
+        8
+      ],
+      "uv": [
+        0.875,
+        0.8,
+        0.9375,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          448,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "descend": {
+      "label": "Descend",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/descend.png",
+        "256": "png/256/markers/descend.png"
+      },
+      "index": 143,
+      "grid": [
+        15,
+        8
+      ],
+      "uv": [
+        0.9375,
+        0.8,
+        1,
+        0.9
+      ],
+      "rects": {
+        "32": [
+          480,
+          256,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          1024,
+          128,
+          128
+        ]
+      }
+    },
+    "pointer": {
+      "label": "Pointer",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/pointer.png",
+        "256": "png/256/cursors/pointer.png"
+      },
+      "index": 144,
+      "grid": [
+        0,
+        9
+      ],
+      "uv": [
+        0,
+        0.9,
+        0.0625,
+        1
+      ],
+      "rects": {
+        "32": [
+          0,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          0,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        29,
+        21
+      ]
+    },
+    "pointer_pressed": {
+      "label": "Pointer Down",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/pointer_pressed.png",
+        "256": "png/256/cursors/pointer_pressed.png"
+      },
+      "index": 145,
+      "grid": [
+        1,
+        9
+      ],
+      "uv": [
+        0.0625,
+        0.9,
+        0.125,
+        1
+      ],
+      "rects": {
+        "32": [
+          32,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          128,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        32,
+        18
+      ]
+    },
+    "crosshair": {
+      "label": "Crosshair",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/crosshair.png",
+        "256": "png/256/cursors/crosshair.png"
+      },
+      "index": 146,
+      "grid": [
+        2,
+        9
+      ],
+      "uv": [
+        0.125,
+        0.9,
+        0.1875,
+        1
+      ],
+      "rects": {
+        "32": [
+          64,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          256,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        128,
+        128
+      ]
+    },
+    "crosshair_attack": {
+      "label": "Attack Reticle",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/crosshair_attack.png",
+        "256": "png/256/cursors/crosshair_attack.png"
+      },
+      "index": 147,
+      "grid": [
+        3,
+        9
+      ],
+      "uv": [
+        0.1875,
+        0.9,
+        0.25,
+        1
+      ],
+      "rects": {
+        "32": [
+          96,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          384,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        128,
+        128
+      ]
+    },
+    "aim_ring": {
+      "label": "Aim Ring",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/aim_ring.png",
+        "256": "png/256/cursors/aim_ring.png"
+      },
+      "index": 148,
+      "grid": [
+        4,
+        9
+      ],
+      "uv": [
+        0.25,
+        0.9,
+        0.3125,
+        1
+      ],
+      "rects": {
+        "32": [
+          128,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          512,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        128,
+        128
+      ]
+    },
+    "aim_ring_attack": {
+      "label": "Aim Flash",
+      "category": "cursors",
+      "files": {
+        "64": "png/64/cursors/aim_ring_attack.png",
+        "256": "png/256/cursors/aim_ring_attack.png"
+      },
+      "index": 149,
+      "grid": [
+        5,
+        9
+      ],
+      "uv": [
+        0.3125,
+        0.9,
+        0.375,
+        1
+      ],
+      "rects": {
+        "32": [
+          160,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          640,
+          1152,
+          128,
+          128
+        ]
+      },
+      "hotspot256": [
+        128,
+        128
+      ]
+    },
+    "back": {
+      "label": "Back",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/back.png",
+        "256": "png/256/menu/back.png"
+      },
+      "index": 150,
+      "grid": [
+        6,
+        9
+      ],
+      "uv": [
+        0.375,
+        0.9,
+        0.4375,
+        1
+      ],
+      "rects": {
+        "32": [
+          192,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          768,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "drop": {
+      "label": "Drop",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/drop.png",
+        "256": "png/256/menu/drop.png"
+      },
+      "index": 151,
+      "grid": [
+        7,
+        9
+      ],
+      "uv": [
+        0.4375,
+        0.9,
+        0.5,
+        1
+      ],
+      "rects": {
+        "32": [
+          224,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          896,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "interact": {
+      "label": "Interact",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/interact.png",
+        "256": "png/256/menu/interact.png"
+      },
+      "index": 152,
+      "grid": [
+        8,
+        9
+      ],
+      "uv": [
+        0.5,
+        0.9,
+        0.5625,
+        1
+      ],
+      "rects": {
+        "32": [
+          256,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1024,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "expand_bag": {
+      "label": "Expand Bag",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/expand_bag.png",
+        "256": "png/256/menu/expand_bag.png"
+      },
+      "index": 153,
+      "grid": [
+        9,
+        9
+      ],
+      "uv": [
+        0.5625,
+        0.9,
+        0.625,
+        1
+      ],
+      "rects": {
+        "32": [
+          288,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1152,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "upgrade": {
+      "label": "Upgrade",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/upgrade.png",
+        "256": "png/256/menu/upgrade.png"
+      },
+      "index": 154,
+      "grid": [
+        10,
+        9
+      ],
+      "uv": [
+        0.625,
+        0.9,
+        0.6875,
+        1
+      ],
+      "rects": {
+        "32": [
+          320,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1280,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "loot": {
+      "label": "Loot",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/loot.png",
+        "256": "png/256/markers/loot.png"
+      },
+      "index": 155,
+      "grid": [
+        11,
+        9
+      ],
+      "uv": [
+        0.6875,
+        0.9,
+        0.75,
+        1
+      ],
+      "rects": {
+        "32": [
+          352,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1408,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "key": {
+      "label": "Key",
+      "category": "markers",
+      "files": {
+        "64": "png/64/markers/key.png",
+        "256": "png/256/markers/key.png"
+      },
+      "index": 156,
+      "grid": [
+        12,
+        9
+      ],
+      "uv": [
+        0.75,
+        0.9,
+        0.8125,
+        1
+      ],
+      "rects": {
+        "32": [
+          384,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1536,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "journal": {
+      "label": "Journal",
+      "category": "menu",
+      "files": {
+        "64": "png/64/menu/journal.png",
+        "256": "png/256/menu/journal.png"
+      },
+      "index": 157,
+      "grid": [
+        13,
+        9
+      ],
+      "uv": [
+        0.8125,
+        0.9,
+        0.875,
+        1
+      ],
+      "rects": {
+        "32": [
+          416,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1664,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "keyboard": {
+      "label": "Keyboard",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/keyboard.png",
+        "256": "png/256/options/keyboard.png"
+      },
+      "index": 158,
+      "grid": [
+        14,
+        9
+      ],
+      "uv": [
+        0.875,
+        0.9,
+        0.9375,
+        1
+      ],
+      "rects": {
+        "32": [
+          448,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1792,
+          1152,
+          128,
+          128
+        ]
+      }
+    },
+    "movement": {
+      "label": "Movement",
+      "category": "options",
+      "files": {
+        "64": "png/64/options/movement.png",
+        "256": "png/256/options/movement.png"
+      },
+      "index": 159,
+      "grid": [
+        15,
+        9
+      ],
+      "uv": [
+        0.9375,
+        0.9,
+        1,
+        1
+      ],
+      "rects": {
+        "32": [
+          480,
+          288,
+          32,
+          32
+        ],
+        "128": [
+          1920,
+          1152,
+          128,
+          128
+        ]
+      }
+    }
+  },
+  "atlases": [
+    {
+      "cell": 128,
+      "width": 2048,
+      "height": 1280,
+      "columns": 16,
+      "rows": 10,
+      "file": "atlas/ui_128.png"
+    },
+    {
+      "cell": 32,
+      "width": 512,
+      "height": 320,
+      "columns": 16,
+      "rows": 10,
+      "file": "atlas/ui_32.png"
+    }
+  ],
+  "origin": "top-left",
+  "alpha": "straight",
+  "uv": "normalized [left, top, right, bottom]",
+  "count": 160
+}

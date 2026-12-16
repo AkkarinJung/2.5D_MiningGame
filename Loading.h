@@ -29,7 +29,10 @@ public:
 
     // Fade out of this scene into the loading screen, then into next (work runs on the thread)
     static void Go(Scene* next, Work work = nullptr);
-    // "Loading..." and the turning icon in the bottom-right corner (both screens use it)
+    // The loading corner (both screens use it): a tip on a paper note in the bottom left (a new
+    // one each screen), and in the bottom right "Loading" in bobbing letters with three hopping
+    // slimes (from the Lantern Depths monster sheet) for its dots; without the sheet,
+    // "Loading..." and the turning icon
     static void DrawCorner(ImDrawList* draw, float alpha, float time, ID3D11ShaderResourceView* icon);
 
     void Init() override;

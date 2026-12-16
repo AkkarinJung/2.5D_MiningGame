@@ -13,7 +13,7 @@ What changed from the original starter guide:
 | Project base | New CMake project, single main.cpp | The existing GM31 school template (Manager / GameObject / Scene / Renderer), Visual Studio 2026 solution, toolset v145 |
 | Language | C++20 | C++14 (template default) |
 | Characters | Pixel-art billboards | Monsters are animated 32x32 billboards (Lantern Depths sheet), items 8x8; the player is a 3D Mixamo model (GPU skinning, toon shaded, held weapons) |
-| Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select (four parchment cards: role, stat pips, skill and trait tags, full texts on hover), cards, prompts |
+| Game UI | Sprite batch + bitmap font | Dear ImGui stand-ins for HUD, class select (four parchment cards: role, stat icons and pips, skill and trait tags, full texts on hover), cards, prompts |
 | Text | text\_ja.json / text\_en.json | Code is English; Japanese lines in asset\\text\\ja.txt (English, tab, Japanese) |
 | Save | nlohmann/json | Small hand-written JSON reader/writer, safe .tmp writes |
 | Map size, darkness | 48x34, LOS darkness | 48x34; real point lights, lamp radius 3, near-black ambient, fog of war |
@@ -259,5 +259,5 @@ Dropped (Dec 14, 2026): light-fearing monsters.
 **Known issues:**
 
 - **CPU skinning:** fixed: the player model is skinned on the GPU (skinnedLitVS, bone palette in b8). F1 → Player can switch back to CPU skinning to compare.
-- **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows.
+- **UI scale:** fixed: Options → UI scale (75–200%) scales the fonts and the main windows. It is limited to what fits the window (150% at 1280x720, 120% at 1024x768, 200% from 1920x1080), windowed or borderless; Options says so under the slider when it is limited.
 - **Not built yet:** music per floor (only sound effects exist; credits.txt still has a [source] placeholder under Music). Not planned: colour grading LUTs, SSAO, a pixel-art UI rebuild. (Built since: the 3D character showcase on class select, ClassShowcase; the card deal animation.)

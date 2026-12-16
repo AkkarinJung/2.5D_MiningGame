@@ -86,7 +86,7 @@ void ClassSelect::Update()
     const ImGuiWindowFlags kCardFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings;
 
-    // Language button (also in Options): a small sheet in the top-left corner (Options is top right)
+    // Language button (also in Options): a small sheet in the top-left corner (Esc opens Options)
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f));
     ImGui::Begin("##classlang", nullptr, kCardFlags | ImGuiWindowFlags_AlwaysAutoResize);
     UiTheme::WindowFrame(0.9f);
@@ -149,18 +149,28 @@ void ClassSelect::Update()
         ImGui::PopFont();
         ImGui::Spacing();
 
-        const struct { const char* label; float value, max; } stats[] =
+        // each row: the stat's icon (its name and number are in the hover tooltip), then five pips;
+        // the text label comes back if the icon pack is missing
+        const struct { const char* label; const char* icon; float value, max; } stats[] =
         {
-            { "HP",   (float)c.hp, maxHp },
-            { "ATK",  c.attack,    maxAttack },
-            { "MINE", c.mining,    maxMining },
-            { "SPD",  c.speed,     maxSpeed },
+            { "HP",   "max_health",     (float)c.hp, maxHp },
+            { "ATK",  "attack_power",   c.attack,    maxAttack },
+            { "MINE", "mining_power",   c.mining,    maxMining },
+            { "SPD",  "movement_speed", c.speed,     maxSpeed },
         };
         ImGui::PushFont(NULL, 16.0f);
         for (const auto& st : stats)
         {
-            ImGui::TextColored(dim, "%s", Tr(st.label));
-            ImGui::SameLine(62.0f * s);
+            if (UiTheme::HasGameIcon(st.icon))
+            {
+                UiTheme::GameIconItem(st.icon, ImGui::GetTextLineHeight());
+                ImGui::SameLine(0.0f, 10.0f * s);
+            }
+            else
+            {
+                ImGui::TextColored(dim, "%s", Tr(st.label));
+                ImGui::SameLine(62.0f * s);
+            }
             // five pips: filled red up to the stat's share of the largest, tan after
             const int on = std::max(1, std::min(5, (int)lroundf(st.value / st.max * 5.0f)));
             ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -177,10 +187,19 @@ void ClassSelect::Update()
         ImGui::PopFont();
         ImGui::Spacing();
 
+        // the short note after the tag, on the same line (the card's height is fixed: the Choose
+        // button sits at its bottom); drawn a little smaller when both do not fit
+        const float lineRoom = ImGui::GetContentRegionAvail().x;
+        const float tagW = UiTheme::IconTagWidth(UiTheme::GameIconName(c.skillName), Tr(c.skillName));
         UiTheme::IconTag(UiTheme::GameIconName(c.skillName), Tr(c.skillName), teal);
         ImGui::SameLine();
         ImGui::PushFont(NULL, 16.0f);
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f * s);
+        const float noteRoom = lineRoom - tagW - ImGui::GetStyle().ItemSpacing.x;
+        const float noteW = ImGui::CalcTextSize(Tr(c.skillShort)).x;
+        const float k = noteW > noteRoom && noteRoom > 0.0f ? noteRoom / noteW : 1.0f;
+        ImGui::PopFont();
+        ImGui::PushFont(NULL, 16.0f * k);
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f * s + 8.0f * s * (1.0f - k));  // stays on the tag's middle
         ImGui::TextColored(dim, "%s", Tr(c.skillShort));
         ImGui::PopFont();
         UiTheme::Tag(Tr(c.traitShort), UiTheme::kDeepRed);

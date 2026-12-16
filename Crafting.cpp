@@ -211,11 +211,16 @@ bool Crafting::Row(Player& player, const char* id, const char* name, const char*
     const char* label = blocked ? blocked : (affordable ? (action ? action : Tr("Craft")) : Tr("Need more"));
     const bool enabled = !blocked && affordable;
     ImGui::SameLine();
+    // one width for every row: 120 px (UI scaled), or the widest label it can show and a margin
+    float bw = 120.0f * UiScale();
+    for (const char* l : { Tr("Craft"), Tr("Need more"), Tr("Bag full"), Tr("Maxed"), Tr("Crafted"), Tr("Equipped"),
+                           Tr("Equip"), label })
+        bw = std::max(bw, ImGui::CalcTextSize(l).x + ImGui::GetStyle().FramePadding.x * 2.0f + 12.0f * UiScale());
     const float avail = ImGui::GetContentRegionAvail().x;
-    if (avail > 120.0f)
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - 120.0f);     // right-aligned button
+    if (avail > bw)
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + avail - bw);         // right-aligned button
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = UiTheme::Button(label, 120.0f, 0.0f);
+    const bool pressed = UiTheme::Button(label, bw, 0.0f);
     ImGui::EndDisabled();
     ImGui::PopID();
     ImGui::Separator();
@@ -246,7 +251,7 @@ void Crafting::DrawMenu(Player& player)
     Inventory& bag = player.GetBag();
 
     // ---- left column: bag grid (4 per row) with a drop button, then equipped gear
-    ImGui::BeginChild("##bag", ImVec2(250.0f, 0.0f), ImGuiChildFlags_Borders);
+    ImGui::BeginChild("##bag", ImVec2(250.0f * UiScale(), 0.0f), ImGuiChildFlags_Borders);   // grows with the font
     ImGui::TextColored(UiTheme::Ink(kDim), Tr("Bag %d / %d"), bag.UsedSlots(), bag.SlotCount());
     for (int i = 0; i < bag.SlotCount(); i++)
     {

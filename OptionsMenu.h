@@ -25,7 +25,9 @@ struct PlayerOptions
 
 PlayerOptions& Options();
 void ApplyOptions();                // push the values into Lighting, ShadowMap, Camera, Juice, ImGui
-float UiScale();                    // uiScale / 100, for window sizes in the UI code
+float UiScale();                    // uiScale / 100, for window sizes in the UI code; limited to what
+                                    // fits the window (150% at 1280 x 720, 200% from 1920 x 1080)
+float UiScaleLimit();               // that limit (at least 1)
 
 // The game's UI look, Treasure Map (chosen Dec 2026, replacing Comic Noir): old parchment
 // sheets with torn edges fading to burnt brown, dark brown ink, deep red titles with a cream
@@ -62,7 +64,7 @@ namespace UiTheme
     void IconTag(const char* icon, const char* text, unsigned int rgb = kInk);
     float IconTagWidth(const char* icon, const char* text);
     // A paper note (the message log): a tag with a thin brown border; alpha fades the whole note
-    void Note(const char* text, float alpha = 1.0f);
+    void Note(const char* text, float alpha = 1.0f, float maxWidth = 0.0f);   // maxWidth > 0: wraps to fit
     // A round parchment slot of diameter d at the cursor, as an ImGui item: cream in the middle,
     // tan at the rim, brown border. Returns its top-left; draw the icon on top.
     ImVec2 Slot(float d);
@@ -108,6 +110,11 @@ namespace UiTheme
     void  Hint(const char* keyboard, const char* pad, const char* text);
     // Button with the icons drawn after its label, inside it
     bool  IconButton(const char* label, const char* spec, float w = 0.0f, float h = 0.0f);
+    // Screen rectangles other windows keep clear of: the HUD's status panel (top left), as last
+    // drawn. GetRect is false when it was not drawn last frame.
+    enum ScreenRect { RectHudStatus, RectCount };
+    void  SetRect(ScreenRect which, float x0, float y0, float x1, float y1);
+    bool  GetRect(ScreenRect which, float& x0, float& y0, float& x1, float& y1);
     void  ReleaseIcons();                           // the packs' textures (DebugUI::Uninit; loaded again on use)
 
     // Deepvein_UI icons (asset\texture\Deepvein_UI): id is one from its icons.csv, e.g. "copper",
@@ -134,7 +141,6 @@ private:
     void Open();
     void Close();
     void DrawMenu();                // the window (named so it never overrides GameObject::Draw)
-    void DrawButton();              // "Options (Esc)" in the top-right corner while it is closed
     void DrawCredits();             // the Credits page: asset\text\credits.txt, scrolling, and Back
 
 public:

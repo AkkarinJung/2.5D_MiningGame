@@ -479,6 +479,11 @@ void Hud::Update()
     }
 
     ImGui::PopFont();
+    {
+        // where it is, for the tutorial panel (Prompts) to keep clear of it
+        const ImVec2 a = ImGui::GetWindowPos(), sz = ImGui::GetWindowSize();
+        UiTheme::SetRect(UiTheme::RectHudStatus, a.x, a.y, a.x + sz.x, a.y + sz.y);
+    }
     ImGui::End();
 
     // ---- bottom-left message log: 4 paper notes, newest on top, older ones fade
@@ -486,6 +491,10 @@ void Hud::Update()
     ImGui::Begin("##hud_log", nullptr, kOverlay | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoBackground);
     ImGui::PushFont(NULL, 17.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f * s, 4.0f * s));
+    // notes wrap before the bottom-centre column (the weapon skill button and the boss bar,
+    // each with its parchment edge), so a long line never runs under them
+    const float centreW = std::max(300.0f * s, std::min(480.0f * s, SCREEN_WIDTH * 0.4f) + 10.0f * s);
+    const float noteW = std::max(200.0f * s, (SCREEN_WIDTH - centreW) * 0.5f - 10.0f - 8.0f * 2.0f - 12.0f);
     int shown = 0;
     for (int i = 0; i < DebugUI::LogCount() && shown < 4; i++)
     {
@@ -493,11 +502,11 @@ void Hud::Update()
         if (strncmp(line, "[debug]", 7) == 0)
             continue;                           // debug-panel actions stay out of the game log
         const float alpha = std::max(0.25f, 1.0f - 0.22f * shown);
-        UiTheme::Note(line, alpha);
+        UiTheme::Note(line, alpha, noteW);
         shown++;
     }
     if (shown == 0)
-        UiTheme::Note(Tr("Mine ore for materials. Defeat monsters to level up."), 0.8f);
+        UiTheme::Note(Tr("Mine ore for materials. Defeat monsters to level up."), 0.8f, noteW);
     ImGui::PopStyleVar();
     ImGui::PopFont();
     ImGui::End();
@@ -532,7 +541,8 @@ void Hud::Update()
             const float h = 16.0f * s;
             const float w = std::min(480.0f * s, SCREEN_WIDTH * 0.4f);
             const float x0 = (SCREEN_WIDTH - w) * 0.5f;
-            const float y0 = SCREEN_HEIGHT - (14.0f + 44.0f + 12.0f) * s - h;
+            // 18 px over the button (its 14 px from the bottom is not scaled): clear of its parchment edge
+            const float y0 = SCREEN_HEIGHT - 14.0f - (44.0f + 18.0f) * s - h;
             const float f = std::max(0.0f, std::min(1.0f, boss->hp / boss->maxHp));
             ImDrawList* draw = ImGui::GetBackgroundDrawList();
             const char* name = Tr(kMonster[(int)boss->type].name);
@@ -591,8 +601,8 @@ void Hud::Update()
             }
     }
 
-    // ---- the Cave Map (crafted upgrade): the explored floor in the top-right corner, under the
-    // Options button. Dungeon floors only. North (+z, away from the camera) is up. Styled after
+    // ---- the Cave Map (crafted upgrade): the explored floor in the top-right corner. Dungeon
+    // floors only. North (+z, away from the camera) is up. Styled after
     // the floor's theme: grey stone in the cave, moss, tree tops and fireflies in the dark forest.
     if (!map->IsTown() && player->GetUpgradeCount(UpgradeId::CaveMap) > 0)
     {
@@ -624,10 +634,7 @@ void Hud::Update()
         const float pad = 6.0f * s;
         const float titleH = 18.0f * s;
         const ImVec2 size(TileMap::W * ts + pad * 2.0f, TileMap::H * ts + pad * 2.0f + titleH);
-        // just under the Options button: it sits at y 10, its font (13) grows with the UI scale,
-        // its padding (window 8 + frame 3, top and bottom) does not; then a 6 px gap
-        const float mapTop = 10.0f + 13.0f * s + (8.0f + 3.0f) * 2.0f + 6.0f;
-        ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, mapTop), 0, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, 10.0f), 0, ImVec2(1.0f, 0.0f));   // the corner
         ImGui::SetNextWindowSize(size);
         ImGui::Begin("##hud_map", nullptr, kOverlay | ImGuiWindowFlags_NoBackground);   // draws its own frame
         ImDrawList* draw = ImGui::GetWindowDrawList();

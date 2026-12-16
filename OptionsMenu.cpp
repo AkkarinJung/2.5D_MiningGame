@@ -104,7 +104,14 @@ namespace
 
 PlayerOptions& Options() { return g_Options; }
 
-float UiScale() { return g_Options.uiScale / 100.0f; }
+// The UI was laid out for 1280 x 720 at 100%; past 150% of that it no longer fits (the HUD panel
+// meets the map and the log), so the scale is limited by the window's size
+float UiScaleLimit()
+{
+    return std::max(1.0f, std::min(SCREEN_WIDTH / (1280.0f / 1.5f), SCREEN_HEIGHT / (720.0f / 1.5f)));
+}
+
+float UiScale() { return std::min(g_Options.uiScale / 100.0f, UiScaleLimit()); }
 
 // ---------------------------------------------------------------- Treasure Map look
 namespace
@@ -268,6 +275,25 @@ void UiTheme::Tag(const char* text, const ImVec4& color)
     ImGui::Dummy(ImVec2(ts.x + padX * 2.0f, ts.y + padY * 2.0f));
 }
 
+namespace
+{
+    struct { float x0, y0, x1, y1; int frame; } g_Rect[UiTheme::RectCount] = {};
+}
+
+void UiTheme::SetRect(ScreenRect which, float x0, float y0, float x1, float y1)
+{
+    g_Rect[which] = { x0, y0, x1, y1, ImGui::GetFrameCount() };
+}
+
+bool UiTheme::GetRect(ScreenRect which, float& x0, float& y0, float& x1, float& y1)
+{
+    const auto& r = g_Rect[which];
+    if (r.frame <= 0 || ImGui::GetFrameCount() - r.frame > 1)
+        return false;           // not drawn this frame or the last one
+    x0 = r.x0; y0 = r.y0; x1 = r.x1; y1 = r.y1;
+    return true;
+}
+
 void UiTheme::IconTag(const char* icon, const char* text, unsigned int rgb)
 {
     IconTag(icon, text, Rgb(rgb));
@@ -299,15 +325,17 @@ float UiTheme::IconTagWidth(const char* icon, const char* text)
     return ts + 8.0f * s + ImGui::GetTextLineHeight() + 2.0f * s + 3.0f * s;
 }
 
-void UiTheme::Note(const char* text, float alpha)
+void UiTheme::Note(const char* text, float alpha, float maxWidth)
 {
     const float s = UiScale(), padX = 10.0f * s, padY = 4.0f * s;
-    const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(text);
+    const float wrap = maxWidth > padX * 2.0f ? maxWidth - padX * 2.0f : 0.0f;    // 0: one line
+    const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(text, nullptr, false, wrap > 0.0f ? wrap : -1.0f);
     const ImVec2 q(p.x + ts.x + padX * 2.0f, p.y + ts.y + padY * 2.0f);
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(p, q, Rgb32(kPaper, alpha), 2.0f * s);
     draw->AddRect(p, q, Rgb32(kBrown, alpha), 2.0f * s, 0, 1.0f);
-    draw->AddText(ImVec2(p.x + padX, p.y + padY), Rgb32(0x4a2a10, alpha), text);
+    draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x + padX, p.y + padY), Rgb32(0x4a2a10, alpha), text,
+                  nullptr, wrap);
     ImGui::Dummy(ImVec2(q.x - p.x, q.y - p.y));
 }
 
@@ -360,15 +388,39 @@ void UiTheme::Title(const char* text, unsigned int rgb)
     ImGui::Dummy(ImVec2(ts.x + size * 0.1f, ts.y + size * 0.1f));
 }
 
+namespace
+{
+    // A button's width as ImGui works it out: w > 0 as given, w < 0 the room to the right edge
+    // less -w (0: auto, not used here)
+    float ButtonWidth(float w)
+    {
+        return w > 0.0f ? w : std::max(4.0f, ImGui::GetContentRegionAvail().x + w);
+    }
+}
+
 bool UiTheme::Button(const char* label, float w, float h, bool redText)
 {
+    // A label wider than the button is drawn smaller, just enough to fit (as the card names are),
+    // so no language ever cuts it off. w <= 0 (auto or "to the edge") is measured as ImGui does.
+    const float room = ButtonWidth(w) - ImGui::GetStyle().FramePadding.x * 2.0f;
+    const float textW = ImGui::CalcTextSize(label, nullptr, true).x;
+    const bool shrink = w != 0.0f && room > 0.0f && textW > room;
+    const float frameH = h > 0.0f ? h : ImGui::GetFrameHeight();    // the height the normal font gives it
+    if (shrink)
+    {
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const float base = ImGui::GetFontSize() / std::max(0.01f, st.FontScaleMain * st.FontScaleDpi);  // unscaled
+        ImGui::PushFont(NULL, base * room / textW);
+    }
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
     if (redText)
         ImGui::PushStyleColor(ImGuiCol_Text, Rgb(kDeepRed));
-    const bool pressed = ImGui::Button(label, ImVec2(w, h));
+    const bool pressed = ImGui::Button(label, ImVec2(w, frameH));
     if (redText)
         ImGui::PopStyleColor();
     ImGui::PopStyleVar();
+    if (shrink)
+        ImGui::PopFont();
 
     // the dashes: each edge from its corner, 7 px dash, 4 px gap (UI scaled)
     const float s = UiScale(), dash = 7.0f * s, gap = 4.0f * s, t = 2.0f * s;
@@ -469,6 +521,9 @@ void OptionsMenu::Close()
 
 void OptionsMenu::Update()
 {
+    // the font follows the UI scale, which also changes with the window size (UiScaleLimit)
+    ImGui::GetStyle().FontScaleMain = UiScale();
+
     // Esc priority: a prompt, the craft menu or a card pick closes first. Esc opens Options
     // only when nothing else was open last frame either (so the same press never does both).
     const bool blocked = PromptOpen() || CraftMenuOpen() || CardPickOpen();
@@ -488,25 +543,11 @@ void OptionsMenu::Update()
     }
     else if (!m_FromTitle)
     {
+        // no button on screen: Esc (or the controller's Menu button) opens it
         if (esc && !blocked && !m_BlockedLastFrame)
             Open();
-        else if (!blocked)
-            DrawButton();
     }
     m_BlockedLastFrame = blocked;
-}
-
-// "Options (Esc)" in the top-right corner
-void OptionsMenu::DrawButton()
-{
-    ImGui::SetNextWindowPos(ImVec2(SCREEN_WIDTH - 10.0f, 10.0f), 0, ImVec2(1.0f, 0.0f));
-    ImGui::Begin("##optionsbutton", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
-        ImGuiWindowFlags_AlwaysAutoResize);
-    UiTheme::WindowFrame(0.9f);         // a small parchment sheet, so the red text reads over the cave
-    if (UiTheme::IconButton(Tr("Options"), UiTheme::PickIcons("[Esc]", "pMenu"), 0.0f, 0.0f))
-        Open();
-    ImGui::End();
 }
 
 // ---------------------------------------------------------------- button icons
@@ -1224,6 +1265,10 @@ bool UiTheme::IconButton(const char* label, const char* spec, float w, float h)
     text.append((size_t)ceilf((iw + 10.0f * s) / space), ' ');
     text += "##";
     text += label;
+    // no room for the label and the icons: the label alone (Button shrinks it if it must)
+    if (w != 0.0f && ImGui::CalcTextSize(text.c_str(), nullptr, true).x >
+        ButtonWidth(w) - ImGui::GetStyle().FramePadding.x * 2.0f)
+        return Button(label, w, h);
     const bool pressed = Button(text.c_str(), w, h);
     const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
     // the text is centred: the icons go right after the label, in the room the spaces left
@@ -1313,13 +1358,19 @@ static void DrawControlsTable()
                 ImGui::TextColored(UiTheme::Ink(Rgb(UiTheme::kDeepRed)), "%s", Tr(row.action));
                 continue;
             }
+            // the action wraps in its column (long in Japanese); the row grows, the icons stay centred
             const char* action = Tr(row.action);
-            const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(action);
-            ImGui::GetWindowDrawList()->AddText(ImVec2(p.x, p.y + (h - ts.y) * 0.5f), Rgb32(UiTheme::kInk), action);
-            ImGui::Dummy(ImVec2(ts.x, h));
+            const float colW = ImGui::GetContentRegionAvail().x;
+            const ImVec2 p = ImGui::GetCursorScreenPos(), ts = ImGui::CalcTextSize(action, nullptr, false, colW);
+            const float rowH = std::max(h, ts.y);
+            ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x, p.y + (rowH - ts.y) * 0.5f),
+                                                Rgb32(UiTheme::kInk), action, nullptr, colW);
+            ImGui::Dummy(ImVec2(ts.x, rowH));
             ImGui::TableSetColumnIndex(1);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (rowH - h) * 0.5f);
             SpecItem(row.keyboard, ps, h);
             ImGui::TableSetColumnIndex(2);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (rowH - h) * 0.5f);
             SpecItem(row.pad, ps, h);
         }
         ImGui::EndTable();
@@ -1442,6 +1493,8 @@ void OptionsMenu::DrawMenu()
             ApplyOptions();
             m_Dirty = true;
         }
+        if (o.uiScale / 100.0f > UiScaleLimit())
+            ImGui::TextColored(UiTheme::Ink(kDim), Tr("Limited to %d%% at this window size"), (int)(UiScaleLimit() * 100.0f + 0.5f));
 
         // ---- Graphics
         ImGui::SeparatorText(Tr("Graphics"));
@@ -1544,19 +1597,28 @@ void OptionsMenu::DrawMenu()
     // ---- Buttons
     ImGui::Spacing();
     Prompts* prompts = Manager::GetGameObj<Prompts>();
-    const float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 3.0f) / 4.0f;
-    if (UiTheme::Button(m_FromTitle ? Tr("Back") : Tr("Back to game"), bw, 40.0f * s))
+    const char* backLabel = m_FromTitle ? Tr("Back") : Tr("Back to game");
+    const char* runLabel = TutorialRun() ? Tr("Skip tutorial") : Tr("Restart run");
+    // four in a row; two rows of two when a label would not fit (long in Japanese)
+    float widest = 0.0f;
+    for (const char* l : { backLabel, runLabel, Tr("Reset settings"), Tr("Credits") })
+        widest = std::max(widest, ImGui::CalcTextSize(l).x);
+    const float spacing = ImGui::GetStyle().ItemSpacing.x, avail = ImGui::GetContentRegionAvail().x;
+    const bool twoRows = (avail - spacing * 3.0f) / 4.0f < widest + ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f * s;
+    const float bw = twoRows ? (avail - spacing) / 2.0f : (avail - spacing * 3.0f) / 4.0f;
+    if (UiTheme::Button(backLabel, bw, 40.0f * s))
         Close();
     ImGui::SameLine();
     ImGui::BeginDisabled(prompts == nullptr);       // only during a run
     // in the tutorial the same button skips it: a fresh town, as if Skip was picked at the start
-    if (UiTheme::Button(TutorialRun() ? Tr("Skip tutorial") : Tr("Restart run"), bw, 40.0f * s))
+    if (UiTheme::Button(runLabel, bw, 40.0f * s))
     {
         Close();
         Prompts::RequestRestart();                  // opens the existing restart prompt
     }
     ImGui::EndDisabled();
-    ImGui::SameLine();
+    if (!twoRows)
+        ImGui::SameLine();
     if (UiTheme::Button(Tr("Reset settings"), bw, 40.0f * s))
     {
         g_Options = PlayerOptions();

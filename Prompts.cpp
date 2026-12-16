@@ -540,10 +540,27 @@ void Prompts::DrawTutorialPanel()
         break;
     }
 
-    // ---- the panel, top centre
+    // ---- the panel: at the top, right of the HUD's status panel (top left), centred in that
+    // room; under the status panel if the room is too narrow. 12 px apart: each window's
+    // parchment reaches 6 px past it.
     const float ui = UiScale();
-    const float width = 520.0f * ui;
-    ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - width) * 0.5f, 12.0f * ui));
+    const float W = (float)SCREEN_WIDTH;
+    float left = 10.0f, statusBottom = 0.0f;
+    float x0, y0, x1, y1;
+    if (UiTheme::GetRect(UiTheme::RectHudStatus, x0, y0, x1, y1))
+    {
+        left = x1 + 12.0f;
+        statusBottom = y1;
+    }
+    const float right = W - 10.0f;
+    float width = std::min(520.0f * ui, right - left);
+    ImVec2 pos((left + right - width) * 0.5f, 12.0f * ui);
+    if (width < 300.0f * ui)
+    {
+        width = std::min(520.0f * ui, W - 20.0f);
+        pos = ImVec2(10.0f, statusBottom + 12.0f);
+    }
+    ImGui::SetNextWindowPos(pos);
     ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
     if (ImGui::Begin("tutorial", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |

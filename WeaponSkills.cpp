@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
+#include <string>
 
 #include "imgui/imgui.h"
 
@@ -449,7 +450,25 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     const float left = GetTimer();
     const bool ready = left <= 0.0f || g_Settings.noCooldown;
 
-    const ImVec2 size(270.0f * UiScale(), 44.0f * UiScale());   // C9 UI scale
+    char label[96];
+    if (ready)
+        snprintf(label, sizeof(label), "Z  %s", Tr(skill.name));
+    else
+        snprintf(label, sizeof(label), "Z  %s  %.1fs", Tr(skill.name), left);
+
+    // the icon at the left, the text after it (centred in the rest); wider than 270 px when the
+    // text needs it. ###wskill: the same button while the countdown changes its text.
+    const float s = UiScale();
+    const float in = 5.0f * s;                          // the fill's inset from the torn edge
+    const float iconSize = 44.0f * s - in * 2.0f - 2.0f * s;
+    const float iconRoom = in + 4.0f * s + iconSize + 6.0f * s;
+    // measured with the longest countdown, so the button does not change width as it counts
+    char widest[96];
+    snprintf(widest, sizeof(widest), "Z  %s  00.0s", Tr(skill.name));
+    ImGui::PushFont(NULL, 18.0f);
+    const float textW = ImGui::CalcTextSize(widest).x;
+    ImGui::PopFont();
+    const ImVec2 size(std::max(270.0f * s, iconRoom * 2.0f + textW), 44.0f * s);   // C9 UI scale
     ImGui::SetNextWindowPos(ImVec2((SCREEN_WIDTH - size.x) * 0.5f, SCREEN_HEIGHT - size.y - 14.0f));
     ImGui::SetNextWindowSize(size);
     ImGui::SetNextWindowBgAlpha(0.0f);
@@ -459,19 +478,12 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     UiTheme::WindowFrame(0.96f);        // the torn parchment sheet
     ImGui::SetCursorPos(ImVec2(0.0f, 0.0f));
 
-    char label[96];
-    if (ready)
-        snprintf(label, sizeof(label), "Z  %s", Tr(skill.name));
-    else
-        snprintf(label, sizeof(label), "Z  %s  %.1fs", Tr(skill.name), left);
-
     // Cooldown fill under the button: grows from left to right as the skill comes back
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const float fill = ready ? 1.0f : 1.0f - left / cd;
     ImDrawList* draw = ImGui::GetWindowDrawList();
     // Treasure Map: on the parchment sheet, the fill in red (ready) or brown, a few pixels inside
     // the torn edge; the button's dashed red border on top
-    const float in = 5.0f * UiScale();
     draw->AddRectFilled(ImVec2(p0.x + in, p0.y + in), ImVec2(p0.x + in + (size.x - in * 2.0f) * fill, p0.y + size.y - in),
         ready ? IM_COL32(176, 42, 26, 90) : IM_COL32(106, 62, 24, 60), 2.0f);
 
@@ -480,12 +492,14 @@ void WeaponSkills::DrawButton(Player& player, bool& clicked)
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(176, 42, 26, 80));
     ImGui::PushStyleColor(ImGuiCol_Text, ready ? IM_COL32(58, 32, 16, 255) : IM_COL32(138, 106, 72, 255));
     ImGui::PushFont(NULL, 18.0f);
-    clicked = UiTheme::Button(label, size.x, size.y, false);
+    // the text centred between the icon's room on each side (both sides alike, so it stays centred)
+    std::string text = label;
+    text += "###wskill";
+    clicked = UiTheme::Button(text.c_str(), size.x, size.y, false);
     {
         // the skill's Deepvein icon at the left end (faded while it cools down)
-        const float ic = size.y - in * 2.0f - 2.0f * UiScale();
-        const float x = p0.x + in + 4.0f * UiScale(), y = p0.y + (size.y - ic) * 0.5f;
-        UiTheme::GameIcon(draw, UiTheme::GameIconName(skill.name), x, y, x + ic, y + ic, ready ? 1.0f : 0.55f);
+        const float x = p0.x + in + 4.0f * s, y = p0.y + (size.y - iconSize) * 0.5f;
+        UiTheme::GameIcon(draw, UiTheme::GameIconName(skill.name), x, y, x + iconSize, y + iconSize, ready ? 1.0f : 0.55f);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", Tr(skill.description));

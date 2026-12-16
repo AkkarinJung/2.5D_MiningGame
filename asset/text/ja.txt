@@ -448,3 +448,4 @@ Open crafting	クラフトを開く
 Hold next to the ore	鉱石の隣で長押し
 Take a card	カードを取る
 Change the device in Options > Controls.	デバイスは設定 > 操作方法で変更できます。
+Limited to %d%% at this window size	このウィンドウサイズでは %d%% までです

@@ -34,6 +34,8 @@ struct Monster
     uint8_t atk = 0;                    // AtkReady / AtkWindUp / AtkLunge / AtkRecover (Monsters.cpp)
     float atkTimer = 0.0f;              // time left in the current step (when ready: cooldown)
     float atkAngle = 0.0f;              // locked when the wind-up starts: step aside to dodge
+    uint8_t atkMove = 0;                // this wind-up ends in: 0 its lunge or burst, 1 its shot
+    uint8_t atkAgain = 0;               // 1: this lunge is the goblin's second
     float timer = 0.0f;                 // slime hop timer
     float phase = 0.0f;                 // bat zigzag phase
     uint8_t state = 0;                  // brute: BruteWalk / BruteWindUp / BruteCharge / BruteRest
@@ -193,6 +195,8 @@ private:
     int  FrameFor(const Monster& m) const;  // animation frame to draw (idle loop or attack pose)
     static bool Mirror(const Monster& m);   // draw the art mirrored (to face the way it goes)
     void ChompExplode(Monster& m);          // Chomp Bomb: blast where it stands, then it is gone
+    void MonsterShot(const Monster& m);     // a shooter's orbs (kAttack: shots, spread, speed, range)
+    void MonsterBurst(const Monster& m);    // the Sporecap's spore burst around itself
     void UpdateWitch(Monster& m, const TileMap& map, float px, float pz, float sx, float sz,
         float dt, float& vx, float& vz);    // the boss's moves (see the docs for the pattern)
     void WitchAction(Monster& m, uint8_t action, float px, float pz);   // start a move

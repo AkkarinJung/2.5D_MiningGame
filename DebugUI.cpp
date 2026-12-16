@@ -358,8 +358,8 @@ void DebugUI::EndFrame()
                 ImGui::TextDisabled("XP per kill on this floor:");
                 for (int t = 0; t < kMonsterTypeCount; t++)
                 {
-                    if (t > 0)
-                        ImGui::SameLine();
+                    if (t % 5 != 0)
+                        ImGui::SameLine();      // five to a line
                     ImGui::TextDisabled("%s %d", kMonster[t].name, KillXp(kMonster[t].xp, map ? map->GetFloor() : 1));
                 }
             }

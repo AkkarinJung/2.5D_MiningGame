@@ -264,6 +264,12 @@ Ember Slime	残り火スライム
 Frost Bat	氷コウモリ
 Chomp Bomb	チョムボム
 Gloamleaf Witch	薄明の葉の魔女
+Rust Beetle	錆びカブト
+Lockjaw	ロックジョー
+Wick Wisp	灯芯の鬼火
+Sporecap	胞子キノコ
+Tangle Spider	絡みグモ
+Ragbound	ぼろ綴じの書
 Interrupted!	中断！
 The way down opens.	下への道が開いた。
 The Gloamleaf Witch is furious!	薄明の葉の魔女が怒り狂った！

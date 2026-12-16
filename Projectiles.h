@@ -29,6 +29,7 @@ struct Bolt
     bool  javelin;      // a thrown spear (Javelin): the arrow drawn long, with the arrow's trail and hits
     bool  arcane;       // the Mage's Staff bolt (no element, violet): an arcane orb trail (VFX)
     bool  hostile;      // a monster's shot (the witch's gold orb): hurts the player, not monsters
+    const char* source; // hostile: the monster's name, for "Slain by the ..."
     BlendPos blend;     // smooth drawing between updates
 };
 
@@ -105,7 +106,8 @@ public:
     // A monster's shot (the Gloamleaf Witch's Gilded orb): a big round magic ball with a glowing
     // trail in rgb, flies straight for range tiles, stops at walls and ore (without mining),
     // hurts only the player.
-    void FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb);
+    void FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb,
+                        const char* source = nullptr);     // source: the monster's name (null: the witch)
     // Drop everything in flight (bolts, waves, bombs and queued blasts, rings, stuck arrows): the
     // stairs call it so nothing carries over onto the next floor's map.
     void Clear();

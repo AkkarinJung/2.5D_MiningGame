@@ -3,12 +3,20 @@
 // one is drawn with). Behaviour lives in Monsters.cpp; numbers live here.
 // C6: every monster has a weak and a resisted element; Ember Slime and Frost Bat join
 // from floor 2 (they reuse the slime hop and the bat zigzag).
+// Six more (after the witch, so her number stays): Rust Beetle and Lockjaw from floor 2, Wick
+// Wisp from 3, Ragbound from 4, Sporecap and Tangle Spider on forest floors 3 and 4. They reuse
+// the walk (goblin), the hop (Lockjaw) and the zigzag float (the wisp and the book).
 
 #include <cstdint>
 #include "MaterialData.h"    // DropDef, MatId (monster drop tables)
 #include "ElementData.h"     // Elem (weaknesses)
 
-enum class MonsterType : uint8_t { Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, ChompBomb, Witch, Count };
+enum class MonsterType : uint8_t
+{
+    Slime, Bat, Goblin, Brute, EmberSlime, FrostBat, ChompBomb, Witch,
+    RustBeetle, Lockjaw, WickWisp, Sporecap, TangleSpider, Ragbound,
+    Count
+};
 
 struct PaletteEntry
 {
@@ -62,6 +70,24 @@ static const MonsterDef kMonster[kMonsterTypeCount] =
     // The floor 5 boss (forest arena only, never in the random mix): about 410 HP and 6 damage per
     // hit there. Her moves and their numbers are in Monsters.cpp (kWitch...) and the docs.
     { "Gloamleaf Witch", 220.0f, 4, 1.6f, 12.0f, 0.40f, 1.40f, 0.15f, 60, 2, Elem::Fire, Elem::Venom },
+
+    // Floor 2 on: a slow, heavy walker that shrugs off half the knockback
+    { "Rust Beetle", 20.0f, 3, 1.6f, 7.0f, 0.36f, 0.90f, 0.5f, 9, 1, Elem::Shock, Elem::Venom },
+
+    // Floor 2 on: a hopping chest (moves like a slime, speed unused) with a hard bite
+    { "Lockjaw", 14.0f, 4, 1.0f, 6.0f, 0.32f, 0.80f, 1.0f, 7, 1, Elem::Fire, Elem::None },
+
+    // Floor 3 on: a floating flame (the bat zigzag, slower)
+    { "Wick Wisp", 7.0f, 3, 2.4f, 8.0f, 0.25f, 0.90f, 1.0f, 4, 1, Elem::Frost, Elem::Fire },
+
+    // Forest floors 3 and 4: a slow mushroom walker
+    { "Sporecap", 16.0f, 3, 1.2f, 7.0f, 0.32f, 0.90f, 1.0f, 7, 1, Elem::Fire, Elem::Venom },
+
+    // Forest floors 3 and 4: a fast walker
+    { "Tangle Spider", 9.0f, 3, 3.0f, 9.0f, 0.32f, 0.70f, 1.0f, 5, 1, Elem::Fire, Elem::Venom },
+
+    // Floor 4 on: a floating book (the zigzag, slower still)
+    { "Ragbound", 12.0f, 4, 1.8f, 9.0f, 0.28f, 0.80f, 1.0f, 7, 1, Elem::Fire, Elem::Shock },
 };
 
 // Monster art, 32x32 cells.
@@ -114,10 +140,19 @@ static const MonsterArt kMonsterArt[kMonsterTypeCount] =
     { 1, 30, 0, { { 20.0f, 65.0f, 48.0f, 0.75f, 0.97f }, { 65.0f, 160.0f, 100.0f, 1.0f, 0.95f } }, // Chomp Bomb: mint body,
       1.00f, 0.00f, 0xb8e0a0, { 150, 150, 150, 150 }, { 150, 150, 150, 150 } },                  // teal-blue leaves
     { 2, 29, 0, {}, 1.70f, 0.00f, 0xe0c060, {}, {} },                                            // Gloamleaf Witch (own clips)
+    { 0, 28, 9, {}, 1.10f, 0.00f, 0xb0603a, { 130, 100, 120, 140 }, { 165, 65, 110, 155 } },     // Rust Beetle
+    { 0, 28, 4, {}, 1.00f, 0.00f, 0xc89850, { 210, 140, 120, 145 }, { 175, 65,  95, 150 } },     // Lockjaw
+    { 0, 28, 2, {}, 1.00f, 0.15f, 0xffa040, { 165, 115, 150, 135 }, { 175, 70, 110, 150 } },     // Wick Wisp (floats)
+    { 0, 28, 3, {}, 1.00f, 0.00f, 0xd06a5a, { 180, 120, 145, 140 }, { 185, 75, 145, 145 } },     // Sporecap
+    { 0, 28, 7, {}, 1.10f, 0.00f, 0x8a7ab0, { 125, 100, 100, 120 }, { 130, 65, 100, 145 } },     // Tangle Spider
+    { 0, 28, 8, {}, 1.00f, 0.15f, 0x6a5a8a, { 155, 125, 135, 145 }, { 170, 75, 105, 145 } },     // Ragbound (floats)
 };
 
 // C6: monsters that move and draw like a slime (hop) or a bat (zigzag, flying)
-inline bool IsSlimeLike(MonsterType t) { return t == MonsterType::Slime || t == MonsterType::EmberSlime; }
+inline bool IsSlimeLike(MonsterType t)
+{
+    return t == MonsterType::Slime || t == MonsterType::EmberSlime || t == MonsterType::Lockjaw;
+}
 inline bool IsBatLike(MonsterType t)   { return t == MonsterType::Bat || t == MonsterType::FrostBat; }
 
 // Red potion lying on the floor: heals 40% of max HP.
@@ -158,4 +193,10 @@ static const MonsterDrops kMonsterDrops[kMonsterTypeCount] =
     { { { MatId::Fang, 1, 1, 0.70f }, { MatId::Crystal, 1, 1, 0.15f } }, 2 }, // Frost Bat
     { { { MatId::Gel,  1, 1, 0.70f } }, 1 },                                // Chomp Bomb (killed before it blows)
     { { { MatId::Core, 2, 3, 0.70f }, { MatId::Crystal, 1, 2, 0.70f } }, 2 }, // Gloamleaf Witch
+    { { { MatId::Stone, 1, 2, 0.70f }, { MatId::Core, 1, 1, 0.15f } }, 2 },  // Rust Beetle
+    { { { MatId::Fang, 1, 1, 0.70f }, { MatId::Gold, 1, 1, 0.40f } }, 2 },   // Lockjaw
+    { { { MatId::Crystal, 1, 1, 0.30f } }, 1 },                             // Wick Wisp
+    { { { MatId::Gel,  1, 2, 0.70f } }, 1 },                                // Sporecap
+    { { { MatId::Fang, 1, 2, 0.70f } }, 1 },                                // Tangle Spider
+    { { { MatId::Crystal, 1, 1, 0.70f }, { MatId::Core, 1, 1, 0.15f } }, 2 }, // Ragbound
 };

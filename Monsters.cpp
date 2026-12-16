@@ -58,6 +58,9 @@ namespace
     // winds up (glows red, crouches, "!" pops), then lunges along the direction it locked at
     // the start of the wind-up. Only the lunge hurts, once. Then it recovers before trying again.
     enum AtkState : uint8_t { AtkReady, AtkWindUp, AtkLunge, AtkRecover };
+    // What a close wind-up ends in: a lunge, a burst around itself (no lunge), or nothing (a pure
+    // shooter). A type with shots also fires them from shotFrom..shotTo tiles away.
+    enum AtkKind : uint8_t { KindLunge, KindBurst, KindNone };
     struct AttackDef
     {
         float trigger;      // starts winding up within (its radius + player radius + this) tiles
@@ -65,19 +68,41 @@ namespace
         float lunge;        // seconds of lunging
         float lungeSpeed;   // tiles per second
         float recover;      // seconds before it can start another
+        AtkKind kind = KindLunge;
+        float burst = 0.0f;         // KindBurst: radius (tiles) around itself
+        float again = 0.0f;         // chance of lunging a second time straight after (re-aimed)
+        int   shots = 0;            // orbs per shot (0: never shoots), fanned spread apart (radians)
+        float spread = 0.0f;
+        float shotFrom = 0.0f, shotTo = 0.0f;   // shoots from this far .. this far (tiles, centres)
+        float shotSpeed = 0.0f, shotRange = 0.0f;
+        float shotRecover = 0.0f;   // seconds after a shot
+        uint32_t shotRgb = 0;
+        float keep = 0.0f;          // > 0: stays about this far from the player (tiles)
     };
-    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat, Chomp Bomb, Witch (unused)
+    // Slime, Bat, Goblin, Brute (unused: the brute charges), Ember Slime, Frost Bat, Chomp Bomb, Witch (unused),
+    // Rust Beetle (horn rush: long, from farther), Lockjaw (leaping bite), Wick Wisp (ember shot),
+    // Sporecap (spore burst), Tangle Spider (web shot, lunge up close), Ragbound (ink volley).
+    // The goblin lunges again 30% of the time.
     // (the Chomp Bomb's wind-up is its fuse: when it runs out it explodes instead of lunging)
     const AttackDef kAttack[(int)MonsterType::Count] =
     {
         { 0.55f, 0.42f, 0.18f, 4.5f, 0.75f },
         { 0.50f, 0.30f, 0.14f, 6.5f, 0.60f },
-        { 0.60f, 0.34f, 0.16f, 6.5f, 0.55f },
+        { 0.60f, 0.34f, 0.16f, 6.5f, 0.55f, KindLunge, 0.0f, 0.30f },
         { 0.00f, 0.00f, 0.00f, 0.0f, 0.00f },
         { 0.55f, 0.38f, 0.18f, 5.0f, 0.70f },
         { 0.50f, 0.28f, 0.14f, 7.0f, 0.55f },
         { 0.60f, 0.90f, 0.00f, 0.0f, 0.00f },
         { 0.00f, 0.00f, 0.00f, 0.0f, 0.00f },     // the witch has her own moves (UpdateWitch)
+        { 2.60f, 0.55f, 0.38f, 8.5f, 1.00f },
+        { 2.00f, 0.45f, 0.30f, 8.0f, 0.90f },
+        { 0.00f, 0.50f, 0.00f, 0.0f, 0.00f, KindNone, 0.0f, 0.0f,
+          1, 0.00f, 0.0f, 6.0f, 5.5f, 7.0f, 1.6f, 0xff8a30, 3.5f },
+        { 0.70f, 0.70f, 0.00f, 0.0f, 0.90f, KindBurst, 1.3f },
+        { 0.55f, 0.28f, 0.14f, 7.0f, 0.55f, KindLunge, 0.0f, 0.0f,
+          1, 0.00f, 2.5f, 5.0f, 6.0f, 6.0f, 1.4f, 0xe8e0d0 },
+        { 0.00f, 0.55f, 0.00f, 0.0f, 0.00f, KindNone, 0.0f, 0.0f,
+          3, 0.28f, 0.0f, 6.0f, 5.0f, 7.0f, 2.0f, 0x9a6ad8, 4.0f },
     };
     const float kLungeReach = 0.12f;    // a lunge hurts a little beyond touching
 
@@ -295,6 +320,23 @@ namespace
         return true;
     }
 
+    // A shot's line: like ClearLine, but ore blocks and the town's rocks stop it too (they stop
+    // the orbs), so a shooter does not fire into one or hold still behind it
+    bool ShotLine(const TileMap& map, float ax, float az, float bx, float bz)
+    {
+        const float dx = bx - ax, dz = bz - az;
+        const int n = (int)ceilf(std::max(fabsf(dx), fabsf(dz)) * 2.0f);
+        for (int s = 1; s < n; s++)
+        {
+            const float t = (float)s / n;
+            const int tx = (int)floorf(ax + dx * t), tz = (int)floorf(az + dz * t);
+            const Tile tile = map.Get(tx, tz);
+            if (tile == Tile::Wall || tile == Tile::Block || map.IsTownRock(tx, tz))
+                return false;
+        }
+        return true;
+    }
+
     // Bolts and arrows: monsters are flat sprites facing the camera, so a bolt hits one where it
     // crosses the sprite as it looks on screen, not only over its footprint on the floor. The
     // camera looks down about 57 degrees toward +z (Camera.cpp: (0, -10.2, 6.6)), so screen right
@@ -370,6 +412,13 @@ static const MonsterModelDef kModelDef[kMonsterTypeCount] =
     { kBatModel, nullptr, 153.1f, 3.96f, 0.80f, 0.34f, XMFLOAT3(0.6f, 1.05f, 1.6f) },         // Frost Bat: ice blue
     { "Chomp", "Chomp-Sprout", 119.5f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },              // Chomp Bomb
     { nullptr, nullptr, 1.0f, 0.0f, 1.0f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },                 // Witch: sprite
+    // the floaters' files already float the body over their origin: it goes down to the floor
+    { "Rust-Beetle", nullptr, 142.7f, 0.0f, 1.10f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
+    { "Lockjaw", nullptr, 116.9f, 0.0f, 0.85f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
+    { "Wick-Wisp", nullptr, 115.7f, 0.0f, 0.80f, -0.15f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
+    { "Sporecap", nullptr, 118.4f, 0.0f, 0.95f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
+    { "Tangle-Spider", nullptr, 151.5f, 0.0f, 1.10f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
+    { "Ragbound", nullptr, 133.1f, 0.0f, 0.90f, -0.15f, XMFLOAT3(1.0f, 1.0f, 1.0f) },
 };
 
 // The clips. Idle and walk loop; attack plays once (1.25 s) with its hit pose at 0.583 s, timed
@@ -850,8 +899,10 @@ MonsterType Monsters::RandomType()
 {
     // Floor pool: slimes and bats; goblins, Ember Slimes and Frost Bats from floor 2 (C6),
     // brutes from floor 3, more goblins and brutes from 5; Chomp Bombs on forest floors 3 and 4.
+    // Rust Beetles and Lockjaws from floor 2, Wick Wisps from 3, Ragbounds from 4, Sporecaps and
+    // Tangle Spiders on forest floors 3 and 4.
     // The witch is never random: PopulateFloor puts her in the floor 5 arena.
-    MonsterType pool[16];
+    MonsterType pool[32];
     int n = 0;
     pool[n++] = MonsterType::Slime;
     pool[n++] = MonsterType::Bat;
@@ -861,10 +912,15 @@ MonsterType Monsters::RandomType()
     if (m_FloorNo >= 2) { pool[n++] = MonsterType::EmberSlime; pool[n++] = MonsterType::FrostBat; }
     if (m_FloorNo >= 3) { pool[n++] = MonsterType::Brute; }
     if (m_FloorNo >= 5) { pool[n++] = MonsterType::Goblin; pool[n++] = MonsterType::Brute; }
+    if (m_FloorNo >= 2) { pool[n++] = MonsterType::RustBeetle; pool[n++] = MonsterType::Lockjaw; }
+    if (m_FloorNo >= 3) { pool[n++] = MonsterType::WickWisp; }
+    if (m_FloorNo >= 4) { pool[n++] = MonsterType::Ragbound; }
     if (TileMap::IsForestFloor(m_FloorNo) && !TileMap::IsBossFloor(m_FloorNo))
     {
         pool[n++] = MonsterType::ChompBomb;
         pool[n++] = MonsterType::ChompBomb;
+        pool[n++] = MonsterType::Sporecap;
+        pool[n++] = MonsterType::TangleSpider;
     }
     return pool[std::uniform_int_distribution<int>(0, n - 1)(m_Rng)];
 }
@@ -1273,7 +1329,9 @@ void Monsters::Update()
         if (dx * dx + dz * dz >= r * r)
             continue;
         const bool hurt = player->TakeDamage(m.attack, m.x, m.z, kMonster[(int)m.type].name);
-        if (m.type != MonsterType::Brute)
+        if (m.type != MonsterType::Brute && kAttack[(int)m.type].again > 0.0f)
+            m.atkTimer = 0.0f;          // one hit per lunge: it ends now (and may lunge again)
+        else if (m.type != MonsterType::Brute)
         {
             m.atk = AtkRecover;         // one hit per lunge
             m.atkTimer = kAttack[(int)m.type].recover;
@@ -1398,6 +1456,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         {
         case MonsterType::Slime:            // hop toward the target every 0.9-1.3 s
         case MonsterType::EmberSlime:
+        case MonsterType::Lockjaw:
         {
             m.timer -= dt;
             if (m.timer <= 0.0f)
@@ -1416,6 +1475,8 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         }
         case MonsterType::Bat:              // zigzag: sideways swing on top of the steering
         case MonsterType::FrostBat:
+        case MonsterType::WickWisp:         // (the floaters: the same, at their own speed)
+        case MonsterType::Ragbound:
         {
             m.phase += dt * 7.0f;
             const float swing = sinf(m.phase) * 0.9f;
@@ -1435,6 +1496,19 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
             vx = sx * def.speed;
             vz = sz * def.speed;
             break;
+        }
+        // shooters keep their distance while they can see the player: back off when too close,
+        // hold still inside the band, close in from farther (or without a clear line)
+        const float keep = kAttack[(int)m.type].keep;
+        if (keep > 0.0f && d > 0.01f && ShotLine(map, m.x, m.z, px, pz))
+        {
+            if (d < keep - 0.5f)
+            {
+                vx = -dx / d * def.speed * 0.7f;
+                vz = -dz / d * def.speed * 0.7f;
+            }
+            else if (d < keep + 0.5f)
+                vx = vz = 0.0f;
         }
     }
     else
@@ -1484,10 +1558,16 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         switch (m.atk)
         {
         case AtkReady:
-            if (m.awake && speed > 0.0f && m.atkTimer <= 0.0f &&
-                d < def.radius + kPlayerRadius + ad.trigger && ClearLine(map, m.x, m.z, px, pz))
+        {
+            // up close: its lunge or burst; in its shot band: a shot
+            const bool close = ad.kind != KindNone && d < def.radius + kPlayerRadius + ad.trigger;
+            const bool shot = !close && ad.shots > 0 && d >= ad.shotFrom && d <= ad.shotTo;
+            if (m.awake && speed > 0.0f && m.atkTimer <= 0.0f && (close || shot) &&
+                (close ? ClearLine(map, m.x, m.z, px, pz) : ShotLine(map, m.x, m.z, px, pz)))
             {
                 m.atk = AtkWindUp;
+                m.atkMove = shot ? 1 : 0;
+                m.atkAgain = 0;
                 m.atkTimer = ad.windUp;
                 m.atkAngle = atan2f(dz, dx);
                 Juice::Number(m.x, def.height + 0.25f, m.z, "!", 0xff6a3a, true);
@@ -1495,6 +1575,7 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
                     Sfx::Play(SfxId::Cast, 0.4f, 0.05f, 1.6f);     // the fuse catches
             }
             break;
+        }
         case AtkWindUp:
             vx = vz = 0.0f;             // plants itself: the warning
             m.velX = m.velZ = 0.0f;
@@ -1503,7 +1584,19 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
                 ChompExplode(m);        // the fuse burnt down
                 return;
             }
-            if (m.atkTimer <= 0.0f)
+            if (m.atkTimer <= 0.0f && m.atkMove == 1)
+            {
+                MonsterShot(m);         // its orbs along the locked angle
+                m.atk = AtkRecover;
+                m.atkTimer = ad.shotRecover;
+            }
+            else if (m.atkTimer <= 0.0f && ad.kind == KindBurst)
+            {
+                MonsterBurst(m);
+                m.atk = AtkRecover;
+                m.atkTimer = ad.recover;
+            }
+            else if (m.atkTimer <= 0.0f)
             {
                 m.atk = AtkLunge;
                 m.atkTimer = ad.lunge;
@@ -1513,7 +1606,18 @@ void Monsters::UpdateOne(Monster& m, const TileMap& map, float px, float pz, flo
         case AtkLunge:
             vx = cosf(m.atkAngle) * ad.lungeSpeed;     // chill / slow still scale it below
             vz = sinf(m.atkAngle) * ad.lungeSpeed;
-            if (m.atkTimer <= 0.0f)
+            if (m.atkTimer <= 0.0f && m.atkAgain == 0 && ad.again > 0.0f &&
+                d < def.radius + kPlayerRadius + 2.0f && ClearLine(map, m.x, m.z, px, pz) &&
+                std::uniform_real_distribution<float>(0.0f, 1.0f)(m_Rng) < ad.again)
+            {
+                // the goblin's second lunge: a short wind-up, aimed at the player again
+                m.atk = AtkWindUp;
+                m.atkAgain = 1;
+                m.atkTimer = std::min(ad.windUp, 0.2f);
+                m.atkAngle = atan2f(dz, dx);
+                Juice::Number(m.x, def.height + 0.25f, m.z, "!", 0xff6a3a, true);
+            }
+            else if (m.atkTimer <= 0.0f)
             {
                 m.atk = AtkRecover;
                 m.atkTimer = ad.recover;
@@ -1906,6 +2010,29 @@ void Monsters::BuildAttackWarnings(const TileMap& map)
             outline(xs, zs, 32, k, true);
             continue;
         }
+        if (m.atk == AtkWindUp && m.atkMove == 1)
+        {
+            // a shot: a thin lane along each orb's path, to its range or the first wall
+            for (int s = 0; s < ad.shots; s++)
+            {
+                const float a = m.atkAngle + (s - (ad.shots - 1) * 0.5f) * ad.spread;
+                strip(m.x, m.z, a, pathLength(m.x, m.z, cosf(a), sinf(a), ad.shotRange), 0.14f, k);
+            }
+            continue;
+        }
+        if (ad.kind == KindBurst)
+        {
+            // the burst: the circle around it
+            float xs[32], zs[32];
+            for (int i = 0; i < 32; i++)
+            {
+                const float a = XM_2PI * i / 32.0f;
+                xs[i] = m.x + cosf(a) * ad.burst;
+                zs[i] = m.z + sinf(a) * ad.burst;
+            }
+            outline(xs, zs, 32, k, true);
+            continue;
+        }
         // the lunge: lungeSpeed x lunge time along the locked angle, as wide as its body and reach
         const float cx = cosf(m.atkAngle), cz = sinf(m.atkAngle);
         const float left = m.atk == AtkLunge ? std::max(0.0f, m.atkTimer) : ad.lunge;
@@ -2027,6 +2154,40 @@ void Monsters::ChompExplode(Monster& m)
         const float dx = p.x - x, dz = p.z - z;
         if (dx * dx + dz * dz < (r + kPlayerHurtRadius) * (r + kPlayerHurtRadius))
             player->TakeDamage(damage, x, z, kMonster[(int)m.type].name);
+    }
+}
+
+// A shooter's wind-up is over: its orbs leave along the angle it locked (fanned out), as hostile
+// bolts that hurt the player only. Damage: its attack.
+void Monsters::MonsterShot(const Monster& m)
+{
+    const AttackDef& ad = kAttack[(int)m.type];
+    Sfx::Play(SfxId::Cast, 0.4f, 0.05f, 1.15f);
+    Projectiles* projectiles = Manager::GetGameObj<Projectiles>();
+    if (!projectiles)
+        return;
+    for (int s = 0; s < ad.shots; s++)
+        projectiles->FireHostileOrb(m.x, m.z, m.atkAngle + (s - (ad.shots - 1) * 0.5f) * ad.spread, m.attack,
+            ad.shotSpeed, ad.shotRange, ad.shotRgb, kMonster[(int)m.type].name);
+}
+
+// The Sporecap's burst: everything within kAttack's burst radius of it, the player only (its
+// attack); a puff of spores shows the circle.
+void Monsters::MonsterBurst(const Monster& m)
+{
+    const float r = kAttack[(int)m.type].burst;
+    const uint32_t spores = 0xb8d070;
+    Sfx::Play(SfxId::Explosion, 0.3f, 0.06f, 1.7f);
+    Juice::Debris(m.x, 0.4f, m.z, spores, 14, 1.2f);
+    Lighting::Flash(m.x, 0.8f, m.z, r * 3.0f, spores, 2.0f);
+    if (Projectiles* projectiles = Manager::GetGameObj<Projectiles>())
+        projectiles->AddRing(m.x, m.z, r, spores, 0.3f);
+    if (Player* player = Manager::GetGameObj<Player>())
+    {
+        const Vector3 p = player->GetPosition();
+        const float dx = p.x - m.x, dz = p.z - m.z, reach = r + kPlayerHurtRadius;
+        if (dx * dx + dz * dz < reach * reach)
+            player->TakeDamage(m.attack, m.x, m.z, kMonster[(int)m.type].name);
     }
 }
 
@@ -2586,9 +2747,20 @@ int Monsters::FrameFor(const Monster& m) const
     }
     else
     {
+        const AttackDef& ad = kAttack[(int)m.type];
         if (m.atk == AtkWindUp) return 4;
         if (m.atk == AtkLunge)  return 5;
-        if (m.atk == AtkRecover) since = kAttack[(int)m.type].recover - m.atkTimer;
+        if (m.atk == AtkRecover)
+        {
+            since = (m.atkMove == 1 ? ad.shotRecover : ad.recover) - m.atkTimer;
+            if (m.atkMove == 1 || ad.kind == KindBurst)
+            {
+                // a shot or burst has no lunge: its strike frame shows for a moment first
+                const float strike = art.attackMs[1] * 0.001f;
+                if (since < strike) return 5;
+                since -= strike;
+            }
+        }
     }
     if (since >= 0.0f)
     {

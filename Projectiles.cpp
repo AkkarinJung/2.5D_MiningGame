@@ -254,15 +254,18 @@ void Projectiles::FireBolt(float x, float z, float angle, float damage, float mi
     b.javelin = javelin;
     b.arcane = rgb == 0xb090ff && !arrow && !knife;    // Player::DoAttack's colour for a bolt with no element
     b.hostile = false;
+    b.source = nullptr;
     m_Bolts.push_back(b);
 }
 
-void Projectiles::FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb)
+void Projectiles::FireHostileOrb(float x, float z, float angle, int damage, float speed, float range, uint32_t rgb,
+                                 const char* source)
 {
     FireBolt(x, z, angle, (float)damage, 0.0f, speed, 0, 0.0f, rgb, range / std::max(speed, 1.0f));
     Bolt& b = m_Bolts.back();
     b.hitId = -1;
     b.hostile = true;
+    b.source = source ? source : kMonster[(int)MonsterType::Witch].name;
 }
 
 void Projectiles::SoftBlast(float x, float z, float radius, float damage, uint32_t rgb, float mine)
@@ -445,7 +448,7 @@ void Projectiles::Update()
                     if (dx * dx + dz * dz < 0.36f * 0.36f)
                     {
                         player->TakeDamage((int)b.damage, b.x - b.vx * 0.05f, b.z - b.vz * 0.05f,
-                                           kMonster[(int)MonsterType::Witch].name);
+                                           b.source);
                         dead = hit = true;
                     }
                 }

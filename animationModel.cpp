@@ -579,6 +579,34 @@
 		const std::vector<const aiNodeAnim*>& channels2 = Channels(animation2);
 		const std::vector<const aiNodeAnim*>* channelsL = lower ? &Channels(lower) : nullptr;
 
+		// Clips that need their hips turned (SetClipHipsTurn): the turn as a rotation, per layer
+		struct HipsTurn { bool on = false; aiMatrix3x3 m; aiQuaternion q; };
+		auto hipsTurn = [this](const char* name) {
+			HipsTurn t;
+			if (name && !m_HipsTurn.empty())
+			{
+				auto found = m_HipsTurn.find(name);
+				if (found != m_HipsTurn.end())
+				{
+					aiMatrix4x4 m4;
+					aiMatrix4x4::RotationX(found->second * (float)AI_MATH_PI / 180.0f, m4);
+					t.on = true;
+					t.m = aiMatrix3x3(m4);
+					t.q = aiQuaternion(t.m);
+				}
+			}
+			return t;
+		};
+		const HipsTurn turn1 = hipsTurn(AnimationName1);
+		const HipsTurn turn2 = hipsTurn(AnimationName2);
+		const HipsTurn turnL = hipsTurn(lower ? m_LowerClip.c_str() : nullptr);
+		auto applyTurn = [](const HipsTurn& t, aiVector3D& pos, aiQuaternion& rot) {
+			if (!t.on)
+				return;
+			rot = t.q * rot;
+			pos = t.m * pos;
+		};
+
 		for (size_t i = 0; i < m_BoneList.size(); i++)
 		{
 			BoneSlot& slot = m_BoneList[i];
@@ -586,6 +614,11 @@
 			aiQuaternion rot1, rot2;
 			SampleBone(channels1[i], ticks1, loop1, pos1, rot1);
 			SampleBone(channels2[i], ticks2, loop2, pos2, rot2);
+			if (slot.hips)
+			{
+				applyTurn(turn1, pos1, rot1);
+				applyTurn(turn2, pos2, rot2);
+			}
 
 			aiVector3D pos = pos1 * (1.0f - Blend) + pos2 * Blend;
 			aiQuaternion rot;
@@ -596,6 +629,8 @@
 				aiVector3D posL;
 				aiQuaternion rotL;
 				SampleBone((*channelsL)[i], lowerTicks, lowerLoop, posL, rotL);
+				if (slot.hips)
+					applyTurn(turnL, posL, rotL);
 				pos = pos * (1.0f - m_LowerWeight) + posL * m_LowerWeight;
 				aiQuaternion mixed;
 				aiQuaternion::Interpolate(mixed, rot.Normalize(), rotL, m_LowerWeight);
@@ -1118,7 +1153,7 @@
 		m_BoneList.clear();
 		m_BoneList.reserve(m_Bone.size());
 		for (auto& pair : m_Bone)
-			m_BoneList.push_back({ &pair.first, &pair.second, false });
+			m_BoneList.push_back({ &pair.first, &pair.second, false, strstr(pair.first.c_str(), "Hips") != nullptr });
 		m_Channels.clear();                         // indices changed
 		m_UpperFlagsSet = false;
 	}

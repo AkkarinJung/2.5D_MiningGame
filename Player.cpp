@@ -162,6 +162,7 @@ void Player::Init()
     {
         m_AnimationModel->LoadAnimation(g_Clips[i].file, g_Clips[i].name);
         m_AnimationModel->SetLoop(g_Clips[i].name, g_Clips[i].loop);
+        m_AnimationModel->SetClipHipsTurn(g_Clips[i].name, g_Clips[i].hipsTurn);   // another rig's clip on a lying rig
     }
     for (int i = 0; i < (int)WeaponMesh::Count; i++)
     {
@@ -969,6 +970,14 @@ void Player::UpdateAction()
     }
 }
 
+void Player::PlaySkillMove(int clip, float duration)
+{
+    if (IsDead() || clip < 0 || clip >= ClipCount)
+        return;
+    m_SnapTurn = true;                  // faces the aim at once, like a swing
+    PlayAction(Action::Skill, clip, duration, true);
+}
+
 // The button was pressed (or held) and the cooldown is over: aim now, then pick the swing.
 //   bolt weapons    a bow: the bow shot (ClipShoot), the arrow leaves at the string's release.
 //                   Others: the throw clip; the bolt leaves the hand at its release. A class with
@@ -1358,7 +1367,7 @@ void Player::UseSkill()
             projectiles->AddRing(x, z, 1.9f * m_Area, 0xfff3b0, 0.3f);
         if (camera)
             Juice::Shake(0.15f);
-        PlayAction(Action::Skill, ClipSkill, 0.6f, false);     // the great sword spin (the hit above is already done)
+        PlaySkillMove(ClipSkill, 0.6f);     // the great sword spin (the hit above is already done)
         DebugUI::Log("Whirlwind!");
         break;
     }
@@ -1369,6 +1378,7 @@ void Player::UseSkill()
         if (projectiles)
             projectiles->ThrowBomb(x, z, tx, tz,
                 kDynamiteRadius * m_Blast, RollDamage(AttackNow() * 3.0f), GetMinePower() * 3.0f);   // Big Bomb: x1.4 radius
+        PlaySkillMove(ClipThrow, 0.45f);    // the throw, as for a crafted bomb
         DebugUI::Log("Dynamite!");
         break;
     }
@@ -1387,6 +1397,7 @@ void Player::UseSkill()
             projectiles->AddRing(x, z, 3.5f, 0x6fdcea, 0.45f);
         VFX::IceNova(x, z, 3.5f);       // ice spikes out of the floor, frost mist, flying shards
         Lighting::Flash(x, 1.2f, z, 6.0f, 0x6fdcea, 4.0f);
+        PlaySkillMove(ClipAttack1, 0.5f);   // a sweep of the staff as the cast
         DebugUI::Log("Frost Nova!");
         break;
     }

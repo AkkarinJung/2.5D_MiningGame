@@ -113,6 +113,7 @@ private:
 	// Auto-scale (see SetTargetHeight)
 	float m_TargetHeight = 0.0f;   // 0 = off: draw the model at the size it was exported
 	float m_RootPitch = 0.0f;      // see SetRootPitch
+	std::unordered_map<std::string, float> m_HipsTurn;  // see SetClipHipsTurn
 	float m_HairSwing = 1.0f;      // see SetHairSwing
 	float m_FitScale = 1.0f;
 	float m_FitOffsetY = 0.0f;
@@ -183,6 +184,7 @@ private:
 		const std::string* name;
 		BONE* bone;
 		bool  upper;                    // above the spine (lower-body layer leaves it alone)
+		bool  hips;                     // the hips bone (SetClipHipsTurn turns it)
 	};
 	std::vector<BoneSlot> m_BoneList;
 	bool m_UpperFlagsSet = false;       // BoneSlot::upper filled in (the first time the layer runs)
@@ -268,6 +270,9 @@ public:
 	void SetTargetHeight(float Height) { m_TargetHeight = Height; m_FitDone = false; }
 	// Extra turn of the whole skeleton about X (degrees), for rigs exported lying down (Tripo)
 	void SetRootPitch(float Degrees) { if (Degrees != m_RootPitch) { m_RootPitch = Degrees; m_FitDone = false; } }
+	// A clip from another rig on a model exported lying down (the Rogue's bow shot on the Mage):
+	// turn that clip's hips by Degrees about X, as the model's own clips carry it (0 = off)
+	void SetClipHipsTurn(const char* Name, float Degrees) { if (Degrees != 0.0f) m_HipsTurn[Name] = Degrees; else m_HipsTurn.erase(Name); }
 
 	// Level of detail: draw Detail (0..1) of the model's triangles. Below 1 the model is
 	// simplified (MeshSimplify) the first time, which takes a moment; after that any level

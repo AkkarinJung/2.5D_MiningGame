@@ -308,6 +308,9 @@ public:
     // C7: helpers for weapon skills (WeaponSkills.cpp)
     float RollSkillDamage(float scale) { return RollDamage(AttackNow() * scale); }    // one crit roll
     float AimAt(float reach) { return AimAngle(reach); }        // nearest visible monster, else facing
+    // A skill's move: plays clip (a Clip from CharacterData.h) as an action with no hit of its
+    // own (the skill's effect is already done), sped up to last about duration seconds
+    void PlaySkillMove(int clip, float duration);
     // Targeted throws: the mouse point clamped to reach (turns the player to it), or with the
     // keyboard (or useMouse false) autoDistance toward the auto-aim target. Returns the angle;
     // distance is how far from the player.

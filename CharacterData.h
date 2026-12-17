@@ -17,11 +17,14 @@
 
 // The standard clip set. Every class lists its files in this order.
 enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink,
-            ClipShoot, ClipSkill, ClipCount };
+            ClipShoot, ClipSkill, ClipLunge, ClipCount };
 // ClipShoot: firing a bow (Spark Bow, Venom Bow; the Mage and the Rogue), the arrow leaves at the
 // clip's hit (the string's release) and the bow sits in the left hand meanwhile (Player::WeaponMatrix).
-// ClipSkill: the class skill's move (the Warrior's Whirlwind spin). A class without one lists
-// its throw clip there (already loaded, never played).
+// ClipSkill: the class skill's move (the Warrior's Whirlwind spin; Crystal Storm too). ClipLunge: the
+// Warrior's Lunge (the sword's weapon skill). A class without one lists its throw clip there
+// (already loaded, never played). Sword_Lunge.fbx (1.2 s): a small wind-up to 0.23 s, the thrust
+// from 0.27 s, fastest at 0.40 s, done by 0.53 s, then recovery; played from 0.20 s to 0.80 s.
+// The other class and weapon skills reuse the clips above (WeaponSkills::SkillClip, Player::UseSkill).
 // Bow_Shot.fbx (1.8 s): both hands raise the bow by 0.9 s, the string is let go at 1.15 s (the
 // right hand's jerk), the arms come down from 1.3 s; played from 0.45 s (the bow half raised) to
 // 1.40 s. GreatSword_Spin360.fbx (1.5 s): wind-up to 0.43 s, the spin fastest at 0.67 s, still
@@ -40,6 +43,9 @@ struct ClipFile
     float blendIn;              // seconds to fade into this clip
     bool  thrust = false;       // attack clips: a stab (narrow, longer hit area) instead of a slash
     float time = 1.0f;          // attack clips: the swing (and its cooldown) lasts this x the weapon's pace
+    float hipsTurn = 0.0f;      // degrees about X on the clip's hips: a clip from an upright rig on a model
+                                // exported lying down (the Rogue's bow shot on the Mage: 90, undoing her
+                                // rootPitch -90 as her own clips do). AnimationModel::SetClipHipsTurn
 };
 
 static const ClipFile kMinerClips[ClipCount] =
@@ -56,6 +62,7 @@ static const ClipFile kMinerClips[ClipCount] =
     { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
     { "asset\\model\\Miner\\Throw.fbx", "Shoot",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no bows)
     { "asset\\model\\Miner\\Throw.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Dynamite plays the throw)
+    { "asset\\model\\Miner\\Throw.fbx", "Lunge",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no Lunge)
 };
 
 // The Warrior (chibi knight, Great Sword set). Great_Sword_Idle.fbx carries the skinned model and
@@ -79,6 +86,7 @@ static const ClipFile kWarriorClips[ClipCount] =
     { "asset\\model\\Warrior\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
     { "asset\\model\\Miner\\Throw.fbx", "Shoot",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no bows)
     { "asset\\model\\Warrior\\GreatSword_Spin360.fbx",                       "Skill",   false, 0.40f, 0.67f, 1.10f, 0.05f },  // Whirlwind
+    { "asset\\model\\Warrior\\Sword_Lunge.fbx",                              "Lunge",   false, 0.20f, 0.40f, 0.80f, 0.05f },  // Lunge (weapon skill)
 };
 
 // The Mage (witch girl, Tripo model rigged in Mixamo). Idle.fbx carries the skinned model and its
@@ -103,8 +111,9 @@ static const ClipFile kMageClips[ClipCount] =
     { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx",          "Throw",   false, 0.40f, 0.75f, 1.20f, 0.05f },                // unused (throwClip false)
     { "asset\\model\\Mage\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Mage\\Drinking.fbx",                                    "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
-    { "asset\\model\\Rogue\\Bow_Shot.fbx",                                  "Shoot",   false, 0.45f, 1.15f, 1.40f, 0.05f },
+    { "asset\\model\\Rogue\\Bow_Shot.fbx",                                  "Shoot",   false, 0.45f, 1.15f, 1.40f, 0.05f, false, 1.0f, 90.0f },  // Rogue rig: stand it up
     { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Frost Nova plays no clip)
+    { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx", "Lunge",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no Lunge)
 };
 
 // The Rogue (Mixamo rig, like the Miner: no lying-down fix needed). T-Pose.fbx carries the skinned
@@ -129,6 +138,7 @@ static const ClipFile kRogueClips[ClipCount] =
     { "asset\\model\\Rogue\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
     { "asset\\model\\Rogue\\Bow_Shot.fbx",                                  "Shoot",   false, 0.45f, 1.15f, 1.40f, 0.05f },
     { "asset\\model\\Rogue\\Throw.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Shadow Dash plays no clip)
+    { "asset\\model\\Rogue\\Throw.fbx", "Lunge",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no Lunge)
 };
 
 // ---- Held weapon meshes ----
@@ -157,7 +167,7 @@ inline WeaponMeshDef* WeaponMeshTable()
         { "asset\\model\\Mage\\Staff\\Staff\\staff.obj",     { -0.032f, 0.45f, 0.0f   }, 0.80f, { -0.4f,  179.3f, 79.1f }, {  1.1f, -0.1f, 77.6f } },
         // made in code (asset/model/Bow): tips at y 0 and 1, the grip in the middle of the belly. Held
         // upright at the side (the staff's turn minus a quarter turn of roll), never in reverse grip
-        { "asset\\model\\Bow\\bow.obj",                     {  0.0f,   0.50f, 0.13f  }, 0.75f, { -0.4f,  179.3f, -10.9f }, {  1.1f, -0.1f, -12.4f } },
+        { "asset\\model\\Bow\\bow.obj",                     {  0.0f,   0.50f, 0.13f  }, 0.75f, { -0.4f,  179.3f, -10.9f }, { -107.5f, 181.2f, 102.4f } },   // left: the bow shot (upright, belly to the aim)
         // made in code (asset/model/Hammer): 1 tall like the sword, handle at the bottom, head along x
         { "asset\\model\\Hammer\\hammer.obj",               {  0.0f,   0.14f, 0.0f   }, 0.62f, { -0.2f,  179.3f, 35.4f }, {  1.2f, -0.1f, 33.9f } },
         // made in code (asset/model/Axe): 1 tall like the sword, handle at the bottom, blade toward +x

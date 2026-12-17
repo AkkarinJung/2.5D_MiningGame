@@ -8,6 +8,7 @@
 #include "manager.h"
 #include "input.h"
 #include "Player.h"
+#include "CharacterData.h"
 #include "Monsters.h"
 #include "Projectiles.h"
 #include "TileMap.h"
@@ -176,6 +177,36 @@ void WeaponSkills::DrawAimPreview(Player& player)
 
 // ---------------------------------------------------------------- the skills
 
+namespace
+{
+    // The move each weapon skill plays (Player::PlaySkillMove) and about how long, from the clips the
+    // classes already have: the overhead mining swing for slams, the heavy third swing for big
+    // sweeps, the throw for thrown blades, the bow shot for bows, the staff sweep as a cast.
+    // -1: none (Blizzard Step, a dash, has no clip).
+    void SkillClip(WeaponId id, int& clip, float& duration)
+    {
+        duration = 0.5f;
+        switch (id)
+        {
+        case WeaponId::WarriorSword:     clip = ClipLunge;   duration = 0.45f; break;   // Lunge
+        case WeaponId::MinerPickaxe:     clip = ClipMine;    duration = 0.55f; break;   // Ground Slam
+        case WeaponId::MageStaff:        clip = ClipAttack1; break;                     // Blink
+        case WeaponId::RogueDaggers:     clip = ClipThrow;   duration = 0.4f;  break;   // Fan of Knives
+        case WeaponId::EmberSword:       clip = ClipAttack3; break;                     // Flame Arc
+        case WeaponId::CrystalBlade:     clip = ClipSkill;   duration = 0.6f;  break;   // Crystal Storm (the Warrior's spin)
+        case WeaponId::QuarryAxe:        clip = ClipAttack3; break;                     // Earthsplitter
+        case WeaponId::ThunderHammer:    clip = ClipMine;    duration = 0.55f; break;   // Thunderclap
+        case WeaponId::BarbedSpear:      clip = ClipThrow;   duration = 0.45f; break;   // Javelin
+        case WeaponId::RockbreakerMaul:  clip = ClipMine;    duration = 0.55f; break;   // Quake
+        case WeaponId::FireStaff:        clip = ClipAttack1; break;                     // Meteor
+        case WeaponId::FrostWand:        clip = ClipAttack1; break;                     // Ice Nova
+        case WeaponId::SparkBow:         clip = ClipShoot;   break;                     // Volley
+        case WeaponId::VenomBow:         clip = ClipShoot;   break;                     // Toxic Cloud
+        default:                         clip = -1;          break;                     // Blizzard Step
+        }
+    }
+}
+
 void WeaponSkills::Use(Player& player)
 {
     const WeaponId id = player.GetWeapon();
@@ -193,6 +224,12 @@ void WeaponSkills::Use(Player& player)
     TargetDef target{};
     Targeted(id, target);
     DebugUI::Log("%s!", Tr(skill.name));
+    {
+        int clip;
+        float duration;
+        SkillClip(id, clip, duration);
+        player.PlaySkillMove(clip, duration);   // the move first: the aim below may turn the player further
+    }
 
     switch (id)
     {

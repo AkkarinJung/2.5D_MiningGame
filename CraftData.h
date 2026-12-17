@@ -4,6 +4,7 @@
 // Items go into the bag; upgrades are permanent for the run. Read by Crafting.
 
 #include "MaterialData.h"
+#include <algorithm>
 
 enum class GearSlot : uint8_t { Pickaxe, Armor, Lamp, Count };
 
@@ -95,10 +96,37 @@ static const UpgradeDef kUpgrade[kUpgradeCount] =
     { "Bigger Bag",  "+4 bag slots.",         { { { MatId::Gel, 4 },     { MatId::Fang, 2 } }, 2 }, 2 },
     { "Heart Charm", "+8 max HP and heal 8.", { { { MatId::Crystal, 1 }, { MatId::Gel, 4 } }, 2 },  3 },
     { "Swift Boots", "+10% move speed.",      { { { MatId::Silver, 3 },  { MatId::Fang, 3 } }, 2 }, 2 },
-    // Hud.cpp draws the map in the top-right corner on dungeon floors once this is owned
+    // Hud.cpp draws the map in the top-right corner on dungeon floors once this is owned; three
+    // tiers (this entry is tier 1, kCaveMapTier the next two)
     { "Cave Map",    "A map of the explored floor in the corner.",
-                                              { { { MatId::Silver, 4 },  { MatId::Fang, 3 }, { MatId::Gel, 4 } }, 3 }, 1 },
+                                              { { { MatId::Silver, 4 },  { MatId::Fang, 3 }, { MatId::Gel, 4 } }, 3 }, 3 },
 };
+
+// The Cave Map's tiers 2 and 3 (Hud.cpp): tier 1 shows the explored floor and the stairs, tier 2
+// adds every ore block on the floor (explored or not), tier 3 the monsters in sight
+struct UpgradeTier
+{
+    const char* description;
+    Cost  cost;
+};
+static const UpgradeTier kCaveMapTier[2] =
+{
+    { "The map shows every ore block on the floor.", { { { MatId::Gold, 3 },    { MatId::Fang, 4 }, { MatId::Gel, 4 } }, 3 } },
+    { "The map shows the monsters in sight.",        { { { MatId::Crystal, 2 }, { MatId::Core, 1 }, { MatId::Fang, 5 } }, 3 } },
+};
+
+// The next level of upgrade i with `owned` levels already crafted: its cost and description (the Cave Map's
+// change by tier; the other upgrades cost the same each time)
+inline const Cost& UpgradeCost(int i, int owned)
+{
+    return i == (int)UpgradeId::CaveMap && owned >= 1 && owned <= 2 ? kCaveMapTier[owned - 1].cost : kUpgrade[i].cost;
+}
+inline const char* UpgradeDescription(int i, int owned)
+{
+    if (i == (int)UpgradeId::CaveMap && owned >= 1)
+        return kCaveMapTier[std::min(owned, 2) - 1].description;     // maxed: the last tier's
+    return kUpgrade[i].description;
+}
 
 // Item numbers used in C3
 static const float kBombThrowRange = 4.5f;      // farthest a bomb (or Dynamite) can be aimed with the mouse

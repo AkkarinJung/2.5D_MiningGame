@@ -448,10 +448,11 @@ void Crafting::DrawMenu(Player& player)
                 snprintf(name, sizeof(name), "%s (%d/%d)", Tr(u.name), owned, u.max);
                 char id[16];
                 snprintf(id, sizeof(id), "upg%d", i);
-                if (Row(player, id, name, u.description, owned >= u.max ? kNoCost : u.cost, owned >= u.max ? Tr("Maxed") : nullptr,
+                const Cost& cost = UpgradeCost(i, owned);
+                if (Row(player, id, name, UpgradeDescription(i, owned), owned >= u.max ? kNoCost : cost, owned >= u.max ? Tr("Maxed") : nullptr,
                         nullptr, UiTheme::GameIconName(u.name)))
                 {
-                    Pay(player, u.cost);
+                    Pay(player, cost);
                     player.ApplyUpgrade((UpgradeId)i);
                     Crafted(player, u.name);
                 }

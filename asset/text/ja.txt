@@ -457,3 +457,5 @@ A bomb blasts monsters and blocks alike.	爆弾は敵もブロックもまとめ
 Level up on a tough monster for rarer cards.	強い敵でレベルアップすると、レアなカードが出やすい。
 The Miner gets +1 ore from every block.	鉱夫はどのブロックからも鉱石が+1。
 Craft the Cave Map to see the floor in the corner.	洞窟の地図をクラフトすると、画面の隅に階の地図が出る。
+The map shows every ore block on the floor.	マップにフロアのすべての鉱石ブロックが表示される。
+The map shows the monsters in sight.	マップに見えている敵が表示される。

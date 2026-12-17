@@ -604,7 +604,10 @@ void Hud::Update()
     // ---- the Cave Map (crafted upgrade): the explored floor in the top-right corner. Dungeon
     // floors only. North (+z, away from the camera) is up. Styled after
     // the floor's theme: grey stone in the cave, moss, tree tops and fireflies in the dark forest.
-    if (!map->IsTown() && player->GetUpgradeCount(UpgradeId::CaveMap) > 0)
+    // Tiers (crafted one after another): 1 the explored floor and the stairs, 2 also every ore
+    // block on the floor, explored or not, 3 also the monsters in sight.
+    const int mapTier = player->GetUpgradeCount(UpgradeId::CaveMap);
+    if (!map->IsTown() && mapTier > 0)
     {
         struct MapTheme
         {
@@ -664,7 +667,18 @@ void Hud::Update()
             for (int x = 0; x < TileMap::W; x++)
             {
                 if (!map->IsSeen(x, z))
+                {
+                    // tier 2: ore not yet seen, a small dot in its colour on the dark
+                    const int grade = mapTier >= 2 && map->Get(x, z) == Tile::Block ? map->GetOreGrade(x, z) : -1;
+                    if (grade >= 0)
+                    {
+                        const unsigned int rgb = OreRgb(grade);
+                        const ImVec2 c = toScreen(x + 0.5f, z + 0.5f);
+                        draw->AddRectFilled(ImVec2(c.x - ts * 0.38f, c.y - ts * 0.38f), ImVec2(c.x + ts * 0.38f, c.y + ts * 0.38f),
+                                            IM_COL32((rgb >> 16) & 0xff, (rgb >> 8) & 0xff, rgb & 0xff, 200));
+                    }
                     continue;
+                }
                 const ImVec2 a = toScreen((float)x, (float)(z + 1));
                 const ImVec2 b(a.x + ts, a.y + ts);
                 const Tile k = map->Get(x, z);
@@ -733,16 +747,19 @@ void Hud::Update()
             draw->AddRect(ImVec2(c.x - r - 1.0f, c.y - r - 1.0f), ImVec2(c.x + r + 1.0f, c.y + r + 1.0f), th.stairsEdge);
         }
 
-        // monsters in sight right now: red dots
-        if (const Monsters* monsters = Manager::GetGameObj<Monsters>())
-            for (const Monster& m : monsters->GetList())
-            {
-                if (m.hp <= 0.0f || !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
-                    continue;
-                const ImVec2 c = toScreen(m.x, m.z);
-                draw->AddCircleFilled(c, ts * 0.75f, th.outline);
-                draw->AddCircleFilled(c, ts * 0.55f, IM_COL32(235, 60, 50, 255));
-            }
+        // tier 3: the monsters in sight right now, red dots, the boss bigger and purple
+        if (mapTier >= 3)
+            if (const Monsters* monsters = Manager::GetGameObj<Monsters>())
+                for (const Monster& m : monsters->GetList())
+                {
+                    if (m.hp <= 0.0f || !map->IsVisible((int)floorf(m.x), (int)floorf(m.z)))
+                        continue;
+                    const bool boss = m.type == MonsterType::Witch;
+                    const float r = ts * (boss ? 1.3f : 0.55f);
+                    const ImVec2 c = toScreen(m.x, m.z);
+                    draw->AddCircleFilled(c, r + ts * 0.2f, th.outline);
+                    draw->AddCircleFilled(c, r, boss ? IM_COL32(170, 80, 220, 255) : IM_COL32(235, 60, 50, 255));
+                }
 
         // the player: a gold arrow pointing the way they face
         {

@@ -814,15 +814,18 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out, bool forTrail)
         return false;
     const WeaponMeshDef& wm = WeaponMeshTable()[(int)mesh];
     const CharacterDef& ch = CharacterTable()[(int)m_Class];
+    // Firing a bow: the bow shot holds the bow in the left hand and draws the string with the
+    // right, so the bow moves to the left hand while it plays
+    const bool left = hand == 1 || (mesh == WeaponMesh::Bow && m_ActionClip == ClipShoot);
     XMMATRIX socket;
-    if (!m_AnimationModel->GetBoneMatrix(hand ? ch.leftHand : ch.rightHand, socket))
+    if (!m_AnimationModel->GetBoneMatrix(left ? ch.leftHand : ch.rightHand, socket))
         return false;
-    const float* rot = hand ? wm.left : wm.right;
-    const float* grip = hand ? ch.leftGrip : ch.rightGrip;
+    const float* rot = left ? wm.left : wm.right;
+    const float* grip = left ? ch.leftGrip : ch.rightGrip;
     // While walking, a clip that holds the fist differently (the Mage's pole walk) turns the weapon back
     XMMATRIX walk = XMMatrixIdentity();
     const float* wr = ch.walkWeaponRot;
-    if (hand == 0 && m_WalkPose > 0.0f && (wr[0] != 0.0f || wr[1] != 0.0f || wr[2] != 0.0f))
+    if (!left && m_WalkPose > 0.0f && (wr[0] != 0.0f || wr[1] != 0.0f || wr[2] != 0.0f))
     {
         const XMVECTOR q = XMQuaternionRotationRollPitchYaw(XMConvertToRadians(wr[0]), XMConvertToRadians(wr[1]), XMConvertToRadians(wr[2]));
         walk = XMMatrixRotationQuaternion(XMQuaternionSlerp(XMQuaternionIdentity(), q, std::min(1.0f, m_WalkPose)));
@@ -835,11 +838,11 @@ bool Player::WeaponMatrix(int hand, XMMATRIX& out, bool forTrail)
     out = XMMatrixTranslation(-wm.grip[0], -wm.grip[1], -wm.grip[2]) * flip *
           XMMatrixScaling(wm.length, wm.length, wm.length) *
           XMMatrixRotationRollPitchYaw(XMConvertToRadians(rot[0]), XMConvertToRadians(rot[1]), XMConvertToRadians(rot[2])) *
-          (hand == 0 ? idleTurn : XMMatrixIdentity()) *     // standing still: the idle clip's hold
+          (!left ? idleTurn : XMMatrixIdentity()) *         // standing still: the idle clip's hold
           walk * XMMatrixTranslation(grip[0], grip[1], grip[2]) * socket * GetMatrx();
     // Walking with a staff like a pole: turn the weapon about its grip so the blade (the mesh's y
     // axis) points straight up in the world, by walkUpright x how much the walk shows
-    const float upright = hand == 0 ? ch.walkUpright * std::min(1.0f, m_WalkPose) : 0.0f;
+    const float upright = !left ? ch.walkUpright * std::min(1.0f, m_WalkPose) : 0.0f;
     if (upright > 0.0f)
     {
         const XMVECTOR gripPt = XMVector3TransformCoord(XMVectorSet(wm.grip[0], wm.grip[1], wm.grip[2], 1.0f), out);
@@ -967,8 +970,9 @@ void Player::UpdateAction()
 }
 
 // The button was pressed (or held) and the cooldown is over: aim now, then pick the swing.
-//   bolt weapons    the throw clip; the bolt leaves the hand at its release. A class with no throw
-//                   clip (the Mage) casts on its combo swings instead
+//   bolt weapons    a bow: the bow shot (ClipShoot), the arrow leaves at the string's release.
+//                   Others: the throw clip; the bolt leaves the hand at its release. A class with
+//                   no throw clip (the Mage) casts on its combo swings instead
 //   blocks only     the overhead mining swing (no monster within reach), or the normal combo
 //                   swing for a class with no mining clip (the Mage)
 //   otherwise       the next combo swing: Attack1 -> 2 -> 3 (the Mage: 1 -> 2), the last hitting harder
@@ -1009,7 +1013,9 @@ void Player::StartAttack()
     if (w.bolt)
     {
         m_AttackAngle = AimAngle(7.0f);
-        if (ch.throwClip)
+        if (w.fam == WFam::Shot)
+            PlayAction(Action::Bolt, ClipShoot, duration, true);   // a bow: the bow shot, the arrow leaves at the release
+        else if (ch.throwClip)
             PlayAction(Action::Bolt, ClipThrow, duration, true);
         else
             comboSwing(Action::Bolt);       // the Mage swings her staff and the bolt leaves at the hit
@@ -1352,6 +1358,7 @@ void Player::UseSkill()
             projectiles->AddRing(x, z, 1.9f * m_Area, 0xfff3b0, 0.3f);
         if (camera)
             Juice::Shake(0.15f);
+        PlayAction(Action::Skill, ClipSkill, 0.6f, false);     // the great sword spin (the hit above is already done)
         DebugUI::Log("Whirlwind!");
         break;
     }

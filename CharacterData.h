@@ -16,7 +16,16 @@
 #include <DirectXMath.h>
 
 // The standard clip set. Every class lists its files in this order.
-enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink, ClipCount };
+enum Clip { ClipIdle, ClipRun, ClipAttack1, ClipAttack2, ClipAttack3, ClipMine, ClipThrow, ClipHurt, ClipDrink,
+            ClipShoot, ClipSkill, ClipCount };
+// ClipShoot: firing a bow (Spark Bow, Venom Bow; the Mage and the Rogue), the arrow leaves at the
+// clip's hit (the string's release) and the bow sits in the left hand meanwhile (Player::WeaponMatrix).
+// ClipSkill: the class skill's move (the Warrior's Whirlwind spin). A class without one lists
+// its throw clip there (already loaded, never played).
+// Bow_Shot.fbx (1.8 s): both hands raise the bow by 0.9 s, the string is let go at 1.15 s (the
+// right hand's jerk), the arms come down from 1.3 s; played from 0.45 s (the bow half raised) to
+// 1.40 s. GreatSword_Spin360.fbx (1.5 s): wind-up to 0.43 s, the spin fastest at 0.67 s, still
+// from 1.35 s; played from 0.40 s to 1.10 s.
 
 // One clip. Times are seconds into the clip file. One-shot clips play only start..end (the
 // Mixamo files stand idle for a while before the real wind-up), and hit is the moment the
@@ -45,6 +54,8 @@ static const ClipFile kMinerClips[ClipCount] =
     { "asset\\model\\Miner\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Miner\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Miner\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+    { "asset\\model\\Miner\\Throw.fbx", "Shoot",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no bows)
+    { "asset\\model\\Miner\\Throw.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Dynamite plays the throw)
 };
 
 // The Warrior (chibi knight, Great Sword set). Great_Sword_Idle.fbx carries the skinned model and
@@ -66,6 +77,8 @@ static const ClipFile kWarriorClips[ClipCount] =
     { "asset\\model\\Miner\\Throw.fbx",                                       "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Warrior\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Warrior\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+    { "asset\\model\\Miner\\Throw.fbx", "Shoot",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (no bows)
+    { "asset\\model\\Warrior\\GreatSword_Spin360.fbx",                       "Skill",   false, 0.40f, 0.67f, 1.10f, 0.05f },  // Whirlwind
 };
 
 // The Mage (witch girl, Tripo model rigged in Mixamo). Idle.fbx carries the skinned model and its
@@ -90,6 +103,8 @@ static const ClipFile kMageClips[ClipCount] =
     { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx",          "Throw",   false, 0.40f, 0.75f, 1.20f, 0.05f },                // unused (throwClip false)
     { "asset\\model\\Mage\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Mage\\Drinking.fbx",                                    "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+    { "asset\\model\\Rogue\\Bow_Shot.fbx",                                  "Shoot",   false, 0.45f, 1.15f, 1.40f, 0.05f },
+    { "asset\\model\\Mage\\Stable_Sword_Outward_Slash_Attack1.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Frost Nova plays no clip)
 };
 
 // The Rogue (Mixamo rig, like the Miner: no lying-down fix needed). T-Pose.fbx carries the skinned
@@ -112,6 +127,8 @@ static const ClipFile kRogueClips[ClipCount] =
     { "asset\\model\\Rogue\\Throw.fbx",                                     "Throw",   false, 0.35f, 0.88f, 1.30f, 0.05f },
     { "asset\\model\\Rogue\\Standing_React_Small_From_Headshot_HurtReaction.fbx", "Hurt", false, 0.0f, 0.10f, 0.97f, 0.03f },
     { "asset\\model\\Rogue\\Drinking.fbx",                                  "Drink",   false, 1.80f, 2.90f, 3.60f, 0.10f },
+    { "asset\\model\\Rogue\\Bow_Shot.fbx",                                  "Shoot",   false, 0.45f, 1.15f, 1.40f, 0.05f },
+    { "asset\\model\\Rogue\\Throw.fbx", "Skill",   false, 0.35f, 0.88f, 1.30f, 0.05f },   // unused (Shadow Dash plays no clip)
 };
 
 // ---- Held weapon meshes ----

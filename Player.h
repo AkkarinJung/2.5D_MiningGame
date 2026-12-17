@@ -37,7 +37,7 @@ private:
 
     // Actions (attack system): a one-shot clip with an optional hit moment. Attacks deal their
     // damage when the clip reaches its hit time, not when the button is pressed.
-    enum class Action { None, Attack, Mine, Bolt, Throw, Hurt, Drink };
+    enum class Action { None, Attack, Mine, Bolt, Throw, Hurt, Drink, Skill };   // Skill: the class skill's move (no hit)
     Action m_Action = Action::None;
     int   m_ActionClip = -1;
     float m_ActionSpeed1 = 1.0f;    // playback speed before the hit (fast wind-up)
